@@ -972,6 +972,60 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_transpose()] = col;
     }
 
+    // Octave (the Boss OC-5's controls; 50 % = 12:00)
+    {
+        OctaveProcessor& oct = engine->get_octave();
+        KnobWidget* direct = late_knob(
+            "octave", "direct", new KnobWidget("Direct", 0.0, 100.0, 50.0, "%"), [&oct](double v) {
+                oct.set_direct_pct(static_cast<float>(v));
+            });
+        direct->setToolTip("The dry signal's level (50 % = the pedal's 12:00: unity). The "
+                           "pedal's dry clips at −8 dB under a hard-played guitar's peak");
+        KnobWidget* down = late_knob(
+            "octave", "down", new KnobWidget("−1 Oct", 0.0, 100.0, 50.0, "%"), [&oct](double v) {
+                oct.set_down_pct(static_cast<float>(v));
+            });
+        down->setToolTip("One octave down: its level (50 % = 12:00)");
+        KnobWidget* up = late_knob("octave", "up", new KnobWidget("+1 Oct", 0.0, 100.0, 0.0, "%"),
+                                   [&oct](double v) {
+                                       oct.set_up_pct(static_cast<float>(v));
+                                   });
+        up->setToolTip("One octave up: its level");
+        knob_octave_down2 = late_knob(
+            "octave", "down2", new KnobWidget("−2/Range", 0.0, 100.0, 0.0, "%"), [&oct](double v) {
+                oct.set_down2_pct(static_cast<float>(v));
+            });
+        knob_octave_down2->setToolTip(
+            "Vintage: two octaves down, its level · Poly: Range — the highest note −1 Oct still "
+            "shifts (~520 Hz at 50 %, ~1.1 kHz at 100 %); at 0 % only the lowest note of a chord, "
+            "as a clean sine an octave under it");
+        knob_octave_mode =
+            late_knob("octave", "mode",
+                      new KnobWidget("Mode", 0.0, OctaveProcessor::MODE_COUNT - 1.0, 0.0, ""),
+                      [&oct](double v) {
+                          oct.set_mode(static_cast<int>(std::lround(v)));
+                      });
+        knob_octave_mode->set_snap(1.0);
+        knob_octave_mode->set_scroll_step(1.0);
+        knob_octave_mode->set_name_visible(false); // "Mode: Vintage", like the Types
+        knob_octave_mode->set_value_formatter([](double v) {
+            return std::lround(v) == OctaveProcessor::POLY ? QString("Mode: Poly")
+                                                           : QString("Mode: Vintage");
+        });
+        knob_octave_mode->setToolTip(
+            "A model of a Boss OC-5 Octave, measured from the real pedal. Vintage: an "
+            "analog-style divider (the OC-2's sound) — square-wave subs that follow one note, "
+            "the lowest; play single notes. Poly: a polyphonic shifter, chords too");
+        for (KnobWidget* k : {direct, down, up, knob_octave_down2}) {
+            k->set_scroll_step(1.0);
+        }
+        QWidget* col = make_effect_row("Octave", sw_octave_enable, {direct, down, up});
+        append_to_row(col, knob_octave_down2);
+        append_to_row(col, knob_octave_mode);
+        Theme::tag_card(col, "octave");
+        fx_cols[&oct] = col;
+    }
+
     // Noise Gate
     {
         using namespace NAMConstants;
@@ -1839,6 +1893,7 @@ void MainWindow::setup_ui() {
         {&engine->get_drive(), sw_drive_enable},
         {&engine->get_volume(), sw_volume_enable},
         {&engine->get_transpose(), sw_transpose_enable},
+        {&engine->get_octave(), sw_octave_enable},
     };
 
     for (const auto& [fx, enable] : fx_toggles) {
@@ -3190,6 +3245,10 @@ void MainWindow::register_parameters() {
     });
     // Reverse: read by the MIDI mapper (MidiTarget::reverse), nothing for the engine.
     toggle_param("transpose", "reverse", sw_transpose_reverse, [](bool) {});
+
+    toggle_param("octave", "enabled", sw_octave_enable, [e](bool b) {
+        e->get_octave().set_enabled(b);
+    });
 
     toggle_param("noiseGate", "enabled", sw_gate_enable, [e](bool b) {
         e->get_gate().set_enabled(b);

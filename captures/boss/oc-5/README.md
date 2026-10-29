@@ -146,6 +146,25 @@ compressed. Where the divider finally loses a note is below −33 dB — not rea
   12:00 and above, Poly's −2 (none: the knob is Range there), BASS mode, where Vintage
   loses a note below −33 dB, the noise floor as a take (only the silence meter's −72 dBFS).
 
+## In NAM-X
+
+The Octave effect (2026-10-29, `src/dsp/OctaveProcessor.h/cpp`, branch `dsp/octave-oc5`),
+built from the description below; the user is to judge it by ear while playing, ahead of the reamp.
+Checked by rendering this session's played signals through it and measuring them the way
+`analyze_oc5.py` measures the pedal:
+
+- **Pitch:** every tracking note at exactly its octave in all seven settings.
+- **Levels:** the held sine had put every octave 2.3–4 dB low, so the levels were
+  recalibrated on the tracking takes. After that, note by note against the pedal: Vintage
+  −1 within ±1.5 dB (to 1.3 kHz +2), −2 ±2.8 (1318 Hz +5), +1 ±2.7, Poly +1 ±1.9 (1318 Hz
+  −2.8), Poly −1 Range 5:00 ±3.3 (the pedal's note-to-note ripple), Range 12:00 the same up
+  to 494 Hz (659 Hz −24 against −25.7), Range 7:00 ±0.6.
+- **Two notes:** Vintage keeps the lower note (82 + 196: −10.4 / −47 against −11.4 / −50);
+  at 110 + 330 the model loses less of the low note than the pedal (−9.6 against −17).
+  Poly shifts both notes, Range 12:00 drops the 659 Hz one, Range 7:00 only the lowest.
+- **Dry clip:** the follow-up's staircase and plucks peak within 0.3 dB of the pedal's.
+- **Lock-on:** faster than the pedal in Poly (a 20–50 ms shifter against its 24–84 ms).
+
 ## For NAM-X (if it sounds good)
 
 What a model would need, from the above: a dry path with its hard clip at −8.1 dB re

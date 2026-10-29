@@ -34,6 +34,7 @@ AudioEngine::AudioEngine() {
     effect_table = {
         {"tuner", &tuner},
         {"transpose", &transpose}, // after the tuner: it reads the real string
+        {"octave", &octave}, // 2026-10-29: tracks best on the clean guitar, before dynamics
         {"gate", &gate},
         {"comp", &comp},
         {"wah", &wah},

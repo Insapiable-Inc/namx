@@ -406,6 +406,9 @@ private:
     ToggleSwitch* sw_transpose_reverse = nullptr;
     ToggleSwitch* sw_transpose_continuous = nullptr;
     KnobWidget* knob_transpose_semis = nullptr;
+    ToggleSwitch* sw_octave_enable = nullptr;
+    KnobWidget* knob_octave_down2 = nullptr;
+    KnobWidget* knob_octave_mode = nullptr;
     ToggleSwitch* sw_drive_enable = nullptr;
     KnobWidget* knob_nam_input = nullptr;
     KnobWidget* knob_nam_output = nullptr;
