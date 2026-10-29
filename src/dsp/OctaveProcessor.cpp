@@ -126,7 +126,9 @@ void OctaveProcessor::Channel::clear() {
     detect_env = band_peak = full_peak = 0.0f;
     band_env.y = full_env.y = 0.0f;
     armed = false;
+    last_detect = 0.0f;
     since = 0.0f;
+    lag = 0.0f;
     period = 0.0f;
     cycles = 0;
     flip1 = flip2 = 1.0f;
@@ -212,11 +214,17 @@ float OctaveProcessor::track(Channel& c, float x, bool vintage, bool sine_sub) {
     const float h = std::max(HYSTERESIS * c.detect_env, floor_level);
     c.since += 1.0f;
     bool cycle = false;
+    float lag = 0.0f; // this sample's crossing, in samples before it (0–1)
     if (c.armed && d > h) {
         c.armed = false;
         cycle = true;
-        if (c.since >= min_period && c.since <= max_period) {
-            c.period = c.since;
+        // Where between the samples it crossed: timing to a fraction of a sample keeps the
+        // pitch exact and the waves' edges from jumping a whole sample.
+        lag = std::clamp((d - h) / std::max(d - c.last_detect, 1e-12f), 0.0f, 1.0f);
+        const float interval = c.since + c.lag - lag;
+        c.lag = lag;
+        if (interval >= min_period && interval <= max_period) {
+            c.period = interval;
             c.cycles = std::min(c.cycles + 1, 2);
         } else {
             c.cycles = 0;
@@ -233,6 +241,7 @@ float OctaveProcessor::track(Channel& c, float x, bool vintage, bool sine_sub) {
     } else if (d < -h) {
         c.armed = true;
     }
+    c.last_detect = d;
     if (c.since > max_period) {
         c.cycles = 0; // the note is gone
     }
@@ -246,12 +255,16 @@ float OctaveProcessor::track(Channel& c, float x, bool vintage, bool sine_sub) {
 
     float out = 0.0f;
     if (vintage) {
-        out += down_gain * SUB1 * c.sag1.high(c.round1.low(c.flip1 * band_env));
+        // On a toggle, this sample holds the new state only for the crossing's fraction.
+        const float edge = cycle ? 2.0f * lag - 1.0f : 1.0f;
+        const bool flip2_toggled = cycle && c.flip1 > 0.0f;
+        out += down_gain * SUB1 * c.sag1.high(c.round1.low(c.flip1 * edge * band_env));
         // The −2 falls off sooner above the band: its envelope is the band's, narrowed again.
         const float narrow_env = band_env * band_env / std::max(full_env, 1e-9f);
-        out += down2_gain * SUB2 * c.sag2.high(c.round2.low(c.flip2 * narrow_env));
-        if (cycle) {
-            c.up_phase = 0.0f; // synced to the input's cycles
+        out += down2_gain * SUB2 *
+               c.sag2.high(c.round2.low(c.flip2 * (flip2_toggled ? edge : 1.0f) * narrow_env));
+        if (cycle && c.period > 0.0f) {
+            c.up_phase = lag * 2.0f / c.period; // synced to the input's cycles
         }
         if (c.cycles >= 2 && up_gain > 0.0f) {
             float wave = 0.0f;
@@ -266,7 +279,7 @@ float OctaveProcessor::track(Channel& c, float x, bool vintage, bool sine_sub) {
     if (sine_sub && c.cycles >= 1) {
         // Half the lowest note's pitch, pulled to a half cycle per input cycle.
         if (cycle) {
-            const float target = c.flip1 > 0.0f ? 0.0f : 0.5f;
+            const float target = (c.flip1 > 0.0f ? 0.0f : 0.5f) + lag * 0.5f / c.period;
             const float error = wrap_unit(target - c.sine_phase + 0.5f) - 0.5f;
             c.sine_phase = wrap_unit(c.sine_phase + 0.5f * error);
         }

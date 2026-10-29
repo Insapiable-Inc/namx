@@ -122,7 +122,9 @@ private:
         float band_peak = 0.0f, full_peak = 0.0f;
         OnePole band_env, full_env; // … smoothed
         bool armed = false; // the input went under −hysteresis since the last cycle
-        float since = 0.0f; // samples since the last rising crossing
+        float last_detect = 0.0f; // the comparator's input one sample ago
+        float since = 0.0f; // samples since the last rising crossing's sample
+        float lag = 0.0f; // how far (samples) that crossing lay before its sample
         float period = 0.0f; // the input's period in samples (0 = none yet)
         int cycles = 0; // valid cycles in a row (+1 starts on the second)
         float flip1 = 1.0f, flip2 = 1.0f; // the −1 and −2 flip-flops
