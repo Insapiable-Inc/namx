@@ -46,6 +46,7 @@
 #include "FlangerProcessor.h"
 #include "IRProcessor.h"
 #include "NoiseGateProcessor.h"
+#include "OctaveProcessor.h"
 #include "OutputLimiter.h"
 #include "PhaserProcessor.h"
 #include "ReverbProcessor.h"
@@ -261,6 +262,16 @@ static unique_ptr<PhaserProcessor> make_phaser_feedback() {
     fx->set_rate_hz(1.0f);
     fx->set_depth_pct(80.0f);
     fx->set_feedback_pct(70.0f);
+    return fx;
+}
+
+// The Octave's three engines: Vintage with every octave up (the divider, the +1 wave, the
+// dry clip), Poly with Range open (both shifters), Poly at Range 0 (the sine sub).
+static unique_ptr<OctaveProcessor> make_octave(int mode, float down2) {
+    auto fx = make_unique<OctaveProcessor>();
+    fx->set_mode(mode);
+    fx->set_up_pct(50.0f);
+    fx->set_down2_pct(down2);
     return fx;
 }
 
@@ -497,6 +508,15 @@ void DspGoldenTest::initTestCase() {
     both("reverb-stereo-shimmer", &make_reverb_stereo_shimmer);
     both("transpose-down", &make_transpose_down);
     both("transpose-up", &make_transpose_up);
+    both("octave-vintage", [] {
+        return make_octave(OctaveProcessor::VINTAGE, 50.0f);
+    });
+    both("octave-poly", [] {
+        return make_octave(OctaveProcessor::POLY, 100.0f);
+    });
+    both("octave-poly-sine", [] {
+        return make_octave(OctaveProcessor::POLY, 0.0f);
+    });
     both("volume", &make_volume);
     both("cabinet", [ir_a, ir_b] {
         return make_cabinet(ir_a, ir_b);

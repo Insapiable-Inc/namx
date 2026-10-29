@@ -21,6 +21,7 @@
 #include "Metronome.h"
 #include "NamProcessor.h"
 #include "NoiseGateProcessor.h"
+#include "OctaveProcessor.h"
 #include "OutputLimiter.h"
 #include "PhaserProcessor.h"
 #include "ReverbProcessor.h"
@@ -188,6 +189,9 @@ public:
     TransposeProcessor& get_transpose() {
         return transpose;
     }
+    OctaveProcessor& get_octave() {
+        return octave;
+    }
 
     // Mixed in after the output gain — outside the chain, not metered.
     Metronome& get_metronome() {
@@ -311,6 +315,7 @@ private:
     VolumeProcessor volume;
     OutputLimiter limiter;
     TransposeProcessor transpose;
+    OctaveProcessor octave;
     Metronome metronome;
 
     // Gain
