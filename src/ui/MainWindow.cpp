@@ -732,6 +732,14 @@ void MainWindow::update_inactive_controls() {
     set_inactive(knob_comp_cs3_tone, knob_comp_cs3_tone, !cs3,
                  "the CS-3 type's Tone knob (the Compressor type has none)");
 
+    const long phaser_type = std::lround(knob_ph_type->value());
+    set_inactive(knob_ph_mix, knob_ph_mix, phaser_type != PhaserProcessor::PHASE_90,
+                 "the PH-3 types have no mix: the pedal's dry/wet balance is fixed");
+    set_inactive(knob_ph_depth, knob_ph_depth,
+                 phaser_type == PhaserProcessor::PH3_RISE ||
+                     phaser_type == PhaserProcessor::PH3_FALL,
+                 "the PH-3's Rise and Fall sweep endlessly: Depth does nothing there");
+
     const bool manual = sw_wah_manual->isChecked();
     set_inactive(knob_wah_sens, knob_wah_sens, manual,
                  "in Manual mode Position sweeps the wah, not your playing");
@@ -1368,6 +1376,44 @@ void MainWindow::setup_ui() {
                        PHASER_RATE_MAX, [this](double v) {
                            engine->get_phaser().set_rate_hz(static_cast<float>(v));
                        });
+        knob_ph_type =
+            late_knob("phaser", "type",
+                      new KnobWidget("Type", 0.0, PhaserProcessor::TYPE_COUNT - 1.0, 0.0, ""),
+                      [this](double v) {
+                          engine->get_phaser().set_type(static_cast<int>(std::lround(v)));
+                      });
+        knob_ph_type->set_snap(1.0);
+        knob_ph_type->set_scroll_step(1.0);
+        knob_ph_type->set_name_visible(false); // "Type: Phase 90", like the Flanger's
+        knob_ph_type->set_value_formatter([](double v) {
+            switch (std::lround(v)) {
+                case PhaserProcessor::PH3_4_STAGE:
+                    return QString("Type: PH-3 4 Stage");
+                case PhaserProcessor::PH3_8_STAGE:
+                    return QString("Type: PH-3 8 Stage");
+                case PhaserProcessor::PH3_10_STAGE:
+                    return QString("Type: PH-3 10 Stage");
+                case PhaserProcessor::PH3_12_STAGE:
+                    return QString("Type: PH-3 12 Stage");
+                case PhaserProcessor::PH3_RISE:
+                    return QString("Type: PH-3 Rise");
+                case PhaserProcessor::PH3_FALL:
+                    return QString("Type: PH-3 Fall");
+                case PhaserProcessor::PH3_STEP:
+                    return QString("Type: PH-3 Step");
+                default:
+                    return QString("Type: Phase 90");
+            }
+        });
+        knob_ph_type->setToolTip(
+            "Phase 90: NAM-X's MXR Phase 90 · PH-3: a model of a Boss PH-3 Phase Shifter's "
+            "seven modes, measured from the real pedal (Rise / Fall: an endless sweep up or "
+            "down; Step: the sweep in steps). In the PH-3 types Depth is the pedal's Depth "
+            "(Rise and Fall don't use it), Feedback its Res (90 % = fully clockwise); Mix does "
+            "nothing (the pedal's mix is fixed)");
+        connect(knob_ph_type, &KnobWidget::value_changed, this,
+                &MainWindow::update_inactive_controls);
+        append_to_row(col, knob_ph_type);
         Theme::tag_card(col, "phaser");
 
         fx_cols[&engine->get_phaser()] = col;

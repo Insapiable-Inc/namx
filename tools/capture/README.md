@@ -2,13 +2,13 @@
 
 Tools for measuring real pedals through an audio interface and fitting models of them,
 so NAM-X's own effects can be voiced after the real thing. Started 2026-10-26 with a
-collection of Boss pedals. Done so far: the TR-2 tremolo, the DD-8 delay, the CE-5 chorus, the BF-3 flanger and the CS-3 compressor — see
+collection of Boss pedals. Done so far: the TR-2 tremolo, the DD-8 delay, the CE-5 chorus, the BF-3 flanger and the CS-3 compressor, the NS-2, GE-7, PH-3 and OC-5 — see
 [`captures/README.md`](../../captures/README.md) for every pedal's status and what's next.
 
 | File | What it does |
 |---|---|
-| `capture.py` | Guided recording through JACK: ports, metering, level calibration, plan-driven takes |
-| `signals.py` | Deterministic test signals (sine, exponential sweep, noise, clicks, silence, steps, plucks, pluck-train), the take layout, and each signal's silent stretches |
+| `capture.py` | Guided recording through JACK: ports, metering, level calibration, plan-driven takes, the guitar DI for reamp takes (`di`) |
+| `signals.py` | Deterministic test signals (sine, exponential sweep, noise, clicks, silence, steps, plucks, pluck-train — a frequency per note or one for all, optionally re-picked, each note ending the last —, a recorded file), the take layout, and each signal's silent stretches |
 | `analysis.py` | Reading sessions back: aligned takes, envelopes, LFO frequency and cycle folding, band levels, harmonics |
 | `fit_tr2.py` | The TR-2 model fit: parameters, fit errors, tone, and the figures |
 | `analyze_dd8.py` | The DD-8's Standard mode: deconvolved sweeps (dry path, delay times, Level/Feedback maps, tone), bursts (the clip), and figures |
@@ -17,6 +17,9 @@ collection of Boss pedals. Done so far: the TR-2 tremolo, the DD-8 delay, the CE
 | `analyze_bf3.py` | The BF-3 (Standard, mono): dry and wet split in time at Manual 7:00 (delay, gain, tone), Manual's delay from the comb, Res from the clean echo and the comb's ripple depth, the output clip, the sweep from click trains (delay per click, LFO rate, smoothed-triangle^power shape, Depth's floor blend and swing) |
 | `analyze_cs3.py` | The CS-3: the static curve from a 1 kHz staircase per Sustain position, attack and release from a −30/0/−30 dB jump (the gain's 1 ms envelope against the bypass) per Attack position, picked notes, Tone sweeps, Level, noise |
 | `analyze_ge7.py` | The GE-7 (four sessions): every sweep against its bypass per 1/12 octave and one graphic-EQ circuit fitted to all of them (LC bands, the RC top shelf, Level's stage, one wiper per printed mark), the staircases' ceiling and harmonics, noise |
+| `analyze_ph3.py` | The PH-3 (five sessions): every static sweep against its bypass, the notches and their order (simple or double zeros), the Res factor against the all-pass chain's phase, Step's hold time per Rate, the LFO rate per Rate, the level per Depth — and the fitted models (all-pass sections per mode, the 12 Stage twin passes, the Res loop, the sweep laws) drawn over them. The fits themselves were done with exploratory scripts (not kept); their results are the script's `FINDINGS` table and the study explains how they were obtained |
+| `analyze_oc5.py` | The OC-5: the dry path (delay, gain, its clip from a held sine), the Direct and −1 OCT laws, each octave's waveform and harmonics, tracking per note (pitch, level, lock-on time), two-note chords, dying notes |
+| `fit_voicings.py` | Refits NAM-X's pedal filter chains (DD-8 voicings, BF-3 wet tone, CS-3 Tone, NS-2 top end) to the studies' measurements, band-averaged as measured, and prints them as C++ constants |
 | `plans/*.json` | One plan per pedal: the takes, their knob settings and signals |
 
 Needs Python with numpy, scipy, soundfile and matplotlib, plus the JACK client for Python
@@ -155,6 +158,21 @@ clockwise. Positions between those are set by eye; the fits treat them as approx
 Power the pedal from its adapter where possible: a draining battery changes a pedal's
 headroom (and an analog LFO's speed) between takes. The TR-2 session ran on a battery.
 
+### Reamp takes (guitar DI)
+
+For a by-ear A/B between a pedal and NAM-X's type of it, every pedal gets the same real
+guitar: `capture.py di SESSION captures/di/phrases.wav --seconds 45 --note "..."` records
+the guitar through the bypassed pedal (as it reaches a pedal's input), scaled so 1.0 is
+the rig's reference, and a `"file"` signal plays it back into each pedal exactly as hard as
+it was played. The plans `*-reamp.json` (and the reamp half of `cs-3-followup.json`,
+`bf-3-followup.json`) use `captures/di/phrases.wav`. The WAV is git-ignored like every
+capture (back it up: the A/B needs this very file); its `.json` is committed.
+
+What to play, ~40 s, the bridge humbucker as in the calibration: a palm-muted riff (~8 s),
+chords strummed and let ring out (~8 s), a single-note line (~8 s), short staccato chops,
+one note held until it dies, then ~4 s of the guitar untouched (its hum and hiss, for the
+NS-2). Start after a second of silence.
+
 ## Sessions and file formats
 
 A session is one pedal on one day: `captures/<maker>/<pedal>/<date>/`.
@@ -200,6 +218,16 @@ were recorded before e63d826, so they include the marker and all read about −1
    structure is settled, and document the study in `captures/<maker>/<pedal>/README.md`.
 
 ## Lessons
+
+- **Keep a deconvolved impulse response's negative times** (`analyze_dd8.head`, 2026-10-29).
+  The pedal input's analog path is a fraction of a sample faster than the loopback, so a
+  bypass (or analog) impulse peaks just before 0 and ~20 % of its energy wraps to the end of
+  the circular deconvolution. Cutting `h[:n]` dropped it: every bypass read 1–2 dB low, every
+  digital pedal's level re bypass that much high (CE-5 dry +2.3 → +0.35 dB, BF-3 −0.1 not
+  +1.8), dry windows lost the same share (the DD-8's repeat tones, the CS-3's Tone curves,
+  the NS-2's top end bent by up to 1.5 dB) and the PH-3's notches filled in. Found with the
+  OC-5: a level staircase (no impulse response) disagreed with the sweep by 2.2 dB. The rolled
+  bypass reads −8.8 dB in every session: the rig's loop gain, as the calibration says.
 
 - **Look at the data before choosing a model.** The first guess (a triangle morphing
   into a square) was wrong; the clamp showed up in the first plot of averaged cycles.
