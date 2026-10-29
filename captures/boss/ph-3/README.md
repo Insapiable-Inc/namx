@@ -300,7 +300,31 @@ Res sounds wrong by ear.
    not analysed).
 5. **Fast-Rate swing** stays a table.
 
-For NAM-X: low priority — its Phaser (the Phase 90 circuit) is approved by ear. If a PH-3 type
-is ever wanted, the pieces are here: the sections per mode, the triangle² sweep with Depth's
-a/b table and the Rate table, the barber pole for Rise/Fall, the sample-and-hold for Step, the
-loop for Res with k(Res), and the twin passes for 12 Stage.
+## In NAM-X
+
+Phaser types PH-3 4/8/10/12 Stage, Rise, Fall, Step (2026-10-29, `src/dsp/Ph3Phaser.h`, branch
+`dsp/phaser-ph3`), beside the Phase 90, which stays the default. They're there to A/B and
+haven't been approved by ear yet. How the study maps onto the code:
+
+- **Mix and tone refitted** to the corrected responses with the sections held (dry, wet,
+  high-pass, first-order shelf; dB clipped at −30, 40 Hz–18 kHz): 4 Stage 0.757/0.757, 52 Hz,
+  +0.35 dB from 2.7 kHz (0.14 dB rms); 8 Stage 0.823/0.836, 221 Hz, +0.56 dB from 2.0 kHz
+  (0.33); 10 Stage 0.766/0.768, 55 Hz, −0.54 dB from 12.3 kHz (0.16); 12 Stage 0.712/0.638,
+  58 Hz, −1.64 dB from 1.4 kHz (0.48). Rendered levels on noise at full Depth (re input):
+  +2.9, +1.7, 0.0, +0.4 dB, against the pedal's +2.3, +1.5, +0.1, −0.4.
+- **The sweep:** 4 Stage's c = a + b·tri² with Depth's table. The other modes map that range
+  onto their own measured one in log, each side of the point Depth 7:00 rests on, so Depth
+  7:00 gives the static filter. 8 and 10 Stage sweep their jointly fitted sections, which
+  can't reproduce the Depth-7:00 response: their rest point is the closest scale, 10 and
+  6 dB rms off it. 12 Stage's two passes share one LFO. Fast Rates remap the range toward
+  the ~4:00 and 5:00 measurements, more so as Depth rises. The Rate knob stays NAM-X's
+  0.1–10 Hz.
+- **Res:** k = the 8 Stage ladder scaled to each mode's k at 5:00, with s gliding the same
+  way. Every loop has one sample of delay. 4 Stage uses the 10 Stage loop (open item 1).
+- **Step:** the hold from the table, interpolated in log Rate; above 1.77 Hz it's the LFO
+  period / 8.
+- **Rise / Fall:** not the pedal's structure. Six sections 1.88 octaves apart from 8 Hz
+  slide one spacing per LFO cycle. Each section fades in over the bottom spacing and out
+  over the top one, so it can wrap from one end to the other unheard: re-seating it
+  abruptly clicked (−9 dB above 6 kHz on a 220 Hz sine). The notches come out 1.9–2.0
+  octaves apart.

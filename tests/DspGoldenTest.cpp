@@ -264,6 +264,19 @@ static unique_ptr<PhaserProcessor> make_phaser_feedback() {
     return fx;
 }
 
+// The PH-3 types, one per code path: 8 Stage with Res (the loop through the parked
+// section), 12 Stage (the twin passes), Rise in stereo (the ladder, half a spacing apart),
+// Step at a fast Rate (several holds in the signal).
+static unique_ptr<PhaserProcessor> make_phaser_ph3(int type, bool stereo) {
+    auto fx = make_unique<PhaserProcessor>();
+    fx->set_type(type);
+    fx->set_stereo_mode(stereo);
+    fx->set_rate_hz(type == PhaserProcessor::PH3_STEP ? 4.0f : 1.0f);
+    fx->set_depth_pct(80.0f);
+    fx->set_feedback_pct(type == PhaserProcessor::PH3_8_STAGE ? 70.0f : 0.0f);
+    return fx;
+}
+
 static unique_ptr<DriveProcessor> make_drive() {
     auto fx = make_unique<DriveProcessor>();
     fx->set_drive_pct(70.0f);
@@ -473,6 +486,18 @@ void DspGoldenTest::initTestCase() {
         return make_unique<PhaserProcessor>();
     });
     both("phaser-feedback", &make_phaser_feedback);
+    both("phaser-ph3-8-res", [] {
+        return make_phaser_ph3(PhaserProcessor::PH3_8_STAGE, false);
+    });
+    both("phaser-ph3-12", [] {
+        return make_phaser_ph3(PhaserProcessor::PH3_12_STAGE, false);
+    });
+    both("phaser-ph3-rise-stereo", [] {
+        return make_phaser_ph3(PhaserProcessor::PH3_RISE, true);
+    });
+    both("phaser-ph3-step", [] {
+        return make_phaser_ph3(PhaserProcessor::PH3_STEP, false);
+    });
     both("drive", &make_drive);
     both("eq", &make_eq);
     for (int mode = std::to_underlying(ChorusProcessor::Mode::NORMAL);
