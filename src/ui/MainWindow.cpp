@@ -1195,6 +1195,14 @@ void MainWindow::setup_ui() {
         knob_ph_mix =
             new KnobWidget("Mix", PHASER_MIX_MIN, PHASER_MIX_MAX, PHASER_MIX_DEFAULT, "%");
         knob_ph_rate->set_scroll_step(0.1);
+        knob_ph_rate->set_value_formatter([](double v) {
+            if (v <= 0.0) {
+                return QString("Stop");
+            }
+            return QString::number(v, 'f', v < 1.0 ? 2 : 1) + " Hz";
+        });
+        knob_ph_rate->setToolTip("LFO rate. All the way down: Stop — the sweep freezes where it "
+                                 "is, a fixed filter (the PH-3's Rate at 7:00)");
         knob_ph_depth->set_scroll_step(1.0);
         knob_ph_feedback->set_scroll_step(1.0);
         knob_ph_mix->set_scroll_step(1.0);
