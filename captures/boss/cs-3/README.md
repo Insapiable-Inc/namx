@@ -5,6 +5,8 @@ Measured 2026-10-27 on a 9 V supply, mono (Input → Output):
 | Session | What it gives |
 |---|---|
 | [`2026-10-27/`](2026-10-27/) | the static curve per Sustain position, attack and release per Attack position, picked notes, Tone, Level, noise |
+| [`2026-10-30-detector-check/`](2026-10-30-detector-check/) | two new level packets at 110 Hz and 1 kHz, Attack extremes; fixed-release generalization check |
+| [`2026-10-30-detector-crossed/`](2026-10-30-detector-crossed/) | crossed starting/destination levels at 1 kHz; return-to-minimum gain repeat and frozen hypothesis test |
 
 Same rig and playback level as the other pedals ([`tools/capture/README.md`](../../../tools/capture/README.md)).
 Plan: `tools/capture/plans/cs-3.json` (31 takes, every knob at 12:00 unless a take says
@@ -54,11 +56,14 @@ A jump: −30 dB, then 0 dB, then −30 dB, 4 s each; the gain every 1 ms agains
 | recovery after the drop, 63 % / 90 %, ms | 458 / 716 | 354 / 554 | 124 / 191 | 62 / 94 | 44 / 65 |
 
 **Attack mostly sets the release** (×10 faster toward 5:00), the clamp-down only modestly.
-The recovery is curved, but **not a single exponential of gain in dB** (corrected
-2026-10-30): the measured t90/t63 ratios are 1.48–1.56, versus about 2.30 for that law.
-A decaying linear-domain detector followed by logarithmic gain fits these recovery
-windows better; this supports the current implementation's detector domain without
-identifying the pedal's circuit. See the [research audit](../../../tools/research/BOSS_PEDAL_RESEARCH_AUDIT.html).
+The recovery is curved, but **not a single exponential of gain in dB toward the
+measured final gain** (corrected 2026-10-30): the measured t90/t63 ratios are
+1.48–1.56, versus about 2.30 for that law.
+A decaying linear-domain detector followed by logarithmic gain fitted those windows
+better than an exponential toward the measured final gain. **Later crossed-level data
+qualify that inference:** a log-domain release toward a more distant latent floor,
+stopped by input recapture, explains the new recoveries better. The domain is not
+identified by the timing ratio alone. See the [crossed-level report](../../../tools/research/CS3_CROSSED_VALIDATION.html).
 When the loud tone hits, the first cycle or two pass at the quiet gain
 before the compressor clamps down (a pick: one big first cycle, clamped within 2–3 ms). Sustain doesn't change the timing (Sustain 5:00 =
 Sustain 12:00 at Attack 12:00).
@@ -98,14 +103,17 @@ mostly treble hiss; no howling at full Sustain with this rig.
 
 ## For NAM-X
 
-**Validation update, 2026-10-30:** new jumps at 110 Hz and 1 kHz show that the current
-release constants do not generalize to both tested level changes. At Attack minimum,
-the 1 kHz drop −12 → −36 dB reaches 63% recovery at 397 ms versus 311 ms predicted;
-the drop −6 → −24 dB takes 283 ms versus 301 ms predicted. Opposite timing errors
-remain after endpoint normalization, so simply rescaling Release cannot fix both.
-The existing detector remains the baseline; a two-take crossed-level test is prepared
-before selecting a replacement law. See the [validation report](../../../tools/research/CS3_DETECTOR_VALIDATION.html)
-for the frozen model, control-calibration limits, harmonic checks and next experiment.
+**Validation update, 2026-10-30:** the two crossed-level takes are complete. The
+original amplitude-release law fails to generalize; a one-state log-release candidate
+predicts crossed t63 at 463/204 ms versus 466/205 ms measured. With parameters fitted
+only to earlier 1 kHz takes, absolute recovery RMS is .123/.041 dB, versus .722/.696 dB
+for the amplitude-release baseline recalibrated on those same earlier takes.
+The candidate was selected after inspecting crossed curves, so this is retrospective
+generalization, not a new blind validation. It still underpredicts fast-110-Hz steady
+output by up to 1.36 dB, overpredicts its distortion and makes pick spikes too small.
+See the [crossed-level report](../../../tools/research/CS3_CROSSED_VALIDATION.html)
+for the equations, prototype parameters, full residuals and validation gates. Existing
+captures constrain the next attack/recapture work; more CS-3 captures are not needed now.
 The original-jump numbers below describe the earlier calibration, not a general
 prediction guarantee. Production DSP is unchanged.
 

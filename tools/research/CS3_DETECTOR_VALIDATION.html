@@ -6,6 +6,7 @@ body{font:17px/1.55 system-ui,sans-serif;color:#202a34;background:#fafaf8;max-wi
 </style>
 <h1>CS-3: the existing release constants do not generalize to both new jumps</h1>
 <p>30 October 2026 · Physical captures at 110 Hz and 1 kHz · Analysis only</p>
+<p class="note"><strong>Follow-up completed:</strong> the <a href="CS3_CROSSED_VALIDATION.html">crossed-level study</a> confirms the limitation and identifies a promising one-state log-release candidate. This report preserves the earlier measurements and pre-recording predictions; its proposed capture has now been completed.</p>
 <p class="note"><strong>Conclusion:</strong> the current rectified-amplitude detector remains a useful baseline, but its fixed release law is inadequate across the tested level changes. Recovery into the lower quiet level is too fast; recovery into the higher quiet level is slightly too slow. One global adjustment of Release cannot correct both. The result repeats at both carriers and both Attack extremes. A replacement model is not yet identified.</p>
 <p>This continues the <a href="BOSS_PEDAL_RESEARCH_AUDIT.html">collection audit</a>. The frozen reference is commit <code>0a346743de472e253869e43887a02727c6a73322</code>, recorded before the new captures. No production C++ was changed.</p>
 
