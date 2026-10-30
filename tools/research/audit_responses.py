@@ -11,7 +11,9 @@ def session(p,s):return ROOT/'captures/boss'/p/s
 def rms(x):return float(np.sqrt(np.mean(x*x)))
 def db(x):return 20*np.log10(np.maximum(abs(x),1e-15))
 s=session('bf-3','2026-10-27-standard'); st=bf.Static(s); f=bf.FREQS
-old={**bf.MODEL}; current={**old,'tone':[('hp',205.4,.573),('hp',97.3,1.784),('lp',6824.1,.481),('lp',18401.4,.817)],'dry_db':-.13,'wet_db':1.45}
+# Preserve the historical comparison even after analyze_bf3.MODEL is corrected.
+old={**bf.MODEL,'tone':[('hp',191.8,.519),('hp',94.0,1.556),('lp',6293.0,.542),('lp',17471.7,.923)],'dry_db':1.79,'wet_db':3.41}
+current={**old,'tone':[('hp',205.4,.573),('hp',97.3,1.784),('lp',6824.1,.481),('lp',18401.4,.817)],'dry_db':-.13,'wet_db':1.45}
 dry=st.dry/st.bypass*np.exp(2j*np.pi*f*st.dry_ms/1000)
 wet=st.wet/st.bypass*np.exp(2j*np.pi*f*st.dry_ms/1000)
 results={}; curves={}
@@ -23,7 +25,12 @@ for name in ['manual-0900','manual-1200','manual-0300','manual-0500']:
  rows={}; ys={}
  for label,model in [('old_script',old),('current_header',current),('measured_complex_template',None)]:
   if model is not None:bf.MODEL=model
-  fn=empirical if model is None else lambda d:bf.model_response(d,'7:00')
+  # Historical audit compares ideal fractional delays, Res off. Keep that definition
+  # independent of later corrections to the runtime-aware analysis function.
+  def ideal(d):
+   z=bf.model_tone(f)*np.exp(-2j*np.pi*f*(d-bf.MODEL['tone_delay_ms'])/1000)
+   return 10**(bf.MODEL['dry_db']/20)+10**(bf.MODEL['wet_db']/20)*z
+  fn=empirical if model is None else ideal
   fit=opt.minimize_scalar(lambda d:rms((bf.fine_db(fn(d))-measured)[band]),bounds=(delay*.96,delay*1.04),method='bounded')
   y=bf.fine_db(fn(fit.x));e=y-measured
   rows[label]={'fitted_delay_ms':fit.x,'rms_100_10000_db':rms(e[band]),'rms_80_200_db':rms(e[low]),

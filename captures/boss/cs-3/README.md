@@ -54,8 +54,12 @@ A jump: −30 dB, then 0 dB, then −30 dB, 4 s each; the gain every 1 ms agains
 | recovery after the drop, 63 % / 90 %, ms | 458 / 716 | 354 / 554 | 124 / 191 | 62 / 94 | 44 / 65 |
 
 **Attack mostly sets the release** (×10 faster toward 5:00), the clamp-down only modestly.
-The recovery is an exponential approach in dB — fast at first, slowing toward the quiet
-gain (a 6-second-wide plot makes it look straight; it isn't). When the loud tone hits, the first cycle or two pass at the quiet gain
+The recovery is curved, but **not a single exponential of gain in dB** (corrected
+2026-10-30): the measured t90/t63 ratios are 1.48–1.56, versus about 2.30 for that law.
+A decaying linear-domain detector followed by logarithmic gain fits these recovery
+windows better; this supports the current implementation's detector domain without
+identifying the pedal's circuit. See the [research audit](../../../tools/research/BOSS_PEDAL_RESEARCH_AUDIT.html).
+When the loud tone hits, the first cycle or two pass at the quiet gain
 before the compressor clamps down (a pick: one big first cycle, clamped within 2–3 ms). Sustain doesn't change the timing (Sustain 5:00 =
 Sustain 12:00 at Attack 12:00).
 

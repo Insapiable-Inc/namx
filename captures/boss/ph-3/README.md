@@ -281,9 +281,13 @@ Res sounds wrong by ear.
 - **Fold slow takes** (Rate 8:00) when fitting a static model per bin: at Rate 12:00 with 16
   bins the sweep moves too much within a bin and the notches smear (3–7 dB per bin even with
   Res off). Remove the 0.544 ms latency before unwrapping phase, or the unwrap invents a filter.
-- **Sessions differ in level:** the last session's bypass-sweep sits 3 dB below session 1's
-  while the pedal-on takes don't, so a mix fitted to its takes comes out ≈ 1.0 instead of 0.7.
-  Compare levels only within a session; the ratio to bypass is fine for shapes.
+- **Sessions differ in level (corrected 2026-10-30):** after preserving the bypass
+  impulse's negative times, `followup2` agrees with the original session. `followup`
+  is about 2.35 dB higher in both bypass and the repeated engaged `s4-rate-0500` setting;
+  same-session bypass normalization leaves only 0.011 dB difference in that setting's
+  total gain. This supports a shared pedal-side gain change, not a different wet mix.
+  Its physical cause and persistence in every frozen take remain unknown. Use the
+  same session's bypass; see the [follow-up measurements](../../../tools/research/BF3_PHASE_FOLLOWUP.html).
 - **Step's hold** from the change signal's spectral line works where the LFO's harmonics don't
   land on it (9:00 to 1:30); peak-picking the change signal reads noise at the slow end, the
   notch track is the fallback there.

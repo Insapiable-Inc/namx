@@ -485,11 +485,14 @@ def plot(out_dir, result, static, cycles):
 
 
 # --- the model against the data (NAM-X's src/dsp/Bf3Flanger.h, STANDARD)
+# Reconciled 2026-10-30 with the header's 2026-10-29 negative-time reference correction.
+# Previously this block still used the old gains/filter, so its model_fit result did
+# not evaluate the current implementation. Earlier fit JSONs remain historical results.
 
 MODEL = {
-    "tone": [("hp", 191.8, 0.519), ("hp", 94.0, 1.556), ("lp", 6293.0, 0.542),
-             ("lp", 17471.7, 0.923)],
-    "tone_delay_ms": 0.068, "dry_db": 1.79, "wet_db": 3.41, "ceiling_db": 0.55,
+    "tone": [("hp", 205.4, 0.573), ("hp", 97.3, 1.784), ("lp", 6824.1, 0.481),
+             ("lp", 18401.4, 0.817)],
+    "tone_delay_ms": 0.068, "dry_db": -0.13, "wet_db": 1.45, "ceiling_db": 0.55,
     "manual_ms": [14.673, 9.065, 2.005, 0.701, 0.447], "low_ms": 0.33,
     "blend": [0.0, 0.368, 0.657, 0.882, 0.984], "swing_ms": [0.0, 1.102, 4.867, 10.655, 14.582],
     "res": [0.0, 0.146, 0.394, 0.668, 0.849], "smoothing_hz": 1.53, "power": 2.5,
@@ -516,10 +519,20 @@ def model_tone(f):
 
 
 def model_response(delay_ms, res_position):
-    """STANDARD with the sweep still: dry + wet · TONE·z / (1 − r · TONE·z), z the delay."""
-    z = model_tone(FREQS) * np.exp(-2j * np.pi * FREQS * (delay_ms - MODEL["tone_delay_ms"]) / 1000)
+    """STANDARD's small-signal frozen response, including its discrete implementation.
+
+    DelayLine interpolates linearly; bf3_sample writes the previous sample's ch.fb
+    into the line. That state adds one sample in the feedback denominator only.
+    An ideal fractional delay/no-extra-sample loop overstates the runtime match,
+    especially at short Manual and high Res. Output clipping is not represented.
+    """
+    samples = max(0.0, (delay_ms - MODEL["tone_delay_ms"]) * RATE / 1000)
+    whole = int(np.floor(samples))
+    fraction = samples - whole
+    unit = np.exp(-2j * np.pi * FREQS / RATE)
+    z = model_tone(FREQS) * unit ** whole * ((1 - fraction) + fraction * unit)
     r = MODEL["res"][POSITIONS.index(res_position)]
-    return 10 ** (MODEL["dry_db"] / 20) + 10 ** (MODEL["wet_db"] / 20) * z / (1 - r * z)
+    return 10 ** (MODEL["dry_db"] / 20) + 10 ** (MODEL["wet_db"] / 20) * z / (1 - r * unit * z)
 
 
 def fine_db(spectrum, width=1.01):

@@ -192,6 +192,14 @@ measured: the full-scale clicks clip.)
 
 ### The model against the data
 
+**Research update, 2026-10-30:** the archived comparisons below used stale analyzer
+gain/filter constants and an ideal fractional delay. `analyze_bf3.py` now matches the
+current header and includes linear delay interpolation and the previous-sample
+feedback state. A smaller filter fitted jointly to phase and magnitude improves the
+Standard static responses in offline evaluation; the [follow-up report](../../../tools/research/BF3_PHASE_FOLLOWUP.html)
+specifies the candidate, feedback scheduling, limitations and validation requirements.
+Production DSP is unchanged. Treat the numbers below as historical results.
+
 NAM-X's model (`src/dsp/Bf3Flanger.h`, its constants copied into `analyze_bf3.py`) against
 every take, one panel each:
 [`2026-10-27-standard/fit/bf-3-fit.svg`](2026-10-27-standard/fit/bf-3-fit.svg) (rms per
