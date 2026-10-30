@@ -32,6 +32,15 @@ No further NS-2 captures are requested now; remaining work is offline model fitt
 and listening. Production DSP is unchanged; no replacement coefficients or extra state
 are yet validated.
 
+**Offline model selection, 2026-10-30:** five continuous-control candidates were
+fitted and checked against 48 older captures. The strongest local fits reduce the
+new near-threshold packet error to about .45 dB RMS but regress on note tails.
+Joint fitting with whole input levels withheld still fails, including a capped
+opening-time variant. Keep the current DSP; the
+[model-selection report](../../../tools/research/NS2_CONTROL_MODEL_SELECTION.html)
+contains equations, rejected parameter sets and reproducible validation results.
+No additional captures are requested.
+
 ![NS-2: staircases per Threshold, the model against the pedal](2026-10-27/fit/ns-2.svg)
 
 ## Send and Return
