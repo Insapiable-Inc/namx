@@ -165,6 +165,79 @@ Checked by rendering this session's played signals through it and measuring them
 - **Dry clip:** the follow-up's staircase and plucks peak within 0.3 dB of the pedal's.
 - **Lock-on:** faster than the pedal in Poly (a 20–50 ms shifter against its 24–84 ms).
 
+### By ear, and what changed (2026-10-29, evening)
+
+The test tones above were too clean to show the problems a real guitar does. In order:
+
+1. **First version, by ear: "doesn't sound good".** Only Poly +1 was fine. The lower octaves
+   jumped between octaves, and all of Vintage was bad. The cause was the tracker: zero
+   crossings of the input through a fixed 250 Hz low-pass, so a string's strong 2nd and 3rd
+   harmonics, hum and noise toggled the flip-flops. Poly −1 jumped too, because Range 0 %
+   (the default) is the tracker's sine sub, not the shifter.
+2. **The tracker became YIN-steered** (`YinPitch.h`, 2c36b29). YIN on the input decimated to
+   ~12 kHz estimates the fundamental; the comparator sees a band-pass at it, and counts a
+   crossing only 70 % of a period after the last. Judged on a 50 s DI of the user's low E
+   string (chromatic, re-picked; scratch only, `pw-record` at a higher, unknown gain), by an
+   offline YIN on the output, frames an octave off went: Vintage −1 3.1 → 0.8 %, −2 3.6 →
+   0.8 %, +1 7.7 → 1.2 %, the sine sub 3.9 → 0.2 %. What's left is at the picks.
+3. **The reamp** ([`2026-10-29-reamp-lowe/`](2026-10-29-reamp-lowe/),
+   `plans/oc-5-reamp-lowe.json`, on branch `captures/ph-3`). That DI, its peak set to the
+   reference, went through the real pedal at the six blends of `oc-5-reamp.json`; the model
+   rendered the same file at the same settings. Per note (67 notes), pedal minus model:
+   - Poly within ~2 dB at f/2, f and 2f in every take. The pedal's Poly −1 on a low E is
+     about as weak as the model's: the string's fundamental is weak, and a shifter only
+     moves what's there.
+   - Vintage −1 was ~5 dB loud, −2 ~3 dB, +1 ~4 dB. The subs were scaled by everything under
+     750 Hz, mostly the string's harmonics on a low E. Now they follow the band-passed
+     fundamental, as the pedal's do (5c4f530): −1 within 0.3 dB, −2 2 dB, +1 1.2 dB. The
+     test tones were unchanged.
+4. **The pedal's octaves alone.** The user tests at Direct 0 %, while the reamp takes have the
+   pedal's Direct at 12:00. Its dry path is a known one, so it was subtracted: the clipped
+   bypass take at a fitted delay (0.92–1.01 ms) and gain (+0.1 to +0.9 dB; the study has
+   1.00 ms and +0.3 dB). By ear, the user found **the pedal's octaves much cleaner than the
+   model's**, with only some clipping on transients. Compared band by band:
+   - Vintage with +1: the model had far more 4–16 kHz (−39/−42 dB against −47/−54). Two
+     causes: the oscillator's phase snapped to every input cycle (a click per cycle), and a
+     cycle that missed the pitch estimate gated the +1 off for a cycle. Now a phase-locked
+     loop spreads each correction over the next cycle, and the waves fade in and out over
+     ~5 ms (cb95f9d): −51/−61 dB. The sine sub's junk above 8 kHz is gone too.
+   - Vintage −1 and −2: close to the pedal in every band.
+   - **Poly −1: the model is far darker above 500 Hz** (−34/−66 dB at 500 Hz/1 kHz against
+     −21/−26), and still −29/−47 with the Range ceiling removed. The pedal's extra content
+     isn't its input passed through (coherence with the input under 0.25 at every
+     frequency): its shifter keeps more of the shifted upper partials than
+     `FilterBankShifter` at −12 does.
+5. **By ear after that: "still not there."** Stopped for now (user).
+
+**What the pedal's Vintage seems to be.** With the pedal's own flip-flop (the sign of its f/2
+component), "a square times the level" explains 49 % of its −1 on the low-E notes,
+"|fundamental| × square" 57 %, the plain input times the square 33 %. With the model's
+flip-flop, the same square explains only 14.5 %, so the flips happen at different moments.
+They don't glitch more, though: π jumps of the sub's phase, 1.7/s pedal against 0.8/s model,
+re-picks included. The pedal's −1 has strong 1.5f and 2.5f on the low E (only 3–11 dB under
+f/2; the model's 15–22) and is partly coherent with the input (0.70 at 700 Hz, 0.86 at
+1.5 kHz). Both point to the guitar signal being multiplied by the flip-flop, the OC-2's way,
+maybe with an offset or uneven duty (which would also explain the even harmonics of the
+held-sine takes), rather than a synthesized square. Not built yet.
+
+### Open, for next time
+
+- **Vintage:** try the OC-2 structure (the band-limited input times the flip-flop, with an
+  offset or duty), fitted to the isolated pedal octaves, and find why the flips land at
+  different moments than the pedal's.
+- **Poly −1:** a brighter octave-down shifter. Retune `FilterBankShifter` for −12, or a
+  different shifter for that voice. The Range ceiling probably acts on notes, not on the
+  spectrum (a note above it isn't shifted; the harmonics of a lower note are).
+- **Better data:** the long guitar DI (`capture.py di`, 15–30 min: every string, chords,
+  dynamics, dying notes), then each voice captured alone with Direct at 7:00: Vintage −1, −2,
+  +1, Poly +1, Poly −1 at 2–3 Range positions. That's the ground truth for either a grey-box
+  fit or the learned parts of a hybrid model. Discussed with the user: keep the tracker,
+  flip-flops and shifter as code, learn only the timbre. A plain NAM capture can't count
+  cycles (Vintage) and is unlikely to learn the shifter (Poly).
+- **The comparison scripts** (the dry-path removal, per-note levels, band energies, the
+  structure and phase-jump tests) were scratch, not kept. The method is all above. Rendering
+  the model takes a small probe that runs `OctaveProcessor` on a raw float stream.
+
 ## For NAM-X (if it sounds good)
 
 What a model would need, from the above: a dry path with its hard clip at −8.1 dB re
