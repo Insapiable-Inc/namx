@@ -35,7 +35,13 @@ of its cycle ~0.5 dB high at full Depth, and a drained battery won't boot the DD
 **The missing items (plans written 2026-10-29), one capture day with the OC-5 (`plans/oc-5.json`) and the AW-3:**
 
 1. **A guitar DI**, recorded once: `capture.py di` (what to play: `tools/capture/README.md`,
-   *Reamp takes*) → `captures/di/phrases.wav`.
+   *Reamp takes*) → `captures/di/phrases.wav`. Make it **long, 15–30 min** (every string,
+   single notes across the neck, chords, soft and hard picking, notes left to die, bends):
+   the OC-5 showed that test tones and a 50 s clip hide what a real guitar does, and the same
+   file serves every reamp. The session for its OC-5 reamp is already initialised
+   (`oc-5/2026-10-29-reamp`, plan `oc-5-reamp.json`). Meanwhile `captures/di/lowe-chromatic.wav`
+   (50 s, the low E string, chromatic, re-picked; its level unknown, peak set to the reference)
+   was reamped through the OC-5 (`oc-5/2026-10-29-reamp-lowe`).
 2. **CS-3 follow-up** (`plans/cs-3-followup.json`, 4.8 min): pairs of re-picked notes 50 /
    100 / 200 / 500 ms apart at Sustain 9:00 / 12:00 / 3:00 × Attack 7:00 / 5:00 — the
    second note's attack and the gain it has recovered, which the staircase and the
@@ -48,6 +54,28 @@ of its cycle ~0.5 dB high at full Depth, and a drained battery won't boot the DD
 
 Then: each NAM-X type run over the same played files at the same settings, against the
 pedal (by ear, and over the existing takes' played signals for the numbers).
+
+**Which pedal next** (discussed with the user, 2026-10-29):
+
+- **AW-3 first** (recommended): an envelope follower and a swept filter, with the CS-3 / NS-2
+  / GE-7 methods already proven; it would become a Type on NAM-X's Dynamic Wah.
+- **SD-1:** quickest as a circuit variant of NAM-X's Tube Screamer WDF (asymmetric clipping, a
+  different tone stage), checked against a short capture. NAM snapshots are the other route
+  (one model per knob setting; NAM-X can't put one before the amp yet, ROADMAP Phase 24). The
+  core's WaveNet takes extra input channels with FiLM conditioning, so a knob-conditioned NAM
+  model is possible but needs custom training, NAM-X support and a Drive × Tone grid (~25
+  settings, ~75 min of reamp).
+- **RV-6:** the largest. Not NAM (linear, seconds of memory). Measure each mode's IRs at ~5
+  Time × ~3 Tone positions (decay per band, pre-delay, early reflections, density), the tail
+  modulation (repeated impulses), stereo (two outputs: a second pedal input on the rig),
+  Dynamic by level steps, Shimmer and +Delay like the DD-8's; then RV-6 types on the Reverb,
+  measured early reflections joined to a fitted algorithmic tail. Spring is a project of its
+  own (dispersive all-pass chains). About 50 min of capture.
+- **Pedals the user doesn't own**, worth borrowing: a CE-2 (an analog BBD chorus, a contrast to
+  the digital CE-5; the CE-5's methods plus BBD noise, filters and saturation), a real MXR
+  Phase 90 (to check NAM-X's circuit model against the pedal it imitates), a BBD delay
+  (DM-2/DM-3), a Uni-Vibe, a POG (the reference for a clean polyphonic octave). Fuzzes need a
+  reamp box that imitates a guitar's pickup.
 
 The CS-3, NS-2, GE-7 and PH-3 are measured. Next by the list: AW-3 Dynamic Wah (level-driven, the
 CS-3's staircase and jump signals; for anything dynamic, notes that decay like a real string
