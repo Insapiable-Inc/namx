@@ -39,8 +39,13 @@ constexpr float POLY_UP = 0.502f;
 constexpr std::array<float, 4> UP_HARMONICS{1.0f, 0.569f, 0.178f, 0.018f};
 
 // The tracker.
-constexpr float DETECT_HZ = 250.0f; // the comparator's low-pass (4th order): the lowest note wins
-constexpr float DETECT_HP_HZ = 30.0f; // … after a rumble cut
+// The comparator sees the input through a band-pass at the pitch YIN estimates (YinPitch.h),
+// and takes a rising crossing as a cycle only a good part of the estimated period after the
+// last: a string's strong 2nd and 3rd harmonics, hum and noise can't toggle the flip-flops.
+// (A fixed 250 Hz low-pass did, by ear on a real guitar: octaves jumped, worst on the high
+// strings, whose notes it buried under hum.)
+constexpr float DETECT_Q = 1.0f;
+constexpr float MIN_CYCLE = 0.7f; // of the estimated period, for a crossing to count
 constexpr float BAND_HZ = 750.0f; // the divider's band (4th order): −1 falls above 659 Hz
 constexpr float HYSTERESIS = 0.3f; // of the comparator input's own peak
 constexpr float FLOOR_DB = -70.0f; // re the guitar's peak: the pedal follows to −33 dB and on
@@ -112,11 +117,21 @@ void OctaveProcessor::Biquad::low_pass(float hz, float q, float fs) {
     a2 = (1.0f - alpha) / a0;
 }
 
+void OctaveProcessor::Biquad::band_pass(float hz, float q, float fs) {
+    const float w = 2.0f * PI * std::min(hz, 0.45f * fs) / fs;
+    const float alpha = std::sin(w) / (2.0f * q);
+    const float a0 = 1.0f + alpha;
+    b0 = alpha / a0;
+    b1 = 0.0f;
+    b2 = -alpha / a0;
+    a1 = -2.0f * std::cos(w) / a0;
+    a2 = (1.0f - alpha) / a0;
+}
+
 void OctaveProcessor::Channel::clear() {
-    detect_hp.y = 0.0f;
-    for (Biquad& b : detect) {
-        b.clear();
-    }
+    pitch.reset();
+    detect.clear();
+    detect_hz = 0.0f;
     for (Biquad& b : band) {
         b.clear();
     }
@@ -144,9 +159,8 @@ void OctaveProcessor::on_sample_rate_changed(double sr) {
         shift_up[ch].prepare(sr);
         shift_up[ch].set_semitones(12.0f);
         Channel& c = channels[ch];
-        c.detect_hp.a = one_pole_coefficient(DETECT_HP_HZ, fs);
+        c.pitch.prepare(sr);
         for (size_t k = 0; k < 2; ++k) {
-            c.detect[k].low_pass(DETECT_HZ, BUTTERWORTH_4[k], fs);
             c.band[k].low_pass(BAND_HZ, BUTTERWORTH_4[k], fs);
         }
         c.band_env.a = c.full_env.a = one_pole_coefficient(ENVELOPE_SMOOTH_HZ, fs);
@@ -207,27 +221,43 @@ void OctaveProcessor::design_ceiling(float range_fraction) {
 }
 
 float OctaveProcessor::track(Channel& c, float x, bool vintage, bool sine_sub) {
-    // The comparator: the lowest note's rising crossings.
-    float d = c.detect_hp.high(x);
-    d = c.detect[1].process(c.detect[0].process(d));
+    // The comparator: the fundamental's rising crossings.
+    if (c.pitch.push(x)) {
+        const float estimate = c.pitch.period_samples();
+        const float hz = estimate > 0.0f ? fs / estimate : 0.0f;
+        if (hz > 0.0f && std::abs(hz - c.detect_hz) > 0.01f * hz) {
+            c.detect.band_pass(hz, DETECT_Q, fs);
+            c.detect_hz = hz;
+        }
+    }
+    const float expected = c.pitch.period_samples();
+    const float d = expected > 0.0f ? c.detect.process(x) : 0.0f;
     c.detect_env = std::max(std::abs(d), c.detect_env * detect_release);
     const float h = std::max(HYSTERESIS * c.detect_env, floor_level);
     c.since += 1.0f;
     bool cycle = false;
     float lag = 0.0f; // this sample's crossing, in samples before it (0–1)
-    if (c.armed && d > h) {
+    // Where between the samples it crossed: timing to a fraction of a sample keeps the pitch
+    // exact and the waves' edges from jumping a whole sample.
+    const float crossing_lag =
+        std::clamp((d - h) / std::max(d - c.last_detect, 1e-12f), 0.0f, 1.0f);
+    if (c.armed && d > h && c.since + c.lag - crossing_lag >= MIN_CYCLE * expected) {
         c.armed = false;
         cycle = true;
-        // Where between the samples it crossed: timing to a fraction of a sample keeps the
-        // pitch exact and the waves' edges from jumping a whole sample.
-        lag = std::clamp((d - h) / std::max(d - c.last_detect, 1e-12f), 0.0f, 1.0f);
+        lag = crossing_lag;
         const float interval = c.since + c.lag - lag;
         c.lag = lag;
-        if (interval >= min_period && interval <= max_period) {
-            c.period = interval;
+        if (std::abs(interval / expected - 1.0f) < 0.25f && interval >= min_period &&
+            interval <= max_period) {
+            c.period = interval; // this cycle, exactly
             c.cycles = std::min(c.cycles + 1, 2);
         } else {
-            c.cycles = 0;
+            // A new note, or a cycle missed: the estimate, unless the last measured cycle is
+            // still near it (YIN's is rougher: switching to it would jerk the oscillators).
+            if (std::abs(c.period / expected - 1.0f) >= 0.25f) {
+                c.period = expected;
+            }
+            c.cycles = 1;
         }
         c.since = 0.0f;
         c.flip1 = -c.flip1;

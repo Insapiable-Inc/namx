@@ -8,6 +8,7 @@
 #include "Common.h"
 #include "EffectBase.h"
 #include "FilterBankShifter.h"
+#include "YinPitch.h"
 
 namespace namx
 {
@@ -19,8 +20,9 @@ namespace namx
 // measured).
 //
 //   dry      clip at −8.1 dB re the guitar's peak, then Direct (the clip is before the knob)
-//   Vintage  a divider: a comparator with hysteresis on the input low-passed (the lowest
-//            note wins) toggles a flip-flop → the −1 square, a second one → the −2. Each is
+//   Vintage  a divider: a comparator with hysteresis on the input band-passed at the pitch a
+//            YIN estimator finds (YinPitch.h; the fundamental, not a strong harmonic) toggles
+//            a flip-flop → the −1 square, a second one → the −2. Each is
 //            scaled by the input's envelope (through a 750 Hz low-pass: the divider's band,
 //            the −2 narrower), rounded by a one-pole at twice its own frequency and
 //            high-passed at 15 Hz. +1 is a sawtooth-like wave (fast rise, slow fall, the
@@ -96,6 +98,7 @@ private:
             s1 = s2 = 0.0f;
         }
         void low_pass(float hz, float q, float fs);
+        void band_pass(float hz, float q, float fs); // 0 dB at hz
     };
     // A one-pole low-pass (a = 1 − pole) or, as `high`, its complement.
     struct OnePole
@@ -115,8 +118,9 @@ private:
     // One channel's tracker and octave state: plain data (copied by sync_right_channel).
     struct Channel
     {
-        OnePole detect_hp;
-        std::array<Biquad, 2> detect{}; // 4th-order low-pass: the comparator's input
+        YinPitch pitch; // the fundamental's period
+        Biquad detect; // band-pass at it: the comparator's input
+        float detect_hz = 0.0f; // where `detect` is tuned
         std::array<Biquad, 2> band{}; // 4th-order low-pass: the divider's level
         float detect_env = 0.0f; // peak followers
         float band_peak = 0.0f, full_peak = 0.0f;
