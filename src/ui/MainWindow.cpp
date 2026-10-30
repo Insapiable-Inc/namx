@@ -1554,6 +1554,42 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_chorus()] = col;
     }
 
+    // Rotary speaker
+    {
+        RotaryProcessor& rot = engine->get_rotary();
+        KnobWidget* mix = late_knob("rotary", "mix", new KnobWidget("Mix", 0.0, 100.0, 100.0, "%"),
+                                    [&rot](double v) {
+                                        rot.set_mix_pct(static_cast<float>(v));
+                                    });
+        mix->setToolTip("The speaker against the dry signal (100 % = the speaker only)");
+        KnobWidget* balance =
+            late_knob("rotary", "balance", new KnobWidget("Balance", 0.0, 100.0, 50.0, "%"),
+                      [&rot](double v) {
+                          rot.set_balance_pct(static_cast<float>(v));
+                      });
+        balance->setToolTip("Drum (bass rotor) against horn (treble rotor): 0 % = the drum only, "
+                            "50 % = both, 100 % = the horn only");
+        KnobWidget* width = late_knob(
+            "rotary", "width", new KnobWidget("Width", 0.0, 100.0, 70.0, "%"), [&rot](double v) {
+                rot.set_width_pct(static_cast<float>(v));
+            });
+        width->setToolTip("With Stereo on: how far apart the two microphones stand around the "
+                          "cabinet (100 % = either side)");
+        for (KnobWidget* k : {mix, balance, width}) {
+            k->set_scroll_step(1.0);
+        }
+        QWidget* col =
+            make_effect_row("Rotary", sw_rotary_enable, {mix, balance, width}, &sw_rotary_stereo);
+        sw_rotary_fast = new ToggleSwitch;
+        sw_rotary_fast->setCheckable(true);
+        sw_rotary_fast->setToolTip(
+            "Fast: the rotors speed up to tremolo (the horn in about a second, the heavy drum "
+            "takes longer) · off: slow, chorale. Map it to a footswitch in MIDI → Mappings…");
+        put_in_sync_column(col, make_caption_switch(sw_rotary_fast, "Fast"));
+        Theme::tag_card(col, "rotary");
+        fx_cols[&rot] = col;
+    }
+
     // Tremolo
     {
         using namespace NAMConstants;
@@ -1894,6 +1930,7 @@ void MainWindow::setup_ui() {
         {&engine->get_nam(), sw_nam_enable},
         {&engine->get_eq(), sw_eq_enable},
         {&engine->get_chorus(), sw_chorus_enable},
+        {&engine->get_rotary(), sw_rotary_enable},
         {&engine->get_tremolo(), sw_tremolo_enable},
         {&engine->get_delay(), sw_delay_enable},
         {&engine->get_reverb(), sw_reverb_enable},
@@ -2533,6 +2570,7 @@ bool MainWindow::eventFilter(QObject* obj, QEvent* ev) {
 
 void MainWindow::setup_audio() {
     QSettings s;
+    engine->set_driver(s.value("audio/driver").toString().toStdString());
     engine->set_exclusive_mode(s.value("audio/exclusive", false).toBool());
     engine->get_nam().set_normalize(s.value("audio/normalizeModels", true).toBool());
     const QString saved_in = s.value("audio/inputDeviceId").toString();
@@ -2558,9 +2596,11 @@ void MainWindow::setup_audio() {
     update_exclusive_notice();
 }
 
-// Exclusive mode asked for but the devices refused it: say so (the stream is shared).
+// Exclusive mode asked for but the devices refused it: say so (the stream is shared). Not
+// under a driver without it (ASIO), where the setting just waits for WASAPI.
 void MainWindow::update_exclusive_notice() {
-    const bool fell_back = audio_ok && engine->is_exclusive_wanted() && !engine->exclusive_active();
+    const bool fell_back = audio_ok && engine->supports_exclusive_mode() &&
+                           engine->is_exclusive_wanted() && !engine->exclusive_active();
     set_notice("exclusive",
                fell_back ? QString("Exclusive mode isn't available for these devices: using "
                                    "shared mode")
@@ -3383,6 +3423,15 @@ void MainWindow::register_parameters() {
         e->get_eq().set_treble_gain(v);
     });
 
+    toggle_param("rotary", "enabled", sw_rotary_enable, [e](bool b) {
+        e->get_rotary().set_enabled(b);
+    });
+    toggle_param("rotary", "stereo", sw_rotary_stereo, [e](bool b) {
+        e->get_rotary().set_stereo_mode(b);
+    });
+    toggle_param("rotary", "fast", sw_rotary_fast, [e](bool b) {
+        e->get_rotary().set_fast(b);
+    });
     toggle_param("chorus", "enabled", sw_chorus_enable, [e](bool b) {
         e->get_chorus().set_enabled(b);
     });
@@ -3487,6 +3536,9 @@ void MainWindow::register_parameters() {
 }
 
 void MainWindow::update_meters() {
+    if (engine->take_restart_request()) { // the driver's buffer or rate changed (ASIO)
+        restart_audio_with_current_devices();
+    }
     meter_in->set_peak(engine->take_input_peak());
     meter_out->set_peaks(engine->take_output_peak(0), engine->take_output_peak(1));
     gr_gate->set_reduction(engine->get_gate().take_gain_reduction_db());

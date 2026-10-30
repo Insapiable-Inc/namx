@@ -50,6 +50,7 @@
 #include "OutputLimiter.h"
 #include "PhaserProcessor.h"
 #include "ReverbProcessor.h"
+#include "RotaryProcessor.h"
 #include "TransposeProcessor.h"
 #include "TremoloProcessor.h"
 #include "TunerProcessor.h"
@@ -323,6 +324,15 @@ static unique_ptr<OctaveProcessor> make_octave(int mode, float down2) {
     fx->set_mode(mode);
     fx->set_up_pct(50.0f);
     fx->set_down2_pct(down2);
+    return fx;
+}
+
+// The rotary speaker: slow in stereo (both microphones), and fast in mono (the Doppler at its
+// widest).
+static unique_ptr<RotaryProcessor> make_rotary(bool fast, bool stereo) {
+    auto fx = make_unique<RotaryProcessor>();
+    fx->set_fast(fast);
+    fx->set_stereo_mode(stereo);
     return fx;
 }
 
@@ -606,6 +616,12 @@ void DspGoldenTest::initTestCase() {
     });
     both("phaser-ph3-step", [] {
         return make_phaser_ph3(PhaserProcessor::PH3_STEP, false);
+    });
+    both("rotary-slow-stereo", [] {
+        return make_rotary(false, true);
+    });
+    both("rotary-fast", [] {
+        return make_rotary(true, false);
     });
     both("drive", &make_drive);
     both("eq", &make_eq);

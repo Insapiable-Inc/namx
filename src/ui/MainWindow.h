@@ -373,6 +373,9 @@ private:
 
     ToggleSwitch* sw_chorus_enable = nullptr;
     ToggleSwitch* sw_chorus_stereo = nullptr;
+    ToggleSwitch* sw_rotary_enable = nullptr;
+    ToggleSwitch* sw_rotary_stereo = nullptr;
+    ToggleSwitch* sw_rotary_fast = nullptr;
     KnobWidget* knob_ch_rate = nullptr;
     KnobWidget* knob_ch_depth = nullptr;
     KnobWidget* knob_ch_mix = nullptr;
