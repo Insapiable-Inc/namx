@@ -24,6 +24,7 @@
 #include "OutputLimiter.h"
 #include "PhaserProcessor.h"
 #include "ReverbProcessor.h"
+#include "RotaryProcessor.h"
 #include "RtSlot.h"
 #include "TransposeProcessor.h"
 #include "TremoloProcessor.h"
@@ -184,6 +185,9 @@ public:
     EQProcessor& get_eq() {
         return eq;
     }
+    RotaryProcessor& get_rotary() {
+        return rotary;
+    }
     ChorusProcessor& get_chorus() {
         return chorus;
     }
@@ -328,6 +332,7 @@ private:
     NamProcessor nam;
     EQProcessor eq;
     ChorusProcessor chorus;
+    RotaryProcessor rotary;
     TremoloProcessor tremolo;
     DelayProcessor delay;
     ReverbProcessor reverb;

@@ -49,6 +49,7 @@
 #include "OutputLimiter.h"
 #include "PhaserProcessor.h"
 #include "ReverbProcessor.h"
+#include "RotaryProcessor.h"
 #include "TransposeProcessor.h"
 #include "TremoloProcessor.h"
 #include "TunerProcessor.h"
@@ -264,6 +265,15 @@ static unique_ptr<PhaserProcessor> make_phaser_feedback() {
     return fx;
 }
 
+// The rotary speaker: slow in stereo (both microphones), and fast in mono (the Doppler at its
+// widest).
+static unique_ptr<RotaryProcessor> make_rotary(bool fast, bool stereo) {
+    auto fx = make_unique<RotaryProcessor>();
+    fx->set_fast(fast);
+    fx->set_stereo_mode(stereo);
+    return fx;
+}
+
 static unique_ptr<DriveProcessor> make_drive() {
     auto fx = make_unique<DriveProcessor>();
     fx->set_drive_pct(70.0f);
@@ -473,6 +483,12 @@ void DspGoldenTest::initTestCase() {
         return make_unique<PhaserProcessor>();
     });
     both("phaser-feedback", &make_phaser_feedback);
+    both("rotary-slow-stereo", [] {
+        return make_rotary(false, true);
+    });
+    both("rotary-fast", [] {
+        return make_rotary(true, false);
+    });
     both("drive", &make_drive);
     both("eq", &make_eq);
     for (int mode = std::to_underlying(ChorusProcessor::Mode::NORMAL);

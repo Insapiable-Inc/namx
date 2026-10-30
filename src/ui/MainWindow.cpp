@@ -1239,6 +1239,42 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_chorus()] = col;
     }
 
+    // Rotary speaker
+    {
+        RotaryProcessor& rot = engine->get_rotary();
+        KnobWidget* mix = late_knob("rotary", "mix", new KnobWidget("Mix", 0.0, 100.0, 100.0, "%"),
+                                    [&rot](double v) {
+                                        rot.set_mix_pct(static_cast<float>(v));
+                                    });
+        mix->setToolTip("The speaker against the dry signal (100 % = the speaker only)");
+        KnobWidget* balance =
+            late_knob("rotary", "balance", new KnobWidget("Balance", 0.0, 100.0, 50.0, "%"),
+                      [&rot](double v) {
+                          rot.set_balance_pct(static_cast<float>(v));
+                      });
+        balance->setToolTip("Drum (bass rotor) against horn (treble rotor): 0 % = the drum only, "
+                            "50 % = both, 100 % = the horn only");
+        KnobWidget* width = late_knob(
+            "rotary", "width", new KnobWidget("Width", 0.0, 100.0, 70.0, "%"), [&rot](double v) {
+                rot.set_width_pct(static_cast<float>(v));
+            });
+        width->setToolTip("With Stereo on: how far apart the two microphones stand around the "
+                          "cabinet (100 % = either side)");
+        for (KnobWidget* k : {mix, balance, width}) {
+            k->set_scroll_step(1.0);
+        }
+        QWidget* col =
+            make_effect_row("Rotary", sw_rotary_enable, {mix, balance, width}, &sw_rotary_stereo);
+        sw_rotary_fast = new ToggleSwitch;
+        sw_rotary_fast->setCheckable(true);
+        sw_rotary_fast->setToolTip(
+            "Fast: the rotors speed up to tremolo (the horn in about a second, the heavy drum "
+            "takes longer) · off: slow, chorale. Map it to a footswitch in MIDI → Mappings…");
+        put_in_sync_column(col, make_caption_switch(sw_rotary_fast, "Fast"));
+        Theme::tag_card(col, "rotary");
+        fx_cols[&rot] = col;
+    }
+
     // Tremolo
     {
         using namespace NAMConstants;
@@ -1532,6 +1568,7 @@ void MainWindow::setup_ui() {
         {&engine->get_nam(), sw_nam_enable},
         {&engine->get_eq(), sw_eq_enable},
         {&engine->get_chorus(), sw_chorus_enable},
+        {&engine->get_rotary(), sw_rotary_enable},
         {&engine->get_tremolo(), sw_tremolo_enable},
         {&engine->get_delay(), sw_delay_enable},
         {&engine->get_reverb(), sw_reverb_enable},
@@ -3018,6 +3055,15 @@ void MainWindow::register_parameters() {
         e->get_eq().set_treble_gain(v);
     });
 
+    toggle_param("rotary", "enabled", sw_rotary_enable, [e](bool b) {
+        e->get_rotary().set_enabled(b);
+    });
+    toggle_param("rotary", "stereo", sw_rotary_stereo, [e](bool b) {
+        e->get_rotary().set_stereo_mode(b);
+    });
+    toggle_param("rotary", "fast", sw_rotary_fast, [e](bool b) {
+        e->get_rotary().set_fast(b);
+    });
     toggle_param("chorus", "enabled", sw_chorus_enable, [e](bool b) {
         e->get_chorus().set_enabled(b);
     });

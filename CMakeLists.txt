@@ -123,6 +123,8 @@ set(GUI_SOURCES
     src/dsp/CompressorProcessor.h
     src/dsp/ChorusProcessor.cpp
     src/dsp/ChorusProcessor.h
+    src/dsp/RotaryProcessor.cpp
+    src/dsp/RotaryProcessor.h
     src/dsp/FlangerProcessor.cpp
     src/dsp/FlangerProcessor.h
     src/dsp/PhaserProcessor.cpp
