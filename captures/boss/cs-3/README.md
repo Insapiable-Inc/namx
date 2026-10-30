@@ -98,6 +98,17 @@ mostly treble hiss; no howling at full Sustain with this rig.
 
 ## For NAM-X
 
+**Validation update, 2026-10-30:** new jumps at 110 Hz and 1 kHz show that the current
+release constants do not generalize to both tested level changes. At Attack minimum,
+the 1 kHz drop −12 → −36 dB reaches 63% recovery at 397 ms versus 311 ms predicted;
+the drop −6 → −24 dB takes 283 ms versus 301 ms predicted. Opposite timing errors
+remain after endpoint normalization, so simply rescaling Release cannot fix both.
+The existing detector remains the baseline; a two-take crossed-level test is prepared
+before selecting a replacement law. See the [validation report](../../../tools/research/CS3_DETECTOR_VALIDATION.html)
+for the frozen model, control-calibration limits, harmonic checks and next experiment.
+The original-jump numbers below describe the earlier calibration, not a general
+prediction guarantee. Production DSP is unchanged.
+
 The Compressor's **CS-3** type (`src/dsp/Cs3Compressor.h`, branch `dsp/compressor-cs3`): a
 peak detector on |x| into a hard-knee ceiling (~85:1, the knee fitted at 0.02 dB), Tone after
 the gain. The knobs keep their units: Threshold is Sustain as the input level that reaches
