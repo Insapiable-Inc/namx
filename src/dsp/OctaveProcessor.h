@@ -137,6 +137,10 @@ private:
         OnePole sag1, sag2; // … and their 15 Hz high-pass
         float up_phase = 0.0f; // +1, in cycles
         float sine_phase = 0.0f; // Range 7:00's sub, in cycles
+        // Per-sample phase corrections toward the input's last cycle, spread over the next
+        // one (a phase-locked loop: snapping each cycle clicked), and fades in and out.
+        float up_pull = 0.0f, sine_pull = 0.0f;
+        OnePole up_gate, sine_gate;
         std::array<Biquad, 4> ceiling{}; // Poly −1: Range's low-pass
 
         void clear();
