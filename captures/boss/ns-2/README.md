@@ -7,6 +7,8 @@ Reduction unless a take says otherwise:
 |---|---|
 | [`2026-10-27/`](2026-10-27/) | the open path, a staircase per Threshold position, -84/-12/-84 dB jumps per Threshold and Decay position, silence, Mute |
 | [`2026-10-27-dynamics/`](2026-10-27-dynamics/) | notes that decay like a real string per Threshold and Decay position, light picking, a phrase, a slow staircase at three Decay positions, Decay at Threshold 5:00 |
+| [`2026-10-30-threshold-locator/`](2026-10-30-threshold-locator/) | true bypass and 2 dB steps at Threshold 3:00; partial-opening trajectories above the coherent noise estimate |
+| [`2026-10-30-history/`](2026-10-30-history/) | matched quiet/loud history at −56/−54/−44 dB, both Decay extremes, and a closing true-bypass check |
 
 Same rig and playback level as the other pedals ([`tools/capture/README.md`](../../../tools/capture/README.md)).
 Plans: `tools/capture/plans/ns-2.json` (36 takes), `ns-2-dynamics.json` (25). Analysis:
@@ -18,16 +20,17 @@ The knobs: Threshold, Decay, Mode (Reduction / Mute). Clock positions: 7:00 = fu
 counter-clockwise, 5:00 = fully clockwise. Levels are in dB re the guitar's peak at the
 pedal's input; NAM-X places that at −6 dBFS, as for the other pedals.
 
-**Research follow-up, 2026-10-30:** the two locator captures are complete. At Threshold
-3:00 and Decay minimum, gain rises 6.03 dB during the −56 dB step and 4.05 dB during
-the −54 dB step, well above the coherent noise estimate; the late slopes show that
-four seconds is not always equilibrium. The model predicts flat ascending steps.
-The [results and next experiment](../../../tools/research/NS2_LOCATOR_RESULTS.html)
-select −56/−54/−44 dB for quiet-versus-loud history at both Decay extremes, followed by
-a short true-bypass check (`tools/capture/plans/ns-2-history.json`). Keep Threshold
-physically untouched. The maximum-Decay slow state needs about 24 seconds to approach
-reset within .14% in the model; a short gap must not be assumed to erase history.
-The production model remains unchanged; no extra state is identified yet.
+**Capture follow-up complete, 2026-10-30:** the locator and matched-history captures
+establish a near-threshold upward dynamic missing from the model. After 24 s quiet,
+the first 0.1–1.5 s of opening agrees across Decay extremes within .037/.022 dB RMS
+at −56/−54 dB, but late behavior depends on Decay. At −54 dB and minimum Decay,
+the quiet/loud history difference shrinks to .042 dB, rather than the model's retained
+7.56 dB switch gap. Threshold shifts alone and a universal one-second attack fail.
+The −44 and −12 dB controls still open in the first valid 1 ms analysis bin.
+See the [history findings and handoff](../../../tools/research/NS2_HISTORY_RESULTS.html).
+No further NS-2 captures are requested now; remaining work is offline model fitting
+and listening. Production DSP is unchanged; no replacement coefficients or extra state
+are yet validated.
 
 ![NS-2: staircases per Threshold, the model against the pedal](2026-10-27/fit/ns-2.svg)
 
@@ -134,8 +137,11 @@ steps are flat:
 | input −68 dB (the 20 s step): snaps to, then rises with τ | −11 dB, 1.00 s | −12 dB, 1.11 s | −11 dB, 1.23 s |
 | input −72 dB (16 s): rises at | 1.07 dB/s | 1.05 dB/s | 0.94 dB/s |
 
-and on the way down each step drops a little, then keeps sliding. A fixed ~1 s time constant,
-**independent of Decay**, acting only within a few dB of the threshold: at −64 dB the pedal
+and on the way down each step drops a little, then keeps sliding. These original takes
+suggested a roughly one-second rise near threshold. **The later history test qualifies
+that interpretation:** early opening is nearly shared across Decay settings, but the
+late trajectory is not; a single global one-second pole does not fit both levels.
+In the original captures, at −64 dB the pedal
 snaps fully open at once, and a picked note opens it within 1 ms. (The 16 s step looks noisy
 only because its output sits near the rig's floor, ~−98 dBFS; its scatter is 0.25 dB.) It
 matters when a signal lingers near the threshold — a long compressed sustain fading through
