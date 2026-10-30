@@ -18,14 +18,16 @@ The knobs: Threshold, Decay, Mode (Reduction / Mute). Clock positions: 7:00 = fu
 counter-clockwise, 5:00 = fully clockwise. Levels are in dB re the guitar's peak at the
 pedal's input; NAM-X places that at −6 dBFS, as for the other pedals.
 
-**Research follow-up prepared, 2026-10-30:** a two-take locator at Threshold 3:00 and
-Decay minimum will bracket today's transition with higher signal-to-noise than the
-old noon-Threshold steps. It precedes a matched quiet-versus-loud history test at both
-Decay extremes. See the [experiment plan](../../../tools/research/NS2_THRESHOLD_HISTORY_PLAN.html)
-and `tools/capture/plans/ns-2-threshold-locator.json`. No new NS-2 data has been analyzed
-yet. The existing model remains the baseline; a schematic is not required to test its
-behavior. The maximum-Decay slow state needs about 24 seconds to approach reset within
-.14% in the model; a short gap must not be assumed to erase history.
+**Research follow-up, 2026-10-30:** the two locator captures are complete. At Threshold
+3:00 and Decay minimum, gain rises 6.03 dB during the −56 dB step and 4.05 dB during
+the −54 dB step, well above the coherent noise estimate; the late slopes show that
+four seconds is not always equilibrium. The model predicts flat ascending steps.
+The [results and next experiment](../../../tools/research/NS2_LOCATOR_RESULTS.html)
+select −56/−54/−44 dB for quiet-versus-loud history at both Decay extremes, followed by
+a short true-bypass check (`tools/capture/plans/ns-2-history.json`). Keep Threshold
+physically untouched. The maximum-Decay slow state needs about 24 seconds to approach
+reset within .14% in the model; a short gap must not be assumed to erase history.
+The production model remains unchanged; no extra state is identified yet.
 
 ![NS-2: staircases per Threshold, the model against the pedal](2026-10-27/fit/ns-2.svg)
 
