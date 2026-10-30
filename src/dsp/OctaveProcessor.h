@@ -121,6 +121,7 @@ private:
         YinPitch pitch; // the fundamental's period
         Biquad detect; // band-pass at it: the comparator's input
         float detect_hz = 0.0f; // where `detect` is tuned
+        float narrow = 1.0f; // the −2's extra fall above the band, at detect_hz
         std::array<Biquad, 2> band{}; // 4th-order low-pass: the divider's level
         float detect_env = 0.0f; // peak followers
         float band_peak = 0.0f, full_peak = 0.0f;

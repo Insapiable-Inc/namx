@@ -132,6 +132,7 @@ void OctaveProcessor::Channel::clear() {
     pitch.reset();
     detect.clear();
     detect_hz = 0.0f;
+    narrow = 1.0f;
     for (Biquad& b : band) {
         b.clear();
     }
@@ -228,10 +229,15 @@ float OctaveProcessor::track(Channel& c, float x, bool vintage, bool sine_sub) {
         if (hz > 0.0f && std::abs(hz - c.detect_hz) > 0.01f * hz) {
             c.detect.band_pass(hz, DETECT_Q, fs);
             c.detect_hz = hz;
+            c.narrow = 1.0f / std::sqrt(1.0f + std::pow(hz / BAND_HZ, 8.0f));
         }
     }
+    // The comparator's input is the fundamental, within the divider's band: also what the
+    // subs' level follows (the pedal's subs follow the fundamental, not the string's louder
+    // harmonics — scaled by everything under 750 Hz they came out ~5 dB loud on a low E).
+    const float b = c.band[1].process(c.band[0].process(x));
     const float expected = c.pitch.period_samples();
-    const float d = expected > 0.0f ? c.detect.process(x) : 0.0f;
+    const float d = expected > 0.0f ? c.detect.process(b) : 0.0f;
     c.detect_env = std::max(std::abs(d), c.detect_env * detect_release);
     const float h = std::max(HYSTERESIS * c.detect_env, floor_level);
     c.since += 1.0f;
@@ -276,9 +282,8 @@ float OctaveProcessor::track(Channel& c, float x, bool vintage, bool sine_sub) {
         c.cycles = 0; // the note is gone
     }
 
-    // The envelopes: the divider's band, and the whole input.
-    const float b = c.band[1].process(c.band[0].process(x));
-    c.band_peak = std::max(std::abs(b), c.band_peak * envelope_release);
+    // The envelopes: the fundamental within the divider's band, and the whole input.
+    c.band_peak = std::max(std::abs(d), c.band_peak * envelope_release);
     c.full_peak = std::max(std::abs(x), c.full_peak * envelope_release);
     const float band_env = c.band_env.low(c.band_peak);
     const float full_env = c.full_env.low(c.full_peak);
@@ -290,7 +295,7 @@ float OctaveProcessor::track(Channel& c, float x, bool vintage, bool sine_sub) {
         const bool flip2_toggled = cycle && c.flip1 > 0.0f;
         out += down_gain * SUB1 * c.sag1.high(c.round1.low(c.flip1 * edge * band_env));
         // The −2 falls off sooner above the band: its envelope is the band's, narrowed again.
-        const float narrow_env = band_env * band_env / std::max(full_env, 1e-9f);
+        const float narrow_env = band_env * c.narrow;
         out += down2_gain * SUB2 *
                c.sag2.high(c.round2.low(c.flip2 * (flip2_toggled ? edge : 1.0f) * narrow_env));
         if (cycle && c.period > 0.0f) {
