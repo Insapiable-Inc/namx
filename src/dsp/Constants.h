@@ -89,7 +89,8 @@ constexpr double FLANGER_MIX_DEFAULT = 50.0;
 
 // Phaser
 // Up to 10 Hz for fast Phase 90 / Uni-Vibe "chop" settings (~7–8 Hz).
-constexpr double PHASER_RATE_MIN = 0.1;
+// 0 = stopped: the sweep freezes where it is (the PH-3's 7:00).
+constexpr double PHASER_RATE_MIN = 0.0;
 constexpr double PHASER_RATE_MAX = 10.0;
 constexpr double PHASER_RATE_DEFAULT = 0.4;
 
