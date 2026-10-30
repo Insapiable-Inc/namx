@@ -54,6 +54,7 @@ constexpr float DETECT_RELEASE_MS = 20.0f;
 constexpr float ENVELOPE_RELEASE_MS = 30.0f; // peak followers, then a 30 Hz smoothing
 constexpr float ENVELOPE_SMOOTH_HZ = 30.0f;
 constexpr float SAG_HZ = 15.0f;
+constexpr float GATE_HZ = 30.0f; // the synthesized waves fade in and out over ~5 ms
 constexpr float BUTTERWORTH_4[2] = {0.5412f, 1.3066f};
 constexpr float BUTTERWORTH_8[4] = {0.5098f, 0.6013f, 0.9000f, 2.5629f};
 
@@ -150,6 +151,8 @@ void OctaveProcessor::Channel::clear() {
     flip1 = flip2 = 1.0f;
     round1.y = round2.y = sag1.y = sag2.y = 0.0f;
     up_phase = sine_phase = 0.0f;
+    up_pull = sine_pull = 0.0f;
+    up_gate.y = sine_gate.y = 0.0f;
 }
 
 void OctaveProcessor::on_sample_rate_changed(double sr) {
@@ -166,6 +169,7 @@ void OctaveProcessor::on_sample_rate_changed(double sr) {
         }
         c.band_env.a = c.full_env.a = one_pole_coefficient(ENVELOPE_SMOOTH_HZ, fs);
         c.sag1.a = c.sag2.a = one_pole_coefficient(SAG_HZ, fs);
+        c.up_gate.a = c.sine_gate.a = one_pole_coefficient(GATE_HZ, fs);
     }
     detect_release = release_coefficient(DETECT_RELEASE_MS, fs);
     envelope_release = release_coefficient(ENVELOPE_RELEASE_MS, fs);
@@ -260,10 +264,11 @@ float OctaveProcessor::track(Channel& c, float x, bool vintage, bool sine_sub) {
         } else {
             // A new note, or a cycle missed: the estimate, unless the last measured cycle is
             // still near it (YIN's is rougher: switching to it would jerk the oscillators).
+            // The note is still there: the synthesized waves keep going.
             if (std::abs(c.period / expected - 1.0f) >= 0.25f) {
                 c.period = expected;
             }
-            c.cycles = 1;
+            c.cycles = std::max(c.cycles, 1);
         }
         c.since = 0.0f;
         c.flip1 = -c.flip1;
@@ -298,28 +303,48 @@ float OctaveProcessor::track(Channel& c, float x, bool vintage, bool sine_sub) {
         const float narrow_env = band_env * c.narrow;
         out += down2_gain * SUB2 *
                c.sag2.high(c.round2.low(c.flip2 * (flip2_toggled ? edge : 1.0f) * narrow_env));
+        const float gate = c.up_gate.low(c.cycles >= 1 && c.period > 0.0f ? 1.0f : 0.0f);
         if (cycle && c.period > 0.0f) {
-            c.up_phase = lag * 2.0f / c.period; // synced to the input's cycles
+            // Two of its cycles per input cycle, starting at the crossing.
+            const float error = wrap_unit(lag * 2.0f / c.period - c.up_phase + 0.5f) - 0.5f;
+            if (gate < 0.01f) {
+                c.up_phase = wrap_unit(c.up_phase + error); // silent: start in step
+                c.up_pull = 0.0f;
+            } else {
+                c.up_pull = error / c.period;
+            }
         }
-        if (c.cycles >= 2 && up_gain > 0.0f) {
+        if (gate > 1e-4f && up_gain > 0.0f && c.period > 0.0f) {
             float wave = 0.0f;
             for (size_t k = 0; k < UP_HARMONICS.size(); ++k) {
                 wave +=
                     UP_HARMONICS[k] * std::sin(2.0f * PI * static_cast<float>(k + 1) * c.up_phase);
             }
-            out += up_gain * UP * full_env * wave;
-            c.up_phase = wrap_unit(c.up_phase + 2.0f / c.period);
+            out += up_gain * UP * full_env * gate * wave;
+        }
+        if (c.period > 0.0f) {
+            c.up_phase = wrap_unit(c.up_phase + 2.0f / c.period + c.up_pull);
         }
     }
-    if (sine_sub && c.cycles >= 1) {
+    if (sine_sub) {
         // Half the lowest note's pitch, pulled to a half cycle per input cycle.
-        if (cycle) {
+        const float gate = c.sine_gate.low(c.cycles >= 1 && c.period > 0.0f ? 1.0f : 0.0f);
+        if (cycle && c.period > 0.0f) {
             const float target = (c.flip1 > 0.0f ? 0.0f : 0.5f) + lag * 0.5f / c.period;
             const float error = wrap_unit(target - c.sine_phase + 0.5f) - 0.5f;
-            c.sine_phase = wrap_unit(c.sine_phase + 0.5f * error);
+            if (gate < 0.01f) {
+                c.sine_phase = wrap_unit(c.sine_phase + error);
+                c.sine_pull = 0.0f;
+            } else {
+                c.sine_pull = error / c.period;
+            }
         }
-        out += down_gain * SINE_SUB * full_env * std::sin(2.0f * PI * c.sine_phase);
-        c.sine_phase = wrap_unit(c.sine_phase + 0.5f / c.period);
+        if (gate > 1e-4f) {
+            out += down_gain * SINE_SUB * full_env * gate * std::sin(2.0f * PI * c.sine_phase);
+        }
+        if (c.period > 0.0f) {
+            c.sine_phase = wrap_unit(c.sine_phase + 0.5f / c.period + c.sine_pull);
+        }
     }
     return out;
 }
