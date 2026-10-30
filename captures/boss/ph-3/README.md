@@ -303,8 +303,11 @@ Res sounds wrong by ear.
 ## In NAM-X
 
 Phaser types PH-3 4/8/10/12 Stage, Rise, Fall, Step (2026-10-29, `src/dsp/Ph3Phaser.h`, branch
-`dsp/phaser-ph3`), beside the Phase 90, which stays the default. They're there to A/B and
-haven't been approved by ear yet. How the study maps onto the code:
+`dsp/phaser-ph3`), beside the Phase 90, which stays the default. **By ear (user, 2026-10-29):
+"sounds real good in all modes", even at maximum Depth and Rate.** Afterwards, the user asked
+for Rate to reach 0: it now goes down to **Stop** in every Phaser type, the sweep frozen where
+it is (the PH-3's 7:00; 70bbe04). Feedback's 90 % stays the pedal's Res fully clockwise, and
+the pedal never self-oscillates either. How the study maps onto the code:
 
 - **Mix and tone refitted** to the corrected responses with the sections held (dry, wet,
   high-pass, first-order shelf; dB clipped at −30, 40 Hz–18 kHz): 4 Stage 0.757/0.757, 52 Hz,
