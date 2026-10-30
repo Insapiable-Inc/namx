@@ -18,6 +18,15 @@ The knobs: Threshold, Decay, Mode (Reduction / Mute). Clock positions: 7:00 = fu
 counter-clockwise, 5:00 = fully clockwise. Levels are in dB re the guitar's peak at the
 pedal's input; NAM-X places that at −6 dBFS, as for the other pedals.
 
+**Research follow-up prepared, 2026-10-30:** a two-take locator at Threshold 3:00 and
+Decay minimum will bracket today's transition with higher signal-to-noise than the
+old noon-Threshold steps. It precedes a matched quiet-versus-loud history test at both
+Decay extremes. See the [experiment plan](../../../tools/research/NS2_THRESHOLD_HISTORY_PLAN.html)
+and `tools/capture/plans/ns-2-threshold-locator.json`. No new NS-2 data has been analyzed
+yet. The existing model remains the baseline; a schematic is not required to test its
+behavior. The maximum-Decay slow state needs about 24 seconds to approach reset within
+.14% in the model; a short gap must not be assumed to erase history.
+
 ![NS-2: staircases per Threshold, the model against the pedal](2026-10-27/fit/ns-2.svg)
 
 ## Send and Return
@@ -138,7 +147,7 @@ Tried in scratch, not adopted:
   2.3 → 1.7; median 1.52 → 1.41) but it still draws flat steps — it fits by softening the switch,
   not by creeping.
 
-**Next: model the control circuit** (an RC through a resistor, the comparator's hysteresis)
+**Earlier proposed direction, superseded by the 2026-10-30 experiment above:** model the control circuit (an RC through a resistor, the comparator's hysteresis)
 from the schematic, as for the CS-3 — no new captures needed, the staircases and notes here
 check it. No free copy found: the freestompboxes.org thread (topic 11953) has the schematic
 but refuses automated access (the user can fetch it in a browser); Ronsound sells the
