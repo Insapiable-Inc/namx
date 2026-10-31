@@ -239,9 +239,9 @@ static unique_ptr<CompressorProcessor> make_compressor() {
 
 // The CS-3 type: Sustain about 12:00, a fast Attack (short recovery), Tone brighter, some
 // Level; the test signal's swells cross the ceiling.
-static unique_ptr<CompressorProcessor> make_compressor_cs3() {
+static unique_ptr<CompressorProcessor> make_compressor_cs3(int type) {
     auto fx = make_unique<CompressorProcessor>();
-    fx->set_type(CompressorProcessor::CS3);
+    fx->set_type(type);
     fx->set_threshold(-38.0f);
     fx->set_release(62.0f);
     fx->set_cs3_tone_pct(70.0f);
@@ -475,7 +475,12 @@ void DspGoldenTest::initTestCase() {
 
     both("gate", &make_gate);
     both("compressor", &make_compressor);
-    both("compressor-cs3", &make_compressor_cs3);
+    both("compressor-cs3", [] {
+        return make_compressor_cs3(CompressorProcessor::CS3);
+    });
+    both("compressor-cs3-refit", [] {
+        return make_compressor_cs3(CompressorProcessor::CS3_REFIT);
+    });
     both("wah", [] {
         return make_unique<DynamicWahProcessor>();
     });
