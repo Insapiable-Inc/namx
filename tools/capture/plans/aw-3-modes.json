@@ -1,6 +1,6 @@
 {
   "pedal": "Boss AW-3 Dynamic Wah, the other modes (mono: Guitar input -> Output)",
-  "comment": "Down and Sharp (rest at five Manual positions, Sens and Decay at three), Humanizer (Manual at all eleven positions, as it selects the vowels), Tempo (each knob at both ends against steady noise). Run after the Up session (plans/aw-3.json) has been looked at: Up's findings may trim this one. Guitar input -> Output, nothing in EXP, adapter power. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; Manual's printed marks at 9:00, 11:00 and 1:00. Sweeps at -36 dB with Sens at minimum: the filter at rest (the envelope shouldn't move it). Noise staircases (-54 to +3 dB, 1.5 s a step): where the filter settles at each input level, read from the noise's spectrum against the bypass staircase (same seed). Noise jumps (-48 / 0 / -48 dB, 4 s each): how fast it opens and how it falls back (Decay). Takes ordered by setting, for the fewest knob turns.",
+  "comment": "Proposed after the 2026-10-31 Up study; not recorded. Down/Sharp: three parked Manual positions, Sens at 9/12/3, both Manual endpoint staircases, Decay at 7/12/5, and plucks. Up shows a common ceiling, a shared short-release floor and a strongly nonlinear Manual map: keep endpoint range checks; drop intermediate parked repeats. Humanizer: Sens is VOWEL 1 and Manual is VOWEL 2, not envelope sensitivity. Seven equal-vowel sweeps park its filter, followed by one unequal pair at three Decays, plucks and the reversed pair. Tempo: 12 s noise (about 24 cycles at the baseline tempo), all knob endpoint checks, a staircase and a second tempo. Add the identical bypass noise. Guitar input -> Output; EXP empty; adapter power. Clock positions are strings: 7:00 = 0, 5:00 = 1 of a 300 degree turn. New session: record every bypass again. See captures/boss/aw-3/README.md for rationale and the separate Up follow-up questions.",
   "quiet_dbfs": -60,
   "knobs": [
     "Mode",
@@ -19,7 +19,8 @@
         "seconds": 10,
         "level_db": -36,
         "tail": 2
-      }
+      },
+      "note": "Switch the pedal OFF. Keep this bypass at the same rig gain as every effect take."
     },
     {
       "name": "bypass-stairs",
@@ -83,6 +84,18 @@
       }
     },
     {
+      "name": "bypass-tempo-noise",
+      "bypass": true,
+      "signal": {
+        "type": "noise",
+        "seconds": 12,
+        "level_db": -12,
+        "seed": 3,
+        "tail": 2
+      },
+      "note": "Same seed, duration and level as the Tempo noise takes; leave pedal OFF."
+    },
+    {
       "name": "bypass-noise",
       "bypass": true,
       "signal": {
@@ -112,44 +125,10 @@
       "note": "Pedal on, MODE DOWN. Sens fully down: the filter at rest."
     },
     {
-      "name": "down-rest-manual-0900",
-      "settings": {
-        "Mode": "Down",
-        "Manual": "9:00",
-        "Sens": "7:00",
-        "Decay": "12:00"
-      },
-      "signal": {
-        "type": "sweep",
-        "f0": 20,
-        "f1": 20000,
-        "seconds": 10,
-        "level_db": -36,
-        "tail": 2
-      }
-    },
-    {
       "name": "down-rest-manual-1200",
       "settings": {
         "Mode": "Down",
         "Manual": "12:00",
-        "Sens": "7:00",
-        "Decay": "12:00"
-      },
-      "signal": {
-        "type": "sweep",
-        "f0": 20,
-        "f1": 20000,
-        "seconds": 10,
-        "level_db": -36,
-        "tail": 2
-      }
-    },
-    {
-      "name": "down-rest-manual-0300",
-      "settings": {
-        "Mode": "Down",
-        "Manual": "3:00",
         "Sens": "7:00",
         "Decay": "12:00"
       },
@@ -207,6 +186,35 @@
         "tail": 3
       },
       "note": "Sens to 12:00."
+    },
+    {
+      "name": "down-stairs-manual-0700",
+      "settings": {
+        "Mode": "Down",
+        "Manual": "7:00",
+        "Sens": "12:00",
+        "Decay": "12:00"
+      },
+      "signal": {
+        "type": "noise-steps",
+        "levels_db": [
+          -54,
+          -48,
+          -42,
+          -36,
+          -30,
+          -24,
+          -18,
+          -12,
+          -6,
+          0,
+          3
+        ],
+        "step_seconds": 1.5,
+        "seed": 1,
+        "tail": 3
+      },
+      "note": "Manual at its other endpoint. Up moved the start without moving the final ceiling: test that separately in this mode."
     },
     {
       "name": "down-stairs-sens-1200",
@@ -401,44 +409,10 @@
       "note": "Pedal on, MODE SHARP. Sens fully down: the filter at rest."
     },
     {
-      "name": "sharp-rest-manual-0900",
-      "settings": {
-        "Mode": "Sharp",
-        "Manual": "9:00",
-        "Sens": "7:00",
-        "Decay": "12:00"
-      },
-      "signal": {
-        "type": "sweep",
-        "f0": 20,
-        "f1": 20000,
-        "seconds": 10,
-        "level_db": -36,
-        "tail": 2
-      }
-    },
-    {
       "name": "sharp-rest-manual-1200",
       "settings": {
         "Mode": "Sharp",
         "Manual": "12:00",
-        "Sens": "7:00",
-        "Decay": "12:00"
-      },
-      "signal": {
-        "type": "sweep",
-        "f0": 20,
-        "f1": 20000,
-        "seconds": 10,
-        "level_db": -36,
-        "tail": 2
-      }
-    },
-    {
-      "name": "sharp-rest-manual-0300",
-      "settings": {
-        "Mode": "Sharp",
-        "Manual": "3:00",
         "Sens": "7:00",
         "Decay": "12:00"
       },
@@ -496,6 +470,35 @@
         "tail": 3
       },
       "note": "Sens to 12:00."
+    },
+    {
+      "name": "sharp-stairs-manual-0700",
+      "settings": {
+        "Mode": "Sharp",
+        "Manual": "7:00",
+        "Sens": "12:00",
+        "Decay": "12:00"
+      },
+      "signal": {
+        "type": "noise-steps",
+        "levels_db": [
+          -54,
+          -48,
+          -42,
+          -36,
+          -30,
+          -24,
+          -18,
+          -12,
+          -6,
+          0,
+          3
+        ],
+        "step_seconds": 1.5,
+        "seed": 1,
+        "tail": 3
+      },
+      "note": "Manual at its other endpoint. Up moved the start without moving the final ceiling: test that separately in this mode."
     },
     {
       "name": "sharp-stairs-sens-1200",
@@ -672,148 +675,61 @@
       }
     },
     {
-      "name": "human-stairs-manual-0700",
+      "name": "human-fixed-vowels-0700",
       "settings": {
         "Mode": "Humanizer",
         "Manual": "7:00",
-        "Sens": "12:00",
+        "Sens": "7:00",
         "Decay": "12:00"
       },
       "signal": {
-        "type": "noise-steps",
-        "levels_db": [
-          -54,
-          -48,
-          -42,
-          -36,
-          -30,
-          -24,
-          -18,
-          -12,
-          -6,
-          0,
-          3
-        ],
-        "step_seconds": 1.5,
-        "seed": 1,
-        "tail": 3
+        "type": "sweep",
+        "f0": 20,
+        "f1": 20000,
+        "seconds": 10,
+        "level_db": -36,
+        "tail": 2
       },
-      "note": "MODE HUMANIZER, Sens and Decay at 12:00; Manual through all eleven positions (it picks the vowels): the vowel at rest (the quiet steps) and where it goes as the level rises."
+      "note": "Manual is VOWEL 2; Sens is VOWEL 1. Match BOTH pointers: equal vowels park the filter. These clock samples map the vowel responses; they are not a sensitivity sweep."
     },
     {
-      "name": "human-stairs-manual-0800",
-      "settings": {
-        "Mode": "Humanizer",
-        "Manual": "8:00",
-        "Sens": "12:00",
-        "Decay": "12:00"
-      },
-      "signal": {
-        "type": "noise-steps",
-        "levels_db": [
-          -54,
-          -48,
-          -42,
-          -36,
-          -30,
-          -24,
-          -18,
-          -12,
-          -6,
-          0,
-          3
-        ],
-        "step_seconds": 1.5,
-        "seed": 1,
-        "tail": 3
-      }
-    },
-    {
-      "name": "human-stairs-manual-0900",
+      "name": "human-fixed-vowels-0900",
       "settings": {
         "Mode": "Humanizer",
         "Manual": "9:00",
-        "Sens": "12:00",
+        "Sens": "9:00",
         "Decay": "12:00"
       },
       "signal": {
-        "type": "noise-steps",
-        "levels_db": [
-          -54,
-          -48,
-          -42,
-          -36,
-          -30,
-          -24,
-          -18,
-          -12,
-          -6,
-          0,
-          3
-        ],
-        "step_seconds": 1.5,
-        "seed": 1,
-        "tail": 3
-      }
-    },
-    {
-      "name": "human-stairs-manual-1000",
-      "settings": {
-        "Mode": "Humanizer",
-        "Manual": "10:00",
-        "Sens": "12:00",
-        "Decay": "12:00"
+        "type": "sweep",
+        "f0": 20,
+        "f1": 20000,
+        "seconds": 10,
+        "level_db": -36,
+        "tail": 2
       },
-      "signal": {
-        "type": "noise-steps",
-        "levels_db": [
-          -54,
-          -48,
-          -42,
-          -36,
-          -30,
-          -24,
-          -18,
-          -12,
-          -6,
-          0,
-          3
-        ],
-        "step_seconds": 1.5,
-        "seed": 1,
-        "tail": 3
-      }
+      "note": "Manual is VOWEL 2; Sens is VOWEL 1. Match BOTH pointers: equal vowels park the filter. These clock samples map the vowel responses; they are not a sensitivity sweep."
     },
     {
-      "name": "human-stairs-manual-1100",
+      "name": "human-fixed-vowels-1100",
       "settings": {
         "Mode": "Humanizer",
         "Manual": "11:00",
-        "Sens": "12:00",
+        "Sens": "11:00",
         "Decay": "12:00"
       },
       "signal": {
-        "type": "noise-steps",
-        "levels_db": [
-          -54,
-          -48,
-          -42,
-          -36,
-          -30,
-          -24,
-          -18,
-          -12,
-          -6,
-          0,
-          3
-        ],
-        "step_seconds": 1.5,
-        "seed": 1,
-        "tail": 3
-      }
+        "type": "sweep",
+        "f0": 20,
+        "f1": 20000,
+        "seconds": 10,
+        "level_db": -36,
+        "tail": 2
+      },
+      "note": "Manual is VOWEL 2; Sens is VOWEL 1. Match BOTH pointers: equal vowels park the filter. These clock samples map the vowel responses; they are not a sensitivity sweep."
     },
     {
-      "name": "human-stairs-manual-1200",
+      "name": "human-fixed-vowels-1200",
       "settings": {
         "Mode": "Humanizer",
         "Manual": "12:00",
@@ -821,171 +737,96 @@
         "Decay": "12:00"
       },
       "signal": {
-        "type": "noise-steps",
-        "levels_db": [
-          -54,
-          -48,
-          -42,
-          -36,
-          -30,
-          -24,
-          -18,
-          -12,
-          -6,
-          0,
-          3
-        ],
-        "step_seconds": 1.5,
-        "seed": 1,
-        "tail": 3
-      }
+        "type": "sweep",
+        "f0": 20,
+        "f1": 20000,
+        "seconds": 10,
+        "level_db": -36,
+        "tail": 2
+      },
+      "note": "Manual is VOWEL 2; Sens is VOWEL 1. Match BOTH pointers: equal vowels park the filter. These clock samples map the vowel responses; they are not a sensitivity sweep."
     },
     {
-      "name": "human-stairs-manual-0100",
+      "name": "human-fixed-vowels-0100",
       "settings": {
         "Mode": "Humanizer",
         "Manual": "1:00",
-        "Sens": "12:00",
+        "Sens": "1:00",
         "Decay": "12:00"
       },
       "signal": {
-        "type": "noise-steps",
-        "levels_db": [
-          -54,
-          -48,
-          -42,
-          -36,
-          -30,
-          -24,
-          -18,
-          -12,
-          -6,
-          0,
-          3
-        ],
-        "step_seconds": 1.5,
-        "seed": 1,
-        "tail": 3
-      }
-    },
-    {
-      "name": "human-stairs-manual-0200",
-      "settings": {
-        "Mode": "Humanizer",
-        "Manual": "2:00",
-        "Sens": "12:00",
-        "Decay": "12:00"
+        "type": "sweep",
+        "f0": 20,
+        "f1": 20000,
+        "seconds": 10,
+        "level_db": -36,
+        "tail": 2
       },
-      "signal": {
-        "type": "noise-steps",
-        "levels_db": [
-          -54,
-          -48,
-          -42,
-          -36,
-          -30,
-          -24,
-          -18,
-          -12,
-          -6,
-          0,
-          3
-        ],
-        "step_seconds": 1.5,
-        "seed": 1,
-        "tail": 3
-      }
+      "note": "Manual is VOWEL 2; Sens is VOWEL 1. Match BOTH pointers: equal vowels park the filter. These clock samples map the vowel responses; they are not a sensitivity sweep."
     },
     {
-      "name": "human-stairs-manual-0300",
+      "name": "human-fixed-vowels-0300",
       "settings": {
         "Mode": "Humanizer",
         "Manual": "3:00",
-        "Sens": "12:00",
+        "Sens": "3:00",
         "Decay": "12:00"
       },
       "signal": {
-        "type": "noise-steps",
-        "levels_db": [
-          -54,
-          -48,
-          -42,
-          -36,
-          -30,
-          -24,
-          -18,
-          -12,
-          -6,
-          0,
-          3
-        ],
-        "step_seconds": 1.5,
-        "seed": 1,
-        "tail": 3
-      }
-    },
-    {
-      "name": "human-stairs-manual-0400",
-      "settings": {
-        "Mode": "Humanizer",
-        "Manual": "4:00",
-        "Sens": "12:00",
-        "Decay": "12:00"
+        "type": "sweep",
+        "f0": 20,
+        "f1": 20000,
+        "seconds": 10,
+        "level_db": -36,
+        "tail": 2
       },
-      "signal": {
-        "type": "noise-steps",
-        "levels_db": [
-          -54,
-          -48,
-          -42,
-          -36,
-          -30,
-          -24,
-          -18,
-          -12,
-          -6,
-          0,
-          3
-        ],
-        "step_seconds": 1.5,
-        "seed": 1,
-        "tail": 3
-      }
+      "note": "Manual is VOWEL 2; Sens is VOWEL 1. Match BOTH pointers: equal vowels park the filter. These clock samples map the vowel responses; they are not a sensitivity sweep."
     },
     {
-      "name": "human-stairs-manual-0500",
+      "name": "human-fixed-vowels-0500",
       "settings": {
         "Mode": "Humanizer",
         "Manual": "5:00",
-        "Sens": "12:00",
+        "Sens": "5:00",
+        "Decay": "12:00"
+      },
+      "signal": {
+        "type": "sweep",
+        "f0": 20,
+        "f1": 20000,
+        "seconds": 10,
+        "level_db": -36,
+        "tail": 2
+      },
+      "note": "Manual is VOWEL 2; Sens is VOWEL 1. Match BOTH pointers: equal vowels park the filter. These clock samples map the vowel responses; they are not a sensitivity sweep."
+    },
+    {
+      "name": "human-cross-jump-decay-1200",
+      "settings": {
+        "Mode": "Humanizer",
+        "Manual": "5:00",
+        "Sens": "7:00",
         "Decay": "12:00"
       },
       "signal": {
         "type": "noise-steps",
         "levels_db": [
-          -54,
           -48,
-          -42,
-          -36,
-          -30,
-          -24,
-          -18,
-          -12,
-          -6,
           0,
-          3
+          -48
         ],
-        "step_seconds": 1.5,
-        "seed": 1,
-        "tail": 3
-      }
+        "step_seconds": 4,
+        "seed": 2,
+        "tail": 2
+      },
+      "note": "VOWEL 1 (Sens) at 7:00, VOWEL 2 (Manual) at 5:00. Measure the transition and its Decay; neither selector is a sensitivity control."
     },
     {
-      "name": "human-plucks-manual-0500",
+      "name": "human-cross-plucks",
       "settings": {
         "Mode": "Humanizer",
         "Manual": "5:00",
-        "Sens": "12:00",
+        "Sens": "7:00",
         "Decay": "12:00"
       },
       "signal": {
@@ -1006,35 +847,15 @@
         "decay_seconds": 0.8,
         "repick": true,
         "tail": 2
-      }
+      },
+      "note": "Same vowel pair and Decay as the preceding jump: independent note check."
     },
     {
-      "name": "human-jump-decay-1200",
+      "name": "human-cross-jump-decay-0700",
       "settings": {
         "Mode": "Humanizer",
-        "Manual": "12:00",
-        "Sens": "12:00",
-        "Decay": "12:00"
-      },
-      "signal": {
-        "type": "noise-steps",
-        "levels_db": [
-          -48,
-          0,
-          -48
-        ],
-        "step_seconds": 4,
-        "seed": 2,
-        "tail": 2
-      },
-      "note": "Manual back to 12:00."
-    },
-    {
-      "name": "human-jump-decay-0700",
-      "settings": {
-        "Mode": "Humanizer",
-        "Manual": "12:00",
-        "Sens": "12:00",
+        "Manual": "5:00",
+        "Sens": "7:00",
         "Decay": "7:00"
       },
       "signal": {
@@ -1047,14 +868,15 @@
         "step_seconds": 4,
         "seed": 2,
         "tail": 2
-      }
+      },
+      "note": "VOWEL 1 (Sens) at 7:00, VOWEL 2 (Manual) at 5:00. Measure the transition and its Decay; neither selector is a sensitivity control."
     },
     {
-      "name": "human-jump-decay-0500",
+      "name": "human-cross-jump-decay-0500",
       "settings": {
         "Mode": "Humanizer",
-        "Manual": "12:00",
-        "Sens": "12:00",
+        "Manual": "5:00",
+        "Sens": "7:00",
         "Decay": "5:00"
       },
       "signal": {
@@ -1067,64 +889,29 @@
         "step_seconds": 4,
         "seed": 2,
         "tail": 2
-      }
+      },
+      "note": "VOWEL 1 (Sens) at 7:00, VOWEL 2 (Manual) at 5:00. Measure the transition and its Decay; neither selector is a sensitivity control."
     },
     {
-      "name": "human-stairs-sens-0300",
+      "name": "human-reverse-jump",
       "settings": {
         "Mode": "Humanizer",
-        "Manual": "12:00",
-        "Sens": "3:00",
+        "Manual": "7:00",
+        "Sens": "5:00",
         "Decay": "12:00"
       },
       "signal": {
         "type": "noise-steps",
         "levels_db": [
-          -54,
           -48,
-          -42,
-          -36,
-          -30,
-          -24,
-          -18,
-          -12,
-          -6,
           0,
-          3
+          -48
         ],
-        "step_seconds": 1.5,
-        "seed": 1,
-        "tail": 3
+        "step_seconds": 4,
+        "seed": 2,
+        "tail": 2
       },
-      "note": "Decay back to 12:00."
-    },
-    {
-      "name": "human-stairs-sens-0900",
-      "settings": {
-        "Mode": "Humanizer",
-        "Manual": "12:00",
-        "Sens": "9:00",
-        "Decay": "12:00"
-      },
-      "signal": {
-        "type": "noise-steps",
-        "levels_db": [
-          -54,
-          -48,
-          -42,
-          -36,
-          -30,
-          -24,
-          -18,
-          -12,
-          -6,
-          0,
-          3
-        ],
-        "step_seconds": 1.5,
-        "seed": 1,
-        "tail": 3
-      }
+      "note": "Swap the two vowels, Decay back to 12:00: direction and shared morph path."
     },
     {
       "name": "tempo-noise-1200",
@@ -1136,12 +923,12 @@
       },
       "signal": {
         "type": "noise",
-        "seconds": 20,
+        "seconds": 12,
         "level_db": -12,
         "seed": 3,
         "tail": 2
       },
-      "note": "MODE TEMPO, every knob at 12:00. Set a tempo the manual's way (about 120 BPM; the exact value is read from the recording) and leave it for every Tempo take. Steady noise: the cycle's shape and range."
+      "note": "MODE TEMPO, every knob at 12:00. Hold the pedal at least 2 s, tap about 120 BPM (0.5 s), then hold at least 2 s to leave tempo entry. Leave this tempo unchanged through tempo-noise-manual-0500. The exact period is measured from the noise."
     },
     {
       "name": "tempo-stairs-1200",
@@ -1182,7 +969,7 @@
       },
       "signal": {
         "type": "noise",
-        "seconds": 20,
+        "seconds": 12,
         "level_db": -12,
         "seed": 3,
         "tail": 2
@@ -1198,7 +985,7 @@
       },
       "signal": {
         "type": "noise",
-        "seconds": 20,
+        "seconds": 12,
         "level_db": -12,
         "seed": 3,
         "tail": 2
@@ -1214,7 +1001,7 @@
       },
       "signal": {
         "type": "noise",
-        "seconds": 20,
+        "seconds": 12,
         "level_db": -12,
         "seed": 3,
         "tail": 2
@@ -1231,7 +1018,7 @@
       },
       "signal": {
         "type": "noise",
-        "seconds": 20,
+        "seconds": 12,
         "level_db": -12,
         "seed": 3,
         "tail": 2
@@ -1247,7 +1034,7 @@
       },
       "signal": {
         "type": "noise",
-        "seconds": 20,
+        "seconds": 12,
         "level_db": -12,
         "seed": 3,
         "tail": 2
@@ -1264,11 +1051,28 @@
       },
       "signal": {
         "type": "noise",
-        "seconds": 20,
+        "seconds": 12,
         "level_db": -12,
         "seed": 3,
         "tail": 2
       }
+    },
+    {
+      "name": "tempo-noise-slow",
+      "settings": {
+        "Mode": "Tempo",
+        "Manual": "12:00",
+        "Sens": "12:00",
+        "Decay": "12:00"
+      },
+      "signal": {
+        "type": "noise",
+        "seconds": 20,
+        "level_db": -12,
+        "seed": 3,
+        "tail": 2
+      },
+      "note": "Restore all knobs to 12:00. Re-enter tempo entry (hold at least 2 s), tap about 60 BPM (1 s), then hold at least 2 s to leave it. Compare with tempo-noise-1200: does Decay set seconds or a fraction of the cycle?"
     }
   ]
 }
