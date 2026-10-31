@@ -268,6 +268,16 @@ static unique_ptr<DynamicWahProcessor> make_wah_pedal() {
     return fx;
 }
 
+// The AW-3 types: Sens 3:00, Manual 12:00, Decay a little short of noon.
+static unique_ptr<DynamicWahProcessor> make_wah_aw3(int type) {
+    auto fx = make_unique<DynamicWahProcessor>();
+    fx->set_type(type);
+    fx->set_sensitivity_pct(80.0f);
+    fx->set_position_pct(50.0f);
+    fx->set_aw3_decay_pct(40.0f);
+    return fx;
+}
+
 static unique_ptr<FlangerProcessor> make_flanger() {
     auto fx = make_unique<FlangerProcessor>();
     fx->set_feedback_pct(60.0f);
@@ -598,6 +608,15 @@ void DspGoldenTest::initTestCase() {
         return make_unique<DynamicWahProcessor>();
     });
     both("wah-pedal", &make_wah_pedal);
+    both("wah-aw3-up", [] {
+        return make_wah_aw3(DynamicWahProcessor::AW3_UP);
+    });
+    both("wah-aw3-down", [] {
+        return make_wah_aw3(DynamicWahProcessor::AW3_DOWN);
+    });
+    both("wah-aw3-sharp", [] {
+        return make_wah_aw3(DynamicWahProcessor::AW3_SHARP);
+    });
     both("flanger", &make_flanger);
     both("flanger-stereo", &make_flanger_stereo);
     both("flanger-bf3-standard", [] {

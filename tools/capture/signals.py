@@ -20,6 +20,8 @@ Specs (JSON objects in a plan):
     {"type": "silence", "seconds": 10}
     {"type": "steps", "freq": 1000, "levels_db": [-24, 0, -24], "step_seconds": 3,
      "gap_seconds": 0}                                         # a sine through levels
+    {"type": "noise-steps", "levels_db": [-48, 0, -48], "step_seconds": 3, "seed": 1}
+                                                               # white noise through levels
     {"type": "plucks", "freq": 1000, "period": 3, "count": 4, "decay_seconds": 0.3}
                                                                # picked-note-like bursts
     {"type": "pluck-train", "freq": 1000, "onsets": [0, 2.9, 6.6], "decay_seconds": 0.3,
@@ -55,6 +57,7 @@ TYPES = {
     "clicks": {"period", "count"},
     "silence": {"seconds"},
     "steps": {"freq", "levels_db", "step_seconds"},
+    "noise-steps": {"levels_db", "step_seconds"},
     "plucks": {"freq", "period", "count", "decay_seconds"},
     "pluck-train": {"freq", "onsets", "decay_seconds", "seconds"},
     "file": {"path"},
@@ -94,7 +97,7 @@ def pluck_freqs(spec):
 def body_seconds(spec):
     if spec["type"] == "clicks":
         return spec["period"] * spec["count"]
-    if spec["type"] == "steps":
+    if spec["type"] in ("steps", "noise-steps"):
         return len(spec["levels_db"]) * (spec["step_seconds"] + spec.get("gap_seconds", 0))
     if spec["type"] == "plucks":
         return spec["period"] * spec["count"]
@@ -114,7 +117,7 @@ def silent_windows(spec):
     must be silent there too."""
     windows = []
     kind = spec["type"]
-    if kind == "steps" and spec.get("gap_seconds", 0) > 0.1:
+    if kind in ("steps", "noise-steps") and spec.get("gap_seconds", 0) > 0.1:
         period = spec["step_seconds"] + spec["gap_seconds"]
         for i in range(len(spec["levels_db"])):
             windows.append((i * period + spec["step_seconds"] + 0.05, (i + 1) * period - 0.01))
@@ -168,6 +171,11 @@ def describe(spec):
         gap_text = f" + {gap:g} s gaps" if gap else ""
         levels = "/".join(f"{v:g}" for v in spec["levels_db"])
         return f"{spec['freq']:g} Hz at {levels} dB, {spec['step_seconds']:g} s each{gap_text}"
+    if kind == "noise-steps":
+        gap = spec.get("gap_seconds", 0)
+        gap_text = f" + {gap:g} s gaps" if gap else ""
+        levels = "/".join(f"{v:g}" for v in spec["levels_db"])
+        return f"white noise at {levels} dB, {spec['step_seconds']:g} s each{gap_text}"
     return f"silence, {spec['seconds']:g} s"
 
 
@@ -192,10 +200,10 @@ def marker(rate):
     return x * np.hanning(len(x))
 
 
-def steps(rate, freq, levels_db, step_seconds, gap_seconds):
-    """A sine through `levels_db` (peak re 1), each held `step_seconds` and followed by
-    `gap_seconds` of silence; the phase runs on through the steps. Level changes take 1 ms
-    (raised cosine) so a step is sharp for a compressor but not a broadband click."""
+def step_gains(rate, levels_db, step_seconds, gap_seconds):
+    """The gain through `levels_db` (re 1), each held `step_seconds` and followed by
+    `gap_seconds` of silence. Level changes take 1 ms (raised cosine) so a step is sharp
+    for a compressor but not a broadband click."""
     step, gap, ramp = int(step_seconds * rate), int(gap_seconds * rate), int(0.001 * rate)
     gains = []
     for level in levels_db:
@@ -204,6 +212,12 @@ def steps(rate, freq, levels_db, step_seconds, gap_seconds):
     if ramp > 1:
         kernel = np.hanning(2 * ramp + 1)
         g = np.convolve(g, kernel / kernel.sum(), mode="same")
+    return g
+
+
+def steps(rate, freq, levels_db, step_seconds, gap_seconds):
+    """A sine through `levels_db` (peak re 1); the phase runs on through the steps."""
+    g = step_gains(rate, levels_db, step_seconds, gap_seconds)
     t = np.arange(len(g)) / rate
     return g * np.sin(2 * np.pi * freq * t)
 
@@ -224,6 +238,13 @@ def body(spec, rate):
     if kind == "steps":
         return steps(rate, spec["freq"], spec["levels_db"], spec["step_seconds"],
                      spec.get("gap_seconds", 0))
+    if kind == "noise-steps":
+        # One peak-normalized noise for the whole take: a step's level is that noise's
+        # peak at the step's gain (a 1.5 s step's own peak lands up to ~2 dB under it).
+        g = step_gains(rate, spec["levels_db"], spec["step_seconds"], spec.get("gap_seconds", 0))
+        rng = np.random.default_rng(spec.get("seed", 1))
+        x = rng.standard_normal(len(g))
+        return g * x / np.max(np.abs(x))
     if kind == "pluck-train":
         x = np.zeros(int(spec["seconds"] * rate))
         ends = [int(t * rate) for t in spec["onsets"][1:]] + [len(x)]

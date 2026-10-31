@@ -740,13 +740,19 @@ void MainWindow::update_inactive_controls() {
                      phaser_type == PhaserProcessor::PH3_FALL,
                  "the PH-3's Rise and Fall sweep endlessly: Depth does nothing there");
 
-    const bool manual = sw_wah_manual->isChecked();
+    const bool aw3 = std::lround(knob_wah_type->value()) != DynamicWahProcessor::WAH;
+    const bool manual = sw_wah_manual->isChecked() && !aw3;
     set_inactive(knob_wah_sens, knob_wah_sens, manual,
                  "in Manual mode Position sweeps the wah, not your playing");
-    set_inactive(knob_wah_pos, knob_wah_pos, !manual,
+    set_inactive(knob_wah_pos, knob_wah_pos, !manual && !aw3,
                  "in Auto mode your playing sweeps the wah; turn Manual on to use Position");
-    set_inactive(sw_wah_reverse->parentWidget(), sw_wah_reverse, !manual,
+    set_inactive(sw_wah_reverse->parentWidget(), sw_wah_reverse, !manual && !aw3,
                  "Reverse flips Position, which only works in Manual mode");
+    const QString why_aw3 = "the AW-3 has a fixed resonance and no pedal mode";
+    set_inactive(knob_wah_res, knob_wah_res, aw3, why_aw3);
+    set_inactive(sw_wah_manual->parentWidget(), sw_wah_manual, aw3, why_aw3);
+    set_inactive(knob_wah_aw3_decay, knob_wah_aw3_decay, !aw3,
+                 "the AW-3 types' Decay knob (the Wah type has none)");
     const bool ge7 = std::lround(knob_eq_type->value()) == EQProcessor::GE7;
     for (KnobWidget* k : eq_parametric_knobs) {
         set_inactive(k, k, ge7, "the GE-7 type uses its own sliders (the second detail row)");
@@ -1173,11 +1179,51 @@ void MainWindow::setup_ui() {
                                     });
         pos->set_scroll_step(1.0);
         knob_wah_pos = pos;
-        QWidget* col =
-            make_effect_row("Wah", sw_wah_enable, {knob_wah_mix, knob_wah_sens, pos, knob_wah_res});
+        knob_wah_type =
+            late_knob("dynamicWah", "type",
+                      new KnobWidget("Type", 0.0, DynamicWahProcessor::TYPE_COUNT - 1.0, 0.0, ""),
+                      [this](double v) {
+                          engine->get_wah().set_type(static_cast<int>(std::lround(v)));
+                      });
+        knob_wah_type->set_snap(1.0);
+        knob_wah_type->set_scroll_step(1.0);
+        knob_wah_type->set_name_visible(false); // "Type: Wah", like the Chorus's
+        knob_wah_type->set_value_formatter([](double v) {
+            switch (std::lround(v)) {
+                case DynamicWahProcessor::AW3_UP:
+                    return QString("Type: AW-3 Up");
+                case DynamicWahProcessor::AW3_DOWN:
+                    return QString("Type: AW-3 Down");
+                case DynamicWahProcessor::AW3_SHARP:
+                    return QString("Type: AW-3 Sharp");
+                default:
+                    return QString("Type: Wah");
+            }
+        });
+        knob_wah_type->setToolTip(
+            "Wah: NAM-X's wah · AW-3: a model of a Boss AW-3 Dynamic Wah, measured from the "
+            "real pedal, in its Up, Down or Sharp mode. Up: playing harder opens the filter "
+            "toward 2.2 kHz · Down: it rests high and playing pulls it down to ~400 Hz · "
+            "Sharp: Up with a taller, narrower peak. In the AW-3 types Sensitivity is the "
+            "pedal's Sens, Position its Manual (where the filter rests; 0 % = 7:00, 100 % = "
+            "5:00), Decay (▾) how slowly it returns; Resonance and Manual do nothing");
+        connect(knob_wah_type, &KnobWidget::value_changed, this,
+                &MainWindow::update_inactive_controls);
+        QWidget* col = make_effect_row(
+            "Wah", sw_wah_enable, {knob_wah_mix, knob_wah_sens, pos, knob_wah_res, knob_wah_type});
         sw_wah_reverse = make_reverse_switch(col, "Position");
         put_in_sync_column(col, make_caption_switch(sw_wah_manual, "Manual"));
         connect(sw_wah_manual, &ToggleSwitch::toggled, this, &MainWindow::update_inactive_controls);
+        knob_wah_aw3_decay =
+            late_knob("dynamicWah", "aw3Decay", new KnobWidget("Decay", 0.0, 100.0, 50.0, "%"),
+                      [this](double v) {
+                          engine->get_wah().set_aw3_decay_pct(static_cast<float>(v));
+                      });
+        knob_wah_aw3_decay->set_scroll_step(1.0);
+        knob_wah_aw3_decay->setToolTip(
+            "AW-3 types: the pedal's Decay knob — how slowly the filter returns after you "
+            "play (0 % = 7:00, about 0.3 s; 50 % = 12:00; 100 % = 5:00, about 2 s)");
+        add_detail_row(col, {knob_wah_aw3_decay});
         Theme::tag_card(col, "wah");
 
         fx_cols[&engine->get_wah()] = col;
