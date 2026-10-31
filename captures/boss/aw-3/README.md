@@ -418,10 +418,41 @@ filter structure and Down's reversed frequency map are the parts to fit next.
   output nonlinearities more cleanly than broadband noise. Recheck the ceiling at
   another Manual/Sens combination. These are proposals, not recorded or added silently
   to the modes session.
-- Down and Sharp: measured (above), not modelled — Sharp's filter structure, Down's
-  reversed frequency map, and Down's long-Decay return (longer than its 4 s take).
+- Down and Sharp: Sharp's filter is matched (below, "In NAM-X") but its structure is
+  still not the pedal's; Down's long-Decay return (longer than its 4 s take) is unchecked.
   Humanizer, Tempo, Bass input and expression control are left out.
   Internal sample rate and exact circuitry remain unidentified.
-- No C++, NAM-X effect, approved sound, or recording/interface configuration changed.
-  A NAM-X type belongs on its own later branch and needs a guitar reamp and listening
-  comparison; the current result is the measurement study and a provisional model.
+- The NAM-X types below are checked against these captures only; a guitar reamp and the
+  user's listening comparison are still to come.
+
+## In NAM-X (branch `dsp/wah-aw3`)
+
+The Wah's Type knob: Wah | AW-3 Up | AW-3 Down | AW-3 Sharp (`dynamicWah/type` 0–3; Wah
+stays the default). Sensitivity = Sens, Position = Manual (0–100 % = 7:00–5:00), Decay a
+detail knob (`dynamicWah/aw3Decay`, 50 % = 12:00); Resonance and the Manual switch are
+dimmed; Mix still blends the dry signal in. [`src/dsp/Aw3Wah.h`](../../../src/dsp/Aw3Wah.h):
+
+- **Detector and Up control:** the published model above, at its 1 ms control rate
+  (filter coefficients ramped across each millisecond).
+- **Down:** the same detector and Sens gains, mirrored: `f = 393 Hz + max(0, offset −
+  Sens·env)^3.22`, the offset from Manual's rest (840 / 2534 / 4013 Hz at 7:00 / 12:00 /
+  5:00, log-interpolated between). Up's resonator table extended with Down's parked fits
+  (840 Hz, 2.5 kHz, 4 kHz).
+- **Sharp:** Up's control; the filter `(0.27356 + 0.17002 s + 0.01724 s² + 0.14706 s³) /
+  (s² + s/5.355 + 1)²`, s normalized to the control frequency — fitted jointly to the three
+  parked sweeps (1.1 dB rms 45 Hz–16 kHz, the octave points within 0.6 dB). Its numerator
+  has a right-half-plane zero pair, which gives the extra ~270° of phase. This is a fit,
+  not the pedal's circuit.
+- **Output:** the asymmetric ceiling (+4.3 / +3.9 dB over the guitar's peak, assumed
+  −6 dBFS in NAM-X as for the other pedals). Latency, the 21 kHz wall and the input-side
+  limit are left out.
+
+Rendered over the played files and compared with the recordings:
+
+| Check | Result |
+|---|---|
+| Parked sweeps, model vs pedal/bypass, 60 Hz–6 kHz | Up 0.07–0.12 dB rms; Down 0.5–0.6; Sharp 0.15–0.6 |
+| Settled staircase peaks, −42 … −12 dB | within ~5 % for Up and Sharp Sens 12:00; Down Manual 5:00 up to 12 % low at −36…−24 dB; Sharp Sens 9:00 stops at 633 Hz (pedal 691) |
+| Pluck levels, 50 ms frames, model − pedal | Up within +1.3 dB mean per note (Decay 7/12/5); Down −0.4…−0.6 dB; Sharp +2.8 dB on 196 Hz, others ≤ 0.5 dB |
+
+Not approved by ear yet.

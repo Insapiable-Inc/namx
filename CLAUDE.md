@@ -155,6 +155,7 @@ All effects inherit `EffectBase` (`src/dsp/EffectBase.h` — the header comment 
 | `TunerProcessor` | `src/dsp/TunerProcessor.h/cpp` | NSDF pitch detect; audio thread fills, GUI timer reads; Mute (on by default, `tuner/mute`, saved in presets like `tuner/enabled`) silences the output while it runs |
 | `TunerDisplay` | `src/ui/TunerDisplay.h/cpp` | TU-3-style readout: LED ladder, glowing seven-segment note, signed cents |
 | `NoiseGateProcessor`, `CompressorProcessor`, `DynamicWahProcessor` | `src/dsp/…` | Mono dynamics (envelope gate, feedforward comp, envelope wah) |
+| `Aw3Wah.h` | `src/dsp/` | The Wah's AW-3 Up/Down/Sharp types (`dynamicWah/type` 1–3; Sensitivity = Sens, Position = Manual, `dynamicWah/aw3Decay` detail knob): Boss AW-3 detector + control law + resonators fitted to captures (`captures/boss/aw-3`). Not approved by ear yet |
 | `ChorusProcessor`, `FlangerProcessor`, `PhaserProcessor`, `TremoloProcessor` | `src/dsp/…` | Modulation effects; stereo variants use LFO phase offsets |
 | `Phase90Circuit` | `src/dsp/Phase90Circuit.h` | The Phaser: MXR Phase 90 circuit model (polimi-ispl paper's MIT MATLAB in closed form — JFET channel resistance from the LFO and Vds); Feedback solved in-loop, capped at 90 % (runs away near 98 %); chosen by ear 2026-10-04, replacing the digital phaser + Vibe |
 | `DelayProcessor` | `src/dsp/DelayProcessor.h/cpp` | Stereo delay: two independent lines (Time / R Time, each syncable); ping-pong Cross-feed in the DSP, no knob |

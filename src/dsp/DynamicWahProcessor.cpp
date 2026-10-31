@@ -12,10 +12,12 @@ namespace namx
 void DynamicWahProcessor::on_sample_rate_changed(double sr) {
     env_attack = static_cast<float>(std::exp(-1.0 / (0.002 * sr)));
     env_release = static_cast<float>(std::exp(-1.0 / (0.080 * sr)));
+    aw3_engine.set_sample_rate(sr);
     reset();
 }
 
 void DynamicWahProcessor::sync_right_channel() {
+    aw3_channel[1] = aw3_channel[0];
     pos_smooth[1] = pos_smooth[0];
     env_per_channel[1] = env_per_channel[0];
     svf_lp[1] = svf_lp[0];
@@ -26,6 +28,30 @@ void DynamicWahProcessor::reset() {
     env_per_channel[0] = env_per_channel[1] = 0.0f;
     svf_lp[0] = svf_lp[1] = 0.0f;
     svf_bp[0] = svf_bp[1] = 0.0f;
+    aw3_channel[0].reset();
+    aw3_channel[1].reset();
+}
+
+void DynamicWahProcessor::type_edge(int current_type) {
+    // A new engine starts from rest.
+    if (current_type != last_type) {
+        reset();
+        last_type = current_type;
+    }
+}
+
+void DynamicWahProcessor::aw3_block(float* l, float* r, size_t nframes) {
+    const aw3::Mode mode = last_type == AW3_DOWN    ? aw3::Mode::DOWN
+                           : last_type == AW3_SHARP ? aw3::Mode::SHARP
+                                                    : aw3::Mode::UP;
+    aw3::Settings settings;
+    settings.set(mode, position_pct.load() / 100.0f, sensitivity_pct.load() / 100.0f,
+                 aw3_decay_pct.load() / 100.0f);
+    const float mix = std::clamp(mix_pct.load(), 0.0f, 100.0f) / 100.0f;
+    aw3_engine.process(l, nframes, settings, mix, aw3_channel[0]);
+    if (r != nullptr) {
+        aw3_engine.process(r, nframes, settings, mix, aw3_channel[1]);
+    }
 }
 
 void DynamicWahProcessor::process_channel(float* buf, size_t nframes, int ch) {
@@ -71,10 +97,20 @@ void DynamicWahProcessor::process_channel(float* buf, size_t nframes, int ch) {
 }
 
 void DynamicWahProcessor::process_block_mono(float* buf, size_t nframes) {
+    type_edge(type.load());
+    if (last_type != WAH) {
+        aw3_block(buf, nullptr, nframes);
+        return;
+    }
     process_channel(buf, nframes, 0);
 }
 
 void DynamicWahProcessor::process_block_dual(float* l, float* r, size_t nframes) {
+    type_edge(type.load());
+    if (last_type != WAH) {
+        aw3_block(l, r, nframes);
+        return;
+    }
     process_channel(l, nframes, 0);
     process_channel(r, nframes, 1);
 }
