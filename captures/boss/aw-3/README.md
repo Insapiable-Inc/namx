@@ -304,27 +304,24 @@ errors. This is why matching a staircase alone would not finish the model.
   valuable during the return while the filter is open; at rest their Q is not reliable.
   The −36 dB swept sine is the better rest measurement.
 
-## Proposed second session: 51 takes, 13.5 minutes
+## Proposed second session: Down and Sharp, 28 takes, 7.7 minutes
 
-The separate plan commit updates
 [`aw-3-modes.json`](../../../tools/capture/plans/aw-3-modes.json). **It has not been run.**
-Duration is **13 min 31 s**, including markers, gaps and tails, excluding knob changes,
-quiet waits and tapping. The original was 56 takes, 16 min 40 s: about 3 min 9 s saved.
+Duration is about **7.7 min** of audio, including markers, gaps and tails, excluding knob
+changes and quiet waits. Humanizer and Tempo are left out (user, 2026-10-31: not
+interested); the manual's notes on them are kept below for whoever picks them up.
 
 | Block | Takes | Change and reason |
 |---|---:|---|
-| Bypass | 6 | Retain sweep/stairs/jump/plucks/silence; add the exact 12 s, seed-3 Tempo noise twin. Record them again in the new session. |
+| Bypass | 4 | Sweep, stairs, jump, plucks, recorded again in the new session. |
 | Down | 12 | Parked Manual at 7/noon/5 instead of five positions; add the missing Manual-7 staircase. Keep Sens 9/noon/3, Decay 7/noon/5 jumps and noon plucks. |
 | Sharp | 12 | Same trim and endpoint addition. Its stronger resonance may change Q/headroom, so do not inherit Up's filter or Decay law without checking. |
-| Humanizer | 12 | Replace eleven one-selector stairs with seven **equal-vowel** parked sweeps (7/9/11/noon/1/3/5), then an unequal pair at three Decays, its plucks, and the reverse pair. |
-| Tempo | 9 | Shorten baseline/knob noise from 20 to 12 s (about 24 cycles at 120 BPM); retain all knob endpoint and level checks; add a 20 s take near 60 BPM to distinguish absolute decay time from cycle fraction. |
 
-The Humanizer correction follows the [Boss owner's manual](https://static.roland.com/assets/media/pdf/AW-3_M_eng02_W.pdf):
-**Sens becomes Vowel 1 and Manual becomes Vowel 2**; matching them parks the filter.
-The old “Sens” stairs changed a vowel, and the old equal-noon jumps could not expose a
-vowel transition. The new unequal pair and its reverse test that transition directly.
-Clock positions are labelled as positions, not assumed vowel names. Seven parked
-positions sample the map; they do not prove where all vowel boundaries lie.
+From the [Boss owner's manual](https://static.roland.com/assets/media/pdf/AW-3_M_eng02_W.pdf):
+in **Humanizer**, Sens selects Vowel 1 and Manual Vowel 2 (equal vowels park the filter;
+Decay sets the time from Vowel 1 to Vowel 2), so the original plan's Humanizer "Sens"
+stairs would have changed a vowel. In **Tempo**, only Decay is active (Manual and Sens
+are greyed out on the manual's Tempo panel).
 
 ## Open, and a later NAM-X type
 
@@ -338,7 +335,8 @@ positions sample the map; they do not prove where all vowel boundaries lie.
   output nonlinearities more cleanly than broadband noise. Recheck the ceiling at
   another Manual/Sens combination. These are proposals, not recorded or added silently
   to the modes session.
-- Down, Sharp, Humanizer, Tempo, Bass input and expression control are unmeasured here.
+- Down and Sharp are unmeasured here (planned); Humanizer, Tempo, Bass input and
+  expression control are left out.
   Internal sample rate and exact circuitry remain unidentified.
 - No C++, NAM-X effect, approved sound, or recording/interface configuration changed.
   A NAM-X type belongs on its own later branch and needs a guitar reamp and listening
