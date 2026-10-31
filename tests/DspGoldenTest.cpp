@@ -476,6 +476,17 @@ static unique_ptr<ReverbProcessor> make_reverb_stereo_shimmer() {
     return fx;
 }
 
+// An RV-6 type, Stereo on (A and B), Level, Tone and Time off noon so their laws count.
+static unique_ptr<ReverbProcessor> make_reverb_rv6(ReverbProcessor::Type type) {
+    auto fx = make_unique<ReverbProcessor>();
+    fx->set_type(static_cast<int>(type));
+    fx->set_stereo_mode(true);
+    fx->set_mix_pct(70.0f);
+    fx->set_damping_pct(35.0f);
+    fx->set_room_size_pct(60.0f);
+    return fx;
+}
+
 static unique_ptr<TransposeProcessor> make_transpose_down() {
     auto fx = make_unique<TransposeProcessor>();
     fx->set_semitones(-2.0f);
@@ -693,6 +704,12 @@ void DspGoldenTest::initTestCase() {
     both("reverb-hall", &make_reverb_hall);
     both("reverb-room", &make_reverb_room);
     both("reverb-stereo-shimmer", &make_reverb_stereo_shimmer);
+    for (int type = static_cast<int>(ReverbProcessor::Type::RV6_MODULATE);
+         type < ReverbProcessor::TYPE_COUNT; ++type) {
+        both("reverb-rv6-" + std::to_string(type), [type] {
+            return make_reverb_rv6(static_cast<ReverbProcessor::Type>(type));
+        });
+    }
     both("transpose-down", &make_transpose_down);
     both("transpose-up", &make_transpose_up);
     both("octave-vintage", [] {

@@ -8,6 +8,7 @@
 #include "DelayLine.h"
 #include "EffectBase.h"
 #include "ReverbAlgorithms.h"
+#include "Rv6Reverb.h"
 #include "StretchShifter.h"
 
 namespace namx
@@ -18,15 +19,26 @@ namespace namx
 // Width, Mix, and the shimmer feedback (octave-up wet back into the input).
 // Phase 22, 2026-10-03: replaced Freeverb (metallic, and its Decay squeezed 0.2–0.8 s
 // into three quarters of the knob, then 9 s in the last).
+// The RV6_* types are the Boss RV-6's modes (Rv6Reverb.h): the dry at unity, Mix as the
+// pedal's Level, Decay as its Time, Damping as its Tone (0–100 % = 7:00–5:00); Width,
+// Pre-delay, the cuts and Shimmer don't apply to them.
 class ReverbProcessor : public EffectBase
 {
 public:
+    // Values are the preset key reverb/type: append only.
     enum class Type
     {
         PLATE,
         HALL,
-        ROOM
+        ROOM,
+        RV6_MODULATE,
+        RV6_SPRING,
+        RV6_PLATE,
+        RV6_HALL,
+        RV6_ROOM,
+        RV6_SHIMMER
     };
+    static constexpr int TYPE_COUNT = 9;
 
     ReverbProcessor();
 
@@ -45,7 +57,7 @@ public:
     }
 
     void set_type(int t) {
-        type.store(std::clamp(t, 0, 2));
+        type.store(std::clamp(t, 0, TYPE_COUNT - 1));
     }
     void set_room_size_pct(float pct) {
         room_size_pct.store(pct);
@@ -113,6 +125,7 @@ private:
 
     reverb_tanks::Plate plate;
     reverb_tanks::Fdn hall, room;
+    rv6::Engine rv6; // the RV6_* types
     int active_type = 0; // audio thread: the tank that ran last
     // Level match between the tanks (and to the old Freeverb) at equal decay: wet energy
     // of a unit impulse at 0.83 s.
@@ -124,6 +137,8 @@ private:
     void tank(int t, float in_l, float in_r, float& out_l, float& out_r);
     // Stereo in (L == R for mono), stereo wet out; mono out = the mean of the two.
     void run(float* l, float* r, size_t nframes, bool stereo_in, bool stereo_out);
+    // The RV6_* types: the pedal's mono input (L and R summed), A and B out.
+    void run_rv6(int t, float* l, float* r, size_t nframes, bool stereo_in, bool stereo_out);
 };
 
 } // namespace namx

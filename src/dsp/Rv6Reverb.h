@@ -1,0 +1,823 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <numbers>
+#include <vector>
+
+#include "BiquadChain.h"
+#include "Common.h"
+#include "DelayLine.h"
+#include "ReverbAlgorithms.h"
+#include "StretchShifter.h"
+
+namespace namx
+{
+
+// The Boss RV-6 Reverb's Modulate, Spring, Plate, Hall, Room and Shimmer modes, fitted to
+// captures of a real one (2026-10-31; the study is captures/boss/rv-6/README.md, the fit
+// tools/capture/fit_rv6.py). The pedal's frame is the same in every mode:
+//
+//   out = dry + Level · Tone( tank(dry) )     the dry is the analog bypass: unity, no delay
+//
+//   Level  the wet's gain, ∝ the knob's square (7:00 off, 12:00 −12 dB re 5:00);
+//   Tone   one tilt after the tank (a low shelf, a dip near 4 kHz, a high shelf), its gains
+//          interpolated between the five measured positions;
+//   Time   the tank's RT60 at 1 kHz by the mode's five-point law (7:00 to 9:00 barely
+//          moves it), the frequency shape of noon, and the wet scaled so its energy stays
+//          where the pedal keeps it (within ~3 dB of noon's).
+//
+// Room, Hall, Plate, Modulate and Shimmer are feedback delay networks (16 lines, Hadamard
+// feedback, a three-band loss per line); their starts are input taps: a pre-delay, Hall's
+// slow swell, Modulate's first echoes. Modulate and Shimmer move their lines with the
+// pedal's one LFO (1.35 Hz); Shimmer feeds its wet back an octave up. Spring is a
+// dispersive model: springs whose loops run through chains of stretched all-passes, so
+// every echo is a chirp rising to the pedal's transition near 3.5 kHz.
+// prepare() allocates (GUI thread / audio stopped); everything else doesn't.
+namespace rv6
+{
+
+enum class Mode : int
+{
+    MODULATE,
+    SPRING,
+    PLATE,
+    HALL,
+    ROOM,
+    SHIMMER
+};
+constexpr size_t MODE_COUNT = 6;
+
+// The knob positions the laws were measured at: 7:00, 9:00, 12:00, 3:00, 5:00.
+constexpr array<float, 5> KNOB_AT{0.0f, 0.2f, 0.5f, 0.8f, 1.0f};
+
+// A five-point table over the knob (fraction of the turn), piecewise linear.
+inline float knob_table(const array<float, 5>& values, float x) noexcept {
+    x = std::clamp(x, 0.0f, 1.0f);
+    size_t i = 0;
+    while (i + 2 < KNOB_AT.size() && x > KNOB_AT[i + 1]) {
+        ++i;
+    }
+    const float t = (x - KNOB_AT[i]) / (KNOB_AT[i + 1] - KNOB_AT[i]);
+    return values[i] + (values[i + 1] - values[i]) * t;
+}
+
+// The same, interpolating the logarithm (for decay times).
+inline float knob_table_log(const array<float, 5>& values, float x) noexcept {
+    array<float, 5> logs{};
+    for (size_t i = 0; i < logs.size(); ++i) {
+        logs[i] = std::log(values[i]);
+    }
+    return std::exp(knob_table(logs, x));
+}
+
+inline float db_to_gain(float db) noexcept {
+    return std::pow(10.0f, db / 20.0f);
+}
+
+// --- The feedback delay network (Room, Hall, Plate, Modulate, Shimmer) ---
+
+constexpr size_t MAX_LINES = 16;
+constexpr size_t MAX_TAPS = 24;
+constexpr size_t MAX_EARLY = 16;
+
+struct Tap
+{
+    float ms = 0.0f;
+    float gain = 0.0f;
+};
+
+struct EarlyTap
+{
+    float ms = 0.0f;
+    float gain_a = 0.0f;
+    float gain_b = 0.0f;
+};
+
+struct TankShape
+{
+    size_t lines = MAX_LINES;
+    array<float, MAX_LINES> line_ms{};
+    array<float, 4> diffuser_ms{}; // input all-passes (0: unused)
+    float diffusion = 0.0f;
+    size_t taps = 1; // into the tank: the pre-delay, or a swell of echoes
+    array<Tap, MAX_TAPS> tap{};
+    size_t early = 0; // straight to the outputs: discrete first echoes
+    array<EarlyTap, MAX_EARLY> early_tap{};
+    float early_diffusion = 0.0f; // smears the first echoes into bursts (0: clean taps)
+    float b_delay_ms = 0.0f; // output B later than A
+    float low_hz = 250.0f; // below it the RT60 is low_ratio × the 1 kHz one
+    float low_ratio = 1.0f;
+    float high_hz = 3000.0f; // above it, high_ratio ×
+    float high_ratio = 1.0f;
+    float mod_hz = 0.0f; // the lines' modulation (0: a static tank)
+    float mod_ms = 0.0f; // peak, per line
+};
+
+// First-order shelf (bilinear), one sample at a time.
+struct Shelf
+{
+    float b0 = 1.0f, b1 = 0.0f, a1 = 0.0f;
+    float x1 = 0.0f, y1 = 0.0f;
+
+    // Gain `low` at DC, 1 at Nyquist; `k` = tan(π f / fs) at the crossover.
+    void design_low(float low, float k) noexcept {
+        const float norm = 1.0f / (1.0f + k);
+        b0 = (1.0f + low * k) * norm;
+        b1 = (low * k - 1.0f) * norm;
+        a1 = (k - 1.0f) * norm;
+    }
+    // Gain 1 at DC, `high` at Nyquist.
+    void design_high(float high, float k) noexcept {
+        const float norm = 1.0f / (1.0f + k);
+        b0 = (high + k) * norm;
+        b1 = (k - high) * norm;
+        a1 = (k - 1.0f) * norm;
+    }
+    float process(float x) noexcept {
+        const float y = b0 * x + b1 * x1 - a1 * y1;
+        x1 = x;
+        y1 = y;
+        return y;
+    }
+    void clear() noexcept {
+        x1 = y1 = 0.0f;
+    }
+};
+
+class Tank
+{
+public:
+    void prepare(double sr, const TankShape& new_shape) {
+        rate = static_cast<float>(sr);
+        shape = new_shape;
+        const float ms = rate / 1000.0f;
+        depth = shape.mod_ms * ms;
+        for (size_t i = 0; i < shape.lines; ++i) {
+            length[i] = std::max(2.0f, shape.line_ms[i] * ms);
+            lines[i].resize(static_cast<size_t>(length[i] + depth) + 4);
+            lfo_offset[i] = 2.0f * std::numbers::pi_v<float> * static_cast<float>(i) /
+                            static_cast<float>(shape.lines);
+        }
+        lfo_step = 2.0f * std::numbers::pi_v<float> * shape.mod_hz / rate;
+        for (size_t i = 0; i < diffusers.size(); ++i) {
+            diffusers[i].prepare(static_cast<size_t>(std::max(1.0f, shape.diffuser_ms[i] * ms)));
+        }
+        float longest = 1.0f;
+        for (size_t i = 0; i < shape.taps; ++i) {
+            tap_delay[i] = static_cast<size_t>(shape.tap[i].ms * ms);
+            longest = std::max(longest, shape.tap[i].ms);
+        }
+        for (size_t i = 0; i < shape.early; ++i) {
+            early_delay[i] = static_cast<size_t>(shape.early_tap[i].ms * ms);
+            longest = std::max(longest, shape.early_tap[i].ms);
+        }
+        input.resize(static_cast<size_t>(longest * ms) + 2);
+        for (size_t ch = 0; ch < 2; ++ch) {
+            for (size_t i = 0; i < early_smear[ch].size(); ++i) {
+                early_smear[ch][i].prepare(
+                    static_cast<size_t>(EARLY_SMEAR_MS[i] * (ch == 0 ? 1.0f : 1.13f) * ms));
+            }
+        }
+        b_delay = static_cast<size_t>(shape.b_delay_ms * ms);
+        b_line.resize(b_delay + 2);
+        norm = 1.0f / std::sqrt(static_cast<float>(shape.lines));
+        reset();
+    }
+
+    void reset() noexcept {
+        for (size_t i = 0; i < shape.lines; ++i) {
+            lines[i].clear();
+            low[i].clear();
+            high[i].clear();
+        }
+        for (auto& d : diffusers) {
+            d.clear();
+        }
+        for (auto& side : early_smear) {
+            for (auto& d : side) {
+                d.clear();
+            }
+        }
+        input.clear();
+        b_line.clear();
+        lfo_phase = 0.0f;
+    }
+
+    // The loss per line for an RT60 of `rt60` seconds at 1 kHz, with the shape's ratios
+    // below low_hz and above high_hz.
+    void set_rt60(float rt60) noexcept {
+        const float k_low = std::tan(std::numbers::pi_v<float> * shape.low_hz / rate);
+        const float k_high = std::tan(std::numbers::pi_v<float> * shape.high_hz / rate);
+        for (size_t i = 0; i < shape.lines; ++i) {
+            const float seconds = length[i] / rate;
+            gain[i] = std::pow(10.0f, -3.0f * seconds / rt60);
+            const float g_low = std::pow(10.0f, -3.0f * seconds / (rt60 * shape.low_ratio));
+            const float g_high = std::pow(10.0f, -3.0f * seconds / (rt60 * shape.high_ratio));
+            low[i].design_low(g_low / gain[i], k_low);
+            high[i].design_high(g_high / gain[i], k_high);
+        }
+    }
+
+    // One sample: `x` through the taps and diffusers, `extra` straight into the lines
+    // (Shimmer's octave); the wet out of A and B.
+    void process(float x, float extra, float& a, float& b) noexcept {
+        input.push(x);
+        float into = 0.0f;
+        for (size_t i = 0; i < shape.taps; ++i) {
+            into += shape.tap[i].gain * input.at(tap_delay[i]);
+        }
+        float early_a = 0.0f, early_b = 0.0f;
+        for (size_t i = 0; i < shape.early; ++i) {
+            const float v = input.at(early_delay[i]);
+            early_a += shape.early_tap[i].gain_a * v;
+            early_b += shape.early_tap[i].gain_b * v;
+        }
+        if (shape.early_diffusion > 0.0f) {
+            for (size_t i = 0; i < EARLY_SMEAR_MS.size(); ++i) {
+                early_a = early_smear[0][i].process(early_a, shape.early_diffusion);
+                early_b = early_smear[1][i].process(early_b, shape.early_diffusion);
+            }
+        }
+        for (size_t i = 0; i < diffusers.size(); ++i) {
+            if (shape.diffuser_ms[i] > 0.0f) {
+                into = diffusers[i].process(into, shape.diffusion);
+            }
+        }
+        into += extra;
+
+        array<float, MAX_LINES> y{};
+        if (depth > 0.0f) {
+            lfo_phase += lfo_step;
+            if (lfo_phase > 2.0f * std::numbers::pi_v<float>) {
+                lfo_phase -= 2.0f * std::numbers::pi_v<float>;
+            }
+        }
+        for (size_t i = 0; i < shape.lines; ++i) {
+            float v = 0.0f;
+            if (depth > 0.0f) {
+                const float read = length[i] + depth * std::sin(lfo_phase + lfo_offset[i]);
+                v = lines[i].interpolate(read - 1.0f);
+            } else {
+                v = lines[i].at(static_cast<size_t>(length[i]) - 1);
+            }
+            y[i] = low[i].process(high[i].process(gain[i] * v));
+        }
+        float sum_a = 0.0f, sum_b = 0.0f;
+        for (size_t i = 0; i < shape.lines; ++i) {
+            sum_a += i % 2 == 0 ? y[i] : -y[i];
+            sum_b += (i / 2) % 2 == 0 ? y[i] : -y[i];
+        }
+        hadamard(y, shape.lines);
+        for (size_t i = 0; i < shape.lines; ++i) {
+            lines[i].push(y[i] + INJECT[i] * into * INPUT_GAIN);
+        }
+        a = norm * sum_a + early_a;
+        b_line.push(norm * sum_b + early_b);
+        b = b_line.at(b_delay);
+    }
+
+private:
+    static constexpr float INPUT_GAIN = 0.5f;
+    static constexpr array<float, 3> EARLY_SMEAR_MS{1.7f, 3.9f, 6.7f};
+    // The input's signs per line: 6 of 16 (2 of 8) of it reaches each output on the first
+    // pass, so the tail starts at once (a Hadamard row would cancel there and build slowly).
+    static constexpr array<float, MAX_LINES> INJECT{1, 1, -1, -1, -1, -1, 1, -1,
+                                                    1, 1, -1, -1, 1,  -1, 1, -1};
+
+    static void hadamard(array<float, MAX_LINES>& v, size_t n) noexcept {
+        for (size_t h = 1; h < n; h *= 2) {
+            for (size_t i = 0; i < n; i += 2 * h) {
+                for (size_t j = i; j < i + h; ++j) {
+                    const float p = v[j], q = v[j + h];
+                    v[j] = p + q;
+                    v[j + h] = p - q;
+                }
+            }
+        }
+        const float scale = 1.0f / std::sqrt(static_cast<float>(n));
+        for (size_t i = 0; i < n; ++i) {
+            v[i] *= scale;
+        }
+    }
+
+    float rate = 48000.0f;
+    TankShape shape{};
+    array<DelayLine, MAX_LINES> lines;
+    array<float, MAX_LINES> length{}, gain{}, lfo_offset{};
+    array<Shelf, MAX_LINES> low{}, high{};
+    array<reverb_tanks::AllPass, 4> diffusers;
+    array<array<reverb_tanks::AllPass, 3>, 2> early_smear;
+    DelayLine input, b_line;
+    array<size_t, MAX_TAPS> tap_delay{};
+    array<size_t, MAX_EARLY> early_delay{};
+    size_t b_delay = 0;
+    float depth = 0.0f, lfo_phase = 0.0f, lfo_step = 0.0f, norm = 1.0f;
+};
+
+// --- The spring ---
+
+constexpr size_t MAX_SPRINGS = 3;
+
+struct SpringShape
+{
+    size_t springs = MAX_SPRINGS;
+    array<float, MAX_SPRINGS> loop_ms{}; // each loop's plain delay (the chirps add to it)
+    array<float, MAX_SPRINGS> to_a{}; // each spring's share of the outputs
+    array<float, MAX_SPRINGS> to_b{};
+    size_t stages = 24; // stretched all-passes per loop
+    float transition_hz = 3430.0f; // where their group delay peaks: fs / (2 K)
+    float allpass = 0.6f; // their coefficient: how sharp the peak is
+    float low_cut_hz = 100.0f; // first-order, in each loop: the band edges' own decay
+    float high_cut_hz = 5000.0f;
+    float pre_delay_ms = 0.0f;
+};
+
+class Spring
+{
+public:
+    void prepare(double sr, const SpringShape& new_shape) {
+        rate = static_cast<float>(sr);
+        shape = new_shape;
+        const float ms = rate / 1000.0f;
+        stretch = std::max<size_t>(
+            1, static_cast<size_t>(std::lround(rate / (2.0f * shape.transition_hz))));
+        for (size_t s = 0; s < shape.springs; ++s) {
+            loop[s].resize(static_cast<size_t>(shape.loop_ms[s] * ms) + 2);
+            history_x[s].assign(shape.stages * stretch, 0.0f);
+            history_y[s].assign(shape.stages * stretch, 0.0f);
+        }
+        pre.resize(static_cast<size_t>(shape.pre_delay_ms * ms) + 2);
+        hp_a = std::exp(-2.0f * std::numbers::pi_v<float> * shape.low_cut_hz / rate);
+        lp_k = 1.0f - std::exp(-2.0f * std::numbers::pi_v<float> * shape.high_cut_hz / rate);
+        reset();
+    }
+
+    void reset() noexcept {
+        for (size_t s = 0; s < shape.springs; ++s) {
+            loop[s].clear();
+            std::fill(history_x[s].begin(), history_x[s].end(), 0.0f);
+            std::fill(history_y[s].begin(), history_y[s].end(), 0.0f);
+            feedback[s] = hp_x[s] = hp_y[s] = lp[s] = 0.0f;
+        }
+        pre.clear();
+        index = 0;
+    }
+
+    // Loop gains for an RT60 of `rt60` seconds at 1 kHz.
+    void set_rt60(float rt60) noexcept {
+        const float w = 2.0f * std::numbers::pi_v<float> * 1000.0f / rate;
+        const float kw = static_cast<float>(stretch) * w;
+        const float a = shape.allpass;
+        const float stage_delay =
+            static_cast<float>(stretch) * (1.0f - a * a) / (1.0f + 2.0f * a * std::cos(kw) + a * a);
+        // |H| of the loop's one-pole low-pass and high-pass at 1 kHz.
+        const float c = std::cos(w);
+        const float lp_mag =
+            lp_k / std::sqrt(1.0f - 2.0f * (1.0f - lp_k) * c + (1.0f - lp_k) * (1.0f - lp_k));
+        const float hp_mag =
+            hp_a * std::sqrt(2.0f - 2.0f * c) / std::sqrt(1.0f - 2.0f * hp_a * c + hp_a * hp_a);
+        for (size_t s = 0; s < shape.springs; ++s) {
+            const float seconds =
+                shape.loop_ms[s] / 1000.0f + static_cast<float>(shape.stages) * stage_delay / rate;
+            gain[s] = std::min(0.999f, std::pow(10.0f, -3.0f * seconds / rt60) / (lp_mag * hp_mag));
+        }
+    }
+
+    void process(float x, float& a, float& b) noexcept {
+        pre.push(x);
+        const float in = pre.at(pre.size() - 2);
+        a = b = 0.0f;
+        const float k = shape.allpass;
+        for (size_t s = 0; s < shape.springs; ++s) {
+            float v = in + feedback[s];
+            float* hx = history_x[s].data();
+            float* hy = history_y[s].data();
+            for (size_t m = 0; m < shape.stages; ++m) {
+                const size_t at = m * stretch + index;
+                const float y = k * v + hx[at] - k * hy[at];
+                hx[at] = v;
+                hy[at] = y;
+                v = y;
+            }
+            loop[s].push(v);
+            const float w = loop[s].oldest();
+            // The loop's band: a one-pole high-pass and low-pass.
+            const float h = hp_a * (hp_y[s] + w - hp_x[s]);
+            hp_x[s] = w;
+            hp_y[s] = h;
+            lp[s] += lp_k * (h - lp[s]);
+            feedback[s] = gain[s] * lp[s];
+            a += shape.to_a[s] * w;
+            b += shape.to_b[s] * w;
+        }
+        index = index + 1 == stretch ? 0 : index + 1;
+    }
+
+private:
+    float rate = 48000.0f;
+    SpringShape shape{};
+    size_t stretch = 1, index = 0;
+    array<DelayLine, MAX_SPRINGS> loop;
+    array<std::vector<float>, MAX_SPRINGS> history_x, history_y;
+    array<float, MAX_SPRINGS> gain{}, feedback{}, hp_x{}, hp_y{}, lp{};
+    DelayLine pre;
+    float hp_a = 0.0f, lp_k = 1.0f;
+};
+
+// --- The voicings (fitted: tools/capture/fit_rv6.py) ---
+
+struct Voicing
+{
+    array<float, 5> rt60_1k{}; // the tank's RT60 at 1 kHz at KNOB_AT, s
+    array<float, 5> energy_db{}; // the wet's level correction at KNOB_AT (Time)
+    float gain_db = 0.0f; // the wet at Level 12:00, Time 12:00
+    FilterChain<4> eq{}; // the mode's colour, re 1 kHz
+};
+
+// Shimmer: the octave comes mostly from what you play (forward: the input, shifted, into
+// the tank) and a little from the tail itself (feedback): in the pedal a note's first octave
+// is as loud as the note (0 to +9 dB) and each further one ~14 dB weaker. Both go through
+// one shifter, behind a steep (8th-order) low-pass: 1 kHz comes back an octave up at full
+// level, 2 kHz hardly at all. The input is high-passed before both the tank and the
+// shifter: the pedal's octave stays as loud as its note from the low E up, so its bass cut
+// acts on the note, not on the output.
+struct ShimmerShape
+{
+    float forward = 1.0f;
+    float feedback = 0.25f;
+    float low_pass_hz = 1400.0f;
+    float high_pass_hz = 250.0f;
+};
+
+// Tone: a low shelf, a peak (the dip near 4 kHz below noon) and a high shelf, their gains
+// at KNOB_AT; 12:00 is flat.
+struct ToneShape
+{
+    float low_hz = 300.0f, low_q = 0.6f;
+    float peak_hz = 4000.0f, peak_q = 1.4f;
+    float high_hz = 3000.0f, high_q = 0.6f;
+    array<float, 5> low_db{};
+    array<float, 5> peak_db{};
+    array<float, 5> high_db{};
+};
+
+// Per mode, in Mode order (Spring's tank entry is unused: SPRING below).
+constexpr array<TankShape, MODE_COUNT> TANKS{{
+    // Modulate: first echoes at 27 and 35 ms, a dense tail; one LFO on every line.
+    {16,
+     {31.3f, 34.7f, 38.9f, 42.1f, 45.7f, 49.3f, 53.9f, 57.1f, 61.7f, 65.3f, 69.1f, 73.7f, 77.9f,
+      82.3f, 87.1f, 91.9f},
+     {5.3f, 8.9f, 13.7f, 19.1f},
+     0.65f,
+     1,
+     {{{9.0f, 1.0f}}},
+     2,
+     {{{27.0f, 0.04f, 0.03f}, {35.0f, 0.03f, 0.04f}}},
+     0.0f,
+     0.7f,
+     350.0f,
+     0.88f,
+     2500.0f,
+     0.75f,
+     1.35f,
+     0.2f},
+    {}, // Spring
+    // Plate: a pre-delay, heavy diffusion, a flat decay.
+    {16,
+     {17.3f, 19.9f, 22.1f, 24.7f, 27.3f, 29.9f, 32.9f, 35.3f, 38.3f, 41.1f, 44.3f, 47.3f, 50.9f,
+      54.1f, 57.7f, 61.3f},
+     {3.1f, 5.3f, 8.9f, 12.1f},
+     0.7f,
+     1,
+     {{{41.0f, 1.0f}}},
+     0,
+     {},
+     0.0f,
+     5.0f,
+     300.0f,
+     1.05f,
+     4000.0f,
+     0.87f,
+     0.0f,
+     0.0f},
+    // Hall: a slow, sparse swell of echoes into long lines.
+    {16,
+     {47.3f, 53.9f, 59.3f, 64.1f, 70.9f, 76.3f, 83.1f, 89.9f, 96.1f, 103.3f, 110.9f, 118.3f, 126.1f,
+      134.9f, 142.3f, 151.7f},
+     {2.3f, 0.0f, 0.0f, 0.0f},
+     0.5f,
+     18,
+     {{{26.0f, 0.54f},
+       {34.0f, 0.57f},
+       {43.0f, 0.61f},
+       {53.0f, 0.64f},
+       {64.0f, 0.69f},
+       {76.0f, 0.73f},
+       {89.0f, 0.78f},
+       {103.0f, 0.84f},
+       {118.0f, 0.89f},
+       {134.0f, 0.95f},
+       {151.0f, 1.02f},
+       {169.0f, 1.09f},
+       {188.0f, 1.16f},
+       {208.0f, 1.24f},
+       {229.0f, 1.32f},
+       {251.0f, 1.00f},
+       {274.0f, 0.90f},
+       {298.0f, 0.80f}}},
+     16,
+     {{{26.0f, 0.048f, 0.000f},
+       {33.0f, 0.056f, 0.000f},
+       {41.0f, 0.064f, 0.000f},
+       {50.0f, 0.072f, 0.000f},
+       {59.0f, 0.080f, 0.000f},
+       {69.0f, 0.069f, 0.000f},
+       {80.0f, 0.078f, 0.000f},
+       {92.0f, 0.090f, 0.000f},
+       {42.0f, 0.000f, 0.048f},
+       {49.0f, 0.000f, 0.056f},
+       {57.0f, 0.000f, 0.064f},
+       {66.0f, 0.000f, 0.054f},
+       {75.0f, 0.000f, 0.063f},
+       {85.0f, 0.000f, 0.072f},
+       {96.0f, 0.000f, 0.081f},
+       {108.0f, 0.000f, 0.090f}}},
+     0.6f,
+     0.0f,
+     500.0f,
+     1.33f,
+     1500.0f,
+     0.77f,
+     0.0f,
+     0.0f},
+    // Room: a pre-delay, short lines, a quick dense build-up.
+    {16,
+     {10.7f, 12.1f, 13.9f, 15.7f, 17.3f, 19.1f, 21.1f, 22.9f, 25.1f, 27.1f, 29.3f, 31.7f, 34.1f,
+      36.7f, 39.1f, 41.9f},
+     {1.3f, 2.1f, 3.1f, 4.3f},
+     0.6f,
+     1,
+     {{{47.0f, 1.0f}}},
+     0,
+     {},
+     0.0f,
+     3.0f,
+     300.0f,
+     1.0f,
+     3000.0f,
+     0.8f,
+     0.0f,
+     0.0f},
+    // Shimmer: Modulate's kind of tank, its wet fed back an octave up.
+    {16,
+     {31.3f, 34.7f, 38.9f, 42.1f, 45.7f, 49.3f, 53.9f, 57.1f, 61.7f, 65.3f, 69.1f, 73.7f, 77.9f,
+      82.3f, 87.1f, 91.9f},
+     {4.1f, 6.3f, 9.7f, 13.1f},
+     0.65f,
+     1,
+     {{{20.0f, 1.0f}}},
+     0,
+     {},
+     0.0f,
+     0.7f,
+     400.0f,
+     0.6f,
+     3000.0f,
+     0.78f,
+     1.35f,
+     0.2f},
+}};
+
+// Output A's main chirp arrives at ~90 ms, B's at ~97 ms after a weak one at ~75 ms (the
+// first arrivals' peak times at 1 kHz); the three loops' repeats are near the envelope's
+// 24, 42 and 47 ms.
+constexpr SpringShape SPRING{3,
+                             {40.4f, 22.5f, 46.4f},
+                             {1.0f, 0.3f, 0.2f},
+                             {0.2f, 0.5f, 1.0f},
+                             24,
+                             3430.0f,
+                             0.6f,
+                             140.0f,
+                             6500.0f,
+                             50.0f};
+
+// BEGIN FITTED (tools/capture/fit_rv6.py --write rewrites this block)
+constexpr array<Voicing, MODE_COUNT> VOICINGS{{
+    {{0.8508f, 1.081f, 5.749f, 10.36f, 15.03f},
+     {1.004f, 0.5877f, 0.0f, 0.3405f, 0.6409f},
+     -8.602f,
+     {{{FilterKind::HIGH_PASS, 69.42f, 0.7f, 0.0f},
+       {FilterKind::LOW_SHELF, 138.3f, 0.7f, 2.574f},
+       {FilterKind::PEAK, 708.9f, 1.0f, 3.366f},
+       {FilterKind::HIGH_SHELF, 7912.6f, 0.7f, -6.483f}}}},
+    {{1.134f, 1.206f, 2.732f, 5.302f, 7.039f},
+     {0.05755f, 0.08367f, 0.0f, -0.8658f, -1.459f},
+     -20.97f,
+     {{{FilterKind::HIGH_PASS, 74.53f, 0.5412f, 0.0f},
+       {FilterKind::HIGH_PASS, 137.1f, 1.307f, 0.0f},
+       {FilterKind::LOW_PASS, 3051.4f, 0.9f, 0.0f},
+       {FilterKind::PEAK, 10000.0f, 1.0f, -18.0f}}}},
+    {{0.6633f, 0.7297f, 2.975f, 7.19f, 11.15f},
+     {1.169f, 1.074f, 0.0f, -0.2415f, -0.3328f},
+     -13.67f,
+     {{{FilterKind::HIGH_PASS, 79.44f, 0.7f, 0.0f},
+       {FilterKind::LOW_SHELF, 169.6f, 0.7f, -6.703f},
+       {FilterKind::PEAK, 1326.6f, 1.0f, 7.389f},
+       {FilterKind::HIGH_SHELF, 7502.7f, 0.7f, 3.282f}}}},
+    {{0.5725f, 0.688f, 3.87f, 7.039f, 9.927f},
+     {1.702f, 1.43f, 0.0f, -0.2472f, -0.3627f},
+     -23.35f,
+     {{{FilterKind::HIGH_PASS, 20.0f, 0.7f, 0.0f},
+       {FilterKind::LOW_SHELF, 1000.0f, 0.7f, 4.868f},
+       {FilterKind::PEAK, 1494.2f, 1.0f, 5.525f},
+       {FilterKind::HIGH_SHELF, 7456.3f, 0.7f, -3.896f}}}},
+    {{0.3872f, 0.4205f, 1.29f, 3.394f, 5.226f},
+     {1.263f, 1.128f, 0.0f, -0.4517f, -0.5809f},
+     -9.998f,
+     {{{FilterKind::HIGH_PASS, 71.66f, 0.7f, 0.0f},
+       {FilterKind::LOW_SHELF, 262.0f, 0.7f, 4.86f},
+       {FilterKind::PEAK, 1493.0f, 1.0f, 3.79f},
+       {FilterKind::HIGH_SHELF, 8721.5f, 0.7f, -5.541f}}}},
+    {{3.017f, 3.252f, 9.759f, 13.78f, 17.26f},
+     {0.2399f, 0.2063f, 0.0f, 0.01135f, 0.03939f},
+     -21.08f,
+     {{{FilterKind::HIGH_PASS, 20.0f, 0.7f, 0.0f},
+       {FilterKind::LOW_SHELF, 899.7f, 0.7f, 18.0f},
+       {FilterKind::PEAK, 6270.6f, 1.0f, -10.08f},
+       {FilterKind::HIGH_SHELF, 10589.1f, 0.7f, 3.907f}}}},
+}};
+
+constexpr ToneShape TONE{187.1f,
+                         0.4552f,
+                         3906.2f,
+                         1.185f,
+                         2800.4f,
+                         0.4633f,
+                         {9.016f, 7.726f, 0.0f, -1.558f, -1.676f},
+                         {-8.918f, -5.716f, 0.0f, -3.534f, 2.352f},
+                         {-6.62f, -4.224f, 0.0f, 9.098f, 10.49f}};
+// END FITTED
+
+constexpr ShimmerShape SHIMMER{2.0f, 0.3f, 1400.0f, 250.0f};
+
+// --- The engine: one mode at a time, the pedal's frame around it ---
+
+class Engine
+{
+public:
+    void prepare(double sr) {
+        rate = static_cast<float>(sr);
+        for (size_t m = 0; m < MODE_COUNT; ++m) {
+            if (static_cast<Mode>(m) == Mode::SPRING) {
+                continue;
+            }
+            tanks[m].prepare(sr, TANKS[m]);
+        }
+        spring.prepare(sr, SPRING);
+        shifter.prepare(sr, 12.0f);
+        for (size_t m = 0; m < MODE_COUNT; ++m) {
+            eq[m].design(VOICINGS[m].eq, sr);
+        }
+        // 8th-order Butterworth: four sections at its pole pairs' Q.
+        constexpr array<float, 4> BUTTERWORTH_Q{0.5098f, 0.6013f, 0.9000f, 2.5629f};
+        FilterChain<4> low_pass{};
+        for (size_t i = 0; i < low_pass.size(); ++i) {
+            low_pass[i] = {FilterKind::LOW_PASS, SHIMMER.low_pass_hz, BUTTERWORTH_Q[i], 0.0f};
+        }
+        shimmer_filter.design(low_pass, sr, 10.0);
+        shimmer_input.design({{{FilterKind::HIGH_PASS, SHIMMER.high_pass_hz, 0.7071f, 0.0f}}}, sr,
+                             10000.0);
+        smooth_k = 1.0f - std::exp(-1.0f / (0.02f * rate));
+        configured = false;
+        reset();
+    }
+
+    void reset() noexcept {
+        for (auto& t : tanks) {
+            t.reset();
+        }
+        spring.reset();
+        shifter.reset();
+        for (auto& s : eq_state) {
+            s.reset();
+        }
+        for (auto& s : tone_state) {
+            s.reset();
+        }
+        shimmer_state.reset();
+        shimmer_input_state.reset();
+        shimmer_back_state.reset();
+        shimmer_back = 0.0f;
+        level = target_level;
+    }
+
+    // Per block (audio thread): the mode and the three knobs, 0–1 of their turn.
+    void set_controls(Mode new_mode, float time, float tone, float level_knob) noexcept {
+        const auto m = static_cast<size_t>(new_mode);
+        if (!configured || new_mode != mode) {
+            mode = new_mode;
+            if (mode == Mode::SPRING) {
+                spring.reset();
+            } else {
+                tanks[m].reset();
+            }
+            if (mode == Mode::SHIMMER) {
+                shifter.reset();
+                shimmer_state.reset();
+                shimmer_input_state.reset();
+                shimmer_back_state.reset();
+                shimmer_back = 0.0f;
+            }
+            for (auto& s : eq_state) {
+                s.reset();
+            }
+            last_time = -1.0f;
+        }
+        if (time != last_time) {
+            last_time = time;
+            const Voicing& v = VOICINGS[m];
+            const float rt = knob_table_log(v.rt60_1k, time);
+            if (mode == Mode::SPRING) {
+                spring.set_rt60(rt);
+            } else {
+                tanks[m].set_rt60(rt);
+            }
+            // A longer tail starts quieter: the wet's energy held (∝ RT60 at a fixed input).
+            time_gain = std::sqrt(v.rt60_1k[2] / rt) * db_to_gain(knob_table(v.energy_db, time));
+        }
+        if (!configured || tone != last_tone) {
+            last_tone = tone;
+            design_tone(tone);
+        }
+        const float x = std::clamp(level_knob, 0.0f, 1.0f) / 0.5f;
+        target_level = x * x * db_to_gain(VOICINGS[m].gain_db) * time_gain;
+        if (!configured) {
+            level = target_level;
+        }
+        configured = true;
+    }
+
+    // One sample: the wet of A and B (the caller adds the dry).
+    void process(float x, float& a, float& b) noexcept {
+        const auto m = static_cast<size_t>(mode);
+        if (mode == Mode::SPRING) {
+            spring.process(x, a, b);
+        } else if (mode == Mode::SHIMMER) {
+            const float in = shimmer_input_state.process(x, shimmer_input);
+            tanks[m].process(in, shimmer_back, a, b);
+            // The tail fed back is high-passed too: with only a top limit, sub-bass would
+            // climb octave after octave and grow (numerical noise did, ~5 dB/s).
+            const float back = shimmer_back_state.process(0.5f * (a + b), shimmer_input);
+            const float into = shimmer_state.process(SHIMMER.forward * in + SHIMMER.feedback * back,
+                                                     shimmer_filter);
+            shimmer_back = shifter.process(into);
+        } else {
+            tanks[m].process(x, 0.0f, a, b);
+        }
+        level += smooth_k * (target_level - level);
+        a = level * tone_state[0].process(eq_state[0].process(a, eq[m]), tone);
+        b = level * tone_state[1].process(eq_state[1].process(b, eq[m]), tone);
+    }
+
+private:
+    void design_tone(float x) noexcept {
+        const auto section = [](FilterKind kind, float hz, float q, float gain_db) {
+            return FilterSection{kind, hz, q, gain_db};
+        };
+        const array<FilterSection, 3> sections{
+            section(FilterKind::LOW_SHELF, TONE.low_hz, TONE.low_q, knob_table(TONE.low_db, x)),
+            section(FilterKind::PEAK, TONE.peak_hz, TONE.peak_q, knob_table(TONE.peak_db, x)),
+            section(FilterKind::HIGH_SHELF, TONE.high_hz, TONE.high_q,
+                    knob_table(TONE.high_db, x))};
+        tone.count = 0;
+        for (const FilterSection& s : sections) {
+            tone.sections[tone.count++].design(s, rate);
+        }
+        tone.gain = 1.0f; // the tone's own level is part of the measured curves
+    }
+
+    float rate = 48000.0f;
+    Mode mode = Mode::PLATE;
+    bool configured = false;
+    array<Tank, MODE_COUNT> tanks;
+    Spring spring;
+    StretchShifter shifter;
+    BiquadChain<4> shimmer_filter{};
+    BiquadChainState<4> shimmer_state{};
+    BiquadChain<1> shimmer_input{};
+    BiquadChainState<1> shimmer_input_state{}, shimmer_back_state{};
+    float shimmer_back = 0.0f;
+    array<BiquadChain<4>, MODE_COUNT> eq{};
+    array<BiquadChainState<4>, 2> eq_state{};
+    BiquadChain<3> tone{};
+    array<BiquadChainState<3>, 2> tone_state{};
+    float last_time = -1.0f, last_tone = -1.0f, time_gain = 1.0f;
+    float level = 0.0f, target_level = 0.0f, smooth_k = 1.0f;
+};
+
+} // namespace rv6
+} // namespace namx
