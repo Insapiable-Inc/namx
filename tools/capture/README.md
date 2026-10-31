@@ -219,6 +219,15 @@ were recorded before e63d826, so they include the marker and all read about −1
 
 ## Lessons
 
+- **A take can slip mid-way without an xrun** (2026-10-31). PipeWire dropped ~1 ms
+  (47–48 samples) in the middle of three takes out of 666 — both recorded channels shift
+  together, the start marker can't see it. `run` now checks the loopback against what was
+  played over the whole take (`find_slips`) and flags a slip for a redo. It can only read
+  windows with one clear match — noise, a sweep's upper octaves — not tones, sine steps or
+  plucks. Pedal-over-loopback deconvolution cancels a slip; dividing by a bypass twin
+  doesn't. Found so far: `aw-3/2026-10-31-up/stairs-manual-0700`,
+  `aw-3/2026-10-31-modes/down-rest-manual-0700`, `ge-7/2026-10-28-marks/6k4Hz-p15-sweep`
+  (its 1/12-octave band energies move by under 0.1 dB).
 - **Keep a deconvolved impulse response's negative times** (`analyze_dd8.head`, 2026-10-29).
   The pedal input's analog path is a fraction of a sample faster than the loopback, so a
   bypass (or analog) impulse peaks just before 0 and ~20 % of its energy wraps to the end of

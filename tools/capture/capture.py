@@ -195,7 +195,37 @@ def find_latency(loop, marker_start, rate):
     return index - marker_start, quality
 
 
-def check_take(recorded, marker_start, body_start, spec, rate, bypass):
+def find_slips(loop, played, latency, rate, window=0.5, search=300):
+    """The loopback's offset from where the marker put it, over the whole take: a list of
+    (seconds into the take, samples). PipeWire can drop or repeat a block without reporting
+    an xrun; both recorded channels then slip together, mid-take (47 samples, twice on
+    2026-10-31). A window counts only if its best match clearly beats every other (noise,
+    a sweep's upper octaves), not a steady tone or a pluck, which match a period away
+    just as well, nor low content, whose broad peak the interface's low end bends (a
+    sweep's start read 9 samples off)."""
+    n, offsets = int(window * rate), []
+    for start in range(0, len(played) - n, n):
+        a = played[start:start + n].astype(np.float64)
+        lo = start + latency - search
+        if dbfs(a) < -60 or lo < 0 or lo + n + 2 * search > len(loop):
+            continue
+        auto = scipy.signal.correlate(a, a, mode="full", method="fft")[n - 1 - search:n + search]
+        if np.count_nonzero(auto > 0.5 * auto[search]) > 9:
+            continue
+        b = loop[lo:lo + n + 2 * search].astype(np.float64)
+        correlation = scipy.signal.correlate(b, a, mode="valid", method="fft")
+        peaks, _ = scipy.signal.find_peaks(correlation)  # positive: a half-period match isn't one
+        if len(peaks) < 2:
+            continue
+        best, runner_up = np.sort(correlation[peaks])[-1:-3:-1]
+        index = int(peaks[np.argmax(correlation[peaks])])
+        energy = np.sqrt(auto[search] * np.sum(b[index:index + n] ** 2))
+        if runner_up < 0.9 * best and energy > 0 and best / energy > 0.8:
+            offsets.append((start / rate, index - search))
+    return offsets
+
+
+def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=None):
     """Measurements for the sidecar, and the problems worth redoing a take for. Peaks are
     over the signal and tail, after the marker, which always plays at the reference. A
     bypass take must fall silent once the signal ends: anything there is the pedal's own
@@ -212,6 +242,14 @@ def check_take(recorded, marker_start, body_start, spec, rate, bypass):
         problems.append("the loopback is silent: check its cable and ports")
     elif quality < 0.5:
         problems.append(f"the marker wasn't found clearly in the loopback ({quality:.2f})")
+    elif played is not None:
+        offsets = find_slips(recorded[:, 1], played, latency, rate)
+        slips = [i for i, (_, k) in enumerate(offsets) if abs(k) > 2]
+        if slips:
+            i = slips[0]
+            after = f"{offsets[i - 1][0]:.1f}" if i else "0"
+            problems.append(f"the recording slipped {offsets[i][1]:+d} samples between {after} and "
+                            f"{offsets[i][0]:.1f} s into the take (no xrun reported): redo it")
     if expect_signal and pedal_peak < SILENT_DBFS:
         problems.append("the pedal channel is silent" + ("" if bypass else ": is it on?"))
     if bypass:
@@ -233,7 +271,7 @@ def record_take(engine, rig, session, name, spec, extra):
     played, marker_start, body_start = signals.build(spec, engine.rate, rig["ref_dbfs"])
     recorded, xruns = engine.play_record(played)
     measured, problems = check_take(recorded, marker_start, body_start, spec, engine.rate,
-                                    extra.get("bypass", False))
+                                    extra.get("bypass", False), played)
     if xruns:
         problems.append(f"{xruns} xrun(s) during the take: redo it, or raise the quantum")
     (session / "played").mkdir(exist_ok=True)
