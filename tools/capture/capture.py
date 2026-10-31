@@ -68,7 +68,9 @@ def import_jack():
 
 
 class Engine:
-    """One JACK client for the whole command: two outputs, two inputs, play-and-record."""
+    """One JACK client for the whole command: two outputs, two or three inputs (the pedal,
+    the loopback, and a stereo pedal's second output when the rig has `pedal_in_b`),
+    play-and-record. Recorded channels: pedal, loopback[, pedal B]."""
 
     def __init__(self, rig=None):
         jack = import_jack()
@@ -78,9 +80,10 @@ class Engine:
             sys.exit("No JACK server (is PipeWire running? is pipewire-jack installed?)")
         self.rate = self.client.samplerate
         self.outs = [self.client.outports.register(n) for n in ("pedal_out", "loop_out")]
-        self.ins = [self.client.inports.register(n) for n in ("pedal_in", "loop_in")]
+        names = ["pedal_in", "loop_in"] + (["pedal_in_b"] if rig and rig.get("pedal_in_b") else [])
+        self.ins = [self.client.inports.register(n) for n in names]
         self.played = np.zeros(0, np.float32)
-        self.recorded = np.zeros((0, 2), np.float32)
+        self.recorded = np.zeros((0, len(self.ins)), np.float32)
         self.pos = 0
         self.active = False
         self.xruns = 0
@@ -94,6 +97,8 @@ class Engine:
     def connect(self, rig):
         pairs = [(self.outs[0], rig["pedal_out"]), (self.outs[1], rig["loop_out"]),
                  (rig["pedal_in"], self.ins[0]), (rig["loop_in"], self.ins[1])]
+        if len(self.ins) > 2:
+            pairs.append((rig["pedal_in_b"], self.ins[2]))
         for source, destination in pairs:
             try:
                 self.client.connect(source, destination)
@@ -133,14 +138,14 @@ class Engine:
 
     def start(self, played):
         self.played = played
-        self.recorded = np.zeros((len(played), 2), np.float32)
+        self.recorded = np.zeros((len(played), len(self.ins)), np.float32)
         self.pos = 0
         self.xruns = 0
         self.done.clear()
         self.active = True
 
     def play_record(self, played):
-        """Plays `played` on both outputs and returns the two inputs, sample-aligned."""
+        """Plays `played` on both outputs and returns the inputs, sample-aligned."""
         self.start(played)
         if not self.done.wait(len(played) / self.rate + 10):
             self.active = False
@@ -252,6 +257,14 @@ def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=No
                             f"{offsets[i][0]:.1f} s into the take (no xrun reported): redo it")
     if expect_signal and pedal_peak < SILENT_DBFS:
         problems.append("the pedal channel is silent" + ("" if bypass else ": is it on?"))
+    peaks = {"pedal": round(pedal_peak, 2), "loop": round(loop_peak, 2)}
+    if recorded.shape[1] > 2:
+        b_peak = dbfs(recorded[body_start:, 2])
+        peaks["pedal_b"] = round(b_peak, 2)
+        if b_peak >= CLIP_DBFS:
+            problems.append("the pedal's B input clipped: lower the pedal's Level or the input gain")
+        if expect_signal and b_peak < SILENT_DBFS:
+            problems.append("the pedal's B channel is silent: check Output B's cable")
     if bypass:
         start = body_start + latency
         quiet = [recorded[start + int(a * rate):start + int(b * rate), 0]
@@ -261,7 +274,7 @@ def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=No
             problems.append(f"sound where nothing was played ({leak:.0f} dBFS): is the pedal "
                             "really bypassed?")
     return {
-        "peaks_dbfs": {"pedal": round(pedal_peak, 2), "loop": round(loop_peak, 2)},
+        "peaks_dbfs": peaks,
         "latency_samples": latency,
         "latency_quality": round(quality, 3),
     }, problems
@@ -293,7 +306,9 @@ def record_take(engine, rig, session, name, spec, extra):
         "rig": rig,
     }
     save_json(session / f"{name}.json", sidecar)
-    print(f"  pedal peak {measured['peaks_dbfs']['pedal']:.1f} dBFS · loopback "
+    b_peak = measured["peaks_dbfs"].get("pedal_b")
+    b_text = "" if b_peak is None else f" · B {b_peak:.1f} dBFS"
+    print(f"  pedal peak {measured['peaks_dbfs']['pedal']:.1f} dBFS{b_text} · loopback "
           f"{measured['peaks_dbfs']['loop']:.1f} dBFS · latency {measured['latency_samples']} "
           f"samples ({1000 * measured['latency_samples'] / engine.rate:.2f} ms) · xruns {xruns}")
     for problem in problems:
@@ -349,6 +364,8 @@ def cmd_init(args):
         rig = {"pedal_out": args.pedal_out, "loop_out": args.loop_out,
                "pedal_in": args.pedal_in, "loop_in": args.loop_in,
                "ref_dbfs": DEFAULT_REF_DBFS, "calibration": None, "note": ""}
+    if args.pedal_in_b:
+        rig["pedal_in_b"] = args.pedal_in_b  # a stereo pedal's Output B: recorded as channel 3
     if args.note is not None:
         rig["note"] = args.note
     session.mkdir(parents=True, exist_ok=True)
@@ -631,6 +648,7 @@ def main():
     init.add_argument("--from", dest="from_session", help="copy the rig of an earlier session")
     for port in ("pedal-out", "loop-out", "pedal-in", "loop-in"):
         init.add_argument(f"--{port}")
+    init.add_argument("--pedal-in-b", help="a stereo pedal's second output (recorded as channel 3)")
     init.add_argument("--note", help="free text: input gain, pad, power supply, cables…")
     init.set_defaults(func=cmd_init)
 

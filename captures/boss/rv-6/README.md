@@ -1,0 +1,308 @@
+# Boss RV-6 Reverb
+
+Recorded and analysed 2026-10-31, two sessions. Modes (user): **Modulate, Spring, Plate,
+Hall, Room, Shimmer**, in the Mode knob's order; Dynamic and +Delay left out. Knobs: Level,
+Tone, Time, Mode. 9 V adapter, **stereo**: Input A → Outputs A and B; Input B and EXP empty.
+
+| Session | Plan | What it gives |
+|---|---|---|
+| [`2026-10-31/`](2026-10-31/) | [`rv-6.json`](../../../tools/capture/plans/rv-6.json) | 39 takes, 8.7 min: bypass (sweep, burst, plucks); per mode at noon a 50 ms noise burst (−12 dB), a −24 dB sweep and plucks, then bursts at Time 7:00 and 5:00 (tails 4 / 8 / 15 s); Tone 7:00/5:00 bursts in Spring and Hall; Level 7:00/5:00 sweeps in Hall |
+| [`2026-10-31-followup/`](2026-10-31-followup/) | [`rv-6-followup.json`](../../../tools/capture/plans/rv-6-followup.json) | 31 takes, 9.7 min: sweeps at Time 7:00/9:00/3:00/5:00 in Spring, Plate, Hall, Room; Hall sweeps at Tone 7:00/9:00/3:00/5:00 and Level 9:00/3:00; held 1 kHz tones (Modulate, Hall, Shimmer) and 250 Hz (Modulate) at Level 5:00; Time 9:00/3:00 bursts in Modulate and Shimmer; a bypass sweep |
+
+Analysis: [`analyze_rv6.py`](../../../tools/capture/analyze_rv6.py) →
+[`2026-10-31/fit/rv-6.json`](2026-10-31/fit/rv-6.json) and
+[`2026-10-31-followup/fit/rv-6-followup.json`](2026-10-31-followup/fit/rv-6-followup.json),
+and the nine figures below (3.5 min).
+
+```sh
+python -I tools/capture/analyze_rv6.py captures/boss/rv-6/2026-10-31 \
+  --audio-source "$RV6_AUDIO" --namx-render ./render_reverb \
+  --followup captures/boss/rv-6/2026-10-31-followup --followup-audio "$RV6_FOLLOWUP_AUDIO"
+```
+
+The audio folders hold the WAVs (only read); `--namx-render` is
+[`render_reverb.cpp`](../../../tools/capture/render_reverb.cpp) built against NAM-X (the
+command is in its header) — without it the comparison with NAM-X is skipped;
+`--followup-only` skips the first session's own report.
+
+## Summary
+
+The dry is the analog bypass path: unity gain, no delay. The wet is digital and added to
+it. **Level** is the wet's gain, as the knob's square; **Tone** a tilt on the wet only
+(bass up and treble down, or the reverse), outside the tank; **Time** the tank's decay —
+hardly anything from 7:00 to 9:00, most of the range from 9:00 to 3:00 — **with the wet's
+total energy held constant**. Room, Hall, Plate and Spring are time-invariant (a measured
+impulse response *is* the mode at that setting, and repeats across sessions), and Time
+leaves their first 100–250 ms unchanged but for a gain. Modulate is a tank modulated by
+one LFO at 1.35 Hz (±0.45 ms); Shimmer the same kind of tank with octave-up feedback.
+
+| at noon | Room | Hall | Plate | Spring | Modulate | Shimmer |
+|---|---:|---:|---:|---:|---:|---:|
+| time-invariant | yes | yes | yes | yes | no (> 250 Hz) | no |
+| wet onset A / B, ms (−20 dB re its peak) | 58 / 61 | 26 / 42 | 57 / 62 | 75 (first) / 75 | 22 / 23 | — |
+| wet peak A / B, ms | 71 / 76 | 245 / 240 | 121 / 132 | 91 / 99 | 151 / 155 | — |
+| RT60 at 125 / 1k / 8k Hz, s | 1.52 / 1.26 / 1.01 | 4.91 / 3.69 / 2.85 | 3.13 / 2.97 / 2.59 | 0.87 / 2.72 / 0.91 | 4.99 / 5.26 / 2.91 | — |
+| RT60 at 1 kHz, Time 7:00 / 9:00 / noon / 3:00 / 5:00, s | 0.38 / 0.41 / 1.26 / 3.30 / 5.08 | 0.60 / 0.70 / 3.69 / 6.74 / 9.62 | 0.66 / 0.72 / 2.97 / 7.14 / 11.08 | 1.14 / 1.21 / 2.72 / 5.18 / 6.74 | 0.82 / 1.02 / 5.31 / 9.39 / 13.53 | 2.68 / 2.88 / 8.51 / 11.83 / 14.88 |
+| wet energy re the dry, dB | −16.0 | −21.1 | −16.7 | −22.8 | −14.8 | −23.1 |
+| wet spectrum at 125 Hz / 8 kHz re 1 kHz, dB | −9 / +3 | −8 / 0 | −21 / +6 | −14 / −28 | −9 / −1 | — |
+| A/B coherence (250 Hz–8 kHz) | ~0 | ~0 | ~0 | ~0.45 | ~0 | ~0 |
+| echo density (normalized) 50 / 200 ms after onset | 0.75 / 0.99 | 0.58 / 0.65 | 0.75 / 0.90 | 0.39 / 0.85 (chirps) | 0.94 / 0.96 | — |
+
+Modulate's and Shimmer's RT60s at noon come from a time-variant system's sweep (an
+average), across Time from the bursts (0.5–4 kHz). Shimmer's decay isn't a single RT60:
+octaves regenerate (below).
+
+## The recordings
+
+- **Three channels per WAV:** Output A (input 2), the loopback (input 5), Output B
+  (input 1) — `capture.py`'s `pedal_in_b` (tools/capture/README.md → Stereo pedals).
+- **Input 1 against input 2:** on a 5 s noise test (pedal bypassed, cable still) B read
+  +0.03 dB re A from 40 Hz to 6 kHz, 0.00 at 12–18 kHz, coherence 1.0000, 0 samples
+  apart; over the bypass takes B − A is −42 to −50 dB. The two inputs are treated as
+  identical, and each channel is still divided by its own bypass.
+- **Cables:** both crackle when moved (a wiggle test, before the first session); the user
+  kept them still. A scan of every take of both sessions found no click and no
+  one-channel dropout.
+- **First session** (`audit`): all 39 played files match their hashes, no xruns, no slip
+  (the loopback reads 0 or 1 sample off the marker's latency all through every take). One
+  take was redone during the run (the log keeps both attempts; the WAV is the second).
+- **Follow-up** (`audit` in its JSON): hashes match, no xruns; **four takes slipped** — the
+  recording jumped 47–48 samples mid-take, all channels together, with no xrun reported
+  (PipeWire): `bypass-sweep` (between 3 and 7 s), `hall-sweep-time-0300` (~2.9 s, the sweep
+  at 82 Hz), `hall-sweep-tone-0700` (~2.4 s, 58 Hz), `room-sweep-time-0700` (~9 s, 5.5 kHz).
+  Over the loopback, which slips with the pedal channels, only the tail of what was played
+  just before the slip can be off. Checked rather than redone: the follow-up's sweeps
+  predict the first session's bursts at the same settings to −28…−40 dB broadband (−24…−41
+  per band), the slipped ones as well as the clean ones (`first_bursts_from_these_sweeps`), and the
+  two sessions' dry paths agree to −70 dB. One take was redone during the run.
+
+## Method
+
+Every response is a pedal channel over the loopback; the interface's own response and
+each take's latency rounding cancel in that ratio. The marker chirp (0 dB, 200 Hz–10 kHz,
+0.55 s before the signal) plays through the reverb too, and at Time noon or 5:00 its tail
+is still loud when the signal starts:
+
+- a **burst take** (time-invariant modes) is deconvolved across the **whole take**: its own
+  50 ms burst is weak, and the marker is most of its excitation. A first pass that cut the
+  takes at the signal's start read the marker's tail as part of the burst's response and
+  showed every mode's "mids" (the marker's band) as changing between takes;
+- a **sweep** is deconvolved from the signal on: its own energy dwarfs the marker's tail,
+  and two excitations leave ghosts at multiples of the marker-to-sweep delay (6–7 s at
+  1–2 kHz), which the 5:00 tails run into (Hall's 2 kHz octave read 11.7 s instead of 8.3);
+- Modulate and Shimmer are always deconvolved from the signal on: their marker tail is
+  another instance of a moving reverb.
+
+The wet is that response over the **dry path** (the bypass take's response, windowed to
+−2…+8 ms so it carries no noise) minus one, tapered to 40 Hz–16 kHz (the sweeps cover
+20 Hz–20 kHz; outside it the division blows up).
+
+RT60: octave bands, Schroeder integration with the noise floor subtracted, −5 to −35 dB
+(T30). Before it, **2.85–3.1 kHz is notched out**: the pedal's digital side whines there
+(2.9–3.05 kHz, ~50 dB under the wet, in surges every few seconds, in the bypass too); it
+deconvolves into every IR all along, and through the octave filters' skirts its surges
+read as late "tail" in the 1, 2 and 4 kHz bands (the 4 kHz octave had read 16–46 s). Burst
+takes excite 200 Hz–10 kHz well, but below 500 Hz and above 4 kHz the tail sinks into the
+hum within ~40 dB, so decay from bursts is reported for **500 Hz–4 kHz only**.
+
+## Dry path and Level
+
+Level 7:00 is the bypass: the two takes differ by −64 dB re the signal (the noise), the
+response is within ±0.03 dB of the bypass from 50 Hz to 15 kHz (1st–99th percentile),
+and no wet comes out (−121 dBFS per sample from 0.1 to 2 s). So the dry is the analog
+bypass buffer, at unity and with no delay, in every mode; the RV-6 adds its wet to it.
+
+Level is a pure gain on the wet, the same in every octave (125 Hz / 1 kHz / 8 kHz within
+0.05 dB). Hall's wet energy re the dry:
+
+| Level | 7:00 | 9:00 | 12:00 | 3:00 | 5:00 |
+|---|---:|---:|---:|---:|---:|
+| wet energy, dB | off (−53, the floor) | −34.2 | −21.1 | −13.4 | −9.1 |
+| re noon, dB | — | −13.1 | 0 | +7.8 | +12.0 |
+| (knob fraction)², dB re noon | — | −15.9 | 0 | +8.2 | +12.0 |
+
+Close to a **square law** (gain = Gmax · x², x = 0 at 7:00, 1 at 5:00): noon, 3:00 and 5:00
+fit it to 0.4 dB; 9:00 reads 2.8 dB above it (set by eye; a pointer at ~9:20 would match it).
+
+![Tone, Level, Time's energy](2026-10-31-followup/fit/rv-6-laws.svg)
+
+## Time-invariance
+
+![Early responses, Time, NAM-X](2026-10-31/fit/rv-6-early.svg)
+
+Each burst take, predicted from its loopback through the same mode's sweep response
+(another take), against what was recorded, 70–400 ms (`invariance`):
+
+| | Room | Hall | Plate | Spring | Modulate | Shimmer |
+|---|---:|---:|---:|---:|---:|---:|
+| residual, dB | −38.8 | −37.2 | −36.7 | −37.0 | +3.3 | +0.2 |
+| correlation per third-octave | 1.00 at every band | 1.00 | 1.00 | 1.00 (0.95 at 10 kHz) | 1.0 to 160 Hz, ~0 from 400 Hz | 1.0 to 100 Hz, ~0 from 1 kHz |
+
+Room, Hall, Plate and Spring are linear and time-invariant: no modulation in the tank —
+and the follow-up's sweeps predict the first session's bursts as well (above), so the
+modes repeat across sessions too. (Room's later window, 0.6–1.5 s, reads −15 dB only
+because its tail is down at −90 dBFS there.) Modulate and Shimmer change from take to take
+above a few hundred hertz — the modulation below.
+
+## Decay and Time
+
+![RT60 per octave, noon](2026-10-31/fit/rv-6-decay.svg)
+
+![RT60 against Time](2026-10-31-followup/fit/rv-6-time.svg)
+
+- **Frequency shape at noon:** Room flat (1.0–1.5 s), Plate flat (2.6–3.1 s), Hall
+  longer in the bass (125 Hz 4.9 s, 1 kHz 3.7 s, 8 kHz 2.9 s), Spring a hump (0.87 s at
+  125 Hz, 2.7 s at 1 kHz, 0.91 s at 8 kHz), Modulate ~5.3 s falling to 2.9 s at 8 kHz.
+- **The shape holds across Time:** Hall's 125 Hz / 1 kHz ratio is 1.15 / 1.24 / 1.33 /
+  1.31 / 1.33 from 7:00 to 5:00 and its 8 kHz / 1 kHz 0.77 / 0.74 / 0.77 / 0.78 / 0.78;
+  Room's 8 kHz / 1 kHz 0.80–0.83, Plate's 0.87–0.91. **Spring's band edges don't follow:**
+  its 125 Hz and 8 kHz decay stay at 0.6–1.1 s while 1 kHz goes from 1.1 to 6.7 s.
+- **The law, five points** (1 kHz, table above): 7:00 → 9:00 barely moves (×1.05–1.25), 9:00
+  → noon does most (×2.2–5.3), noon → 3:00 ×1.4–2.6, 3:00 → 5:00 ×1.25–1.55. The same in all
+  six modes (so the knob's taper, not a setting by eye). For a model, interpolate log RT60
+  between the five points; Spring's 125 Hz and 8 kHz by their own rows (`time_law`).
+- **The start doesn't move:** onsets are the same at every Time (Room 58 ms, Plate 60,
+  Hall 26, Spring 89 on A), and the first 100 ms is the *same waveform* (correlation
+  0.99–1.00 at 50–100 ms), only louder below noon and quieter above (50–100 ms re noon,
+  7:00 / 9:00 / 3:00 / 5:00): Room +3.1 / +3.0 / −3.6 / −5.3 dB, Hall +2.3 / +2.4 / −2.0 /
+  −3.4, Plate +4.9 / +4.6 / −3.5 / −5.3, Spring +3.3 / +3.1 / −3.4 / −5.2.
+- **The wet's energy stays put:** the whole response's energy re noon at the same four
+  positions: Room −0.2 / −0.2 / 0.0 / 0.0 dB, Plate −0.4 / −0.4 / +0.1 / +0.1, Hall −2.6 /
+  −2.1 / +0.2 / +0.3, Spring +1.2 / +1.1 / −1.7 / −2.8. Time sets the tank's feedback and
+  scales the wet to keep its energy: a longer tail starts quieter. (In NAM-X's Reverb the
+  wet's energy grows with Decay; its trims level the types at one decay.)
+
+## Character: stereo, density, spectrum
+
+- **Stereo:** A and B are decorrelated tails (coherence within ±0.1 above 250 Hz from the
+  onset on) at matched levels (±0.6 dB), in every mode but Spring, where they are
+  half-correlated (~0.45 at every band) — one tank heard at two pickups. The onsets differ
+  per side (Hall 26/42 ms, Plate 57/62, Room 58/61).
+- **Build-up:** Room and Plate start abruptly at ~58 ms and are dense within ~100–150 ms;
+  Hall rises slowly from 26 ms to its peak at ~245 ms and stays sparse (normalized echo
+  density 0.6–0.7) for 200 ms — a granular swell, not a wall; Modulate starts at 22 ms
+  with a few discrete early reflections (27, 35 ms) and is dense by 50 ms.
+- **Spectrum** of the first 2 s (1/3 octave, re 1 kHz): Room, Hall, Modulate roll off below
+  500 Hz (−8/−9 dB at 125 Hz) and are flat to slightly bright above; Plate cuts the bass
+  hard (−21 dB at 125 Hz, −13 at 250) and rises on top (+6 at 8 kHz, +8 at 12.5 kHz);
+  Spring is a band, 125 Hz–4 kHz (−28 dB at 8 kHz).
+
+## Tone
+
+The same filter in Hall and Spring, on the wet only and outside the tank: the early part
+and the tail change alike, and the RT60s don't move (Hall 4 kHz 2.83 / 2.86 / 2.86 s at
+7:00 / noon / 5:00). Hall's wet re noon from the follow-up's sweeps (1/6 octave, A/B mean,
+`tone_law`), dB:
+
+| Tone | 100 Hz | 140 Hz | 280 Hz | 560 Hz | 1.1 kHz | 2.2 kHz | 3.2 kHz | 4.5 kHz | 6.3 kHz | 9 kHz | 12.7 kHz |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 7:00 | +5.8 | +7.2 | +3.5 | +0.5 | −1.6 | −6.9 | −9.5 | −12.7 | −8.2 | −7.3 | −7.0 |
+| 9:00 | +4.8 | +6.2 | +2.9 | +0.5 | 0.0 | −2.1 | −5.8 | −9.2 | −5.8 | −5.0 | −4.7 |
+| 3:00 | −2.6 | −1.1 | 0.0 | +0.2 | +2.1 | +1.0 | +1.8 | +4.0 | +6.5 | +7.9 | +8.1 |
+| 5:00 | −2.6 | −1.1 | −0.1 | +0.2 | +1.5 | +6.0 | +7.8 | +8.9 | +9.7 | +9.8 | +9.1 |
+
+A tilt around ~600 Hz: below noon the bass comes up (+4…+7 dB under 200 Hz) and the treble
+goes down with a dip near 4 kHz (−13…−14 dB at 7:00) that recovers to −7 dB above 6 kHz; above
+noon the deep bass comes down 2.6 dB and a shelf rises to +9–10 dB from 4.5 kHz. 3:00 isn't
+halfway to 5:00: a small bump at 1.1 kHz, a plateau to 3 kHz, then the shelf. The first
+session's burst curves (Hall and Spring, 1–4.5 kHz) agree with these to ~1 dB.
+
+## Spring
+
+![Spring](2026-10-31/fit/rv-6-spring.svg)
+
+A spring-tank model: every echo is a dispersive chirp. The first arrival's peak time
+(`spring.first_arrival_ms`) is ~89 ms at 1 kHz on A, rises to ~102 ms at 3.6 kHz and falls
+back to ~89 ms above 4.5 kHz — the group-delay peak of a spring's transition frequency,
+near **3.7 kHz** (B: 97 → 112 → 96 ms). Before that main arrival a weaker one comes at
+75 ms. The echoes repeat at ~41.5 / 60 / 79 ms on A and ~23.6 / 53 / 77 ms on B (envelope
+autocorrelation, the same at 300 Hz–1 kHz and 1–2 kHz): more than one spring, mixed
+differently per output. The wet is a band, 125 Hz–4 kHz, whose edges decay in ~1 s at any
+Time.
+
+## Modulate
+
+![Held tones](2026-10-31-followup/fit/rv-6-modulation.svg)
+
+The held tones (Level 5:00, the dry cancelled) show the modulation directly
+(`modulation`). Hall's wet is one line at exactly 1 kHz (0.00 cents). Modulate's is a
+comb of lines at 1 kHz ± k × **1.349 Hz** (1.349–1.351 Hz on both outputs and both tones):
+one LFO, period 741 ms. At 1 kHz the carrier itself is nearly gone (−26 dB A, −13 dB B)
+and the k = ±2 lines (±2.7 Hz) are the strongest — a deep modulation; at 250 Hz the
+carrier dominates (A) with k = ±1 at −10…−15 dB. RMS frequency deviation (from the lines'
+second moment): **4.7 cents at 1 kHz** on both outputs, 3.7 (A) / 8.8 (B) cents at 250 Hz —
+about the same in cents at both frequencies, so a **modulated delay**, not a frequency
+shift: for a sinusoidal LFO, **±0.45 ms** at 1 kHz (0.36 / 0.85 ms at 250 Hz). The wet is a
+sum of many paths, so the folded pitch has no clean waveform; the lines are the robust
+measure. Decay: 0.8 / 1.0 / 5.3 / 9.4 / 13.5 s at 1 kHz from 7:00 to 5:00; A and B
+decorrelated; onset 22 ms.
+
+## Shimmer
+
+![Shimmer, plucks](2026-10-31/fit/rv-6-shimmer.svg)
+
+![Shimmer, held tone](2026-10-31-followup/fit/rv-6-shimmer-tone.svg)
+
+A feedback shimmer on a modulated tank. **The same LFO as Modulate's** runs through it
+(lines at 1 kHz ± k × 1.346 Hz; 4.8 cents RMS on A, 8.1 on B). After the 329.63 Hz pluck
+the wet carries the **octave up at the fundamental's own level** within ~300 ms, then
+outlasts it (3.5 s after the pluck: the fundamental −47 dB, the octave −29 dB, A); two
+octaves up settles at about −15 dB and three octaves at about −28 dB, each ~50–100 ms
+later than the one below — every pass through the shifter loses ~14 dB and goes back into
+the tank. On the held 1 kHz tone, steady state (3–10 s): the octave at −0.9 dB re the
+fundamental on A and +6.0 dB on B, two octaves up −33 dB, three −37 dB (A; the passes lose
+more above 2 kHz), no octave down (500 Hz at the noise). After the tone stops the octave again
+outlasts the fundamental (A, 1.5 s later: 1 kHz −78 dBFS, 2 kHz −58). The tone's first
+~0.6 s is masked by the marker's shimmered tail, so the build-up timing comes from the
+plucks. Decay at 1 kHz: 2.7 / 2.9 / 8.5 / 11.8 / 14.9 s from 7:00 to 5:00.
+
+## Against NAM-X's Reverb
+
+NAM-X's Plate, Hall and Room rendered with
+[`render_reverb`](../../../tools/capture/render_reverb.cpp) (wet only, Mix 100 %), Decay set
+to the pedal's RT60 at 1 kHz, Damping to its 8 kHz/1 kHz ratio (`namx_matched`):
+
+| | RV-6 Room | NAM-X Room 47.5 % / 0 | RV-6 Plate | NAM-X Plate 69.1 % / 20 | RV-6 Hall | NAM-X Hall 74.6 % / 0 |
+|---|---:|---:|---:|---:|---:|---:|
+| RT60 125 / 1k / 8k Hz, s | 1.52 / 1.26 / 1.01 | 1.31 / 1.28 / 0.85 | 3.13 / 2.97 / 2.59 | 3.41 / 3.12 / 2.60 | 4.91 / 3.69 / 2.85 | 3.60 / 3.72 / 2.39 |
+| onset / peak, ms | 58 / 71 | 2 / 3 | 57 / 121 | 8 / 135 | 26 / 245 | 10 / 82 |
+| echo density 50 ms after onset | 0.75 | 0.99 | 0.75 | 0.82 | 0.58 | 0.57 |
+| spectrum 125 Hz / 8 kHz re 1 kHz, dB | −9 / +3 | −11 / +6 | −21 / +6 | −12 / +7 | −8 / 0 | −8 / +7 |
+| wet energy, dB | −16.0 (re the dry) | −3.9 (Mix 100 %) | −16.7 | −3.9 | −21.1 | +1.7 |
+
+Per mode:
+
+- **Room → NAM-X's Room, voiced:** the decay fits (its top octave dies a little faster
+  even at Damping 0); it needs ~58 ms of pre-delay and is ~3 dB too bright at 8 kHz.
+- **Plate → NAM-X's Plate, voiced:** the decay fits at Damping ~20; it needs ~50 ms of
+  pre-delay (NAM-X's starts at 8 ms) and a much steeper bass cut than the Low Cut's
+  6 dB/oct (−21 dB at 125 Hz).
+- **Hall → measured early part + a fitted tail:** NAM-X's Hall peaks at 82 ms with
+  discrete early reflections; the RV-6's swells slowly to 245 ms, holds its bass longer
+  (no low-frequency decay control in NAM-X's FDN) and is darker on top. Since Time
+  doesn't change the first ~250 ms but for a gain, a fixed measured head (a short
+  convolution) joined to an FDN tail with a bass multiplier fits the pedal's own design.
+- **Spring → a new algorithm** (dispersive all-pass chains, two or three springs with
+  the measured repeats and transition frequency, band edges with their own fixed decay),
+  or convolution with measured IRs — it is time-invariant, and the five Time positions
+  are measured, but its tail is up to ~7 s long.
+- **Modulate → a modulated FDN**: one 1.35 Hz LFO, ±0.45 ms on the lines, onset 22 ms with
+  a few early reflections, RT60 ~5.3 s at noon (NAM-X's Hall modulates each line at its own
+  rate, 0.31–1.2 Hz, ±0.3 ms).
+- **Shimmer → NAM-X's Shimmer** does the same thing (octave-up feedback through
+  `StretchShifter`), on the Modulate tank; the pedal's levels (the octave at the
+  fundamental's level, ~14 dB lost per pass below 2 kHz, more above) give a target.
+
+A NAM-X **RV-6 Type** would also need the pedal's frame, unlike the Reverb's Mix: the dry
+always at unity, Level = the wet's gain (x², 7:00 = off, noon = −12 dB re 5:00), Tone = one
+post tilt filter for all modes (the table above), Time = decay by the five-point law with
+the wet's energy held constant. Nothing in NAM-X until the user chooses.
+
+## Still open
+
+- Tone and Level were measured in Hall only (Tone's 7:00/5:00 also in Spring, agreeing);
+  Time in every mode.
+- The Time law between the measured positions is an interpolation (five points).
+- Modulate's LFO waveform (sine, triangle) can't be read from a sum of paths; the rate
+  and depth are what a model needs.
+- Dynamic and +Delay modes, Input B (true stereo in): left out by the user.
