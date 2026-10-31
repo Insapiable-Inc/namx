@@ -14,7 +14,7 @@ namespace namx
 // Flanger: short modulated delay with feedback. Stereo uses 180° LFO offset.
 //
 // Type picks the engine: Flanger (the above, the default) or BF-3 Standard / Ultra, a model
-// of a Boss BF-3 (Bf3Flanger.h). In the BF-3 types Range is the pedal's Manual (100 % =
+// of a Boss BF-3 (Bf3Flanger.h), or BF-3 Standard (refit), its 2026-10-30 candidate. In the BF-3 types Range is the pedal's Manual (100 % =
 // fully counter-clockwise, the long end), Depth its Depth, Feedback its Res (0–99 %; a
 // negative value counts as 0), Rate stays in Hz; Mix does nothing (the pedal's dry/wet
 // balance is fixed). Stereo out gives the mono pedal on both sides (what its Output B
@@ -28,8 +28,9 @@ public:
         FLANGER = 0,
         BF3_STANDARD = 1,
         BF3_ULTRA = 2,
+        BF3_STANDARD_REFIT = 3,
     };
-    static constexpr int TYPE_COUNT = 3;
+    static constexpr int TYPE_COUNT = 4;
 
     bool supports_stereo_out() const override {
         return true;
@@ -102,6 +103,7 @@ private:
     atomic<int> type{FLANGER};
     int last_type = FLANGER; // audio thread
     BiquadChain<bf3::TONE_SECTIONS> bf3_tone;
+    BiquadChain<bf3::TONE_SECTIONS> bf3_refit_tone; // REFIT_TONE_DB included
     float bf3_smoothing_k = 0.0f;
     float bf3_glide_k = 0.0f; // knob changes glide over ~20 ms
     bf3::Lfo bf3_lfo;
@@ -129,6 +131,7 @@ private:
         float res = 0.0f; // STANDARD's per pass, ULTRA's loop (re the dry)
         float taps[3] = {}; // ULTRA's d/2, d, 3d/2 levels with Res's trim
         bool ultra = false;
+        bool refit = false;
     };
     Bf3Block bf3_block() const;
     float bf3_delay_ms(const Bf3Block& b);

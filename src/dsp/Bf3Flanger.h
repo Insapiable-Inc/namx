@@ -28,6 +28,16 @@ namespace namx
 // reading, not proven; its echoes' levels are calibrated to the pedal's (ULTRA_RES).
 // The pedal delays its dry by 0.55 ms (converter latency); here the dry is undelayed and
 // the delays are the pedal's dry-to-wet spacings.
+//
+// STANDARD (refit) is the 2026-10-30 research candidate (tools/research/BF3_PHASE_FOLLOWUP.html,
+// BF3_LOCKED_VALIDATION.html), beside STANDARD for an A/B: TONE → REFIT_TONE (three biquads
+// fitted to the complex wet response, so the dry/wet sum is right in the bass too), its own
+// delay compensation, and the loop fed from this sample's wet instead of the previous one's:
+//   w = REFIT_TONE( line(t − d) )      read before the push
+//   line = x + r(Res) · w
+// It scores 0.40/0.47 dB rms (100 Hz–10 kHz) against the pedal at Res 3:00/5:00 with the
+// timing frozen, against STANDARD's 1.21/1.52; the treble (10–16 kHz) is ~0.4 dB worse. Fitted
+// at 48 kHz only (the same frequencies and Qs at other rates shift the top octave).
 namespace bf3
 {
 
@@ -49,6 +59,17 @@ constexpr FilterChain<TONE_SECTIONS> TONE{{
     {FilterKind::LOW_PASS, 6824.1f, 0.481f, 0.0f},
     {FilterKind::LOW_PASS, 18401.4f, 0.817f, 0.0f},
 }};
+
+// The refit's wet tone, re 1 kHz and then REFIT_TONE_DB (on every pass round the loop too),
+// and its own delay compensation (in place of TONE_DELAY_MS).
+constexpr FilterChain<TONE_SECTIONS> REFIT_TONE{{
+    {FilterKind::HIGH_PASS, 148.322387f, 0.544603f, 0.0f},
+    {FilterKind::LOW_PASS, 7899.7738f, 0.405237f, 0.0f},
+    {FilterKind::LOW_PASS, 9995.4989f, 1.013955f, 0.0f},
+    {FilterKind::NONE, 0.0f, 0.707f, 0.0f},
+}};
+constexpr float REFIT_TONE_DB = -0.24726f;
+constexpr float REFIT_DELAY_MS = 0.052985f;
 
 // Levels at 1 kHz re bypass (re-measured 2026-10-29: each was ~2 dB high, the bypass
 // reference read low).
@@ -109,16 +130,16 @@ inline float knob_map_log(const std::array<float, 5>& map, float fraction) {
     return std::exp(knob_map(logs, fraction));
 }
 
-// The sweep's floor and swing (ms after the dry, TONE's delay taken off) for one setting.
+// The sweep's floor and swing (ms after the dry, the tone's delay taken off) for one setting.
 struct Sweep
 {
     float floor_ms = 0.0f;
     float swing_ms = 0.0f;
 
-    void set(float manual_fraction, float depth_fraction) {
+    void set(float manual_fraction, float depth_fraction, float tone_delay_ms) {
         const float b = knob_map(BLEND, depth_fraction);
         floor_ms =
-            (1.0f - b) * knob_map_log(MANUAL_MS, manual_fraction) + b * LOW_MS - TONE_DELAY_MS;
+            (1.0f - b) * knob_map_log(MANUAL_MS, manual_fraction) + b * LOW_MS - tone_delay_ms;
         swing_ms = knob_map(SWING_MS, depth_fraction);
     }
 };
