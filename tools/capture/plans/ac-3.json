@@ -1,5 +1,5 @@
 {
-  "pedal": "Boss AC-3 Acoustic Simulator (mono: Input -> Output A)",
+  "pedal": "Boss AC-3 Acoustic Simulator (mono: Input -> Guitar Amp output; Line Out empty)",
   "comment": "Quick first look (user, 2026-10-31): is the AC-3 simple enough to model? Each mode at noon (sweep, level staircase, plucks); in Standard each of Body, Top, Level alone at both ends, and Reverb at 12:00 and 5:00. Reverb fully down (7:00) except in the reverb takes. Sweeps at -24 dB re the guitar peak. Clock positions are strings: 7:00 = 0, 5:00 = 1.",
   "quiet_dbfs": -60,
   "knobs": [
