@@ -1,13 +1,18 @@
-// NAM-X's Reverb rendered offline, for comparing it with a measured pedal (analyze_rv6.py).
+// NAM-X's Reverb rendered offline, for comparing it with a measured pedal (analyze_rv6.py,
+// fit_rv6.py).
 //
-//   render_reverb TYPE DECAY_PCT DAMPING_PCT PRE_DELAY_MS SHIMMER_PCT < mono.f32 > stereo.f32
+//   render_reverb TYPE DECAY_PCT DAMPING_PCT PRE_DELAY_MS SHIMMER_PCT [MIX_PCT]
+//       < mono.f32 > stereo.f32
 //
-// TYPE: 0 Plate, 1 Hall, 2 Room. Input: raw float32 mono at 48 kHz; output: raw float32
-// stereo (L, R interleaved), the wet signal only (Mix 100 %, Width 100 %, cuts open),
-// processed in 256-frame blocks like the app. Build from the repository root:
+// TYPE: 0 Plate, 1 Hall, 2 Room; 3-8 the RV-6's Modulate, Spring, Plate, Hall, Room,
+// Shimmer (DECAY = Time, DAMPING = Tone, MIX = Level). Input: raw float32 mono at 48 kHz;
+// output: raw float32 stereo (L, R interleaved), processed in 256-frame blocks like the
+// app, Width 100 %, cuts open. The classic types at Mix 100 % (the default) give the wet
+// only; the RV-6 types always keep the dry at unity (subtract the input for their wet).
+// Build from the repository root (one command):
 //
-//   g++ -std=c++23 -O2 -Isrc/dsp -Iexternal/signalsmith-stretch/include \
-//       -Iexternal/signalsmith-linear/include tools/capture/render_reverb.cpp \
+//   g++ -std=c++23 -O2 -Isrc/dsp -Iexternal/signalsmith-stretch/include
+//       -Iexternal/signalsmith-linear/include tools/capture/render_reverb.cpp
 //       src/dsp/ReverbProcessor.cpp -o render_reverb
 #include <algorithm>
 #include <cstdio>
@@ -17,8 +22,9 @@
 #include "ReverbProcessor.h"
 
 int main(int argc, char** argv) {
-    if (argc != 6) {
-        std::fprintf(stderr, "usage: render_reverb TYPE DECAY_PCT DAMPING_PCT PRE_DELAY_MS SHIMMER_PCT\n");
+    if (argc != 6 && argc != 7) {
+        std::fprintf(stderr, "usage: render_reverb TYPE DECAY_PCT DAMPING_PCT PRE_DELAY_MS "
+                             "SHIMMER_PCT [MIX_PCT]\n");
         return 2;
     }
     std::vector<float> input;
@@ -36,7 +42,7 @@ int main(int argc, char** argv) {
     reverb.set_damping_pct(static_cast<float>(std::atof(argv[3])));
     reverb.set_pre_delay(static_cast<float>(std::atof(argv[4])));
     reverb.set_shimmer_pct(static_cast<float>(std::atof(argv[5])));
-    reverb.set_mix_pct(100.0f);
+    reverb.set_mix_pct(argc == 7 ? static_cast<float>(std::atof(argv[6])) : 100.0f);
     reverb.set_width_pct(100.0f);
     reverb.set_low_cut(20.0f);
     reverb.set_high_cut(20000.0f);

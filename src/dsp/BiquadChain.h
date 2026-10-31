@@ -21,6 +21,7 @@ enum class FilterKind : int
     HIGH_PASS,
     PEAK,
     LOW_SHELF,
+    HIGH_SHELF,
 };
 
 // One biquad of a chain.
@@ -81,6 +82,16 @@ struct Biquad
                 na0 = (a + 1.0) + (a - 1.0) * c + root;
                 na1 = -2.0 * ((a - 1.0) + (a + 1.0) * c);
                 na2 = (a + 1.0) + (a - 1.0) * c - root;
+                break;
+            }
+            case FilterKind::HIGH_SHELF: {
+                const double root = 2.0 * std::sqrt(a) * alpha;
+                nb0 = a * ((a + 1.0) + (a - 1.0) * c + root);
+                nb1 = -2.0 * a * ((a - 1.0) + (a + 1.0) * c);
+                nb2 = a * ((a + 1.0) + (a - 1.0) * c - root);
+                na0 = (a + 1.0) - (a - 1.0) * c + root;
+                na1 = 2.0 * ((a - 1.0) - (a + 1.0) * c);
+                na2 = (a + 1.0) - (a - 1.0) * c - root;
                 break;
             }
             case FilterKind::NONE:

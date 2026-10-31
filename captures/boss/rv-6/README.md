@@ -293,10 +293,76 @@ Per mode:
   `StretchShifter`), on the Modulate tank; the pedal's levels (the octave at the
   fundamental's level, ~14 dB lost per pass below 2 kHz, more above) give a target.
 
-A NAM-X **RV-6 Type** would also need the pedal's frame, unlike the Reverb's Mix: the dry
+A NAM-X **RV-6 Type** needs the pedal's frame, unlike the Reverb's Mix: the dry
 always at unity, Level = the wet's gain (x², 7:00 = off, noon = −12 dB re 5:00), Tone = one
 post tilt filter for all modes (the table above), Time = decay by the five-point law with
-the wet's energy held constant. Nothing in NAM-X until the user chooses.
+the wet's energy held constant. That is what the RV-6 types do (next section).
+
+## In NAM-X
+
+All six modes are Reverb types (branch `dsp/reverb-rv6`, 2026-10-31; **not yet judged by
+ear**): Type = Plate | Hall | Room | RV-6 Modulate | RV-6 Spring | RV-6 Plate | RV-6 Hall |
+RV-6 Room | RV-6 Shimmer (preset key `reverb/type`, 3–8; the classic three keep their
+values and sound — their golden signatures are untouched). In an RV-6 type the knobs take
+the pedal's names and clock positions: **Mix = Level, Decay = Time, Damping = Tone**
+(0–100 % = 7:00–5:00; no new preset keys); Width, Pre-delay and its Sync, the cuts and
+Shimmer are dimmed. The engine is [`src/dsp/Rv6Reverb.h`](../../../src/dsp/Rv6Reverb.h):
+
+- **The frame** (every mode): the dry untouched; the wet × Level² × the mode's gain; Tone a
+  low shelf, a peak and a high shelf whose gains are interpolated between the five measured
+  positions (0.7 dB rms from Hall's four Tone sweeps); Time the five-point law, the wet
+  scaled by √(RT60 at noon / RT60) and a fitted correction so its energy follows the
+  pedal's. A mono output sums A and B at equal power.
+- **Room, Hall, Plate, Modulate, Shimmer:** 16-line feedback delay networks (Hadamard
+  feedback, a low/mid/high loss per line from the RT60 at 1 kHz and the pedal's ratios),
+  input taps for the start (Room 47 ms and Plate 41 ms into the tank, plus the tank's own
+  delay; Hall a swell of 18 taps from 26 to 298 ms and 16 direct first echoes, smeared;
+  Modulate first echoes at 27 and 35 ms), an input sign pattern that reaches the outputs on
+  the first pass (a Hadamard row there cancelled and built the tail ~60 ms late). Static
+  except Modulate and Shimmer: one 1.35 Hz LFO, ±0.2 ms per line (5.0 / 6.0 cents RMS at
+  1 kHz against the pedal's 4.7 / 4.7).
+- **Spring:** three loops of 24 stretched first-order all-passes (K = 7 at 48 kHz: the
+  group delay peaks at 3.43 kHz) and a delay, a one-pole band in each loop (the edges'
+  short decay); A mostly the 40 ms loop, B the 46 ms one after the 23 ms one. First
+  arrival at 1 kHz → 3.6 kHz: A 90.0 → 102.8 ms, B 99.3 → 108.8 ms (pedal 89.3 → 102.2,
+  97.5 → 112.2); A/B coherence 0.40 / 0.47 / 0.46 at 250 Hz / 1 kHz / 4 kHz (pedal 0.34 /
+  0.47 / 0.45).
+- **Shimmer:** Modulate's kind of tank; the input (forward, 2.0) plus a little of the wet
+  (feedback, 0.3), each high-passed at 250 Hz, through an 8th-order low-pass at 1.4 kHz into
+  one octave-up shifter (`StretchShifter`), back into the tank. A single feedback loop
+  strong enough for the pedal's octave level ran away (each pass up the octaves gained);
+  the pedal's plucks show why it doesn't: a note's first octave as loud as the note, each
+  further one ~14 dB weaker. The high-passes keep the octaves level with their note from the
+  low E up (a bass cut on the output had made a low note's octave 15–20 dB too loud) and
+  stop sub-bass climbing octave after octave (numerical noise grew ~5 dB/s without). An
+  impulse decays to the float floor at noon; at Time 5:00 it settles on the shifter's
+  noise at −160 dB; a loud chord held 20 s at Time and Level 5:00 stays bounded. Held 1 kHz:
+  the octave −1.5 / +0.5 dB (pedal −0.8 / +6.0), the next −43 / −40 (pedal −35 / −28). On
+  the plucks the octaves are within ~5–8 dB of the pedal's, the low E's first octave the
+  most (+8 dB in its first second).
+
+The fitted part — each mode's RT60 table, energy-vs-Time correction, colour EQ and level,
+and the Tone filter — is [`fit_rv6.py`](../../../tools/capture/fit_rv6.py) against this
+study's JSON (it rewrites the header's FITTED block; three rounds converge). Rendered
+through [`render_reverb`](../../../tools/capture/render_reverb.cpp) and measured like the
+pedal:
+
+| | Room | Hall | Plate | Spring | Modulate | Shimmer |
+|---|---:|---:|---:|---:|---:|---:|
+| RT60 at 1 kHz, five Time positions | within 1 % | 1 % | 1 % | 1 % | 1 % | 1 % |
+| RT60 per octave, worst at noon | 250 Hz +28 % (the pedal's dip) | 4 kHz +9 % | 250 Hz +5 % | 8 kHz −11 % | 250 Hz +17 % | 125 Hz +20 % |
+| wet energy re noon, five positions | 0.0 dB | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| wet at noon re the dry | −16.0 dB | −21.1 | −16.7 | −22.8 | −14.8 | −23.1 |
+| spectrum 125 Hz–12.5 kHz, rms | 0.5 dB | 0.2 | 1.4 | 2.1 | 0.2 | 1.1 |
+| onset / peak, ms (pedal) | 58 / 96 (60 / 76) | 56 / 275 (33 / 219) | 58 / 181 (60 / 133) | 73 / 92 (75 / 99) | 27 / 138 (23 / 155) | — |
+| echo density 50 ms after onset (pedal) | 1.00 (0.75) | 0.58 (0.58) | 0.94 (0.75) | 0.49 (0.39) | 0.89 (0.94) | — |
+
+Room and Plate get dense a little sooner than the pedal; Hall's −20 dB onset is later
+because its first echoes sit just under that line (its envelope follows the pedal's from
+~30 ms, `rv-6-early`). The Time law, the per-octave decays at every position (within
+~10 % but for the low end above) and the coherence match as well. CPU, one core at 48 kHz:
+0.5–0.6 % for Room, Hall, Plate, Spring, 1.1 % Modulate, 1.8 % Shimmer (the classic types
+0.4–1 %). `DspGoldenTest` renders each RV-6 type (`reverb-rv6-3` … `-8`).
 
 ## Still open
 

@@ -21,6 +21,7 @@ void ReverbProcessor::on_sample_rate_changed(double sr) {
     plate.prepare(sr);
     hall.prepare(sr, reverb_tanks::Fdn::HALL);
     room.prepare(sr, reverb_tanks::Fdn::ROOM);
+    rv6.prepare(sr);
     reset();
 }
 
@@ -28,6 +29,7 @@ void ReverbProcessor::reset() {
     plate.reset();
     hall.reset();
     room.reset();
+    rv6.reset();
     for (int ch = 0; ch < 2; ++ch) {
         pre[ch].clear();
         hp_x[ch] = hp_y[ch] = lp[ch] = 0.0f;
@@ -99,6 +101,13 @@ void ReverbProcessor::configure_tank(int t) {
         case Type::ROOM:
             room.set_decay(rt60, damping);
             break;
+        case Type::RV6_MODULATE:
+        case Type::RV6_SPRING:
+        case Type::RV6_PLATE:
+        case Type::RV6_HALL:
+        case Type::RV6_ROOM:
+        case Type::RV6_SHIMMER:
+            break; // run_rv6()
     }
 }
 
@@ -117,6 +126,13 @@ void ReverbProcessor::tank(int t, float in_l, float in_r, float& out_l, float& o
             room.process(in_l, in_r, out_l, out_r);
             trim = ROOM_TRIM;
             break;
+        case Type::RV6_MODULATE:
+        case Type::RV6_SPRING:
+        case Type::RV6_PLATE:
+        case Type::RV6_HALL:
+        case Type::RV6_ROOM:
+        case Type::RV6_SHIMMER:
+            break; // run_rv6()
     }
     out_l *= trim;
     out_r *= trim;
@@ -124,6 +140,10 @@ void ReverbProcessor::tank(int t, float in_l, float in_r, float& out_l, float& o
 
 void ReverbProcessor::run(float* l, float* r, size_t nframes, bool stereo_in, bool stereo_out) {
     const int t = type.load(std::memory_order_relaxed);
+    if (t >= static_cast<int>(Type::RV6_MODULATE)) {
+        run_rv6(t, l, r, nframes, stereo_in, stereo_out);
+        return;
+    }
     configure_tank(t);
     const float width = width_pct.load() / 100.0f;
     const float mix = mix_pct.load() / 100.0f;
@@ -155,6 +175,34 @@ void ReverbProcessor::run(float* l, float* r, size_t nframes, bool stereo_in, bo
             r[i] = dry_r * (1.0f - mix) + (wr * wet1 + wl * wet2) * mix;
         } else {
             l[i] = dry_l * (1.0f - mix) + 0.5f * (wl + wr) * mix;
+        }
+    }
+}
+
+void ReverbProcessor::run_rv6(int t, float* l, float* r, size_t nframes, bool stereo_in,
+                              bool stereo_out) {
+    if (t != active_type) {
+        // A fresh tank, as configure_tank does; and coming back to a classic type resets
+        // its tanks there.
+        active_type = t;
+        rv6.reset();
+    }
+    const auto mode = static_cast<rv6::Mode>(t - static_cast<int>(Type::RV6_MODULATE));
+    rv6.set_controls(mode, room_size_pct.load() / 100.0f, damping_pct.load() / 100.0f,
+                     mix_pct.load() / 100.0f);
+    // A and B are decorrelated: a mono output sums them at equal power.
+    constexpr float MONO = std::numbers::sqrt2_v<float> / 2.0f;
+    for (size_t i = 0; i < nframes; ++i) {
+        const float dry_l = l[i];
+        const float dry_r = stereo_in ? r[i] : l[i];
+        const float in = stereo_in ? 0.5f * (dry_l + dry_r) : dry_l;
+        float a = 0.0f, b = 0.0f;
+        rv6.process(in, a, b);
+        if (stereo_out) {
+            l[i] = dry_l + a;
+            r[i] = dry_r + b;
+        } else {
+            l[i] = dry_l + MONO * (a + b);
         }
     }
 }
