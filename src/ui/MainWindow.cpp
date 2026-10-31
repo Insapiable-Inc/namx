@@ -1371,6 +1371,8 @@ void MainWindow::setup_ui() {
                     return QString("Type: BF-3 Standard");
                 case FlangerProcessor::BF3_ULTRA:
                     return QString("Type: BF-3 Ultra");
+                case FlangerProcessor::BF3_STANDARD_REFIT:
+                    return QString("Type: BF-3 Standard (refit)");
                 default:
                     return QString("Type: Flanger");
             }
@@ -1378,7 +1380,9 @@ void MainWindow::setup_ui() {
         knob_fl_type->setToolTip(
             "Flanger: NAM-X's flanger · BF-3 Standard / Ultra: a model of a Boss BF-3 Flanger's "
             "two modes, measured from the real pedal (Ultra: four evenly spaced copies, a "
-            "stronger comb; its Res is approximate). In the BF-3 types Range is the pedal's "
+            "stronger comb; its Res is approximate) · BF-3 Standard (refit): Standard with the "
+            "2026-10-30 refit, truer in the bass and with Res up, to compare with Standard. "
+            "In the BF-3 types Range is the pedal's "
             "Manual (100 % = the long, low end), Depth its Depth, Feedback its Res (0–99 %); "
             "Mix does nothing (the pedal's balance is fixed); Stereo gives the same on both sides");
         connect(knob_fl_type, &KnobWidget::value_changed, this,

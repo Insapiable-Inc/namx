@@ -601,6 +601,9 @@ void DspGoldenTest::initTestCase() {
     both("flanger-bf3-ultra-stereo", [] {
         return make_flanger_bf3(FlangerProcessor::BF3_ULTRA, true);
     });
+    both("flanger-bf3-standard-refit", [] {
+        return make_flanger_bf3(FlangerProcessor::BF3_STANDARD_REFIT, false);
+    });
     both("phaser", [] {
         return make_unique<PhaserProcessor>();
     });

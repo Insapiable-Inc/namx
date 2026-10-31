@@ -16,6 +16,8 @@ void FlangerProcessor::on_sample_rate_changed(double sr) {
     line_l.resize(length);
     line_r.resize(length);
     bf3_tone.design(bf3::TONE, sr);
+    bf3_refit_tone.design(bf3::REFIT_TONE, sr);
+    bf3_refit_tone.gain *= bf3::db_to_gain(bf3::REFIT_TONE_DB);
     bf3_smoothing_k = bf3::smoothing_coefficient(sr);
     bf3_glide_k = static_cast<float>(1.0 - std::exp(-1.0 / (0.02 * sr)));
     reset();
@@ -43,11 +45,11 @@ void FlangerProcessor::reset() {
 void FlangerProcessor::type_edge(int current_type) {
     // A new engine starts from rest: its loop, filters and LFO, the sweep at the knobs.
     if (current_type != last_type) {
+        last_type = current_type; // first: bf3_block() reads it (the refit's delay offset)
         bf3_ch[0].reset();
         bf3_ch[1].reset();
         bf3_lfo.reset();
         bf3_sweep = bf3_block().target;
-        last_type = current_type;
     }
 }
 
@@ -58,7 +60,8 @@ FlangerProcessor::Bf3Block FlangerProcessor::bf3_block() const {
     const float depth = std::clamp(depth_pct.load(), 0.0f, 100.0f) / 100.0f;
     const float res = std::clamp(
         feedback_pct.load() / static_cast<float>(NAMConstants::FLANGER_FEEDBACK_MAX), 0.0f, 1.0f);
-    b.target.set(manual, depth);
+    b.refit = last_type == BF3_STANDARD_REFIT;
+    b.target.set(manual, depth, b.refit ? bf3::REFIT_DELAY_MS : bf3::TONE_DELAY_MS);
     b.phase_step = rate_hz.load() / b.fs;
     b.ceiling = bf3::db_to_gain(bf3::REFERENCE_DBFS + bf3::CEILING_DB);
     b.ultra = last_type == BF3_ULTRA;
@@ -85,9 +88,16 @@ float FlangerProcessor::bf3_delay_ms(const Bf3Block& b) {
 
 float FlangerProcessor::bf3_sample(DelayLine& line, Bf3Channel& ch, float x, float delay_ms,
                                    const Bf3Block& b) const {
+    const float d = delay_ms * b.fs / 1000.0f;
+    if (b.refit) {
+        // This sample's wet feeds the loop: read before the push, so d − 1 behind the newest
+        // is d behind x (d is over 12 samples, no instant loop).
+        const float wet = ch.out_tone.process(line.interpolate(d - 1.0f), bf3_refit_tone);
+        line.push(x + b.res * wet);
+        return std::clamp(b.dry * x + b.wet * wet, -b.ceiling, b.ceiling);
+    }
     const float in = x + b.res * ch.fb;
     line.push(in);
-    const float d = delay_ms * b.fs / 1000.0f;
     float out;
     if (b.ultra) {
         // The dry and three taps, evenly spaced; the loop on the middle one, re-entering

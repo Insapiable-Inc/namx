@@ -299,3 +299,17 @@ positions, dry and wet levels exact, the wet's tone within 0.6 dB, Res per pass 
 0.06 dB, the sweep's range within 0.03 ms at every Rate/Depth/Manual take. Ultra: the taps
 within 0.02 ms and 0.2 dB, the echo levels per d/2 slot within 0.6–1.9 dB rms (Res 9:00 …
 5:00). Not approved by ear yet.
+
+**BF-3 Standard (refit)** (2026-10-30, the Flanger's type 3, beside Standard for an A/B): the
+research candidate from `tools/research/BF3_PHASE_FOLLOWUP.html` and
+`BF3_LOCKED_VALIDATION.html` (on `pedals/all`). Standard's bass was wrong because the 4-biquad
+tone matched the wet's magnitude, not its phase, so the dry/wet sum missed (at Manual 12:00,
+−3.5 dB at 100 Hz where the pedal has +2.6). The refit: a 3-biquad wet tone (HP 148.3 Hz
+Q 0.545, LP 7.90 kHz Q 0.405, LP 10.0 kHz Q 1.014; re 1 kHz, then −0.247 dB on every pass),
+0.053 ms delay compensation, and the loop fed from this sample's wet (Standard's feeds the
+previous one's, a sample more round the loop). Against the locked-control captures (delay
+calibrated once at Res minimum, then frozen): 0.40/0.47 dB rms at Res 3:00/5:00 (100 Hz–10
+kHz) against Standard's 1.21/1.52, the 80–200 Hz band 0.4–0.5 dB against 4.2–4.9; the
+10–16 kHz band ~0.4 dB worse. The C++ matches the research's transfer function to 0.0003 dB
+rms at a frozen delay; stable at 44.1/48/96 kHz with Res maximum and a 10 Hz sweep. Fitted
+at 48 kHz only; the moving comb at guitar level is unvalidated. Not heard yet.
