@@ -246,12 +246,12 @@ decorrelated; onset 22 ms.
 A feedback shimmer on a modulated tank. **The same LFO as Modulate's** runs through it
 (lines at 1 kHz ± k × 1.346 Hz; 4.8 cents RMS on A, 8.1 on B). After the 329.63 Hz pluck
 the wet carries the **octave up at the fundamental's own level** within ~300 ms, then
-outlasts it (3.5 s after the pluck: the fundamental −47 dB, the octave −29 dB, A); two
+outlasts it (3 s after the pluck: the fundamental −32 dB, the octave −22 dB, A); two
 octaves up settles at about −15 dB and three octaves at about −28 dB, each ~50–100 ms
 later than the one below — every pass through the shifter loses ~14 dB and goes back into
-the tank. On the held 1 kHz tone, steady state (3–10 s): the octave at −0.9 dB re the
-fundamental on A and +6.0 dB on B, two octaves up −33 dB, three −37 dB (A; the passes lose
-more above 2 kHz), no octave down (500 Hz at the noise). After the tone stops the octave again
+the tank. On the held 1 kHz tone, steady state (3–10 s): the octave at −0.8 dB re the
+fundamental on A and +6.0 dB on B, two octaves up −35 dB, three −38 dB (A; −28 / −31 on
+B: the passes lose more above 2 kHz), no octave down (500 Hz at the noise). After the tone stops the octave again
 outlasts the fundamental (A, 1.5 s later: 1 kHz −78 dBFS, 2 kHz −58). The tone's first
 ~0.6 s is masked by the marker's shimmered tail, so the build-up timing comes from the
 plucks. Decay at 1 kHz: 2.7 / 2.9 / 8.5 / 11.8 / 14.9 s from 7:00 to 5:00.

@@ -80,6 +80,14 @@ def bandlimit(v, lo=SWEEP_BAND[0], hi=SWEEP_BAND[1]):
     return fft.irfft(fft.rfft(v, n) * taper(fft.rfftfreq(n, 1 / FS), lo, hi), n)[:len(v)]
 
 
+def narrowband(v, lo, hi):
+    """Only lo..hi, brick-wall (bandlimit's taper reaches an octave below lo: a held tone
+    an octave down leaks in at about −35 dB)."""
+    n = fft.next_fast_len(len(v))
+    f = fft.rfftfreq(n, 1 / FS)
+    return fft.irfft(fft.rfft(v, n) * ((f >= lo) & (f <= hi)), n)[:len(v)]
+
+
 def band(v, fc, per_octave=1):
     k = 2 ** (1 / (2 * per_octave))
     sos = signal.butter(4, [fc / k, min(fc * k, 23000)], "band", fs=FS, output="sos")
@@ -428,7 +436,7 @@ def shimmer(session, f0=329.63, onset=9.0, frames=60):
         w = session.wet_signal("shimmer-plucks", ch)
         rows = {}
         for k in (1, 2, 4, 8):
-            v = bandlimit(w, f0 * k / 2 ** (1 / 12), f0 * k * 2 ** (1 / 12))
+            v = narrowband(w, f0 * k / 2 ** (1 / 12), f0 * k * 2 ** (1 / 12))
             rows[k] = np.array([db(rms(v[int((onset + i * 0.05) * FS):int((onset + (i + 1) * 0.05) * FS)]))
                                 for i in range(frames)])
         peak = rows[1].max()
@@ -785,7 +793,7 @@ def held_octaves(second, f0=1000.0, frames=40):
             w = second.wet_signal(name, ch)
             entry = {}
             for k in (0.5, 1, 2, 4, 8):
-                v = bandlimit(w, f0 * k / 2 ** (1 / 12), f0 * k * 2 ** (1 / 12))
+                v = narrowband(w, f0 * k / 2 ** (1 / 12), f0 * k * 2 ** (1 / 12))
                 build = [float(db(rms(v[int(i * 0.05 * FS):int((i + 1) * 0.05 * FS)]))) for i in range(frames)]
                 after = [float(db(rms(v[int((stop + i * 0.25) * FS):int((stop + (i + 1) * 0.25) * FS)]))) for i in range(24)]
                 entry[f"{k}x"] = {"build_dbfs_50ms": build, "steady_dbfs": float(db(rms(v[3 * FS:10 * FS]))),
