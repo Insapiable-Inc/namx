@@ -42,14 +42,51 @@ quieter signals (below).
   (RT60 ≈ 0.7 s; the first 100 ms 30 dB over the dry-only tail) and ~4 dB per 100 ms at
   5:00 (RT60 ≈ 1.2 s, 6 dB louder). On plucked notes it adds only 1–2 dB of ambience.
 
-## For a modelling session
+## Next: the modelling session (to do, user 2026-10-31: "later")
 
-- Sweeps at −48 dB (and a −42 dB noise step) per mode, Body and Top at the five
-  positions, so the whole band is measured under the ceiling; Body × Top crossings
-  (the two paths' phase decides how they sum).
-- A −48/0/−48 jump and a pluck at a few levels: clipper or limiter, and its shape.
-- Reverb at 9:00/12:00/3:00/5:00 with a click or short burst; Level at 9:00 and 3:00.
-- The Line Out against the Guitar Amp output, if wanted.
+### Capture (~30 takes; every signal quiet enough for the +36 dB treble)
 
-In NAM-X it would be a new effect (no Acoustic counterpart; it would sit before the amp
-or replace it).
+Keep Reverb fully down except in its own takes, Level 12:00 unless stated, the Guitar Amp
+output, and record every bypass again in the new session.
+
+1. **Bypass:** a −48 dB sweep (tail 4 s), the −48/0/−48 jump (`noise-steps`, seed 2),
+   plucks.
+2. **Each mode at noon** (Standard, Jumbo, Enhance, Piezo): a −48 dB sweep. Standard only:
+   a −54…−24 dB noise staircase (finer steps, 1.5 s) to find where the ceiling starts.
+3. **Body and Top, Standard:** a −48 dB sweep at 7:00, 9:00, 3:00 (12:00 and 5:00 too
+   if this session's numbers don't hold at −48 dB), Body first with Top at noon, then Top
+   with Body at noon; then the four corners (Body 7/5 × Top 7/5) — the two paths' phase
+   decides how they sum, so the corners test "two levels" against a single filter.
+   Body/Top in one other mode (Jumbo) at 7:00 and 5:00, to see whether the paths change
+   with the mode.
+4. **The ceiling:** the −48/0/−48 jump and the plucks in Standard (does the gain move
+   over time → limiter; or not → a static clipper), plus a 1 kHz and an 8 kHz tone
+   staircase (`steps`) from −36 to +3 dB (the curve's shape, below and above the treble
+   lift).
+5. **Level:** −48 dB sweeps at 9:00 and 3:00 (the taper; 7:00 mutes, 5:00 = +6 dB).
+6. **Reverb:** a click train or short noise bursts (`noise-steps` −120/−12/−120, 0.05 s
+   bursts, long tails) at 9:00, 12:00, 3:00, 5:00; one −48 dB sweep at 5:00 with a 5 s
+   tail. Check whether the reverb is before or after the ceiling (a loud burst at 5:00).
+7. Optional: Standard's −48 dB sweep from the Line Out.
+
+### Analysis
+
+1. **Responses:** deconvolve each −48 dB sweep against its bypass, keeping negative times
+   (`analyze_aw3.Session.response` does this); check coherence on the −48/−42 noise steps.
+   Linear below about −30 dB: each mode's response is an IR to fit or to keep as a short
+   minimum-phase FIR.
+2. **Body/Top structure:** fit `H = H_mode·(b(Body)·B(f) + t(Top)·T(f))` jointly to the
+   Body, Top and corner sweeps (complex, not magnitude: B and T may overlap in phase);
+   compare with a cascade of shelves `H_mode·S_body(f)·S_top(f)`. Keep whichever fits the
+   corners. Knob laws b(), t() from the five positions.
+3. **Ceiling:** from the jump's gain envelope (time constants, if any) and the tone
+   staircases (static curve, soft or hard, symmetric?), measured at the output against
+   the linear model's prediction.
+4. **Reverb:** subtract the dry model from the reverb takes; RT60 per octave band from the
+   bursts (Schroeder integration), level and pre-delay against the knob, stereo-free (the
+   pedal is mono here). Compare with NAM-X's Room: a voicing of it may be enough.
+5. **Validate** on the plucks (rendered against the recording, as for the AW-3) and decide
+   the NAM-X shape: a new Acoustic effect before the amp (it replaces the amp's role),
+   Mode/Body/Top/Level/Reverb with the pedal's names.
+
+This session's data stays useful below ~5 kHz (sweeps) and below −30 dB (noise).
