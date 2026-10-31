@@ -690,6 +690,14 @@ static ToggleSwitch* make_reverse_switch(QWidget* card, const QString& knob_name
 
 // Dimmed, still adjustable, with the reason added to the tooltip: `w` is what fades,
 // `tip` carries the tooltip (a caption switch fades as a whole, its switch has the tip).
+// A pedal knob's 0–100 % as its clock position: 0 = 7:00, 50 = 12:00, 100 = 5:00 (to the
+// nearest 5 minutes).
+static QString clock_position(double pct) {
+    const int minutes = static_cast<int>(std::lround(std::clamp(pct, 0.0, 100.0) * 1.2)) * 5;
+    const int hour = (6 + minutes / 60) % 12 + 1;
+    return QString("%1:%2").arg(hour).arg(minutes % 60, 2, 10, QChar('0'));
+}
+
 static void set_inactive(QWidget* w, QWidget* tip, bool inactive, const QString& why) {
     if (!tip->property("activeToolTip").isValid()) {
         tip->setProperty("activeToolTip", tip->toolTip());
@@ -748,6 +756,11 @@ void MainWindow::update_inactive_controls() {
                  "in Auto mode your playing sweeps the wah; turn Manual on to use Position");
     set_inactive(sw_wah_reverse->parentWidget(), sw_wah_reverse, !manual && !aw3,
                  "Reverse flips Position, which only works in Manual mode");
+    // The AW-3 types call the knobs by the pedal's names and show its clock positions.
+    knob_wah_sens->set_label(aw3 ? "Sens" : "Sensitivity");
+    knob_wah_pos->set_label(aw3 ? "Manual" : "Position");
+    knob_wah_sens->set_value_formatter(aw3 ? clock_position : std::function<QString(double)>{});
+    knob_wah_pos->set_value_formatter(aw3 ? clock_position : std::function<QString(double)>{});
     const QString why_aw3 = "the AW-3 has a fixed resonance and no pedal mode";
     set_inactive(knob_wah_res, knob_wah_res, aw3, why_aw3);
     set_inactive(sw_wah_manual->parentWidget(), sw_wah_manual, aw3, why_aw3);
@@ -1205,8 +1218,9 @@ void MainWindow::setup_ui() {
             "real pedal, in its Up, Down or Sharp mode. Up: playing harder opens the filter "
             "toward 2.2 kHz · Down: it rests high and playing pulls it down to ~400 Hz · "
             "Sharp: Up with a taller, narrower peak. In the AW-3 types Sensitivity is the "
-            "pedal's Sens, Position its Manual (where the filter rests; 0 % = 7:00, 100 % = "
-            "5:00), Decay (▾) how slowly it returns; Resonance and Manual do nothing");
+            "pedal's Sens, Position its Manual (where the filter rests) — renamed so, and shown as "
+            "the pedal's clock positions, 7:00 to 5:00 — and Decay (▾) how slowly it returns; "
+            "Resonance and the Manual switch do nothing");
         connect(knob_wah_type, &KnobWidget::value_changed, this,
                 &MainWindow::update_inactive_controls);
         QWidget* col = make_effect_row(
@@ -1220,9 +1234,10 @@ void MainWindow::setup_ui() {
                           engine->get_wah().set_aw3_decay_pct(static_cast<float>(v));
                       });
         knob_wah_aw3_decay->set_scroll_step(1.0);
+        knob_wah_aw3_decay->set_value_formatter(clock_position);
         knob_wah_aw3_decay->setToolTip(
             "AW-3 types: the pedal's Decay knob — how slowly the filter returns after you "
-            "play (0 % = 7:00, about 0.3 s; 50 % = 12:00; 100 % = 5:00, about 2 s)");
+            "play (7:00 about 0.3 s, 5:00 about 2 s)");
         add_detail_row(col, {knob_wah_aw3_decay});
         Theme::tag_card(col, "wah");
 
