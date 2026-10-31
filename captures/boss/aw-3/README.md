@@ -1,11 +1,12 @@
 # Boss AW-3 Dynamic Wah
 
-Measured 2026-10-31, **Up mode**, on a 9 V supply, mono: Guitar input → Output,
+Measured 2026-10-31, **Up, Down and Sharp**, on a 9 V supply, mono: Guitar input → Output,
 EXP/CTL empty.
 
 | Session | What it gives |
 |---|---|
 | [`2026-10-31-up/`](2026-10-31-up/) | 41 takes: parked Manual responses at eleven hours; ten accidentally recorded Sens sweeps; seven noise staircases; five jumps; three pluck trains; four bypass references and silence |
+| [`2026-10-31-modes/`](2026-10-31-modes/) | 28 takes: Down and Sharp — rest at Manual 7/12/5, staircases (Sens 9/12/3, Manual 7/5), jumps at Decay 7/12/5, plucks, bypass references |
 
 Same [rig and method](../../../tools/capture/README.md) as the other pedals. The guitar
 peak is −13.5 dBFS at the recording input; playback reference −4.67 dBFS. Signal levels
@@ -304,9 +305,9 @@ errors. This is why matching a staircase alone would not finish the model.
   valuable during the return while the filter is open; at rest their Q is not reliable.
   The −36 dB swept sine is the better rest measurement.
 
-## Proposed second session: Down and Sharp, 28 takes, 7.7 minutes
+## Second session plan: Down and Sharp, 28 takes, 7.7 minutes (recorded)
 
-[`aw-3-modes.json`](../../../tools/capture/plans/aw-3-modes.json). **It has not been run.**
+[`aw-3-modes.json`](../../../tools/capture/plans/aw-3-modes.json), recorded the same day (results below).
 Duration is about **7.7 min** of audio, including markers, gaps and tails, excluding knob
 changes and quiet waits. Humanizer and Tempo are left out (user, 2026-10-31: not
 interested); the manual's notes on them are kept below for whoever picks them up.
@@ -323,6 +324,88 @@ Decay sets the time from Vowel 1 to Vowel 2), so the original plan's Humanizer "
 stairs would have changed a vowel. In **Tempo**, only Decay is active (Manual and Sens
 are greyed out on the manual's Tempo panel).
 
+## Down and Sharp (session `2026-10-31-modes`)
+
+28 takes, same rig and calibration as Up: [`aw-3-modes.json`](../../../tools/capture/plans/aw-3-modes.json),
+trimmed to Down and Sharp (Humanizer and Tempo left out, user). No clips, no xruns.
+`down-rest-manual-0700` (recorded twice, the second kept) slipped 47 samples 1–2 s into
+its sweep: measured against its own loopback, not the played file (see the tool's Lessons).
+Measured with exploratory scripts reusing `analyze_aw3.py`'s `Session`/`resonator`: the
+rest sweeps by the same complex resonator fit, the staircases and jumps by each window's
+pedal-over-loopback response divided by the bypass twin's (the Up tracker stops at
+3.5 kHz; Down parks above it). Not yet in `analyze_aw3.py`.
+
+### Down is Up's filter, parked high and pulled down
+
+| Manual | rest peak | dB re bypass | Q (−3 dB) | resonator fit (pole, Q, gain), rms |
+|---|---:|---:|---:|---|
+| 7:00 | 840 Hz | +14.3 | 5.0 | 840 Hz, 5.27, 5.01 — 0.41 dB (via the loopback) |
+| 12:00 | 2551 Hz | +14.5 | 3.0 | 2534 Hz, 2.76, 4.55 — 0.49 dB |
+| 5:00 | 3967 Hz | +14.7 | 3.0 | 4013 Hz, 2.62, 4.56 — 0.51 dB |
+
+The same symmetric two-pole peak as Up (one octave either side: −17.6/−17.2 dB at 7:00,
+like Up's −20.8/−20.6 at 525 Hz) and Q continuing Up's law of frequency (Up: 14 at
+195 Hz, 7.4 at 525; Down: 5 at 840, 3 at 2.5–4 kHz); more treble feeds through at the
+top (high_feed 0.5–0.7). Manual sets where it rests — 840 Hz to 4 kHz, the top of Up's
+travel and above — and the level pulls it down to a **common floor near 400 Hz** at every
+Manual, the mirror of Up's common 2.23 kHz ceiling:
+
+| noise step, dB re guitar peak | −48 | −42 | −36 | −30 | −24 | −18 | −12 … +3 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Manual 7:00, Sens 12:00 | 785 | 674 | 557 | 416 | 398 | 393 | ~400 |
+| Manual 12:00, Sens 12:00 | 2408 | 2215 | 1857 | 1277 | 568 | 393 | ~400 |
+| Manual 5:00, Sens 12:00 | 3674 | 3422 | 2941 | 2174 | 990 | 410 | ~410 |
+| Manual 12:00, Sens 9:00 | 2549 | 2350 | 2244 | 1980 | 1477 | 1014 | ~1020 |
+| Manual 12:00, Sens 3:00 | 1770 | 1266 | 557 | 398 | 398 | 393 | ~400 |
+
+Hz, the settled peak of each step. Sens 9:00 stops half-way (~1 kHz), as Up's stops at
+~630 Hz. Down's plucks don't reach the output ceiling (peak −0.9 dB re the guitar's):
+low notes sit under the parked filter.
+
+### Sharp: Up's control, a taller and lopsided filter
+
+Sharp follows Up's control law step for step — Sens 12:00: 258, 275, 328, 533, 1359,
+~2185 Hz from −48 to −18 dB (Up: 246, 264, 328, 516, 1365, ~2230); Sens 9:00 stops at
+~690 Hz (Up ~630); Manual moves only the start (193 → 520 Hz at rest, as Up's 195 → 525).
+The filter differs:
+
+| | peak re bypass | Q (−3 dB) | octave below | octave above | 2×→8× slope |
+|---|---:|---:|---:|---:|---:|
+| Up, Manual 7:00 | +14.2 dB | 14.2 | −26.5 dB | −26.4 dB | −5.8 dB/oct |
+| Sharp, Manual 7:00 | +17.3 dB | 8.1 | −23.6 dB | **−37.7 dB** | −7.2 dB/oct |
+
+Sharp's shape is **the same at every Manual** (7:00, 12:00, 5:00 within 0.4 dB of each
+other relative to the peak), where Up's Q falls as it rises. It drops 16 dB more an octave
+above the peak than below, its phase turns ~450° through the peak (a single resonance
+turns 180°), and it has no treble floor (Up's −27 dB feedthrough): −58 dB at 16× the peak.
+Its structure is **not identified**: the Up resonator (one two-pole section with
+feedthroughs) misses it by 2.6–3.5 dB rms, and two such sections in cascade, fitted
+freely, by 4.6–5.7 dB with parameters at their bounds. The measured shape above is what
+a model has to reproduce.
+
+It shares Up's output ceiling (+0.346/−0.331 in the plucks, Up +0.344/−0.328, about
++4.3 dB over the guitar's peak) and reaches it more: the noon plucks sit flat-topped.
+
+### Decay, the same in all three modes
+
+| mode, Decay | 7:00 | 9:00 | 12:00 | 3:00 | 5:00 |
+|---|---:|---:|---:|---:|---:|
+| Up, 63 % / 90 % back (ms) | 351 / 661 | 371 / 671 | 411 / 751 | 851 / 1461 | 1521 / 2461 |
+| Sharp | 401 / 781 | | 441 / 781 | | 1531 / 2631 |
+| Down | 381 / 671 | | 471 / 621 | | 1241* / 1661* |
+
+The return after the −48/0/−48 dB jump, in log frequency from the loud plateau to the
+rest (frames of 43 ms, every 10 ms) — a different measure from the Up table above (in
+Hz), for comparing the modes. *Down at 5:00 had not finished returning in the take's 4 s
+(2.06 kHz, not 2.34), so its times are short.
+
+### For NAM-X
+
+One engine covers the three modes: Up's detector and control law; Down = the control
+reversed, from Manual's rest down to ~400 Hz; Sharp = Up's control with its own,
+frequency-independent filter shape. Up's model (above) is still provisional; Sharp's
+filter structure and Down's reversed frequency map are the parts to fit next.
+
 ## Open, and a later NAM-X type
 
 - Resolve the long-Decay pluck timing and dynamic filter-state error before a faithful
@@ -335,8 +418,9 @@ are greyed out on the manual's Tempo panel).
   output nonlinearities more cleanly than broadband noise. Recheck the ceiling at
   another Manual/Sens combination. These are proposals, not recorded or added silently
   to the modes session.
-- Down and Sharp are unmeasured here (planned); Humanizer, Tempo, Bass input and
-  expression control are left out.
+- Down and Sharp: measured (above), not modelled — Sharp's filter structure, Down's
+  reversed frequency map, and Down's long-Decay return (longer than its 4 s take).
+  Humanizer, Tempo, Bass input and expression control are left out.
   Internal sample rate and exact circuitry remain unidentified.
 - No C++, NAM-X effect, approved sound, or recording/interface configuration changed.
   A NAM-X type belongs on its own later branch and needs a guitar reamp and listening
