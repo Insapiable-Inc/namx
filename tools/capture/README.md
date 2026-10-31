@@ -105,6 +105,12 @@ What it took, 2026-10-26:
   without it a bridge humbucker peaked at −6.1 dBFS at minimum gain, leaving too little
   headroom for a drive with its Level up), **gain fully counter-clockwise**: the one knob
   position that can always be found again.
+- **Stereo pedals (Output B):** input 1, set like input 2 (INST, AIR off, pad on —
+  `amixer -c USB sset "Line In 1 Pad" cap`, undo `nocap` —, gain fully counter-clockwise);
+  `init … --pedal-in-b "Scarlett 8i6 USB Pro:capture_AUX0"` records it as the WAV's third
+  channel (pedal A, loopback, pedal B). Input 1 has no calibration of its own: compare it
+  with input 2 on the bypass takes (the RV-6's Output B carries the dry signal bypassed).
+  Phantom power is shared by inputs 1–2: keep it off.
 - **Reference level:** −13.5 dBFS on input 2 (bridge humbucker, hard palm mutes; hard
   open strums −13.9). The interface plays it at −4.67 dBFS.
 - **Noise:** with the bypassed pedal the input sits at −93.7 dBFS RMS, 80 dB under the
