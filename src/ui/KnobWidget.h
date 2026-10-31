@@ -90,6 +90,8 @@ public:
 
     // Hides the name line; for a knob whose value label names itself ("Type: Plate").
     void set_name_visible(bool on);
+    // Renames the knob (e.g. a type that calls the control by its own name).
+    void set_label(const QString& new_label);
 
     // Compact knobs line up in columns: each tile's text column has one width, set by
     // the owner from what every knob needs (its name, its widest value in the font in

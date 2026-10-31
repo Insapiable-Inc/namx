@@ -297,6 +297,11 @@ void KnobWidget::set_name_visible(bool on) {
     name_label->setVisible(on);
 }
 
+void KnobWidget::set_label(const QString& new_label) {
+    label = new_label;
+    name_label->setText(new_label);
+}
+
 QString KnobWidget::text_for(double v) const {
     if (formatter) {
         return formatter(v);
