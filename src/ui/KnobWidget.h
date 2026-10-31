@@ -4,6 +4,7 @@
 
 #include <QColor>
 #include <QString>
+#include <QStringList>
 #include <QWidget>
 
 #include "Common.h"
@@ -90,8 +91,10 @@ public:
 
     // Hides the name line; for a knob whose value label names itself ("Type: Plate").
     void set_name_visible(bool on);
-    // Renames the knob (e.g. a type that calls the control by its own name).
-    void set_label(const QString& new_label);
+    // Renames the knob (e.g. a type that calls the control by its own name). True when the
+    // name is new to it: the owner refits the text column (text_width_needed counts every
+    // name the knob has had).
+    bool set_label(const QString& new_label);
 
     // Compact knobs line up in columns: each tile's text column has one width, set by
     // the owner from what every knob needs (its name, its widest value in the font in
@@ -138,6 +141,7 @@ private:
     double min, max, default_value;
     QString unit;
     QString label;
+    QStringList other_labels; // names set_label gave it, measured by text_width_needed
     bool int_display{false};
     double scroll_step{0.0};
     double snap{0.0};

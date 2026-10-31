@@ -166,6 +166,9 @@ private:
     // Dims the controls the current mode ignores (Delay R Time with Stereo off; the Wah's
     // Sensitivity in Manual, Position and Reverse in Auto). They stay adjustable.
     void update_inactive_controls();
+    // Names and tooltips that follow the effects' Types (a Boss type takes the pedal's
+    // knob names); run first by update_inactive_controls.
+    void describe_controls();
     void set_tempo(double new_bpm);
 
     // Second row of advanced controls under a card's main row, behind a
@@ -361,6 +364,7 @@ private:
     KnobWidget* knob_fl_depth = nullptr;
     KnobWidget* knob_fl_feedback = nullptr;
     KnobWidget* knob_fl_mix = nullptr;
+    KnobWidget* knob_fl_range = nullptr;
     KnobWidget* knob_fl_type = nullptr;
 
     ToggleSwitch* sw_phaser_enable = nullptr;
@@ -389,6 +393,8 @@ private:
     ToggleSwitch* sw_tremolo_stereo = nullptr;
     KnobWidget* knob_tr_rate = nullptr;
     KnobWidget* knob_tr_depth = nullptr;
+    KnobWidget* knob_tr_wave = nullptr;
+    KnobWidget* knob_tr_type = nullptr;
 
     ToggleSwitch* sw_delay_enable = nullptr;
     ToggleSwitch* sw_delay_stereo = nullptr;
@@ -413,6 +419,9 @@ private:
     KnobWidget* knob_transpose_semis = nullptr;
     ToggleSwitch* sw_octave_enable = nullptr;
     KnobWidget* knob_octave_down2 = nullptr;
+    KnobWidget* knob_octave_direct = nullptr;
+    KnobWidget* knob_octave_down = nullptr;
+    KnobWidget* knob_octave_up = nullptr;
     KnobWidget* knob_octave_mode = nullptr;
     ToggleSwitch* sw_drive_enable = nullptr;
     KnobWidget* knob_nam_input = nullptr;

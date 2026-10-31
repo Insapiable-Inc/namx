@@ -297,9 +297,17 @@ void KnobWidget::set_name_visible(bool on) {
     name_label->setVisible(on);
 }
 
-void KnobWidget::set_label(const QString& new_label) {
+bool KnobWidget::set_label(const QString& new_label) {
+    if (new_label == label) {
+        return false;
+    }
+    const bool is_new = !other_labels.contains(new_label);
+    if (!other_labels.contains(label)) {
+        other_labels << label;
+    }
     label = new_label;
     name_label->setText(new_label);
+    return is_new;
 }
 
 QString KnobWidget::text_for(double v) const {
@@ -323,6 +331,12 @@ void KnobWidget::update_label() {
 
 int KnobWidget::text_width_needed() const {
     int width = name_label->isHidden() ? 0 : name_label->sizeHint().width();
+    if (!name_label->isHidden()) {
+        const QFontMetrics names = name_label->fontMetrics();
+        for (const QString& other : other_labels) {
+            width = std::max(width, names.horizontalAdvance(other));
+        }
+    }
     // The widest value: every position of a stepped knob, else the ends of the range
     // (the most digits, the minus sign) and the default.
     QList<double> values = {min, max, default_value};
