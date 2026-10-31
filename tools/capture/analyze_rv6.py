@@ -11,10 +11,11 @@ the settings matched to the pedal and measured the same way. Needs numpy, scipy,
 soundfile and matplotlib. Study: captures/boss/rv-6/README.md.
 
 The WAVs hold three channels: Output A (input 2), the loopback (input 5), Output B
-(input 1). Every response is a pedal channel over the loopback across the whole take,
-marker included: the marker plays through the reverb too, and at Time noon or 5:00 its
-tail runs into the signal. The interface's own response and each take's latency
-rounding cancel in that ratio. The dry is the bypass path exactly (Level 7:00 equals the
+(input 1). Every response is a pedal channel over the loopback. The marker plays through
+the reverb too, and at Time noon or 5:00 its tail runs into the signal: a burst take is
+deconvolved across the whole take (the marker is most of its excitation), a sweep from its
+start on (its own energy dwarfs the marker's tail, and two excitations leave ghosts). The
+interface's own response and each take's latency rounding cancel in that ratio. The dry is the bypass path exactly (Level 7:00 equals the
 bypass take to the noise floor), so the wet is the ratio over the bypass take's dry
 response (its impulse response windowed to -2..+8 ms) minus one.
 """
@@ -85,10 +86,25 @@ def band(v, fc, per_octave=1):
     return signal.sosfiltfilt(sos, v)
 
 
+# The pedal's digital side whines at 2.9-3.05 kHz, ~50 dB under the wet, in surges every
+# few seconds (in the bypass too); deconvolved, it lies all along an IR, and through the
+# octave filters' skirts it reaches the 1, 2 and 4 kHz bands as false late "tail".
+WHINE_HZ = (2850.0, 3100.0)
+
+
+def notch(h, lo=WHINE_HZ[0], hi=WHINE_HZ[1]):
+    n = fft.next_fast_len(len(h))
+    H = fft.rfft(h, n)
+    f = fft.rfftfreq(n, 1 / FS)
+    H[(f >= lo) & (f <= hi)] = 0
+    return fft.irfft(H, n)[:len(h)]
+
+
 def rt60(h, fc, noise):
-    """Schroeder decay of one octave band, noise subtracted and truncated where the 20 ms
-    energy meets twice the floor; RT60 from -5 to -35 dB (T30), else -25 (T20)."""
-    e = band(h, fc) ** 2
+    """Schroeder decay of one octave band (the whine notched out first), noise subtracted and
+    truncated where the 20 ms energy meets twice the floor; RT60 from -5 to -35 dB (T30),
+    else -25 (T20)."""
+    e = band(notch(h), fc) ** 2
     floor = np.mean(e[noise])
     smooth = np.convolve(e, np.ones(960) / 960, "same")
     above = np.nonzero(smooth[:noise.start] > 2 * floor)[0]
@@ -153,13 +169,18 @@ class Session:
         return x[:n], y[lat:lat + n]
 
     def ratio(self, name, ch):
-        """Pedal channel over loopback, t = 0 at the signal's start: across the whole take for
-        a time-invariant mode (the marker excites it too), from the signal on for Modulate and
-        Shimmer (their marker tail is another instance of a moving reverb: noise here)."""
+        """Pedal channel over loopback, t = 0 at the signal's start. A burst take of a
+        time-invariant mode is deconvolved across the whole take: its own 50 ms burst is weak,
+        the marker (0 dB, 0.55 s before) is most of the excitation. Everything else from the
+        signal on only: a sweep's own energy dwarfs the marker's tail, and two excitations
+        leave ghosts at multiples of the marker-to-sweep delay (6-7 s at 1-2 kHz), which a
+        long tail runs into; Modulate's and Shimmer's marker tail is another instance of a
+        moving reverb anyway."""
         _, y = self.load(name)
         n = fft.next_fast_len(2 * len(y))
         start = self.meta[name]["signal_start"]
-        if name.split("-")[0] in ("modulate", "shimmer"):
+        whole = self.meta[name]["signal"]["type"] == "noise-steps" and name.split("-")[0] not in ("modulate", "shimmer")
+        if not whole:
             y = y.copy()
             y[:start] = 0
         shifted = np.roll(np.pad(y, ((0, n - len(y)), (0, 0))), -start, axis=0)
@@ -232,7 +253,7 @@ def audit(session):
                       "latency_samples": m["latency_samples"], "xruns": m["xruns"],
                       "loop_offsets_samples": sorted({int(o) for _, o in slips}),
                       "peaks_dbfs": m["peaks_dbfs"]}
-    for name in ("bypass-sweep", "bypass-burst", "bypass-plucks"):
+    for name in (n for n in session.meta if n.startswith("bypass")):
         _, y = session.load(name)
         start = session.meta[name]["signal_start"]
         a, b = y[start:, 0], y[start:, 2]
@@ -577,6 +598,268 @@ def plot(directory, session, results, namx):
     save_figure(fig, directory, "rv-6-shimmer")
 
 
+# --- The follow-up session (rv-6-followup.json): Time, Tone and Level laws, held tones. ---
+
+TIME_POSITIONS = ["7:00", "9:00", "12:00", "3:00", "5:00"]
+
+
+def clock_fraction(position):
+    """A clock string on the knob's 300° turn: 7:00 = 0, 12:00 = 0.5, 5:00 = 1."""
+    hour, minute = map(int, position.split(":"))
+    return ((hour - 7) % 12 + minute / 60) / 10
+
+
+def tag(position):
+    return position.replace(":", "").zfill(4)
+
+
+def predict_across(sweep_session, sweep, take_session, take, ch, seconds=6.0):
+    """`take` (one session) recorded and as predicted through `sweep`'s response (another)."""
+    n, H = sweep_session.ratio(sweep, ch)
+    h = fft.irfft(H, n)
+    neg = int(0.05 * FS)
+    kernel = np.r_[h[-neg:], h[:int(seconds * FS)]]
+    _, y = take_session.load(take)
+    predicted = signal.fftconvolve(y[:, 1], kernel)[neg:neg + len(y)]
+    start = take_session.meta[take]["signal_start"]
+    return bandlimit(y[:, ch])[start:], bandlimit(predicted)[start:]
+
+
+def followup_audit(first, second):
+    """The takes, the dry against the first session's, and the first session's bursts
+    predicted from this session's sweeps at the same settings (four sweeps slipped)."""
+    report = {"takes": audit(second), "dry_re_first_session_db": {}, "first_bursts_from_these_sweeps": {}}
+    for ch, out in ((0, "A"), (2, "B")):
+        a, b = first.dry(ch), second.dry(ch)
+        report["dry_re_first_session_db"][out] = float(db(rms(b - a)) - db(rms(a)))
+    pairs = [("room-sweep-time-0700", "room-time-0700"), ("hall-sweep-tone-0700", "hall-tone-0700"),
+             ("hall-sweep-time-0700", "hall-time-0700"), ("plate-sweep-time-0700", "plate-time-0700"),
+             ("hall-sweep-time-0500", "hall-time-0500"), ("plate-sweep-time-0500", "plate-time-0500"),
+             ("spring-sweep-time-0500", "spring-time-0500"), ("room-sweep-time-0500", "room-time-0500")]
+    s = slice(int(0.07 * FS), int(0.4 * FS))
+    for sweep, burst in pairs:
+        entry = {}
+        for ch, out in ((0, "A"), (2, "B")):
+            rec, pred = predict_across(second, sweep, first, burst, ch)
+            for lo, hi in ((40, 16000), (2800, 5600), (5600, 16000)):
+                r, p = bandlimit(rec, lo, hi)[s], bandlimit(pred, lo, hi)[s]
+                entry[f"{out}_{lo}-{hi}_residual_db"] = float(db(rms(r - p)) - db(rms(r)))
+        report["first_bursts_from_these_sweeps"][f"{sweep} -> {burst}"] = entry
+    return report
+
+
+def time_law(first, second):
+    """Per time-invariant mode and Time position: RT60 per octave, the wet's total energy and
+    its first 50-100 ms (400 Hz-4 kHz) against noon, the onset. Noon is the first session's."""
+    report = {}
+    for mode in LTI_MODES:
+        noon = {ch: first.wet_ir(f"{mode}-sweep", ch) for ch in (0, 2)}
+        noon_early = {ch: first.wet_ir(f"{mode}-sweep", ch, 400, 4000) for ch in (0, 2)}
+        rows = {}
+        for pos in TIME_POSITIONS:
+            session, name = (first, f"{mode}-sweep") if pos == "12:00" else (second, f"{mode}-sweep-time-{tag(pos)}")
+            entry = {"fraction": clock_fraction(pos), "rt60_s": {}}
+            for fc in OCTAVES:
+                values = [rt60(session.wet_ir(name, ch), fc, session.noise_slice(name)) for ch in (0, 2)]
+                if all(v[0] is not None for v in values):
+                    entry["rt60_s"][str(fc)] = float(np.mean([v[0] for v in values]))
+            early = slice(int(0.05 * FS), int(0.1 * FS))
+            entry["energy_re_noon_db"] = float(np.mean([10 * np.log10(np.sum(session.wet_ir(name, ch) ** 2) /
+                                                                      np.sum(noon[ch] ** 2)) for ch in (0, 2)]))
+            entry["early_50_100ms_re_noon_db"] = float(np.mean([db(rms(session.wet_ir(name, ch, 400, 4000)[early])) -
+                                                                db(rms(noon_early[ch][early])) for ch in (0, 2)]))
+            entry["onset_ms_A"] = onset_ms(session.wet_ir(name, 0, 400, 4000))[0]
+            rows[pos] = entry
+        report[mode] = rows
+    for mode in ("modulate", "shimmer"):  # moving tails: the recorded wet's own decay, 500 Hz-4 kHz
+        rows = {}
+        for pos in TIME_POSITIONS:
+            session, name = ((first, f"{mode}-burst") if pos == "12:00" else
+                             (first, f"{mode}-time-{tag(pos)}") if pos in ("7:00", "5:00") else
+                             (second, f"{mode}-time-{tag(pos)}"))
+            entry = {"fraction": clock_fraction(pos), "rt60_s": {}}
+            for fc in BURST_OCTAVES:
+                values = [rt60(session.wet_signal(name, ch)[:int(session.valid_seconds(name) * FS)], fc,
+                               session.noise_slice(name)) for ch in (0, 2)]
+                if all(v[0] is not None for v in values):
+                    entry["rt60_s"][str(fc)] = float(np.mean([v[0] for v in values]))
+            rows[pos] = entry
+        report[mode] = rows
+    return report
+
+
+SIXTHS = 1000 * 2 ** (np.arange(-20, 25) / 6)  # 99 Hz .. 16 kHz
+
+
+def band_energy(h, centres=SIXTHS, per_octave=6):
+    power = np.abs(np.fft.rfft(h)) ** 2
+    f = np.fft.rfftfreq(len(h), 1 / FS)
+    k = 2 ** (1 / (2 * per_octave))
+    return np.array([np.sum(power[(f >= c / k) & (f < c * k)]) for c in centres])
+
+
+def tone_law(first, second):
+    """Hall's wet transfer at Tone 7:00/9:00/3:00/5:00 over noon's, 1/6 octave (first 4 s of the IR)."""
+    curves = {}
+    for pos in ("7:00", "9:00", "3:00", "5:00"):
+        values = []
+        for ch in (0, 2):
+            noon = band_energy(first.wet_ir("hall-sweep", ch)[:4 * FS])
+            h = band_energy(second.wet_ir(f"hall-sweep-tone-{tag(pos)}", ch)[:4 * FS])
+            values.append(10 * np.log10(h / noon))
+        curves[pos] = np.mean(values, axis=0)
+    return {"centres_hz": SIXTHS, "re_noon_db": curves}
+
+
+def level_law(first, second):
+    takes = {"7:00": (first, "hall-level-0700"), "9:00": (second, "hall-sweep-level-0900"),
+             "12:00": (first, "hall-sweep"), "3:00": (second, "hall-sweep-level-0300"),
+             "5:00": (first, "hall-level-0500")}
+    report = {}
+    for pos, (session, name) in takes.items():
+        energy = [10 * np.log10(np.sum(session.wet_ir(name, ch, seconds=7.5) ** 2)) for ch in (0, 2)]
+        octaves = {}
+        if pos != "7:00":
+            for fc in (125, 1000, 8000):
+                octaves[str(fc)] = float(np.mean([10 * np.log10(np.sum(band(session.wet_ir(name, ch, seconds=7), fc) ** 2) /
+                                                                np.sum(band(first.wet_ir("hall-sweep", ch, seconds=7), fc) ** 2))
+                                                  for ch in (0, 2)]))
+        report[pos] = {"fraction": clock_fraction(pos), "wet_energy_re_dry_db": float(np.mean(energy)),
+                       "re_noon_per_octave_db": octaves}
+    return report
+
+
+def line_spectrum(w, f0, lines=8, span=(3.0, 10.5)):
+    """A held tone's wet as lines at f0 + k·fm: the modulation rate fm (searched 1.2-1.5 Hz),
+    the lines' levels, and the RMS frequency deviation from them (Gabor's second moment)."""
+    seg = w[int(span[0] * FS):int(span[1] * FS)]
+    t = np.arange(len(seg)) / FS
+    windowed = seg * np.blackman(len(seg))
+
+    def amplitude(f):
+        return abs(np.sum(windowed * np.exp(-2j * np.pi * f * t)))
+
+    def side_energy(fm):
+        return sum(amplitude(f0 + k * fm) ** 2 for k in range(-4, 5) if k)
+
+    grid = np.arange(1.20, 1.50, 0.002)
+    fm = grid[np.argmax([side_energy(x) for x in grid])]
+    fm = optimize_scalar(lambda x: -side_energy(x), fm - 0.004, fm + 0.004)
+    power = np.array([amplitude(f0 + k * fm) ** 2 for k in range(-lines, lines + 1)])
+    k = np.arange(-lines, lines + 1)
+    sigma = float(np.sqrt(np.sum(power * (k * fm) ** 2) / np.sum(power)))
+    spectrum = np.abs(np.fft.rfft(windowed, 4 * len(seg))) ** 2
+    f = np.fft.rfftfreq(4 * len(seg), 1 / FS)
+    near = (f > f0 - (lines + 0.5) * fm) & (f < f0 + (lines + 0.5) * fm)
+    on_lines = np.zeros_like(f, bool)
+    for kk in k:
+        on_lines |= np.abs(f - (f0 + kk * fm)) < 0.25
+    return {"fm_hz": float(fm), "lines_db_re_total": dict(zip(map(int, k), (10 * np.log10(power / np.sum(power))).tolist())),
+            "sigma_hz": sigma, "sigma_cents": float(1200 * np.log2(1 + sigma / f0)),
+            "sinusoidal_peak_delay_ms": float(np.sqrt(2) * sigma / (2 * np.pi * fm * f0) * 1000),
+            "energy_on_lines_db": float(10 * np.log10(np.sum(spectrum[near & on_lines]) / np.sum(spectrum[near]))),
+            "wet_dbfs": float(db(rms(seg)))}
+
+
+def optimize_scalar(function, lo, hi):
+    from scipy import optimize
+    return float(optimize.minimize_scalar(function, bounds=(lo, hi), method="bounded").x)
+
+
+def modulation(second):
+    report = {}
+    for name, f0 in (("hall-sine-1000", 1000), ("modulate-sine-1000", 1000), ("modulate-sine-250", 250),
+                     ("shimmer-sine-1000", 1000)):
+        report[name] = {out: line_spectrum(second.wet_signal(name, ch), f0) for ch, out in ((0, "A"), (2, "B"))}
+    return report
+
+
+def held_octaves(second, f0=1000.0, frames=40):
+    """The wet at f0 × 0.5/1/2/4/8 for the held tone: 50 ms frames from its start, the steady
+    level (3-10 s) and the decay after it stops, in Shimmer and in Hall (no octaves)."""
+    report = {}
+    for mode in ("shimmer", "hall"):
+        name = f"{mode}-sine-1000"
+        stop = second.meta[name]["signal"]["seconds"]
+        for ch, out in ((0, "A"), (2, "B")):
+            w = second.wet_signal(name, ch)
+            entry = {}
+            for k in (0.5, 1, 2, 4, 8):
+                v = bandlimit(w, f0 * k / 2 ** (1 / 12), f0 * k * 2 ** (1 / 12))
+                build = [float(db(rms(v[int(i * 0.05 * FS):int((i + 1) * 0.05 * FS)]))) for i in range(frames)]
+                after = [float(db(rms(v[int((stop + i * 0.25) * FS):int((stop + (i + 1) * 0.25) * FS)]))) for i in range(24)]
+                entry[f"{k}x"] = {"build_dbfs_50ms": build, "steady_dbfs": float(db(rms(v[3 * FS:10 * FS]))),
+                                  "after_stop_dbfs_250ms": after}
+            report[f"{mode}_{out}"] = entry
+    return report
+
+
+def plot_followup(directory, results):
+    fig, axes = plt.subplots(2, 3, figsize=(15, 8.5))
+    law = results["time_law"]
+    for ax, mode in zip(axes.flat, MODES):
+        rows = law[mode]
+        x = [rows[p]["fraction"] for p in TIME_POSITIONS]
+        for fc in (OCTAVES if mode in LTI_MODES else BURST_OCTAVES):
+            y = [rows[p]["rt60_s"].get(str(fc), np.nan) for p in TIME_POSITIONS]
+            ax.plot(x, y, "o-", ms=3, label=f"{fc} Hz")
+        ax.set(yscale="log", ylim=(0.2, 30), title=f"{mode}: RT60 against Time" +
+               ("" if mode in LTI_MODES else " (bursts, 0.5-4 kHz)"), xlabel="Time (7:00 = 0, 12:00 = 0.5, 5:00 = 1)",
+               ylabel="RT60, s")
+        ax.grid(alpha=.25, which="both")
+        ax.legend(fontsize=7, ncol=2)
+    save_figure(fig, directory, "rv-6-time")
+
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.6))
+    tone = results["tone_law"]
+    for pos, curve in tone["re_noon_db"].items():
+        axes[0].semilogx(tone["centres_hz"], curve, label=f"Tone {pos}")
+    axes[0].set(title="Tone: Hall's wet re noon (sweeps)", xlabel="Hz", ylabel="dB", ylim=(-30, 15))
+    axes[0].xaxis.set_minor_formatter(NullFormatter())
+    axes[0].legend(fontsize=8)
+    level = results["level_law"]
+    axes[1].plot([v["fraction"] for v in level.values()], [v["wet_energy_re_dry_db"] for v in level.values()], "o-")
+    axes[1].set(title="Level: Hall's wet energy", xlabel="Level (7:00 = 0, 5:00 = 1)", ylabel="dB re the dry")
+    for mode in LTI_MODES:
+        rows = law[mode]
+        x = [rows[p]["fraction"] for p in TIME_POSITIONS]
+        line = axes[2].plot(x, [rows[p]["energy_re_noon_db"] for p in TIME_POSITIONS], "o-", label=f"{mode}: whole wet")
+        axes[2].plot(x, [rows[p]["early_50_100ms_re_noon_db"] for p in TIME_POSITIONS], "s--",
+                     color=line[0].get_color(), label=f"{mode}: 50-100 ms")
+    axes[2].set(title="Time: the wet's energy and its start, re noon", xlabel="Time (7:00 = 0, 5:00 = 1)", ylabel="dB")
+    axes[2].legend(fontsize=7, ncol=2)
+    for ax in axes:
+        ax.grid(alpha=.25)
+    save_figure(fig, directory, "rv-6-laws")
+
+    fig, axes = plt.subplots(1, 4, figsize=(16, 4), sharey=True)
+    for ax, (name, by_out) in zip(axes, results["modulation"].items()):
+        for out, entry in by_out.items():
+            lines = entry["lines_db_re_total"]
+            ks = np.array([int(k) for k in lines])
+            ax.stem(ks + (-0.12 if out == "A" else 0.12), [max(v, -40) + 40 for v in lines.values()],
+                    linefmt=("C0-" if out == "A" else "C1-"), markerfmt=("C0o" if out == "A" else "C1o"), basefmt=" ",
+                    bottom=0, label=f"{out}: σ {entry['sigma_cents']:.1f} cents")
+        static = by_out["A"]["sigma_hz"] < 0.05
+        ax.set(title=f"{name}: " + ("one line (static)" if static else f"lines at f0 + k·{by_out['A']['fm_hz']:.3f} Hz"),
+               xlabel="k", ylabel="dB re total + 40")
+        ax.grid(alpha=.25)
+        ax.legend(fontsize=8)
+    save_figure(fig, directory, "rv-6-modulation")
+
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.2), sharey=True)
+    held = results["held_octaves"]
+    for ax, out in zip(axes, ("A", "B")):
+        for k, entry in held[f"shimmer_{out}"].items():
+            ax.plot(np.arange(len(entry["build_dbfs_50ms"])) * 50 + 25, entry["build_dbfs_50ms"], "o-", ms=2,
+                    label=f"{k} ({float(k[:-1]) * 1000:.0f} Hz)")
+        ax.set(title=f"Shimmer, Output {out}: a held 1 kHz tone (falling lines: the marker's tail)", xlabel="ms after the tone starts",
+               ylabel="wet, dBFS", ylim=(-110, -30))
+        ax.grid(alpha=.25)
+        ax.legend(fontsize=8)
+    save_figure(fig, directory, "rv-6-shimmer-tone")
+
+
 def json_default(value):
     if isinstance(value, np.ndarray):
         return value.tolist()
@@ -590,8 +873,32 @@ def main():
     parser.add_argument("session", type=Path)
     parser.add_argument("--audio-source", type=Path)
     parser.add_argument("--namx-render", type=Path)
+    parser.add_argument("--followup", type=Path, help="the follow-up session (rv-6-followup.json)")
+    parser.add_argument("--followup-audio", type=Path, help="its WAVs, if not in --followup")
+    parser.add_argument("--followup-only", action="store_true", help="skip the first session's own report")
     args = parser.parse_args()
     session = Session(args.session, args.audio_source or args.session)
+    if args.followup:
+        second = Session(args.followup, args.followup_audio or args.followup)
+        directory = args.followup / "fit"
+        directory.mkdir(exist_ok=True)
+        followup = {}
+        for key, step in (("audit", lambda: followup_audit(session, second)),
+                          ("time_law", lambda: time_law(session, second)),
+                          ("tone_law", lambda: tone_law(session, second)),
+                          ("level_law", lambda: level_law(session, second)),
+                          ("modulation", lambda: modulation(second)),
+                          ("held_octaves", lambda: held_octaves(second))):
+            print(f"Measuring (follow-up): {key}", flush=True)
+            followup[key] = step()
+        report = {"pedal": "Boss RV-6 Reverb, stereo", "session": args.followup.name,
+                  "first_session": args.session.name, "take_count": len(second.meta), **followup}
+        (directory / "rv-6-followup.json").write_text(json.dumps(report, indent=1, default=json_default,
+                                                                 allow_nan=False) + "\n")
+        plot_followup(directory, followup)
+        print(f"Wrote {directory}")
+        if args.followup_only:
+            return
     directory = args.session / "fit"
     directory.mkdir(exist_ok=True)
     steps = [("audit", audit), ("dry", dry_path), ("invariance", invariance), ("decay", decays),
@@ -609,10 +916,12 @@ def main():
               **{k: v for k, v in results.items() if not k.startswith("_")},
               "tone_re_noon_db": {"centres_hz": centres, **curves},
               "namx_matched": {m: {k: v for k, v in r.items() if k != "_ir"} for m, r in namx.items()},
-              "method": {"response": "pedal channel / loopback over the whole take (marker included)",
+              "method": {"response": "pedal channel / loopback: a burst take (time-invariant modes) over the whole "
+                                     "take, marker included; sweeps and the moving modes from the signal on",
                          "wet": "response / (bypass dry IR windowed -2..+8 ms) - 1, tapered to 40 Hz-16 kHz",
-                         "rt60": "octave bands (4th-order Butterworth, zero-phase), Schroeder with the noise floor "
-                                 "subtracted, T30 (T20 where marked); bursts only 500 Hz-4 kHz",
+                         "rt60": "2.85-3.1 kHz notched (the pedal's whine), octave bands (4th-order Butterworth, "
+                                 "zero-phase), Schroeder with the noise floor subtracted, T30 (T20 where marked); "
+                                 "bursts only 500 Hz-4 kHz",
                          "burst_irs": "Room, Hall, Plate and Spring are time-invariant, so the burst takes "
                                       "(marker + burst) deconvolve to impulse responses"}}
     (directory / "rv-6.json").write_text(json.dumps(report, indent=1, default=json_default, allow_nan=False) + "\n")
