@@ -1336,10 +1336,8 @@ void MainWindow::setup_ui() {
                       });
         knob_octave_mode->set_snap(1.0);
         knob_octave_mode->set_scroll_step(1.0);
-        knob_octave_mode->set_name_visible(false); // "Mode: Vintage", like the Types
         knob_octave_mode->set_value_formatter([](double v) {
-            return std::lround(v) == OctaveProcessor::POLY ? QString("Mode: Poly")
-                                                           : QString("Mode: Vintage");
+            return std::lround(v) == OctaveProcessor::POLY ? QString("Poly") : QString("Vintage");
         });
         knob_octave_mode->setToolTip(
             "A model of a Boss OC-5 Octave, measured from the real pedal. Vintage: an "
@@ -1381,10 +1379,8 @@ void MainWindow::setup_ui() {
                       });
         knob_gate_type->set_snap(1.0);
         knob_gate_type->set_scroll_step(1.0);
-        knob_gate_type->set_name_visible(false); // "Type: Gate", like the Compressor's
         knob_gate_type->set_value_formatter([](double v) {
-            return std::lround(v) == NoiseGateProcessor::NS2 ? QString("Type: NS-2")
-                                                             : QString("Type: Gate");
+            return std::lround(v) == NoiseGateProcessor::NS2 ? QString("NS-2") : QString("Gate");
         });
         knob_gate_type->setToolTip(
             "Gate: NAM-X's gate · NS-2: a model of a Boss NS-2 Noise Suppressor (Reduction "
@@ -1431,15 +1427,14 @@ void MainWindow::setup_ui() {
                       });
         knob_comp_type->set_snap(1.0);
         knob_comp_type->set_scroll_step(1.0);
-        knob_comp_type->set_name_visible(false); // "Type: Compressor", like the Chorus's
         knob_comp_type->set_value_formatter([](double v) {
             switch (std::lround(v)) {
                 case CompressorProcessor::CS3:
-                    return QString("Type: CS-3");
+                    return QString("CS-3");
                 case CompressorProcessor::CS3_REFIT:
-                    return QString("Type: CS-3 (refit)");
+                    return QString("CS-3 (refit)");
                 default:
-                    return QString("Type: Compressor");
+                    return QString("Compressor");
             }
         });
         knob_comp_type->setToolTip(
@@ -1515,17 +1510,16 @@ void MainWindow::setup_ui() {
                       });
         knob_wah_type->set_snap(1.0);
         knob_wah_type->set_scroll_step(1.0);
-        knob_wah_type->set_name_visible(false); // "Type: Wah", like the Chorus's
         knob_wah_type->set_value_formatter([](double v) {
             switch (std::lround(v)) {
                 case DynamicWahProcessor::AW3_UP:
-                    return QString("Type: AW-3 Up");
+                    return QString("AW-3 Up");
                 case DynamicWahProcessor::AW3_DOWN:
-                    return QString("Type: AW-3 Down");
+                    return QString("AW-3 Down");
                 case DynamicWahProcessor::AW3_SHARP:
-                    return QString("Type: AW-3 Sharp");
+                    return QString("AW-3 Sharp");
                 default:
-                    return QString("Type: Wah");
+                    return QString("Wah");
             }
         });
         knob_wah_type->setToolTip(
@@ -1639,10 +1633,8 @@ void MainWindow::setup_ui() {
             });
         knob_eq_type->set_snap(1.0);
         knob_eq_type->set_scroll_step(1.0);
-        knob_eq_type->set_name_visible(false); // "Type: GE-7", like the Compressor's
         knob_eq_type->set_value_formatter([](double v) {
-            return std::lround(v) == EQProcessor::GE7 ? QString("Type: GE-7")
-                                                      : QString("Type: Parametric");
+            return std::lround(v) == EQProcessor::GE7 ? QString("GE-7") : QString("Parametric");
         });
         knob_eq_type->setToolTip(
             "Parametric: NAM-X's four-band EQ · GE-7: a model of a Boss GE-7 Equalizer, "
@@ -1762,17 +1754,16 @@ void MainWindow::setup_ui() {
                       });
         knob_fl_type->set_snap(1.0);
         knob_fl_type->set_scroll_step(1.0);
-        knob_fl_type->set_name_visible(false); // "Type: Flanger", like the Chorus's
         knob_fl_type->set_value_formatter([](double v) {
             switch (std::lround(v)) {
                 case FlangerProcessor::BF3_STANDARD:
-                    return QString("Type: BF-3 Standard");
+                    return QString("BF-3 Standard");
                 case FlangerProcessor::BF3_ULTRA:
-                    return QString("Type: BF-3 Ultra");
+                    return QString("BF-3 Ultra");
                 case FlangerProcessor::BF3_STANDARD_REFIT:
-                    return QString("Type: BF-3 Standard (refit)");
+                    return QString("BF-3 Standard (refit)");
                 default:
-                    return QString("Type: Flanger");
+                    return QString("Flanger");
             }
         });
         knob_fl_type->setToolTip(
@@ -1847,25 +1838,24 @@ void MainWindow::setup_ui() {
                       });
         knob_ph_type->set_snap(1.0);
         knob_ph_type->set_scroll_step(1.0);
-        knob_ph_type->set_name_visible(false); // "Type: Phase 90", like the Flanger's
         knob_ph_type->set_value_formatter([](double v) {
             switch (std::lround(v)) {
                 case PhaserProcessor::PH3_4_STAGE:
-                    return QString("Type: PH-3 4 Stage");
+                    return QString("PH-3 4 Stage");
                 case PhaserProcessor::PH3_8_STAGE:
-                    return QString("Type: PH-3 8 Stage");
+                    return QString("PH-3 8 Stage");
                 case PhaserProcessor::PH3_10_STAGE:
-                    return QString("Type: PH-3 10 Stage");
+                    return QString("PH-3 10 Stage");
                 case PhaserProcessor::PH3_12_STAGE:
-                    return QString("Type: PH-3 12 Stage");
+                    return QString("PH-3 12 Stage");
                 case PhaserProcessor::PH3_RISE:
-                    return QString("Type: PH-3 Rise");
+                    return QString("PH-3 Rise");
                 case PhaserProcessor::PH3_FALL:
-                    return QString("Type: PH-3 Fall");
+                    return QString("PH-3 Fall");
                 case PhaserProcessor::PH3_STEP:
-                    return QString("Type: PH-3 Step");
+                    return QString("PH-3 Step");
                 default:
-                    return QString("Type: Phase 90");
+                    return QString("Phase 90");
             }
         });
         knob_ph_type->setToolTip(
@@ -1903,10 +1893,8 @@ void MainWindow::setup_ui() {
                       });
         knob_ch_type->set_snap(1.0);
         knob_ch_type->set_scroll_step(1.0);
-        knob_ch_type->set_name_visible(false); // "Type: Chorus", like the Tremolo's
         knob_ch_type->set_value_formatter([](double v) {
-            return std::lround(v) == ChorusProcessor::CE5 ? QString("Type: CE-5")
-                                                          : QString("Type: Chorus");
+            return std::lround(v) == ChorusProcessor::CE5 ? QString("CE-5") : QString("Chorus");
         });
         knob_ch_type->setToolTip(
             "Chorus: NAM-X's chorus · CE-5: a model of a Boss CE-5 Chorus Ensemble, measured "
@@ -2015,12 +2003,10 @@ void MainWindow::setup_ui() {
             });
         tr_type->set_snap(1.0);
         tr_type->set_scroll_step(1.0);
-        tr_type->set_name_visible(false); // "Type: Sine", like the Reverb's
         tr_type->set_value_formatter([](double v) {
             // Index order is the preset value (tremolo/type): Sine, TR2.
             static const char* const names[] = {"Sine", "TR-2"};
-            return QString("Type: %1")
-                .arg(names[std::clamp(static_cast<int>(std::lround(v)), 0, 1)]);
+            return QString(names[std::clamp(static_cast<int>(std::lround(v)), 0, 1)]);
         });
         tr_type->setToolTip("Sine: a smooth sine tremolo · TR-2: a model of a Boss TR-2, "
                             "measured from the real pedal; the knobs take its names and show "
@@ -2065,12 +2051,10 @@ void MainWindow::setup_ui() {
             });
         knob_del_type->set_snap(1.0);
         knob_del_type->set_scroll_step(1.0);
-        knob_del_type->set_name_visible(false); // "Type: Digital", like the Tremolo's
         knob_del_type->set_value_formatter([](double v) {
             static const QString names[DelayProcessor::TYPE_COUNT] = {
                 "Digital", "DD-8 Standard", "DD-8 Analog", "DD-8 Tape", "DD-8 Warm", "DD-8 Mod"};
-            return "Type: " +
-                   names[std::clamp<long>(std::lround(v), 0, DelayProcessor::TYPE_COUNT - 1)];
+            return names[std::clamp<long>(std::lround(v), 0, DelayProcessor::TYPE_COUNT - 1)];
         });
         knob_del_type->setToolTip(
             "Digital: NAM-X's delay · DD-8: models of a Boss DD-8's Standard, Analog, Tape, Warm "
@@ -2185,12 +2169,9 @@ void MainWindow::setup_ui() {
             });
         rev_type->set_snap(1.0);
         rev_type->set_scroll_step(1.0);
-        // One line, "Type: Plate", so the knob says what it picks without being turned.
-        rev_type->set_name_visible(false);
         rev_type->set_value_formatter([](double v) {
             static const char* const names[] = {"Plate", "Hall", "Room"};
-            return QString("Type: %1")
-                .arg(names[std::clamp(static_cast<int>(std::lround(v)), 0, 2)]);
+            return QString(names[std::clamp(static_cast<int>(std::lround(v)), 0, 2)]);
         });
         rev_type->setToolTip("Plate: dense, bright studio plate · Hall: a big space, distinct "
                              "early echoes · Room: a smaller space, quick dense echoes");
