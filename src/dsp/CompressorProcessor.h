@@ -13,7 +13,8 @@ namespace namx
 // Feedforward peak compressor.
 //
 // Type picks the engine: Compressor (the above, the default) or CS-3, a model of a Boss
-// CS-3 Compression Sustainer (Cs3Compressor.h). In CS-3 Threshold is the pedal's Sustain
+// CS-3 Compression Sustainer (Cs3Compressor.h), or CS-3 (refit), its 2026-10-30 candidate
+// (same controls). In CS-3 Threshold is the pedal's Sustain
 // (as the input level that reaches its fixed ceiling; clamped to the pedal's span), Release
 // its Attack knob (as the gain's recovery time, 44–458 ms; the clamp-down follows), Level
 // the output on top of the pedal at full Level, Tone (detail) its Tone; Ratio and Attack
@@ -26,8 +27,9 @@ public:
     {
         COMPRESSOR = 0,
         CS3 = 1,
+        CS3_REFIT = 2,
     };
-    static constexpr int TYPE_COUNT = 2;
+    static constexpr int TYPE_COUNT = 3;
 
     void set_type(int new_type) {
         type.store(std::clamp(new_type, 0, TYPE_COUNT - 1));

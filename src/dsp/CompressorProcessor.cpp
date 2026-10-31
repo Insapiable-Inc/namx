@@ -48,11 +48,26 @@ void CompressorProcessor::cs3_channel(float* buf, size_t nframes, int ch) {
     // Levels below are re REFERENCE_DBFS.
     const float sustain_db = cs3::CEILING_DB - threshold;
     const float makeup = makeup_db.load() + cs3::knob_map(cs3::TONE_GAIN_DB, tone);
+    // The refit's release (dBFS): toward a floor below the knee, the threshold.
+    const bool refit = last_type == CS3_REFIT;
+    const float q_rel = std::exp(-1000.0f / (fs * cs3::knob_map_log(cs3::REFIT_RELEASE_MS, knob)));
+    const float floor_dbfs =
+        threshold + cs3::REFERENCE_DBFS -
+        (cs3::REFIT_FLOOR_DB_SLOW + knob * (cs3::REFIT_FLOOR_DB_FAST - cs3::REFIT_FLOOR_DB_SLOW));
+    const float floor = std::exp2(floor_dbfs * (1.0f / DB_PER_OCTAVE));
     float& env = cs3_env[ch];
     float most_reduction = 0.0f;
     for (size_t i = 0; i < nframes; ++i) {
         const float rectified = std::abs(buf[i]);
-        env += (rectified > env ? a_att : a_rel) * (rectified - env);
+        if (!refit) {
+            env += (rectified > env ? a_att : a_rel) * (rectified - env);
+        } else if (const float u = std::max(rectified, floor); u > env) {
+            env += a_att * (u - env);
+        } else {
+            const float released =
+                floor_dbfs + q_rel * (DB_PER_OCTAVE * std::log2(env) - floor_dbfs);
+            env = std::max(u, std::exp2(released * (1.0f / DB_PER_OCTAVE)));
+        }
         const float env_db =
             env > 1e-9f ? DB_PER_OCTAVE * std::log2(env) - cs3::REFERENCE_DBFS : -180.0f;
         const float over = std::max(0.0f, env_db + sustain_db - cs3::CEILING_DB);
@@ -112,7 +127,7 @@ void CompressorProcessor::process_channel(float* buf, size_t nframes, int ch) {
 
 void CompressorProcessor::process_block_mono(float* buf, size_t nframes) {
     type_edge(type.load());
-    if (last_type == CS3) {
+    if (last_type != COMPRESSOR) {
         cs3_channel(buf, nframes, 0);
         return;
     }
@@ -121,7 +136,7 @@ void CompressorProcessor::process_block_mono(float* buf, size_t nframes) {
 
 void CompressorProcessor::process_block_dual(float* l, float* r, size_t nframes) {
     type_edge(type.load());
-    if (last_type == CS3) {
+    if (last_type != COMPRESSOR) {
         cs3_channel(l, nframes, 0);
         cs3_channel(r, nframes, 1);
         return;

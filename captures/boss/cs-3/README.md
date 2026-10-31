@@ -130,3 +130,16 @@ Rendered and measured like the pedal: the jumps' gain envelopes within 0.27–0.
 calibrated so); the static curve within 0.5 dB at Sustain 7:00–12:00, up to 1.2 dB high
 around the knee at 3:00–5:00; Tone within 0.4 dB with its 1 kHz level shift; picked notes
 hold level like the pedal's, their pick spike 1–1.5 dB smaller. Not approved by ear yet.
+
+**CS-3 (refit)** (2026-10-30, the Compressor's type 2, beside CS-3 for an A/B): the release
+from `tools/research/CS3_CROSSED_VALIDATION.html` (on `pedals/all`). New captures with two
+drops to different levels showed one shared recovery curve, stopped earlier when the input
+catches the detector — so the detector releases in dB toward a floor far below the knee
+(26.8 dB at Attack 7:00, 24.4 dB at 5:00, linear between), with time scale T = 1203 ms at
+7:00 and 99.8 ms at 5:00 (9:00–3:00: 920/307/144 ms, from the original jumps only; log
+interpolation), and `env = max(|x|, that)`. The attack, ceiling, Tone and knobs are CS-3's;
+the floor sits re the threshold, so it holds at any Sustain and Level. Rendered on the
+crossed packet (Sustain 12:00, Attack 7:00): t63/t90 461/730 and 203/302 ms, the pedal's
+466/734 and 205/304 (CS-3: 407/624 and 225/362). Known misses (research): at fast Attack on
+110 Hz the compressed level ~1 dB low, more low-note distortion than the pedal (4.9 % vs 3.5 %
+THD at −6 dB), pick spikes ~2 dB small. Not heard yet.

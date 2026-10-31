@@ -725,7 +725,7 @@ void MainWindow::update_inactive_controls() {
     const bool bf3 = std::lround(knob_fl_type->value()) != FlangerProcessor::FLANGER;
     set_inactive(knob_fl_mix, knob_fl_mix, bf3,
                  "the BF-3 types have no mix: the pedal's dry/wet balance is fixed");
-    const bool cs3 = std::lround(knob_comp_type->value()) == CompressorProcessor::CS3;
+    const bool cs3 = std::lround(knob_comp_type->value()) != CompressorProcessor::COMPRESSOR;
     const QString why_cs3 = "the CS-3 has a fixed ratio and one Attack knob (here Release)";
     set_inactive(knob_comp_ratio, knob_comp_ratio, cs3, why_cs3);
     set_inactive(knob_comp_attack, knob_comp_attack, cs3, why_cs3);
@@ -1099,12 +1099,19 @@ void MainWindow::setup_ui() {
         knob_comp_type->set_scroll_step(1.0);
         knob_comp_type->set_name_visible(false); // "Type: Compressor", like the Chorus's
         knob_comp_type->set_value_formatter([](double v) {
-            return std::lround(v) == CompressorProcessor::CS3 ? QString("Type: CS-3")
-                                                              : QString("Type: Compressor");
+            switch (std::lround(v)) {
+                case CompressorProcessor::CS3:
+                    return QString("Type: CS-3");
+                case CompressorProcessor::CS3_REFIT:
+                    return QString("Type: CS-3 (refit)");
+                default:
+                    return QString("Type: Compressor");
+            }
         });
         knob_comp_type->setToolTip(
             "Compressor: NAM-X's compressor · CS-3: a model of a Boss CS-3 Compression "
-            "Sustainer, measured from the real pedal — a fixed output ceiling. In CS-3, "
+            "Sustainer, measured from the real pedal — a fixed output ceiling · CS-3 (refit): "
+            "the CS-3 with the 2026-10-30 release refit, to compare with CS-3. In CS-3, "
             "Threshold is the pedal's Sustain (the input level that reaches the ceiling; lower "
             "= more sustain), Release its Attack knob (how fast the gain comes back: short "
             "keeps every pick's attack), Level the output, Tone (▾) its Tone; Ratio and Attack "

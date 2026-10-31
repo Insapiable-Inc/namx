@@ -24,6 +24,16 @@ namespace namx
 // (makeup) adds to it. The pedal's Attack knob mostly sets the release, so it's read from
 // the Compressor's Release (the gain's 63 % recovery after a loud part); its clamp-down
 // time follows from the same knob position.
+//
+// CS-3 (refit) is the 2026-10-30 research candidate (tools/research/CS3_CROSSED_VALIDATION.html),
+// beside CS-3 for an A/B: the same attack, ceiling and tone, but the detector releases in dB,
+// relaxing toward a floor far below the knee and caught again by the input on the way:
+//   env_dB → floor + (env_dB − floor) · exp(−1/(fs·T))      while |x| < env
+//   env    = max(|x|, that)
+// One curve then explains both the long and the short recoveries the pedal shows after
+// different drops (gain within 0.04–0.23 dB rms on drops it wasn't fitted to, against
+// 0.70–1.17 dB). Known misses: at fast Attack on low notes the compressed level is ~1 dB low,
+// the low-note distortion is higher than the pedal's, and pick spikes come out ~2 dB smaller.
 namespace cs3
 {
 
@@ -52,6 +62,14 @@ constexpr std::array<float, 5> RECOVERY_MS{458.0f, 354.0f, 124.0f, 62.0f, 44.0f}
 constexpr std::array<float, 5> ATTACK_TAU_MS{1.97f, 1.82f, 1.87f, 1.68f, 1.58f};
 constexpr std::array<float, 5> RELEASE_TAU_MS{189.1f, 145.9f, 49.6f, 24.3f, 16.4f};
 
+// The refit's release: T, the time scale of the dB relaxation (not the 63 % recovery, which
+// depends on the drop) — 7:00 and 5:00 fitted, 9:00 … 3:00 from the original jumps alone,
+// unvalidated; log interpolation — and the floor it relaxes toward, in dB below the knee
+// (the input level that reaches the ceiling), fitted at 7:00 and 5:00, linear in between.
+constexpr std::array<float, 5> REFIT_RELEASE_MS{1202.63f, 920.0f, 307.0f, 144.0f, 99.82f};
+constexpr float REFIT_FLOOR_DB_SLOW = 26.84f; // Attack 7:00
+constexpr float REFIT_FLOOR_DB_FAST = 24.38f; // Attack 5:00
+
 // Tone (after the VCA, by the schematic): a 38 Hz low cut and an 18 kHz roll-off, fixed, and two low shelves (656 Hz,
 // 5.5 kHz) whose gains follow the knob — a tilt around 1 kHz (within 0.2–0.3 dB rms; refitted
 // 2026-10-29 with tools/capture/fit_voicings.py to the corrected sweeps).
@@ -72,6 +90,15 @@ inline float knob_map(const std::array<float, 5>& map, float fraction) {
     }
     const float t = (x - KNOB_AT[i]) / (KNOB_AT[i + 1] - KNOB_AT[i]);
     return map[i] + t * (map[i + 1] - map[i]);
+}
+
+// The same, interpolating the logarithm (times).
+inline float knob_map_log(const std::array<float, 5>& map, float fraction) {
+    std::array<float, 5> logs{};
+    std::transform(map.begin(), map.end(), logs.begin(), [](float v) {
+        return std::log(v);
+    });
+    return std::exp(knob_map(logs, fraction));
 }
 
 // The Attack knob's position for a recovery time (log interpolation, clamped to the span).
