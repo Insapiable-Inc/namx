@@ -856,12 +856,16 @@ def take_parts(session, name, ch):
 
 
 def held_note_lines(session, name, ch, f0):
-    """Per line: the steady level (2.5 s to the note's end), its growth there, the noise floor
-    (the silence before the signal), the onset and the -3 dB point re the steady level (from
-    the note's own onset, measured the same way on the dry), the decay after the note stops
-    and the trajectory in 100 ms steps."""
     wet, dry, offset = take_parts(session, name, ch)
-    seconds = session.meta[name]["signal"]["seconds"]
+    return note_lines(wet, dry, offset, session.meta[name]["signal"]["seconds"], f0)
+
+
+def note_lines(wet, dry, offset, seconds, f0):
+    """Per line of a held note (wet and dry whole, the signal starting `offset` s in): the
+    steady level (2.5 s to the note's end), its growth there, the noise floor (the silence
+    before the signal), the onset and the -3 dB point re the steady level (from the note's
+    own onset, measured the same way on the dry), the decay after the note stops and the
+    trajectory in 100 ms steps. A render goes through here as the pedal does."""
     window = line_window_s(f0)
     times, note = line_level(dry, f0, window)
     times = times - offset
@@ -975,8 +979,12 @@ def envelope_ripple(session, name, ch, f0, k=2):
 
 
 def pluck_lines(session, name, ch, f0, onset_s, seconds=10.0):
-    """A pluck's lines in 100 ms steps from its onset, dB re the dry pluck's peak at f0."""
     wet, dry, offset = take_parts(session, name, ch)
+    return pluck_lines_of(wet, dry, offset, f0, onset_s, seconds)
+
+
+def pluck_lines_of(wet, dry, offset, f0, onset_s, seconds=10.0):
+    """A pluck's lines in 100 ms steps from its onset, dB re the dry pluck's peak at f0."""
     window = line_window_s(f0)
     times, note = line_level(dry, f0, window)
     times = times - offset - onset_s

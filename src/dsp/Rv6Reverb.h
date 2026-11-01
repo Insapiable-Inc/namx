@@ -32,9 +32,10 @@ namespace namx
 // Room, Hall, Plate, Modulate and Shimmer are feedback delay networks (16 lines, Hadamard
 // feedback, a three-band loss per line); their starts are input taps: a pre-delay, Hall's
 // slow swell, Modulate's first echoes. Modulate and Shimmer move their lines with the
-// pedal's one LFO (1.35 Hz); Shimmer feeds its wet back an octave up. Spring is a
-// dispersive model: springs whose loops run through chains of stretched all-passes, so
-// every echo is a chirp rising to the pedal's transition near 3.5 kHz.
+// pedal's one LFO (1.35 Hz); Shimmer's octave is fed forward and climbs through the tank's
+// recirculation, Tone setting how much. Spring is a dispersive model: springs whose loops
+// run through chains of stretched all-passes, so every echo is a chirp rising to the
+// pedal's transition near 3.5 kHz.
 // prepare() allocates (GUI thread / audio stopped); everything else doesn't.
 namespace rv6
 {
@@ -213,11 +214,21 @@ public:
         const float k_high = std::tan(std::numbers::pi_v<float> * shape.high_hz / rate);
         for (size_t i = 0; i < shape.lines; ++i) {
             const float seconds = length[i] / rate;
-            gain[i] = std::pow(10.0f, -3.0f * seconds / rt60);
+            base_gain[i] = std::pow(10.0f, -3.0f * seconds / rt60);
             const float g_low = std::pow(10.0f, -3.0f * seconds / (rt60 * shape.low_ratio));
             const float g_high = std::pow(10.0f, -3.0f * seconds / (rt60 * shape.high_ratio));
-            low[i].design_low(g_low / gain[i], k_low);
-            high[i].design_high(g_high / gain[i], k_high);
+            low[i].design_low(g_low / base_gain[i], k_low);
+            high[i].design_high(g_high / base_gain[i], k_high);
+            gain[i] = base_gain[i] * recirculation;
+        }
+    }
+
+    // The share of each pass that recirculates as it is (1: all of it): Shimmer sends the
+    // rest up an octave, so it leaves the tank's own loop.
+    void set_recirculation(float share) noexcept {
+        recirculation = share;
+        for (size_t i = 0; i < shape.lines; ++i) {
+            gain[i] = base_gain[i] * recirculation;
         }
     }
 
@@ -306,7 +317,7 @@ private:
     float rate = 48000.0f;
     TankShape shape{};
     array<DelayLine, MAX_LINES> lines;
-    array<float, MAX_LINES> length{}, gain{}, lfo_offset{};
+    array<float, MAX_LINES> length{}, base_gain{}, gain{}, lfo_offset{};
     array<Shelf, MAX_LINES> low{}, high{};
     array<reverb_tanks::AllPass, 4> diffusers;
     array<array<reverb_tanks::AllPass, 3>, 2> early_smear;
@@ -314,7 +325,7 @@ private:
     array<size_t, MAX_TAPS> tap_delay{};
     array<size_t, MAX_EARLY> early_delay{};
     size_t b_delay = 0;
-    float depth = 0.0f, lfo_phase = 0.0f, lfo_step = 0.0f, norm = 1.0f;
+    float depth = 0.0f, lfo_phase = 0.0f, lfo_step = 0.0f, norm = 1.0f, recirculation = 1.0f;
 };
 
 // --- The spring ---
@@ -437,19 +448,36 @@ struct Voicing
     FilterChain<4> eq{}; // the mode's colour, re 1 kHz
 };
 
-// Shimmer: the octave comes mostly from what you play (forward: the input, shifted, into
-// the tank) and a little from the tail itself (feedback): in the pedal a note's first octave
-// is as loud as the note (0 to +9 dB) and each further one ~14 dB weaker. Both go through
-// one shifter, behind a steep (8th-order) low-pass: 1 kHz comes back an octave up at full
-// level, 2 kHz hardly at all. The input is high-passed before both the tank and the
-// shifter: the pedal's octave stays as loud as its note from the low E up, so its bass cut
-// acts on the note, not on the output.
+// Shimmer (the session of 2026-11-01: captures/boss/rv-6/README.md → "The Shimmer
+// session"). Tone sets the octave, which enters two ways — at 7:00 neither, a plain long
+// tank:
+//   forward  the input, shifted, into the tank: a note's first octave about as loud as the
+//            note;
+//   share    that much of the tank's recirculation goes up an octave each pass and the rest
+//            recirculates as it is: the octaves climb, each ~14 dB under the last, and the
+//            unshifted tail shortens as the share grows (so the loop can't run away).
+// One shifter for both, each behind its own band (the forward octave passes 2.6 kHz, the
+// climb hardly does). A second, longer tank takes the same input and isn't shortened by
+// the share: the pedal's tails fall fast for 20–40 dB, then linger. The tanks' input has
+// the 1×'s band. Tone doesn't tilt the wet in this mode (not measured here). The shifter's
+// block sets its latency, which every pass up an octave waits for (the pedal's come ~70 ms
+// apart, the first after the note as late as the rest: the forward octave has a delay of
+// its own).
 struct ShimmerShape
 {
-    float forward = 1.0f;
-    float feedback = 0.25f;
-    float low_pass_hz = 1400.0f;
-    float high_pass_hz = 250.0f;
+    array<float, 5> forward{}; // at KNOB_AT (Tone)
+    array<float, 5> share{}; // at KNOB_AT (Tone)
+    float back_gain = 2.0f; // the shared recirculation (the outputs' mix) into the lines
+    float shift_high_pass_hz = 120.0f; // the climb's band (second-order floor, fourth-order top)
+    float shift_low_pass_hz = 5000.0f;
+    float band_high_pass_hz = 250.0f; // the 1×'s band: the tanks' input (fourth, second order)
+    float band_low_pass_hz = 1000.0f;
+    float block_ms = 40.0f; // the shifter's block
+    float forward_delay_ms = 0.0f; // the forward octave's own delay, before the shifter
+    float share_loss = 1.0f; // how much of the share leaves the loop (1: a plain cross-fade)
+    float forward_high_pass_hz = 120.0f; // the forward octave's band (fourth, second order)
+    float forward_low_pass_hz = 8000.0f;
+    float long_gain = 0.0f; // the longer tank's level (0: none)
 };
 
 // Tone: a low shelf, a peak (the dip near 4 kHz below noon) and a high shelf, their gains
@@ -642,13 +670,10 @@ constexpr array<Voicing, MODE_COUNT> VOICINGS{{
        {FilterKind::LOW_SHELF, 262.0f, 0.7f, 4.86f},
        {FilterKind::PEAK, 1493.0f, 1.0f, 3.79f},
        {FilterKind::HIGH_SHELF, 8721.5f, 0.7f, -5.541f}}}},
-    {{3.017f, 3.252f, 9.759f, 13.78f, 17.26f},
-     {0.2399f, 0.2063f, 0.0f, 0.01135f, 0.03939f},
-     -21.08f,
-     {{{FilterKind::HIGH_PASS, 20.0f, 0.7f, 0.0f},
-       {FilterKind::LOW_SHELF, 899.7f, 0.7f, 18.0f},
-       {FilterKind::PEAK, 6270.6f, 1.0f, -10.08f},
-       {FilterKind::HIGH_SHELF, 10589.1f, 0.7f, 3.907f}}}},
+    {{2.841f, 3.052f, 9.357f, 13.2f, 16.85f},
+     {-1.281f, -0.7688f, 0.0f, 2.274f, 3.79f},
+     -7.207f,
+     {{}}},
 }};
 
 constexpr ToneShape TONE{187.1f,
@@ -662,7 +687,21 @@ constexpr ToneShape TONE{187.1f,
                          {-6.62f, -4.224f, 0.0f, 9.098f, 10.49f}};
 // END FITTED
 
-constexpr ShimmerShape SHIMMER{2.0f, 0.3f, 1400.0f, 250.0f};
+// BEGIN FITTED SHIMMER (tools/capture/fit_rv6_shimmer.py --write rewrites this block)
+constexpr ShimmerShape SHIMMER{{0.0f, 0.5856f, 1.464f, 1.825f, 2.065f},
+                               {0.0f, 0.05085f, 0.1271f, 0.1334f, 0.1376f},
+                               5.263f,
+                               191.1f,
+                               2174.0f,
+                               155.7f,
+                               820.7f,
+                               80.0f,
+                               40.0f,
+                               0.9705f,
+                               150.0f,
+                               5444.4f,
+                               0.04491f};
+// END FITTED SHIMMER
 
 // --- The engine: one mode at a time, the pedal's frame around it ---
 
@@ -677,20 +716,17 @@ public:
             }
             tanks[m].prepare(sr, TANKS[m]);
         }
+        // The longer tank: Shimmer's lines a little longer, so the two don't ring alike.
+        TankShape long_shape = TANKS[static_cast<size_t>(Mode::SHIMMER)];
+        for (size_t i = 0; i < long_shape.lines; ++i) {
+            long_shape.line_ms[i] *= 1.13f;
+        }
+        shimmer_long.prepare(sr, long_shape);
         spring.prepare(sr, SPRING);
-        shifter.prepare(sr, 12.0f);
         for (size_t m = 0; m < MODE_COUNT; ++m) {
             eq[m].design(VOICINGS[m].eq, sr);
         }
-        // 8th-order Butterworth: four sections at its pole pairs' Q.
-        constexpr array<float, 4> BUTTERWORTH_Q{0.5098f, 0.6013f, 0.9000f, 2.5629f};
-        FilterChain<4> low_pass{};
-        for (size_t i = 0; i < low_pass.size(); ++i) {
-            low_pass[i] = {FilterKind::LOW_PASS, SHIMMER.low_pass_hz, BUTTERWORTH_Q[i], 0.0f};
-        }
-        shimmer_filter.design(low_pass, sr, 10.0);
-        shimmer_input.design({{{FilterKind::HIGH_PASS, SHIMMER.high_pass_hz, 0.7071f, 0.0f}}}, sr,
-                             10000.0);
+        prepare_shimmer();
         smooth_k = 1.0f - std::exp(-1.0f / (0.02f * rate));
         configured = false;
         reset();
@@ -708,11 +744,22 @@ public:
         for (auto& s : tone_state) {
             s.reset();
         }
-        shimmer_state.reset();
-        shimmer_input_state.reset();
-        shimmer_back_state.reset();
+        shimmer_shift_state.reset();
+        shimmer_band_state.reset();
+        shimmer_forward_line.clear();
+        shimmer_forward_state.reset();
+        shimmer_long.reset();
         shimmer_back = 0.0f;
         level = target_level;
+    }
+
+    // Another Shimmer shape and voicing (fitting them: tools/capture/render_rv6.cpp).
+    // Allocates: call it with the audio stopped, then reset().
+    void set_shimmer_shape(const ShimmerShape& new_shape, const Voicing& new_voicing) {
+        shimmer = new_shape;
+        shimmer_voicing = new_voicing;
+        prepare_shimmer();
+        configured = false;
     }
 
     // Per block (audio thread): the mode and the three knobs, 0–1 of their turn.
@@ -727,34 +774,47 @@ public:
             }
             if (mode == Mode::SHIMMER) {
                 shifter.reset();
-                shimmer_state.reset();
-                shimmer_input_state.reset();
-                shimmer_back_state.reset();
+                shimmer_shift_state.reset();
+                shimmer_band_state.reset();
+                shimmer_forward_line.clear();
+                shimmer_forward_state.reset();
+                shimmer_long.reset();
                 shimmer_back = 0.0f;
             }
             for (auto& s : eq_state) {
                 s.reset();
             }
             last_time = -1.0f;
+            last_tone = -1.0f; // Tone means something else in Shimmer
         }
+        const Voicing& v = mode == Mode::SHIMMER ? shimmer_voicing : VOICINGS[m];
         if (time != last_time) {
             last_time = time;
-            const Voicing& v = VOICINGS[m];
             const float rt = knob_table_log(v.rt60_1k, time);
             if (mode == Mode::SPRING) {
                 spring.set_rt60(rt);
             } else {
                 tanks[m].set_rt60(rt);
             }
+            if (mode == Mode::SHIMMER) {
+                shimmer_long.set_rt60(rt);
+            }
             // A longer tail starts quieter: the wet's energy held (∝ RT60 at a fixed input).
             time_gain = std::sqrt(v.rt60_1k[2] / rt) * db_to_gain(knob_table(v.energy_db, time));
         }
         if (!configured || tone != last_tone) {
             last_tone = tone;
-            design_tone(tone);
+            if (mode == Mode::SHIMMER) {
+                design_tone(0.5f); // flat: Tone sets the octave here
+                shimmer_forward = knob_table(shimmer.forward, tone);
+                shimmer_share = knob_table(shimmer.share, tone);
+                tanks[m].set_recirculation(1.0f - shimmer.share_loss * shimmer_share);
+            } else {
+                design_tone(tone);
+            }
         }
         const float x = std::clamp(level_knob, 0.0f, 1.0f) / 0.5f;
-        target_level = x * x * db_to_gain(VOICINGS[m].gain_db) * time_gain;
+        target_level = x * x * db_to_gain(v.gain_db) * time_gain;
         if (!configured) {
             level = target_level;
         }
@@ -767,14 +827,23 @@ public:
         if (mode == Mode::SPRING) {
             spring.process(x, a, b);
         } else if (mode == Mode::SHIMMER) {
-            const float in = shimmer_input_state.process(x, shimmer_input);
+            const float in = shimmer_band_state.process(x, shimmer_band);
             tanks[m].process(in, shimmer_back, a, b);
-            // The tail fed back is high-passed too: with only a top limit, sub-bass would
-            // climb octave after octave and grow (numerical noise did, ~5 dB/s).
-            const float back = shimmer_back_state.process(0.5f * (a + b), shimmer_input);
-            const float into = shimmer_state.process(SHIMMER.forward * in + SHIMMER.feedback * back,
-                                                     shimmer_filter);
-            shimmer_back = shifter.process(into);
+            // The climb is fed from the shortened tank only (before the longer one joins).
+            const float back = shimmer_shift_state.process(0.5f * (a + b), shimmer_shift);
+            if (shimmer.long_gain > 0.0f) {
+                float long_a = 0.0f, long_b = 0.0f;
+                shimmer_long.process(in, shimmer_back, long_a, long_b);
+                a += shimmer.long_gain * long_a;
+                b += shimmer.long_gain * long_b;
+            }
+            // The climb's band has a floor too: with only a top limit, sub-bass (numerical
+            // noise once did) would climb octave after octave.
+            shimmer_forward_line.push(x);
+            const float forward = shimmer_forward_state.process(
+                shimmer_forward_line.at(shimmer_forward_delay), shimmer_forward_band);
+            shimmer_back = shifter.process(shimmer_forward * forward +
+                                           shimmer_share * shimmer.back_gain * back);
         } else {
             tanks[m].process(x, 0.0f, a, b);
         }
@@ -784,6 +853,28 @@ public:
     }
 
 private:
+    void prepare_shimmer() {
+        shifter.prepare(rate, 12.0f, shimmer.block_ms);
+        shimmer_forward_delay = static_cast<size_t>(shimmer.forward_delay_ms * rate / 1000.0f);
+        shimmer_forward_line.resize(shimmer_forward_delay + 2);
+        // A fourth-order floor (Butterworth's two pole pairs): the pedal's 1× and its forward
+        // octave both rise ~15 dB from the low E to the octave above.
+        const auto band = [this](float high_pass_hz, float low_pass_hz, BiquadChain<3>& chain) {
+            chain.design({{{FilterKind::HIGH_PASS, high_pass_hz, 0.5412f, 0.0f},
+                           {FilterKind::HIGH_PASS, high_pass_hz, 1.3066f, 0.0f},
+                           {FilterKind::LOW_PASS, low_pass_hz, 0.7071f, 0.0f}}},
+                         rate, std::sqrt(high_pass_hz * low_pass_hz));
+        };
+        band(shimmer.band_high_pass_hz, shimmer.band_low_pass_hz, shimmer_band);
+        band(shimmer.forward_high_pass_hz, shimmer.forward_low_pass_hz, shimmer_forward_band);
+        // The climb's top is steeper (fourth order: Butterworth's two pole pairs).
+        const float hp = shimmer.shift_high_pass_hz, lp = shimmer.shift_low_pass_hz;
+        shimmer_shift.design({{{FilterKind::HIGH_PASS, hp, 0.7071f, 0.0f},
+                               {FilterKind::LOW_PASS, lp, 0.5412f, 0.0f},
+                               {FilterKind::LOW_PASS, lp, 1.3066f, 0.0f}}},
+                             rate, std::sqrt(hp * lp));
+    }
+
     void design_tone(float x) noexcept {
         const auto section = [](FilterKind kind, float hz, float q, float gain_db) {
             return FilterSection{kind, hz, q, gain_db};
@@ -806,11 +897,16 @@ private:
     array<Tank, MODE_COUNT> tanks;
     Spring spring;
     StretchShifter shifter;
-    BiquadChain<4> shimmer_filter{};
-    BiquadChainState<4> shimmer_state{};
-    BiquadChain<1> shimmer_input{};
-    BiquadChainState<1> shimmer_input_state{}, shimmer_back_state{};
-    float shimmer_back = 0.0f;
+    ShimmerShape shimmer = SHIMMER;
+    Voicing shimmer_voicing = VOICINGS[static_cast<size_t>(Mode::SHIMMER)];
+    Tank shimmer_long;
+    BiquadChain<3> shimmer_shift{};
+    BiquadChainState<3> shimmer_shift_state{};
+    BiquadChain<3> shimmer_band{}, shimmer_forward_band{};
+    BiquadChainState<3> shimmer_band_state{}, shimmer_forward_state{};
+    DelayLine shimmer_forward_line;
+    size_t shimmer_forward_delay = 0;
+    float shimmer_back = 0.0f, shimmer_forward = 0.0f, shimmer_share = 0.0f;
     array<BiquadChain<4>, MODE_COUNT> eq{};
     array<BiquadChainState<4>, 2> eq_state{};
     BiquadChain<3> tone{};

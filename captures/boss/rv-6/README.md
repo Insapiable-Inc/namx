@@ -265,9 +265,9 @@ outlasts the fundamental (A, 1.5 s later: 1 kHz −78 dBFS, 2 kHz −58). The to
 ~0.6 s is masked by the marker's shimmered tail, so the build-up timing comes from the
 plucks. Decay at 1 kHz: 2.7 / 2.9 / 8.5 / 11.8 / 14.9 s from 7:00 to 5:00.
 
-The Shimmer session settles its structure: the octaves are made only in the tank's feedback,
-which **Tone** cross-fades from unshifted (7:00: no octave at all) towards shifted; see
-[The Shimmer session](#the-shimmer-session-2026-11-01).
+The Shimmer session settles its structure: **Tone** sets the octave, fed forward from the
+note and climbing through the tank's recirculation (7:00: no octave at all); the tails fall
+fast, then linger; see [The Shimmer session](#the-shimmer-session-2026-11-01).
 
 ## Against NAM-X's Reverb
 
@@ -305,8 +305,8 @@ Per mode:
 - **Shimmer → NAM-X's Shimmer** does the same thing (octave-up feedback through
   `StretchShifter`), on the Modulate tank; the pedal's levels (the octave at the
   fundamental's level, ~14 dB lost per pass below 2 kHz, more above) give a target.
-  (The Shimmer session corrects this: no forward path, Tone sets the octaves, and the
-  shifter's latency in the loop matters.)
+  (The Shimmer session refines this: Tone sets the octave, the recirculated share is taken
+  from the loop, the tails have two slopes, and the shifter's latency in the loop matters.)
 
 A NAM-X **RV-6 Type** needs the pedal's frame, unlike the Reverb's Mix: the dry
 always at unity, Level = the wet's gain (x², 7:00 = off, noon = −12 dB re 5:00), Tone = one
@@ -324,8 +324,8 @@ the pedal's names and clock positions: **Mix = Level, Decay = Time, Damping = To
 (0–100 % = 7:00–5:00; no new preset keys); Width, Pre-delay and its Sync, the cuts and
 Shimmer are dimmed. The engine is [`src/dsp/Rv6Reverb.h`](../../../src/dsp/Rv6Reverb.h):
 
-- **The frame** (every mode): the dry untouched; the wet × Level² × the mode's gain; Tone a
-  low shelf, a peak and a high shelf whose gains are interpolated between the five measured
+- **The frame** (every mode): the dry untouched; the wet × Level² × the mode's gain; Tone
+  (but in Shimmer, where it sets the octave) a low shelf, a peak and a high shelf whose gains are interpolated between the five measured
   positions (0.7 dB rms from Hall's four Tone sweeps); Time the five-point law, the wet
   scaled by √(RT60 at noon / RT60) and a fitted correction so its energy follows the
   pedal's. A mono output sums A and B at equal power.
@@ -343,44 +343,64 @@ Shimmer are dimmed. The engine is [`src/dsp/Rv6Reverb.h`](../../../src/dsp/Rv6Re
   arrival at 1 kHz → 3.6 kHz: A 90.0 → 102.8 ms, B 99.3 → 108.8 ms (pedal 89.3 → 102.2,
   97.5 → 112.2); A/B coherence 0.40 / 0.47 / 0.46 at 250 Hz / 1 kHz / 4 kHz (pedal 0.34 /
   0.47 / 0.45).
-- **Shimmer:** Modulate's kind of tank; the input (forward, 2.0) plus a little of the wet
-  (feedback, 0.3), each high-passed at 250 Hz, through an 8th-order low-pass at 1.4 kHz into
-  one octave-up shifter (`StretchShifter`), back into the tank. A single feedback loop
-  strong enough for the pedal's octave level ran away (each pass up the octaves gained);
-  the pedal's plucks show why it doesn't: a note's first octave as loud as the note, each
-  further one ~14 dB weaker. The high-passes keep the octaves level with their note from the
-  low E up (a bass cut on the output had made a low note's octave 15–20 dB too loud) and
-  stop sub-bass climbing octave after octave (numerical noise grew ~5 dB/s without). An
-  impulse decays to the float floor at noon; at Time 5:00 it settles on the shifter's
-  noise at −160 dB; a loud chord held 20 s at Time and Level 5:00 stays bounded. Held 1 kHz:
-  the octave −1.5 / +0.5 dB (pedal −0.8 / +6.0), the next −43 / −40 (pedal −35 / −28). On
-  the plucks the octaves are within ~5–8 dB of the pedal's, the low E's first octave the
-  most (+8 dB in its first second).
-  The Shimmer session (below) shows the pedal's structure differs: no forward path, Tone
-  cross-fading the tank's recirculation towards the octave — the shifted share taken from
-  the loop, not added to it, which is why the pedal's loop doesn't run away.
+- **Shimmer** (rebuilt 2026-11-01 on the Shimmer session; the first version shifted the
+  input forward ×2.0 and added a weak feedback, Tone a tilt): Tone sets the octave
+  (7:00 none), which enters two ways, as in the pedal — **forward**, the note shifted into
+  the tank (×1.46 at noon, ×2.07 at 5:00; delayed 40 ms, band 150 Hz fourth-order to
+  5.4 kHz), and a **share** of each pass of the tank (0.127 at noon, 0.138 at 5:00, 97 % of
+  it taken from the loop) sent up an octave behind its own band (191 Hz to a fourth-order
+  2.2 kHz), so the octaves climb ~14 dB apart and the unshifted tail shortens. A second,
+  longer tank (lines ×1.13, −27 dB) takes the same input and isn't shortened: the tails fall
+  fast, then linger, as the pedal's do. The tanks' input is the 1×'s band (156 Hz
+  fourth-order to 821 Hz); Tone doesn't tilt here. One `StretchShifter` at an 80 ms block
+  (100 ms latency) for both; the classic Shimmers keep the default. Fitted by
+  [`fit_rv6_shimmer.py`](../../../tools/capture/fit_rv6_shimmer.py) on the session's held
+  notes and the 82 Hz pluck, NAM-X rendered from the played files
+  ([`render_rv6`](../../../tools/capture/render_rv6.cpp)) and measured by the same code
+  ([`rv-6-shimmer-namx.json`](2026-11-01-shimmer/fit/rv-6-shimmer-namx.json), residual
+  2.18):
+
+  ![RV-6 Shimmer against NAM-X's](2026-11-01-shimmer/fit/rv-6-shimmer-namx.svg)
+
+  - The low E's octave: −12.3 dB held (pedal −12.4), its pluck's −13.5 (pedal −15.3) — the
+    first version's +8 dB is gone (the forward band's fourth-order floor at 150 Hz: the
+    pedal's octave rises ~15 dB from the low E to the next).
+  - Tone 7:00: no octave and the long 1× tail, as the pedal; 5:00 lifts the higher octaves
+    (8× −13.4 / pedal −16.4 at 330 Hz). Time's ends and Level 12:00 follow.
+  - Single cells scatter by ±5–10 dB (each held sine samples one point of a tank's irregular
+    response, the 330 Hz takes all the same point): the 1× averaged over the six pitches is
+    −8.9 dB (pedal −8.5), the octave +0.5 (pedal −1.5), two octaves up −20.4 (pedal −24.8:
+    the high notes' climb stays too strong, 4× of 1319 Hz −14 / pedal −31).
+  - **The octaves bloom ~2× slower**: each step up waits for the shifter (100 ms) and a
+    pass through the tank, ~150 ms against the pedal's ~70 (4× at ~330 ms, pedal ~200;
+    8× ~500, pedal ~300). Shorter STFT blocks can't part the low E from its octave (at
+    40 ms the low notes' climb stayed buried while they rang, and came up after).
+  - Stable: at Time, Tone and Level 5:00 an impulse decays steadily (−88 dB at 5 s, −323 at
+    59 s) and a full-scale chord held 20 s stays bounded. CPU 2.3 % of one core (two tanks;
+    Modulate 0.9 %).
 
 The fitted part — each mode's RT60 table, energy-vs-Time correction, colour EQ and level,
-and the Tone filter — is [`fit_rv6.py`](../../../tools/capture/fit_rv6.py) against this
+and the Tone filter — is [`fit_rv6.py`](../../../tools/capture/fit_rv6.py) (Shimmer
+apart: its impulse responses carry the octaves' tails into every band) against this
 study's JSON (it rewrites the header's FITTED block; three rounds converge). Rendered
 through [`render_reverb`](../../../tools/capture/render_reverb.cpp) and measured like the
 pedal:
 
-| | Room | Hall | Plate | Spring | Modulate | Shimmer |
-|---|---:|---:|---:|---:|---:|---:|
-| RT60 at 1 kHz, five Time positions | within 1 % | 1 % | 1 % | 1 % | 1 % | 1 % |
-| RT60 per octave, worst at noon | 250 Hz +28 % (the pedal's dip) | 4 kHz +9 % | 250 Hz +5 % | 8 kHz −11 % | 250 Hz +17 % | 125 Hz +20 % |
-| wet energy re noon, five positions | 0.0 dB | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
-| wet at noon re the dry | −16.0 dB | −21.1 | −16.7 | −22.8 | −14.8 | −23.1 |
-| spectrum 125 Hz–12.5 kHz, rms | 0.5 dB | 0.2 | 1.4 | 2.1 | 0.2 | 1.1 |
-| onset / peak, ms (pedal) | 58 / 96 (60 / 76) | 56 / 275 (33 / 219) | 58 / 181 (60 / 133) | 73 / 92 (75 / 99) | 27 / 138 (23 / 155) | — |
-| echo density 50 ms after onset (pedal) | 1.00 (0.75) | 0.58 (0.58) | 0.94 (0.75) | 0.49 (0.39) | 0.89 (0.94) | — |
+| | Room | Hall | Plate | Spring | Modulate |
+|---|---:|---:|---:|---:|---:|
+| RT60 at 1 kHz, five Time positions | within 1 % | 1 % | 1 % | 1 % | 1 % |
+| RT60 per octave, worst at noon | 250 Hz +28 % (the pedal's dip) | 4 kHz +9 % | 250 Hz +5 % | 8 kHz −11 % | 250 Hz +17 % |
+| wet energy re noon, five positions | 0.0 dB | 0.0 | 0.0 | 0.0 | 0.0 |
+| wet at noon re the dry | −16.0 dB | −21.1 | −16.7 | −22.8 | −14.8 |
+| spectrum 125 Hz–12.5 kHz, rms | 0.5 dB | 0.2 | 1.4 | 2.1 | 0.2 |
+| onset / peak, ms (pedal) | 58 / 96 (60 / 76) | 56 / 275 (33 / 219) | 58 / 181 (60 / 133) | 73 / 92 (75 / 99) | 27 / 138 (23 / 155) |
+| echo density 50 ms after onset (pedal) | 1.00 (0.75) | 0.58 (0.58) | 0.94 (0.75) | 0.49 (0.39) | 0.89 (0.94) |
 
 Room and Plate get dense a little sooner than the pedal; Hall's −20 dB onset is later
 because its first echoes sit just under that line (its envelope follows the pedal's from
 ~30 ms, `rv-6-early`). The Time law, the per-octave decays at every position (within
 ~10 % but for the low end above) and the coherence match as well. CPU, one core at 48 kHz:
-0.5–0.6 % for Room, Hall, Plate, Spring, 1.1 % Modulate, 1.8 % Shimmer (the classic types
+0.5–0.6 % for Room, Hall, Plate, Spring, 1.1 % Modulate, 2.3 % Shimmer (the classic types
 0.4–1 %). `DspGoldenTest` renders each RV-6 type (`reverb-rv6-3` … `-8`).
 
 ## Still open
@@ -512,31 +532,44 @@ unchanged (as in Hall).
 
 ### The structure
 
-One tank whose **recirculation is cross-faded between unshifted and an octave up, by
-Tone**. At 7:00 all of it stays unshifted: a long plain reverb, no octave. Towards 5:00 a
-growing share goes up an octave each pass: the 1× tail shortens (its own recirculation
-drops), each octave feeds the next (a constant step below the last — the ~14 dB), and
-energy climbs (the higher octaves gain most and ring longer). **No forward path**: with
-nothing shifted in the loop (7:00) nothing is shifted at all, and the plucks' octave
-peaks late. Time scales the loop's gain, Level the output; the shifter is linear and
-exact, the spread lines its modulated tank's (Modulate's LFO).
+*Corrected 2026-11-01, the same day: the first reading said "no forward path"; the octave
+steps say otherwise.*
 
-What NAM-X's first Shimmer gets wrong against it, and the fit's targets:
+**Tone sets the octave, which enters two ways.** At 7:00 neither: a plain long reverb,
+no octave at all.
 
-1. **The forward path goes** (`SHIMMER.forward` 2.0 → 0): the octave comes only from the
-   tank's recirculation, shifted.
-2. **Tone in this type is the cross-fade**: the shifted share s (0 at 7:00, fitted at noon
-   and 5:00) and the unshifted recirculation scaled by (1 − s); NAM-X's other RV-6 modes
-   keep the tilt.
-3. **The shifter's latency in the loop**: each octave comes 20–100 ms after the one below;
-   `StretchShifter`'s 150 ms (its 120 ms block) would space them ≥ 150 ms plus the loop.
-   This type needs a shorter block (Signalsmith Stretch is configurable; a few tens of ms,
-   tried by ear on the low E) — a second instance, the classic Reverb's and Delay's
-   Shimmer keep theirs (approved).
-4. **The band**: the 1× and the shifted path's filters fitted to the pitch series (the
-   band's edges near 165 Hz and 1.3 kHz).
-5. **Fit by simulation**: render NAM-X's Shimmer on the session's played files and measure
-   it with the same `--shimmer` code; targets on trends (A and B in power, neighbouring
-   pitches together), not single cells: octave steps within ~2 dB, onsets within ~30 ms,
-   the normalized decays within ~15 %, the Tone and Time ends, and the 82 Hz pluck's late
-   octave peak. Then the listening pair (pedal, NAM-X) on the plucks.
+- **Forward**: the note itself, shifted, into the tank. The first octave stands
+  ~7 dB over the 1× on average (+6, +12, +4, −0.5, +5, +16 dB from 82 Hz to 2.6 kHz on A),
+  while every later step is ~14 dB *down*. A single loop can't do that: in its steady
+  state each octave is the same fraction of the one below, the first included. So the
+  first octave has a feed of its own, and Tone scales it too (nothing at 7:00). The 82 Hz
+  pluck's octave peaking late doesn't argue against it: the recirculation keeps adding to
+  the octave while the note rings.
+- **Recirculation**: a share of each pass goes up an octave and the rest recirculates as
+  it is. Each octave feeds the next (the constant ~14 dB step); a larger share
+  (towards 5:00) lifts the higher octaves most and shortens the unshifted tail (the 1×
+  rings far longer at 7:00). Time scales this loop's gain, octaves included.
+
+**The tails have two slopes.** After the note every line falls fast for 20–40 dB
+(~−20 dB/s), then lingers at about −7 dB/s, the slope the 1× has from the start at Tone
+7:00. A single loop shortened by the share gives one slope; the pedal behaves as if part
+of its tail isn't shortened by it.
+
+**The octaves come ~70 ms apart**, the first after the note as late as each further one
+after the last (A means: 1× 75 ms, 2× 148, 4× 200, 8× 296, 16× 362).
+
+Level is the output; the shifter is linear and exact, its lines spread.
+
+What a model needs against NAM-X's first Shimmer (forward 2.0 plus an added, weak
+feedback, through one shifter at 150 ms latency, Tone a tilt):
+
+1. **Tone as the octave's amount**: the forward gain and the shared share, both zero at
+   7:00, fitted at noon and 5:00; the shared share taken from the loop.
+2. **Separate bands**: the forward octave passes 2.6 kHz at full level, the climb from
+   there is weak (−31 dB for 1319 Hz's 4×).
+3. **A tail that lingers**: a part of the tank the share doesn't shorten.
+4. **The shifter's latency in the loop**: each step waits for it. A short STFT block can't
+   part the low E from its octave (a 40 ms block left the low notes' climb buried while
+   they played), so the block is a compromise between the bass and the climb's speed.
+5. **A fit by simulation** on the session's played files, measured with the same
+   `--shimmer` code, on trends (A and B in power), not single cells.
