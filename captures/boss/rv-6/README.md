@@ -505,7 +505,13 @@ shifter, not a nonlinear octave. The 2× is exactly 2:1 (+0.25 cents on every 33
 from its spread). Each Shimmer line is **spread** (side peaks 4–15 Hz off — 10–40 cents —
 11–23 dB down) where Modulate's 1× is one clean line (all else ≥ 68 dB down); the
 octaves' envelopes ripple at the LFO's 1.37 Hz and its harmonics (31 % on A, 58 % on B
-for 330 Hz's 2×), with no grain rate of their own.
+for 330 Hz's 2×), with no grain rate of their own. The low E's octave is another matter
+(*added 2026-11-01, after listening*): it ripples at **6.77 Hz** (18–33 % on A and B) and only
+0.2–1 % of its energy within ±6 % of 165 Hz sits on the exact line, the rest in side lines
+~6.8 Hz apart — the signature of a **delay-line octave shifter**: two taps read a grain at
+twice the speed, cross-faded half a grain apart, and their sum ripples at twice the grain
+rate (a ~300 ms grain), as deep as the pitch makes the taps' phases differ. The grain length
+scanned against the pedal's spread on five pitches fits best at ~299 ms.
 
 ![Shimmer at 330 Hz: level, Tone, Time, Level](2026-11-01-shimmer/fit/rv-6-shimmer-knobs.svg)
 
