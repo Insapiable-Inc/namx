@@ -13,7 +13,7 @@ pedal input), so `"level_db": 0` hits the pedal as hard as the guitar does.
 
 Specs (JSON objects in a plan):
 
-    {"type": "sine", "freq": 1000, "seconds": 20}
+    {"type": "sine", "freq": 1000, "seconds": 20}              # freq may be a list: a chord
     {"type": "sweep", "f0": 20, "f1": 20000, "seconds": 10}    # exponential (Farina)
     {"type": "noise", "seconds": 10, "seed": 1}                # white, peak-normalized
     {"type": "clicks", "period": 2.0, "count": 5}              # one-sample impulses
@@ -76,6 +76,19 @@ def validate(spec):
     unknown = spec.keys() - TYPES[kind] - OPTIONAL - {"type"}
     if unknown:
         raise ValueError(f"{kind} signal: unknown keys {', '.join(sorted(unknown))}")
+
+
+def pluck_cut_db(spec):
+    """How far a pluck has decayed (dB) where the signal stops it: the end of a plucks
+    period, or a pluck-train's end for its last pluck; None for other signals. A pluck
+    still ringing there is cut, a step into the pedal that a reverb then rings with."""
+    if spec["type"] == "plucks":
+        ring = spec["period"]
+    elif spec["type"] == "pluck-train":
+        ring = spec["seconds"] - max(spec["onsets"])
+    else:
+        return None
+    return -20 * np.log10(np.e) * ring / spec["decay_seconds"]
 
 
 def recording(spec):
@@ -146,6 +159,9 @@ def describe(spec):
     level_text = f" at {level:+g} dB" if level else ""
     kind = spec["type"]
     if kind == "sine":
+        if isinstance(spec["freq"], list):
+            notes = "/".join(f"{f:g}" for f in spec["freq"])
+            return f"{notes} Hz sines, {spec['seconds']:g} s{level_text}"
         return f"{spec['freq']:g} Hz sine, {spec['seconds']:g} s{level_text}"
     if kind == "sweep":
         return f"sweep {spec['f0']:g}-{spec['f1']:g} Hz, {spec['seconds']:g} s{level_text}"
@@ -228,7 +244,9 @@ def body(spec, rate):
     kind = spec["type"]
     if kind == "sine":
         t = np.arange(int(spec["seconds"] * rate)) / rate
-        return fade(np.sin(2 * np.pi * spec["freq"] * t), rate)
+        freqs = spec["freq"] if isinstance(spec["freq"], list) else [spec["freq"]]
+        x = sum(np.sin(2 * np.pi * f * t) for f in freqs)
+        return fade(x / np.max(np.abs(x)), rate)  # a chord: equal sines, peak 1
     if kind == "sweep":
         return fade(exp_sweep(rate, spec["f0"], spec["f1"], spec["seconds"]), rate)
     if kind == "noise":

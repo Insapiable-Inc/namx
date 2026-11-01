@@ -45,6 +45,7 @@ CLIENT_NAME = "namx-capture"
 EXPECTED_RATE = 48000
 CLIP_DBFS = -0.1
 SILENT_DBFS = -60.0
+PLUCK_CUT_DB = -60.0  # how far a pluck must have decayed where the signal stops it
 DEFAULT_REF_DBFS = -20.0
 CALIBRATION_SECONDS = 2.0
 QUIET_DBFS = -75.0  # the pedal input's peak, per 0.1 s, counted as silent (noise peaks ~-85);
@@ -83,6 +84,7 @@ class Engine:
         names = ["pedal_in", "loop_in"] + (["pedal_in_b"] if rig and rig.get("pedal_in_b") else [])
         self.ins = [self.client.inports.register(n) for n in names]
         self.played = np.zeros(0, np.float32)
+        self.pedal_played = self.played
         self.recorded = np.zeros((0, len(self.ins)), np.float32)
         self.pos = 0
         self.active = False
@@ -126,8 +128,8 @@ class Engine:
             return
         count = min(frames, len(self.played) - self.pos)
         span = slice(self.pos, self.pos + count)
-        for buffer in outs:
-            buffer[:count] = self.played[span]
+        for buffer, source in zip(outs, (self.pedal_played, self.played)):
+            buffer[:count] = source[span]
             buffer[count:] = 0
         for channel, port in enumerate(self.ins):
             self.recorded[span, channel] = port.get_array()[:count]
@@ -136,17 +138,19 @@ class Engine:
             self.active = False
             self.done.set()
 
-    def start(self, played):
+    def start(self, played, pedal_played=None):
         self.played = played
+        self.pedal_played = played if pedal_played is None else pedal_played
         self.recorded = np.zeros((len(played), len(self.ins)), np.float32)
         self.pos = 0
         self.xruns = 0
         self.done.clear()
         self.active = True
 
-    def play_record(self, played):
-        """Plays `played` on both outputs and returns the inputs, sample-aligned."""
-        self.start(played)
+    def play_record(self, played, pedal_played=None):
+        """Plays `played` on both outputs (or `pedal_played` on the pedal's) and returns the
+        inputs, sample-aligned."""
+        self.start(played, pedal_played)
         if not self.done.wait(len(played) / self.rate + 10):
             self.active = False
             sys.exit("The JACK server stopped processing.")
@@ -282,7 +286,13 @@ def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=No
 
 def record_take(engine, rig, session, name, spec, extra):
     played, marker_start, body_start = signals.build(spec, engine.rate, rig["ref_dbfs"])
-    recorded, xruns = engine.play_record(played)
+    pedal_played = None
+    if extra.get("marker_to_pedal", True) is False:
+        # The marker on the loopback only: a long-tail pedal (a reverb's Shimmer) would
+        # otherwise carry the marker's own tail into the signal.
+        pedal_played = played.copy()
+        pedal_played[:body_start] = 0.0
+    recorded, xruns = engine.play_record(played, pedal_played)
     measured, problems = check_take(recorded, marker_start, body_start, spec, engine.rate,
                                     extra.get("bypass", False), played)
     if xruns:
@@ -495,6 +505,12 @@ def load_plan(path):
             signals.validate(take["signal"])
         except ValueError as error:
             sys.exit(f"{path}: take {name!r}: {error}")
+        # Here, not in signals.validate: an old session's signal must still regenerate as played.
+        cut = signals.pluck_cut_db(take["signal"])
+        if cut is not None and cut > PLUCK_CUT_DB:
+            sys.exit(f"{path}: take {name!r}: a pluck is cut at {cut:.0f} dB (rv-6-shimmer.json's "
+                     f"last pluck, cut at -11 dB, rang in the reverb); let it decay to "
+                     f"{PLUCK_CUT_DB:.0f} dB: more seconds or period, or a shorter decay")
         if not take.get("bypass"):
             settings = take.get("settings", {})
             if set(settings) != set(knobs):
@@ -617,6 +633,8 @@ def cmd_run(args):
                     continue
                 extra = {"pedal": plan["pedal"], "bypass": bool(take.get("bypass")),
                          "settings": take.get("settings", {}), "note": take.get("note", "")}
+                if not take.get("marker_to_pedal", plan.get("marker_to_pedal", True)):
+                    extra["marker_to_pedal"] = False
                 problems = record_take(engine, rig, session, name, take["signal"], extra)
                 prompt = "  Enter = keep, r = redo: " if problems else "  Enter = next, r = redo: "
                 if ask(prompt, {"", "r"}) == "":
