@@ -13,7 +13,7 @@
 // rt60=v,v,v,v,v energy=v,v,v,v,v gain_db=; early=0 leaves the measured early responses
 // (Room, Hall, Plate, Spring) out: the tanks alone; rate=HZ runs the engine (input and
 // output) at another rate; decay.FIELD= (low_scale, high_scale, mid_hz, mid_q, mid_ratio,
-// slow_rt, slow_gain, slow_low_scale, slow_high_scale) another DecayShape for the mode;
+// slow_rt, slow_gain, slow_low_scale, slow_high_scale; slow_at=v,v,v,v,v) another DecayShape;
 // spring.FIELD= (low_cut_hz, high_cut_hz, allpass, transition_hz) another spring.
 // Build from the repository root:
 //
@@ -142,6 +142,9 @@ int main(int argc, char** argv) {
                 *target = v[0];
                 spring_set = true;
             }
+        } else if (name == "decay.slow_at") {
+            ok = ok && table(v, decay.slow_at);
+            decay_set = decay_set || ok;
         } else if (name.starts_with("decay.")) {
             const std::string field = name.substr(6);
             float* const target = field == "low_scale"         ? &decay.low_scale
