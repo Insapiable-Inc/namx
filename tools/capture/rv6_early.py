@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the RV-6's early responses for NAM-X's Room, Hall and Plate (src/dsp/Rv6EarlyData.h).
+"""Measure the RV-6's early responses for NAM-X's Room, Hall, Plate and Spring (src/dsp/Rv6EarlyData.h).
 
     python -I tools/capture/rv6_early.py --render BINARY --audio FIRST_WAVS --followup-audio SECOND_WAVS
         [--write]
@@ -42,10 +42,11 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 STUDY = REPOSITORY / "captures/boss/rv-6"
 DATA = REPOSITORY / "src/dsp/Rv6EarlyData.h"
 FS = rv.FS
-MODE_INDEX = {"plate": 2, "hall": 3, "room": 4}
-WINDOW_S = {"room": 0.35, "plate": 0.45, "hall": 0.45}  # the kernel's end
+MODE_INDEX = {"spring": 1, "plate": 2, "hall": 3, "room": 4}
+WINDOW_S = {"room": 0.35, "plate": 0.45, "hall": 0.45, "spring": 0.45}  # the kernel's end
 FADE_S = 0.03
 POSITIONS = ["0700", "0900", "1200", "0300", "0500"]
+MODES_MEASURED = ["room", "hall", "plate", "spring"]
 SECONDS = 2.0  # rendered and compared
 NEPERS_PER_RT60 = 3 * np.log(10)
 
@@ -110,7 +111,7 @@ def time_gain(voicing, i):
 
 def measure(binary, first, second, voicings):
     results = {}
-    for mode in ("room", "hall", "plate"):
+    for mode in MODES_MEASURED:
         v = voicings[MODE_INDEX[mode]]
         gain = 10 ** (v["gain"] / 20)
         p_noon, h_noon = pedal(first, second, mode, "1200"), render(binary, mode, "1200", False)
@@ -158,7 +159,8 @@ def write(results):
     lines = ["#pragma once", "", "#include <array>", "#include <cstdint>", "", '#include "Rv6Early.h"', "",
              "namespace namx::rv6", "{", "",
              "// BEGIN GENERATED EARLY (tools/capture/rv6_early.py --write rewrites this file)",
-             "// The RV-6's Room, Hall and Plate early responses (re the dry, Level and Time noon), 48 kHz.",
+             "// The RV-6's Room, Hall, Plate and Spring early responses (re the dry, Level and Time noon),",
+             "// 48 kHz.",
              "",
              "// clang-format off"]
     entries = []
@@ -178,7 +180,7 @@ def write(results):
                        f"{len(r['a'])}, {r['offset']}, {int(RISE_S * FS)}, {int(FADE_S * FS)}, {scale:.6e}f, "
                        f"48000.0f, {fit_rv6.f(r['decay_from_ms'])}, "
                        "{" + ", ".join(fit_rv6.f(g) for g in r["gains_db"]) + "}}")
-    lines += ["// clang-format on", "", "// In Mode order: Room, Hall and Plate have one.",
+    lines += ["// clang-format on", "", "// In Mode order: Room, Hall, Plate and Spring have one.",
               "inline constexpr std::array<EarlyKernel, 6> EARLY{{", ",\n".join(entries), "}};", "",
               "// END GENERATED EARLY", "", "} // namespace namx::rv6", ""]
     DATA.write_text("\n".join(lines))
