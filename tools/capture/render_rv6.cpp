@@ -7,9 +7,10 @@
 // knob's turn (7:00 to 5:00). Input: raw float32 mono at 48 kHz; output: raw float32 stereo,
 // the dry plus outputs A and B as the Reverb plays them (256-frame blocks). Overrides
 // (Shimmer): forward=v,v,v,v,v share=v,v,v,v,v back_gain= shift_hp= shift_lp= band_hp=
-// band_lp= block_ms= forward_delay_ms= share_loss= forward_hp=
-// forward_lp= long_gain= rt60=v,v,v,v,v energy=v,v,v,v,v gain_db=. Build from the
-// repository root:
+// band_q= band_lp= block_ms= forward_delay_ms= share_loss= forward_hp= forward_lp=
+// long_gain=
+// grain_ms= long_high_scale= long_rt_scale= long_low_scale= high_scale= mod_scale=
+// rt60=v,v,v,v,v energy=v,v,v,v,v gain_db=. Build from the repository root:
 //
 //   g++ -std=c++23 -O2 -Isrc/dsp -Iexternal/signalsmith-stretch/include
 //       -Iexternal/signalsmith-linear/include tools/capture/render_rv6.cpp -o render_rv6
@@ -81,6 +82,8 @@ int main(int argc, char** argv) {
             shape.shift_low_pass_hz = v[0];
         } else if (name == "band_hp") {
             shape.band_high_pass_hz = v[0];
+        } else if (name == "band_q") {
+            shape.band_high_pass_q = v[0];
         } else if (name == "band_lp") {
             shape.band_low_pass_hz = v[0];
         } else if (name == "block_ms") {
@@ -95,6 +98,18 @@ int main(int argc, char** argv) {
             shape.forward_low_pass_hz = v[0];
         } else if (name == "long_gain") {
             shape.long_gain = v[0];
+        } else if (name == "grain_ms") {
+            shape.grain_ms = v[0];
+        } else if (name == "long_high_scale") {
+            shape.long_high_scale = v[0];
+        } else if (name == "long_rt_scale") {
+            shape.long_rt_scale = v[0];
+        } else if (name == "long_low_scale") {
+            shape.long_low_scale = v[0];
+        } else if (name == "high_scale") {
+            shape.high_scale = v[0];
+        } else if (name == "mod_scale") {
+            shape.mod_scale = v[0];
         } else if (name == "gain_db") {
             voicing.gain_db = v[0];
         } else {
