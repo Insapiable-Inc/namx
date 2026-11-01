@@ -353,7 +353,10 @@ Shimmer are dimmed. The engine is [`src/dsp/Rv6Reverb.h`](../../../src/dsp/Rv6Re
   A second, longer tank (lines ×1.13, RT60 ×1.59, −31 dB) takes the same input and isn't
   shortened: the tails fall fast, then linger, as the pedal's do. Both tanks lose their highs
   faster than Modulate's kind (above 3 kHz a third of the 1 kHz RT60, not 0.78) and swing
-  twice as deep (±0.46 ms).
+  twice as deep (±0.46 ms), each line at its own rate (0.95–1.75 Hz; set by ear: with one
+  shared rate a chord's notes took turns — the B and G# octaves swelled and dipped against
+  each other at 1.37 Hz, envelope correlation −0.3 to −0.4 at every octave, the pedal's
+  −0.3 to +0.2 — now −0.05 to +0.24).
   The tanks' input is the 1×'s band: a second-order floor at 357 Hz (Q 0.62) and 469 Hz
   on top — the pedal's 1× rises ~8 dB from the low E to 165 Hz and ~15 more to 330 Hz, which
   a fourth-order floor can't follow (it left 165–250 Hz 10–17 dB loud). Tone doesn't tilt
@@ -371,16 +374,16 @@ Shimmer are dimmed. The engine is [`src/dsp/Rv6Reverb.h`](../../../src/dsp/Rv6Re
 
   ![RV-6 Shimmer against NAM-X's](2026-11-01-shimmer/fit/rv-6-shimmer-namx.svg)
 
-  - The low E's octave: −11.0 dB held (pedal −12.4), its pluck's −11.8 (pedal −15.3; the
-    first version +8 dB). Its spread matches: −25.3 dB of its energy on the exact line
+  - The low E's octave: −11.1 dB held (pedal −12.4), its pluck's −13.5 (pedal −15.3; the
+    first version +8 dB). Spread like the pedal's: −28.3 dB of its energy on the exact line
     (pedal −24.2), the slow beating heard on the pedal.
-  - Averaged over the six pitches: 1× −6.8 dB (pedal −8.5), the octave −1.8 (pedal −1.5),
-    two up −18.1 (pedal −24.8: high notes still climb too far, 4× of 1319 Hz −15 / pedal
+  - Averaged over the six pitches: 1× −5.6 dB (pedal −8.5), the octave −1.8 (pedal −1.5),
+    two up −17.6 (pedal −24.8: high notes still climb too far, 4× of 1319 Hz −14 / pedal
     −31). Tone 7:00: no octave and the long 1× tail, as the pedal; Time's ends and Level
     12:00 follow.
-  - **Still loud: the chord's B and G#, the fifth's A** (247, 208, 220 Hz) — the 1× 6–13 dB
-    over the pedal and every octave above with it (to 3.3–4 kHz, +17 dB), and 165 Hz
-    +12; the chord's 82, 330 and 659 Hz and their octaves match. A held sine samples one
+  - **Still loud: the chord's B and G#, the fifth's A** (247, 208, 220 Hz) — the 1× 5–13 dB
+    over the pedal, the chord's octaves with it (to 3.3–4 kHz, +14 to +18 dB; the fifth's
+    +4 to +7), and 165 Hz +13; the chord's 82, 330 and 659 Hz and their octaves match. A held sine samples one
     point of a tank's irregular response (NAM-X's 1× moves ±4 dB, a 14 dB range, across
     150–260 Hz); the pedal's notes there follow a smooth slope. Not reachable by the fitted
     parameters.

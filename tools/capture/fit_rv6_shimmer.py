@@ -72,6 +72,10 @@ NAMES = ["forward_noon", "forward_5", "share_noon", "share_5", "back_gain", "sha
          "rt_7_ratio", "rt_5_ratio", "gain_db", "energy_7", "energy_5", "long_rt_scale", "long_low_scale",
          "high_scale", "mod_scale", "band_q"]
 SCALES = ["long_high_scale", "long_rt_scale", "long_low_scale", "high_scale", "mod_scale"]
+# Shape values the fit carries as the header has them (or these defaults) but doesn't vary: the
+# LFO rates' spread across the lines was set by ear (one shared rate made a chord's notes take
+# turns: each note's octaves peaked at its own point of the cycle).
+FIXED = {"mod_spread": 0.0}
 LOG = {"forward_noon", "forward_5", "back_gain", "shift_hp", "shift_lp", "forward_hp", "forward_lp", "band_hp",
        "band_lp", "long_gain", "rt_noon", "rt_7_ratio", "rt_5_ratio", "band_q", *SCALES}
 BOUNDS = {"forward_noon": (0.02, 10), "forward_5": (0.02, 12), "share_noon": (0.0, 0.45),
@@ -124,6 +128,7 @@ def overrides(p, block_ms, delay_ms, grain_ms=0.0):
                                          "forward_lp", "band_hp", "band_q", "band_lp", "long_gain",
                                          "gain_db")]
     out += [f"{k}={p.get(k, 1.0):.6g}" for k in SCALES]
+    out += [f"{k}={p.get(k, d):.6g}" for k, d in FIXED.items()]
     return out + [f"block_ms={block_ms:g}", f"forward_delay_ms={delay_ms:g}", f"grain_ms={grain_ms:g}"]
 
 
@@ -361,7 +366,7 @@ def figure(path, pedal, model, title):
 
 # ShimmerShape's fields after the forward and share tables, in its order.
 SHAPE_FIELDS = ["back_gain", "shift_hp", "shift_lp", "band_hp", "band_q", "band_lp", "block_ms", "delay_ms",
-                "share_loss", "forward_hp", "forward_lp", "long_gain", "grain_ms", *SCALES]
+                "share_loss", "forward_hp", "forward_lp", "long_gain", "grain_ms", *SCALES, *FIXED]
 
 
 def read_shape():
@@ -377,6 +382,7 @@ def read_shape():
          **{k: shape[k] for k in ("back_gain", "share_loss", "shift_hp", "shift_lp", "forward_hp", "forward_lp",
                                   "band_hp", "band_q", "band_lp")},
          "long_gain": max(shape["long_gain"], 0.01), **{k: shape.get(k, 1.0) for k in SCALES},
+         **{k: shape.get(k, d) for k, d in FIXED.items()},
          "rt_noon": s["rt"][2], "rt_7_ratio": s["rt"][0] / s["rt"][2], "rt_5_ratio": s["rt"][4] / s["rt"][2],
          "gain_db": s["gain"], "energy_7": s["energy"][0], "energy_5": s["energy"][4]}
     return p, shape["block_ms"], shape["delay_ms"], shape["grain_ms"]
@@ -392,7 +398,8 @@ def write_shape(p, block_ms, delay_ms, grain_ms=0.0):
     text = HEADER.read_text()
     begin, end = text.index("// BEGIN FITTED SHIMMER"), text.index("// END FITTED SHIMMER")
     given = {"block_ms": block_ms, "delay_ms": delay_ms, "grain_ms": grain_ms}
-    fields = [given[k] if k in given else p.get(k, 1.0) if k in SCALES else p[k] for k in SHAPE_FIELDS]
+    defaults = {**{k: 1.0 for k in SCALES}, **FIXED}
+    fields = [given[k] if k in given else p.get(k, defaults[k]) if k in defaults else p[k] for k in SHAPE_FIELDS]
     body = (f"// BEGIN FITTED SHIMMER (tools/capture/fit_rv6_shimmer.py --write rewrites this block)\n"
             f"constexpr ShimmerShape SHIMMER{{{{{', '.join(map(f, t['forward']))}}}, "
             f"{{{', '.join(map(f, t['share']))}}}, " + ", ".join(map(f, fields)) + "};\n")
@@ -407,11 +414,15 @@ def fit(binary, audio, used, pedal, start, block_ms, delay_ms, grain_ms, max_nfe
     lo, hi = bounds()
     calls = [0]
     last = {}
+    fixed = {k: start.get(k, d) for k, d in FIXED.items()}
+
+    def full(v):
+        return {**from_vector(v), **fixed}
 
     def residual(v):
         calls[0] += 1
-        r = compare(pedal, measure_all(binary, audio, used, overrides(from_vector(v), block_ms, delay_ms,
-                                                                       grain_ms)), used)
+        r = compare(pedal, measure_all(binary, audio, used, overrides(full(v), block_ms, delay_ms, grain_ms)),
+                    used)
         last["x"], last["f"] = v.copy(), r
         return r
 
@@ -424,7 +435,7 @@ def fit(binary, audio, used, pedal, start, block_ms, delay_ms, grain_ms, max_nfe
         def column(i):
             x = v.copy()
             x[i] += h[i]
-            return (compare(pedal, measure_all(binary, audio, used, overrides(from_vector(x), block_ms, delay_ms,
+            return (compare(pedal, measure_all(binary, audio, used, overrides(full(x), block_ms, delay_ms,
                                                                               grain_ms)), used) - f0) / h[i]
 
         with ThreadPoolExecutor(max_workers=JACOBIAN_WORKERS) as pool:
@@ -435,7 +446,7 @@ def fit(binary, audio, used, pedal, start, block_ms, delay_ms, grain_ms, max_nfe
     x0 = np.clip(to_vector(start), lo + 1e-6, hi - 1e-6)
     result = optimize.least_squares(residual, x0, jac=jacobian, bounds=(lo, hi), loss="soft_l1", f_scale=3.0,
                                     max_nfev=max_nfev, verbose=0)
-    return from_vector(result.x), float(np.sqrt(np.mean(result.fun ** 2))), calls[0]
+    return full(result.x), float(np.sqrt(np.mean(result.fun ** 2))), calls[0]
 
 
 def main():

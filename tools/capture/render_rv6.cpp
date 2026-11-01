@@ -9,7 +9,7 @@
 // (Shimmer): forward=v,v,v,v,v share=v,v,v,v,v back_gain= shift_hp= shift_lp= band_hp=
 // band_q= band_lp= block_ms= forward_delay_ms= share_loss= forward_hp= forward_lp=
 // long_gain=
-// grain_ms= long_high_scale= long_rt_scale= long_low_scale= high_scale= mod_scale=
+// grain_ms= long_high_scale= long_rt_scale= long_low_scale= high_scale= mod_scale= mod_spread=
 // rt60=v,v,v,v,v energy=v,v,v,v,v gain_db=. Build from the repository root:
 //
 //   g++ -std=c++23 -O2 -Isrc/dsp -Iexternal/signalsmith-stretch/include
@@ -110,6 +110,8 @@ int main(int argc, char** argv) {
             shape.high_scale = v[0];
         } else if (name == "mod_scale") {
             shape.mod_scale = v[0];
+        } else if (name == "mod_spread") {
+            shape.mod_spread = v[0];
         } else if (name == "gain_db") {
             voicing.gain_db = v[0];
         } else {

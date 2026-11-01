@@ -116,6 +116,7 @@ struct TankShape
     float high_ratio = 1.0f;
     float mod_hz = 0.0f; // the lines' modulation (0: a static tank)
     float mod_ms = 0.0f; // peak, per line
+    float mod_spread = 0.0f; // > 0: each line its own rate, mod_hz × (1 ± mod_spread / 2)
 };
 
 // First-order shelf (bilinear), one sample at a time.
@@ -164,6 +165,12 @@ public:
                             static_cast<float>(shape.lines);
         }
         lfo_step = 2.0f * std::numbers::pi_v<float> * shape.mod_hz / rate;
+        for (size_t i = 0; i < shape.lines; ++i) {
+            const float spread_at =
+                shape.lines > 1 ? static_cast<float>(i) / static_cast<float>(shape.lines - 1) - 0.5f
+                                : 0.0f;
+            line_step[i] = lfo_step * (1.0f + shape.mod_spread * spread_at);
+        }
         for (size_t i = 0; i < diffusers.size(); ++i) {
             diffusers[i].prepare(static_cast<size_t>(std::max(1.0f, shape.diffuser_ms[i] * ms)));
         }
@@ -206,6 +213,7 @@ public:
         input.clear();
         b_line.clear();
         lfo_phase = 0.0f;
+        line_phase = lfo_offset;
     }
 
     // The loss per line for an RT60 of `rt60` seconds at 1 kHz, with the shape's ratios
@@ -266,11 +274,22 @@ public:
             if (lfo_phase > 2.0f * std::numbers::pi_v<float>) {
                 lfo_phase -= 2.0f * std::numbers::pi_v<float>;
             }
+            if (shape.mod_spread > 0.0f) {
+                for (size_t i = 0; i < shape.lines; ++i) {
+                    line_phase[i] += line_step[i];
+                    if (line_phase[i] > 2.0f * std::numbers::pi_v<float>) {
+                        line_phase[i] -= 2.0f * std::numbers::pi_v<float>;
+                    }
+                }
+            }
         }
         for (size_t i = 0; i < shape.lines; ++i) {
             float v = 0.0f;
             if (depth > 0.0f) {
-                const float read = length[i] + depth * std::sin(lfo_phase + lfo_offset[i]);
+                // One LFO with a phase per line, or (mod_spread) a rate per line too.
+                const float phase =
+                    shape.mod_spread > 0.0f ? line_phase[i] : lfo_phase + lfo_offset[i];
+                const float read = length[i] + depth * std::sin(phase);
                 v = lines[i].interpolate(read - 1.0f);
             } else {
                 v = lines[i].at(static_cast<size_t>(length[i]) - 1);
@@ -319,6 +338,7 @@ private:
     TankShape shape{};
     array<DelayLine, MAX_LINES> lines;
     array<float, MAX_LINES> length{}, base_gain{}, gain{}, lfo_offset{};
+    array<float, MAX_LINES> line_phase{}, line_step{};
     array<Shelf, MAX_LINES> low{}, high{};
     array<reverb_tanks::AllPass, 4> diffusers;
     array<array<reverb_tanks::AllPass, 3>, 2> early_smear;
@@ -486,6 +506,7 @@ struct ShimmerShape
     float long_low_scale = 1.0f; // its RT below 400 Hz, re the Shimmer tank's ratio
     float high_scale = 1.0f; // both tanks' RT above 3 kHz, re TANKS' Shimmer ratio
     float mod_scale = 1.0f; // both tanks' modulation depth, re TANKS' Shimmer depth
+    float mod_spread = 0.0f; // both tanks' LFO rates spread across the lines (TankShape)
 };
 
 // Tone: a low shelf, a peak (the dip near 4 kHz below noon) and a high shelf, their gains
@@ -715,7 +736,8 @@ constexpr ShimmerShape SHIMMER{{0.0f, 0.4094f, 1.024f, 1.53f, 1.868f},
                                1.592f,
                                0.7808f,
                                0.4299f,
-                               2.279f};
+                               2.279f,
+                               0.6f};
 // END FITTED SHIMMER
 
 // --- The engine: one mode at a time, the pedal's frame around it ---
@@ -869,6 +891,7 @@ private:
         TankShape tank_shape = TANKS[static_cast<size_t>(Mode::SHIMMER)];
         tank_shape.high_ratio *= shimmer.high_scale;
         tank_shape.mod_ms *= shimmer.mod_scale;
+        tank_shape.mod_spread = shimmer.mod_spread;
         tanks[static_cast<size_t>(Mode::SHIMMER)].prepare(rate, tank_shape);
         // The longer tank: Shimmer's lines a little longer, so the two don't ring alike.
         TankShape long_shape = tank_shape;
