@@ -2,6 +2,7 @@
 """Fit the RV-6 types' corrections in src/dsp/Rv6Reverb.h (its FITTED block) to the study.
 
     python -I tools/capture/fit_rv6.py --render BINARY [--write] [--rounds N] [--build CMD]
+        [--modes plate hall ...]
 
 The targets are the study's reports (captures/boss/rv-6/2026-10-31*/fit/*.json): no audio
 is needed. BINARY is tools/capture/render_reverb.cpp built against the current header.
@@ -20,10 +21,13 @@ is left as it is: its impulse responses carry the octaves' tails into every band
 fit_rv6_shimmer.py fits it (its VOICINGS entry and the SHIMMER block) on the Shimmer
 session's held notes.
 Without --write it prints the comparison; with it the block is rewritten (then run
-clang-format on the header). --build CMD rebuilds BINARY between --rounds.
+clang-format on the header). --build CMD rebuilds BINARY between --rounds. --modes fits only
+those modes and leaves the others and the Tone filter as they are.
 The tanks' structure (lines, taps, diffusion, the spring's geometry, Shimmer's loop) is
 set by hand in the header against the same reports and the impulse responses' early
-envelopes; captures/boss/rv-6/README.md → "In NAM-X" has the comparison.
+envelopes; captures/boss/rv-6/README.md → "In NAM-X" has the comparison. Room, Hall and
+Plate start with the pedal's own early response (rv6_early.py, Rv6EarlyData.h): after
+refitting them run rv6_early.py again (its Time fit depends on the tank).
 """
 import argparse
 import json
@@ -256,13 +260,13 @@ def fit_tone(tone, centres, curves):
     return new, float(np.sqrt(np.mean(fit.fun ** 2)))
 
 
-def round_once(binary, write):
+def round_once(binary, write, only=None):
     goal, centres, curves = targets()
     text, begin, end, voicings, tone = read_block()
     report = {}
     for m, mode in enumerate(MODES):
-        if mode == "shimmer":
-            continue  # fit_rv6_shimmer.py
+        if mode == "shimmer" or (only and mode not in only):
+            continue  # Shimmer: fit_rv6_shimmer.py
         v, g = voicings[m], goal[mode]
         if not v["eq"]:
             v["eq"] = list(DEFAULT_EQ)
@@ -286,8 +290,9 @@ def round_once(binary, write):
         shift = 10 * np.log10(np.sum(band_energy * 10 ** ((after - before) / 10)) / np.sum(band_energy))
         v["gain"] = v["gain"] + g["gain"] - noon["energy"] - shift
         report[mode]["eq_fit_rms_db"] = eq_rms
-    tone, tone_rms = fit_tone(tone, centres, curves)
-    report["tone_fit_rms_db"] = tone_rms
+    if not only:
+        tone, tone_rms = fit_tone(tone, centres, curves)
+        report["tone_fit_rms_db"] = tone_rms
     if write:
         write_block(text, begin, end, voicings, tone)
     return report
@@ -299,13 +304,14 @@ def main():
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--build")
+    parser.add_argument("--modes", nargs="+", choices=[m for m in MODES if m != "shimmer"])
     args = parser.parse_args()
     for r in range(args.rounds):
-        report = round_once(args.render, args.write)
+        report = round_once(args.render, args.write, args.modes)
         print(f"Round {r + 1}")
         for mode in MODES:
             if mode not in report:
-                print(f"  {mode:9s} fitted by fit_rv6_shimmer.py")
+                print(f"  {mode:9s} " + ("fitted by fit_rv6_shimmer.py" if mode == "shimmer" else "left as it is"))
                 continue
             q = report[mode]
             print(f"  {mode:9s} RT 1k model/pedal " + " ".join(f"{a:.2f}/{b:.2f}" for a, b in zip(q["rt_model"], q["rt_pedal"]))
@@ -313,7 +319,8 @@ def main():
                   + f" | wet {q['gain_model']:+.1f}/{q['gain_pedal']:+.1f} dB | EQ fit {q['eq_fit_rms_db']:.1f} dB rms")
             print(f"  {'':9s} spectrum model/pedal " + " ".join(f"{fc}:{a:+.0f}/{b:+.0f}" for fc, a, b in
                                                               zip(THIRDS, q["spectrum_model"], q["spectrum_pedal"])))
-        print(f"  Tone fit {report['tone_fit_rms_db']:.2f} dB rms")
+        if "tone_fit_rms_db" in report:
+            print(f"  Tone fit {report['tone_fit_rms_db']:.2f} dB rms")
         if args.build and r + 1 < args.rounds:
             subprocess.run(args.build, shell=True, check=True)
 
