@@ -15,7 +15,10 @@ Per mode, against the pedal:
              high-pass, two low-passes, peak);
   gain_db    the wet's energy at Level and Time noon, re the dry.
 
-and the Tone filter, one for every mode, from Hall's sweeps at four Tone positions.
+and the Tone filter, one for every mode, from Hall's sweeps at four Tone positions. Shimmer
+is left as it is: its impulse responses carry the octaves' tails into every band, so
+fit_rv6_shimmer.py fits it (its VOICINGS entry and the SHIMMER block) on the Shimmer
+session's held notes.
 Without --write it prints the comparison; with it the block is rewritten (then run
 clang-format on the header). --build CMD rebuilds BINARY between --rounds.
 The tanks' structure (lines, taps, diffusion, the spring's geometry, Shimmer's loop) is
@@ -258,6 +261,8 @@ def round_once(binary, write):
     text, begin, end, voicings, tone = read_block()
     report = {}
     for m, mode in enumerate(MODES):
+        if mode == "shimmer":
+            continue  # fit_rv6_shimmer.py
         v, g = voicings[m], goal[mode]
         if not v["eq"]:
             v["eq"] = list(DEFAULT_EQ)
@@ -299,6 +304,9 @@ def main():
         report = round_once(args.render, args.write)
         print(f"Round {r + 1}")
         for mode in MODES:
+            if mode not in report:
+                print(f"  {mode:9s} fitted by fit_rv6_shimmer.py")
+                continue
             q = report[mode]
             print(f"  {mode:9s} RT 1k model/pedal " + " ".join(f"{a:.2f}/{b:.2f}" for a, b in zip(q["rt_model"], q["rt_pedal"]))
                   + f" | energy re noon " + " ".join(f"{a:+.1f}/{b:+.1f}" for a, b in zip(q["energy_model"], q["energy_pedal"]))

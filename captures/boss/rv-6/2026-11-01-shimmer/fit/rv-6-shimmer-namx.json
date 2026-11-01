@@ -1,0 +1,931 @@
+[
+ {
+  "block_ms": 80.0,
+  "forward_delay_ms": 40.0,
+  "params": {
+   "forward_noon": 1.464,
+   "forward_5": 2.065,
+   "share_noon": 0.1271,
+   "share_5": 0.1376,
+   "back_gain": 5.263,
+   "share_loss": 0.9705,
+   "shift_hp": 191.1,
+   "shift_lp": 2174.0,
+   "forward_hp": 150.0,
+   "forward_lp": 5444.4,
+   "band_hp": 155.7,
+   "band_lp": 820.7,
+   "long_gain": 0.04491,
+   "rt_noon": 9.357,
+   "rt_7_ratio": 0.3036229560756653,
+   "rt_5_ratio": 1.8007908517687297,
+   "gain_db": -7.207,
+   "energy_7": -1.281,
+   "energy_5": 3.79
+  },
+  "tables": {
+   "forward": [
+    0.0,
+    0.5856,
+    1.464,
+    1.8246,
+    2.065
+   ],
+   "share": [
+    0.0,
+    0.050839999999999996,
+    0.1271,
+    0.1334,
+    0.1376
+   ],
+   "rt60": [
+    2.841,
+    3.0514444444444444,
+    9.357,
+    13.195780281931107,
+    16.85
+   ],
+   "energy": [
+    -1.281,
+    -0.7686,
+    0.0,
+    2.274,
+    3.79
+   ]
+  },
+  "residual_rms": 2.1805206766271197,
+  "evaluations": 0,
+  "takes": {
+   "shimmer-tone-2637": {
+    "0.5x": {
+     "pedal_db": -87.6,
+     "model_db": -89.9
+    },
+    "1x": {
+     "pedal_db": -21.9,
+     "model_db": -20.0,
+     "decay_rms_db": 10.4,
+     "onset_A": [
+      60,
+      60
+     ],
+     "onset_B": [
+      80,
+      60
+     ]
+    },
+    "2x": {
+     "pedal_db": -9.8,
+     "model_db": 3.1,
+     "decay_rms_db": 10.5,
+     "onset_A": [
+      110,
+      170
+     ],
+     "onset_B": [
+      130,
+      190
+     ]
+    },
+    "4x": {
+     "pedal_db": -54.6,
+     "model_db": -41.5,
+     "decay_rms_db": 3.8,
+     "onset_A": [
+      190,
+      310
+     ],
+     "onset_B": [
+      230,
+      330
+     ]
+    }
+   },
+   "shimmer-tone-1319": {
+    "0.5x": {
+     "pedal_db": -81.1,
+     "model_db": -79.4
+    },
+    "1x": {
+     "pedal_db": -8.8,
+     "model_db": -8.4,
+     "decay_rms_db": 6.1,
+     "onset_A": [
+      60,
+      70
+     ],
+     "onset_B": [
+      70,
+      60
+     ]
+    },
+    "2x": {
+     "pedal_db": -0.0,
+     "model_db": 4.4,
+     "decay_rms_db": 5.5,
+     "onset_A": [
+      140,
+      170
+     ],
+     "onset_B": [
+      150,
+      170
+     ]
+    },
+    "4x": {
+     "pedal_db": -31.2,
+     "model_db": -13.8,
+     "decay_rms_db": 9.3,
+     "onset_A": [
+      180,
+      320
+     ],
+     "onset_B": [
+      190,
+      330
+     ]
+    },
+    "8x": {
+     "pedal_db": -45.2,
+     "model_db": -58.5,
+     "decay_rms_db": 7.0,
+     "onset_A": [
+      280,
+      510
+     ],
+     "onset_B": [
+      280,
+      530
+     ]
+    }
+   },
+   "shimmer-tone-0659": {
+    "0.5x": {
+     "pedal_db": -72.6,
+     "model_db": -71.3
+    },
+    "1x": {
+     "pedal_db": 6.3,
+     "model_db": -0.2,
+     "decay_rms_db": 4.2,
+     "onset_A": [
+      80,
+      60
+     ],
+     "onset_B": [
+      70,
+      60
+     ]
+    },
+    "2x": {
+     "pedal_db": 4.6,
+     "model_db": 3.5,
+     "decay_rms_db": 8.0,
+     "onset_A": [
+      130,
+      170
+     ],
+     "onset_B": [
+      140,
+      180
+     ]
+    },
+    "4x": {
+     "pedal_db": -10.4,
+     "model_db": -6.9,
+     "decay_rms_db": 10.4,
+     "onset_A": [
+      180,
+      310
+     ],
+     "onset_B": [
+      180,
+      310
+     ]
+    },
+    "8x": {
+     "pedal_db": -25.2,
+     "model_db": -22.5,
+     "decay_rms_db": 13.5,
+     "onset_A": [
+      270,
+      510
+     ],
+     "onset_B": [
+      280,
+      500
+     ]
+    },
+    "16x": {
+     "pedal_db": -40.0,
+     "model_db": -69.9,
+     "decay_rms_db": 14.8,
+     "onset_A": [
+      350,
+      440
+     ],
+     "onset_B": [
+      350,
+      420
+     ]
+    }
+   },
+   "shimmer-tone-0330": {
+    "0.5x": {
+     "pedal_db": -71.9,
+     "model_db": -92.5
+    },
+    "1x": {
+     "pedal_db": 4.2,
+     "model_db": -4.4,
+     "decay_rms_db": 8.8,
+     "onset_A": [
+      80,
+      80
+     ],
+     "onset_B": [
+      140,
+      90
+     ]
+    },
+    "2x": {
+     "pedal_db": 6.3,
+     "model_db": 5.2,
+     "decay_rms_db": 7.3,
+     "onset_A": [
+      180,
+      180
+     ],
+     "onset_B": [
+      160,
+      180
+     ]
+    },
+    "4x": {
+     "pedal_db": -9.0,
+     "model_db": -5.9,
+     "decay_rms_db": 11.3,
+     "onset_A": [
+      200,
+      340
+     ],
+     "onset_B": [
+      210,
+      340
+     ]
+    },
+    "8x": {
+     "pedal_db": -22.1,
+     "model_db": -16.7,
+     "decay_rms_db": 13.1,
+     "onset_A": [
+      290,
+      490
+     ],
+     "onset_B": [
+      310,
+      480
+     ]
+    },
+    "16x": {
+     "pedal_db": -37.4,
+     "model_db": -34.9,
+     "decay_rms_db": 18.6,
+     "onset_A": [
+      340,
+      770
+     ],
+     "onset_B": [
+      350,
+      650
+     ]
+    }
+   },
+   "shimmer-tone-0330-tone-0700": {
+    "0.5x": {
+     "pedal_db": -67.8,
+     "model_db": -80.7
+    },
+    "1x": {
+     "pedal_db": 4.5,
+     "model_db": 3.9,
+     "decay_rms_db": 5.4,
+     "onset_A": [
+      80,
+      110
+     ],
+     "onset_B": [
+      100,
+      90
+     ]
+    },
+    "2x": {
+     "pedal_db": -76.6,
+     "model_db": -96.0
+    },
+    "4x": {
+     "pedal_db": -86.0,
+     "model_db": -117.2
+    },
+    "8x": {
+     "pedal_db": -93.0,
+     "model_db": -120.2
+    },
+    "16x": {
+     "pedal_db": -93.3,
+     "model_db": -122.4
+    }
+   },
+   "shimmer-tone-0330-tone-0500": {
+    "0.5x": {
+     "pedal_db": -78.0,
+     "model_db": -90.7
+    },
+    "1x": {
+     "pedal_db": 8.1,
+     "model_db": -4.9,
+     "decay_rms_db": 10.6,
+     "onset_A": [
+      110,
+      80
+     ],
+     "onset_B": [
+      120,
+      90
+     ]
+    },
+    "2x": {
+     "pedal_db": 8.6,
+     "model_db": 8.2,
+     "decay_rms_db": 6.6,
+     "onset_A": [
+      160,
+      180
+     ],
+     "onset_B": [
+      170,
+      180
+     ]
+    },
+    "4x": {
+     "pedal_db": -4.5,
+     "model_db": -2.6,
+     "decay_rms_db": 6.1,
+     "onset_A": [
+      270,
+      340
+     ],
+     "onset_B": [
+      260,
+      340
+     ]
+    },
+    "8x": {
+     "pedal_db": -16.4,
+     "model_db": -13.4,
+     "decay_rms_db": 6.5,
+     "onset_A": [
+      290,
+      480
+     ],
+     "onset_B": [
+      310,
+      480
+     ]
+    },
+    "16x": {
+     "pedal_db": -30.2,
+     "model_db": -31.7,
+     "decay_rms_db": 9.8,
+     "onset_A": [
+      390,
+      710
+     ],
+     "onset_B": [
+      420,
+      650
+     ]
+    }
+   },
+   "shimmer-tone-0330-time-0700": {
+    "0.5x": {
+     "pedal_db": -73.9,
+     "model_db": -92.1
+    },
+    "1x": {
+     "pedal_db": 2.8,
+     "model_db": -4.6,
+     "decay_rms_db": 12.7,
+     "onset_A": [
+      110,
+      70
+     ],
+     "onset_B": [
+      90,
+      80
+     ]
+    },
+    "2x": {
+     "pedal_db": 7.5,
+     "model_db": 8.1,
+     "decay_rms_db": 10.6,
+     "onset_A": [
+      150,
+      180
+     ],
+     "onset_B": [
+      130,
+      180
+     ]
+    },
+    "4x": {
+     "pedal_db": -13.8,
+     "model_db": -5.0,
+     "decay_rms_db": 18.6,
+     "onset_A": [
+      210,
+      330
+     ],
+     "onset_B": [
+      240,
+      330
+     ]
+    },
+    "8x": {
+     "pedal_db": -24.6,
+     "model_db": -21.1,
+     "decay_rms_db": 26.2,
+     "onset_A": [
+      250,
+      480
+     ],
+     "onset_B": [
+      280,
+      470
+     ]
+    },
+    "16x": {
+     "pedal_db": -42.2,
+     "model_db": -41.1,
+     "decay_rms_db": 16.5,
+     "onset_A": [
+      310,
+      650
+     ],
+     "onset_B": [
+      350,
+      630
+     ]
+    }
+   },
+   "shimmer-tone-0330-time-0500": {
+    "0.5x": {
+     "pedal_db": -74.2,
+     "model_db": -89.3
+    },
+    "1x": {
+     "pedal_db": 2.5,
+     "model_db": -1.8,
+     "decay_rms_db": 5.8,
+     "onset_A": [
+      110,
+      80
+     ],
+     "onset_B": [
+      120,
+      90
+     ]
+    },
+    "2x": {
+     "pedal_db": 1.8,
+     "model_db": 6.6,
+     "decay_rms_db": 12.1,
+     "onset_A": [
+      190,
+      180
+     ],
+     "onset_B": [
+      210,
+      180
+     ]
+    },
+    "4x": {
+     "pedal_db": -7.8,
+     "model_db": -4.2,
+     "decay_rms_db": 5.1,
+     "onset_A": [
+      250,
+      340
+     ],
+     "onset_B": [
+      280,
+      340
+     ]
+    },
+    "8x": {
+     "pedal_db": -14.5,
+     "model_db": -13.2,
+     "decay_rms_db": 5.2,
+     "onset_A": [
+      330,
+      530
+     ],
+     "onset_B": [
+      360,
+      480
+     ]
+    },
+    "16x": {
+     "pedal_db": -26.7,
+     "model_db": -31.1,
+     "decay_rms_db": 5.2,
+     "onset_A": [
+      440,
+      770
+     ],
+     "onset_B": [
+      510,
+      650
+     ]
+    }
+   },
+   "shimmer-tone-0330-quiet": {
+    "0.5x": {
+     "pedal_db": -63.7,
+     "model_db": -92.8
+    },
+    "1x": {
+     "pedal_db": 4.1,
+     "model_db": -4.4,
+     "decay_rms_db": 8.1,
+     "onset_A": [
+      90,
+      80
+     ],
+     "onset_B": [
+      100,
+      90
+     ]
+    },
+    "2x": {
+     "pedal_db": 6.3,
+     "model_db": 5.2,
+     "decay_rms_db": 9.0,
+     "onset_A": [
+      160,
+      180
+     ],
+     "onset_B": [
+      140,
+      180
+     ]
+    },
+    "4x": {
+     "pedal_db": -9.0,
+     "model_db": -5.9,
+     "decay_rms_db": 9.1,
+     "onset_A": [
+      190,
+      340
+     ],
+     "onset_B": [
+      270,
+      340
+     ]
+    },
+    "8x": {
+     "pedal_db": -22.1,
+     "model_db": -16.8,
+     "decay_rms_db": 11.9,
+     "onset_A": [
+      270,
+      490
+     ],
+     "onset_B": [
+      280,
+      480
+     ]
+    },
+    "16x": {
+     "pedal_db": -37.5,
+     "model_db": -35.2,
+     "decay_rms_db": 16.6,
+     "onset_A": [
+      330,
+      770
+     ],
+     "onset_B": [
+      330,
+      650
+     ]
+    }
+   },
+   "shimmer-tone-0330-loud": {
+    "0.5x": {
+     "pedal_db": -75.0,
+     "model_db": -92.2
+    },
+    "1x": {
+     "pedal_db": 4.0,
+     "model_db": -4.4,
+     "decay_rms_db": 9.2,
+     "onset_A": [
+      70,
+      80
+     ],
+     "onset_B": [
+      100,
+      90
+     ]
+    },
+    "2x": {
+     "pedal_db": 6.3,
+     "model_db": 5.2,
+     "decay_rms_db": 8.9,
+     "onset_A": [
+      160,
+      180
+     ],
+     "onset_B": [
+      140,
+      180
+     ]
+    },
+    "4x": {
+     "pedal_db": -9.1,
+     "model_db": -5.9,
+     "decay_rms_db": 10.6,
+     "onset_A": [
+      180,
+      340
+     ],
+     "onset_B": [
+      260,
+      340
+     ]
+    },
+    "8x": {
+     "pedal_db": -22.3,
+     "model_db": -16.7,
+     "decay_rms_db": 15.7,
+     "onset_A": [
+      260,
+      490
+     ],
+     "onset_B": [
+      280,
+      480
+     ]
+    },
+    "16x": {
+     "pedal_db": -37.5,
+     "model_db": -34.9,
+     "decay_rms_db": 22.4,
+     "onset_A": [
+      310,
+      770
+     ],
+     "onset_B": [
+      380,
+      650
+     ]
+    }
+   },
+   "shimmer-tone-0330-level-1200": {
+    "0.5x": {
+     "pedal_db": -82.6,
+     "model_db": -104.5
+    },
+    "1x": {
+     "pedal_db": -7.8,
+     "model_db": -16.4,
+     "decay_rms_db": 9.9,
+     "onset_A": [
+      90,
+      80
+     ],
+     "onset_B": [
+      100,
+      90
+     ]
+    },
+    "2x": {
+     "pedal_db": -5.6,
+     "model_db": -6.9,
+     "decay_rms_db": 9.9,
+     "onset_A": [
+      170,
+      180
+     ],
+     "onset_B": [
+      180,
+      180
+     ]
+    },
+    "4x": {
+     "pedal_db": -20.9,
+     "model_db": -18.0,
+     "decay_rms_db": 10.8,
+     "onset_A": [
+      220,
+      340
+     ],
+     "onset_B": [
+      230,
+      340
+     ]
+    },
+    "8x": {
+     "pedal_db": -34.1,
+     "model_db": -28.8,
+     "decay_rms_db": 13.0,
+     "onset_A": [
+      240,
+      490
+     ],
+     "onset_B": [
+      320,
+      480
+     ]
+    },
+    "16x": {
+     "pedal_db": -49.2,
+     "model_db": -47.0,
+     "decay_rms_db": 19.5,
+     "onset_A": [
+      340,
+      770
+     ],
+     "onset_B": [
+      380,
+      650
+     ]
+    }
+   },
+   "shimmer-tone-0165": {
+    "0.5x": {
+     "pedal_db": -78.2,
+     "model_db": -91.1
+    },
+    "1x": {
+     "pedal_db": -11.3,
+     "model_db": 5.9,
+     "decay_rms_db": 6.3,
+     "onset_A": [
+      70,
+      90
+     ],
+     "onset_B": [
+      70,
+      140
+     ]
+    },
+    "2x": {
+     "pedal_db": 2.5,
+     "model_db": -0.9,
+     "decay_rms_db": 7.7,
+     "onset_A": [
+      180,
+      190
+     ],
+     "onset_B": [
+      200,
+      180
+     ]
+    },
+    "4x": {
+     "pedal_db": -17.9,
+     "model_db": -22.9,
+     "decay_rms_db": 20.6,
+     "onset_A": [
+      230,
+      340
+     ],
+     "onset_B": [
+      210,
+      340
+     ]
+    },
+    "8x": {
+     "pedal_db": -25.9,
+     "model_db": -35.7,
+     "decay_rms_db": 23.3,
+     "onset_A": [
+      320,
+      520
+     ],
+     "onset_B": [
+      350,
+      530
+     ]
+    },
+    "16x": {
+     "pedal_db": -40.8,
+     "model_db": -50.8,
+     "decay_rms_db": 27.1,
+     "onset_A": [
+      360,
+      640
+     ],
+     "onset_B": [
+      360,
+      680
+     ]
+    }
+   },
+   "shimmer-tone-0082": {
+    "0.5x": {
+     "pedal_db": -80.7,
+     "model_db": -99.8
+    },
+    "1x": {
+     "pedal_db": -19.2,
+     "model_db": -26.0,
+     "decay_rms_db": 17.9,
+     "onset_A": [
+      30,
+      70
+     ],
+     "onset_B": [
+      20,
+      100
+     ]
+    },
+    "2x": {
+     "pedal_db": -12.4,
+     "model_db": -12.3,
+     "decay_rms_db": 18.5,
+     "onset_A": [
+      150,
+      180
+     ],
+     "onset_B": [
+      140,
+      250
+     ]
+    },
+    "4x": {
+     "pedal_db": -25.4,
+     "model_db": -31.4,
+     "decay_rms_db": 5.5,
+     "onset_A": [
+      220,
+      310
+     ],
+     "onset_B": [
+      160,
+      210
+     ]
+    },
+    "8x": {
+     "pedal_db": -36.5,
+     "model_db": -43.8,
+     "decay_rms_db": 13.5,
+     "onset_A": [
+      320,
+      600
+     ],
+     "onset_B": [
+      310,
+      600
+     ]
+    },
+    "16x": {
+     "pedal_db": -47.9,
+     "model_db": -59.6,
+     "decay_rms_db": 13.3,
+     "onset_A": [
+      400,
+      750
+     ],
+     "onset_B": [
+      430,
+      840
+     ]
+    }
+   },
+   "shimmer-plucks": {
+    "1x": {
+     "pedal_peak_db": -17.568688857093008,
+     "model_peak_db": -25.287196762080026,
+     "rms_db": 14.019108488024504
+    },
+    "2x": {
+     "pedal_peak_db": -15.297001797515186,
+     "model_peak_db": -13.468091584225217,
+     "rms_db": 4.481189245080758
+    },
+    "4x": {
+     "pedal_peak_db": -21.548463843157574,
+     "model_peak_db": -31.29884880917305,
+     "rms_db": 7.436873802047025
+    },
+    "8x": {
+     "pedal_peak_db": -33.74691405490644,
+     "model_peak_db": -41.54846384315757,
+     "rms_db": 7.4532613033751245
+    }
+   }
+  }
+ }
+]
