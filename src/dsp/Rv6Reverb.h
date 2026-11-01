@@ -12,6 +12,8 @@
 #include "DelayLine.h"
 #include "GrainShifter.h"
 #include "ReverbAlgorithms.h"
+#include "Rv6Early.h"
+#include "Rv6EarlyData.h"
 #include "StretchShifter.h"
 
 namespace namx
@@ -560,48 +562,16 @@ constexpr array<TankShape, MODE_COUNT> TANKS{{
      0.87f,
      0.0f,
      0.0f},
-    // Hall: a slow, sparse swell of echoes into long lines.
+    // Hall: long lines; its slow, sparse swell is the measured early response (Rv6EarlyData.h).
     {16,
      {47.3f, 53.9f, 59.3f, 64.1f, 70.9f, 76.3f, 83.1f, 89.9f, 96.1f, 103.3f, 110.9f, 118.3f, 126.1f,
       134.9f, 142.3f, 151.7f},
      {2.3f, 0.0f, 0.0f, 0.0f},
      0.5f,
-     18,
-     {{{26.0f, 0.54f},
-       {34.0f, 0.57f},
-       {43.0f, 0.61f},
-       {53.0f, 0.64f},
-       {64.0f, 0.69f},
-       {76.0f, 0.73f},
-       {89.0f, 0.78f},
-       {103.0f, 0.84f},
-       {118.0f, 0.89f},
-       {134.0f, 0.95f},
-       {151.0f, 1.02f},
-       {169.0f, 1.09f},
-       {188.0f, 1.16f},
-       {208.0f, 1.24f},
-       {229.0f, 1.32f},
-       {251.0f, 1.00f},
-       {274.0f, 0.90f},
-       {298.0f, 0.80f}}},
-     16,
-     {{{26.0f, 0.048f, 0.000f},
-       {33.0f, 0.056f, 0.000f},
-       {41.0f, 0.064f, 0.000f},
-       {50.0f, 0.072f, 0.000f},
-       {59.0f, 0.080f, 0.000f},
-       {69.0f, 0.069f, 0.000f},
-       {80.0f, 0.078f, 0.000f},
-       {92.0f, 0.090f, 0.000f},
-       {42.0f, 0.000f, 0.048f},
-       {49.0f, 0.000f, 0.056f},
-       {57.0f, 0.000f, 0.064f},
-       {66.0f, 0.000f, 0.054f},
-       {75.0f, 0.000f, 0.063f},
-       {85.0f, 0.000f, 0.072f},
-       {96.0f, 0.000f, 0.081f},
-       {108.0f, 0.000f, 0.090f}}},
+     1,
+     {{{26.0f, 1.0f}}},
+     0,
+     {},
      0.6f,
      0.0f,
      500.0f,
@@ -678,27 +648,27 @@ constexpr array<Voicing, MODE_COUNT> VOICINGS{{
        {FilterKind::HIGH_PASS, 137.1f, 1.307f, 0.0f},
        {FilterKind::LOW_PASS, 3051.4f, 0.9f, 0.0f},
        {FilterKind::PEAK, 10000.0f, 1.0f, -18.0f}}}},
-    {{0.6633f, 0.7297f, 2.975f, 7.19f, 11.15f},
-     {1.169f, 1.074f, 0.0f, -0.2415f, -0.3328f},
-     -13.67f,
-     {{{FilterKind::HIGH_PASS, 79.44f, 0.7f, 0.0f},
-       {FilterKind::LOW_SHELF, 169.6f, 0.7f, -6.703f},
-       {FilterKind::PEAK, 1326.6f, 1.0f, 7.389f},
-       {FilterKind::HIGH_SHELF, 7502.7f, 0.7f, 3.282f}}}},
-    {{0.5725f, 0.688f, 3.87f, 7.039f, 9.927f},
-     {1.702f, 1.43f, 0.0f, -0.2472f, -0.3627f},
-     -23.35f,
-     {{{FilterKind::HIGH_PASS, 20.0f, 0.7f, 0.0f},
-       {FilterKind::LOW_SHELF, 1000.0f, 0.7f, 4.868f},
-       {FilterKind::PEAK, 1494.2f, 1.0f, 5.525f},
-       {FilterKind::HIGH_SHELF, 7456.3f, 0.7f, -3.896f}}}},
-    {{0.3872f, 0.4205f, 1.29f, 3.394f, 5.226f},
-     {1.263f, 1.128f, 0.0f, -0.4517f, -0.5809f},
-     -9.998f,
-     {{{FilterKind::HIGH_PASS, 71.66f, 0.7f, 0.0f},
-       {FilterKind::LOW_SHELF, 262.0f, 0.7f, 4.86f},
-       {FilterKind::PEAK, 1493.0f, 1.0f, 3.79f},
-       {FilterKind::HIGH_SHELF, 8721.5f, 0.7f, -5.541f}}}},
+    {{0.6575f, 0.7173f, 2.964f, 7.189f, 11.15f},
+     {1.28f, 1.156f, 0.0f, -0.2273f, -0.2772f},
+     -13.82f,
+     {{{FilterKind::HIGH_PASS, 71.8f, 0.7f, 0.0f},
+       {FilterKind::LOW_SHELF, 176.4f, 0.7f, -7.774f},
+       {FilterKind::PEAK, 1318.0f, 1.0f, 6.848f},
+       {FilterKind::HIGH_SHELF, 7681.8f, 0.7f, 2.864f}}}},
+    {{0.7218f, 0.8092f, 3.832f, 7.028f, 10.04f},
+     {2.412f, 2.178f, 0.0f, -0.6115f, -0.8461f},
+     -10.58f,
+     {{{FilterKind::HIGH_PASS, 33.24f, 0.7f, 0.0f},
+       {FilterKind::LOW_SHELF, 1000.0f, 0.7f, 3.455f},
+       {FilterKind::PEAK, 1415.2f, 1.0f, 6.228f},
+       {FilterKind::HIGH_SHELF, 6400.8f, 0.7f, -3.681f}}}},
+    {{0.3971f, 0.4318f, 1.256f, 3.392f, 5.226f},
+     {0.6837f, 0.596f, 0.0f, -0.3631f, -0.4887f},
+     -9.892f,
+     {{{FilterKind::HIGH_PASS, 72.95f, 0.7f, 0.0f},
+       {FilterKind::LOW_SHELF, 272.4f, 0.7f, 4.438f},
+       {FilterKind::PEAK, 1453.9f, 1.0f, 3.671f},
+       {FilterKind::HIGH_SHELF, 8400.1f, 0.7f, -5.418f}}}},
     {{2.285f, 2.454f, 7.408f, 11.93f, 16.74f},
      {-1.901f, -1.141f, 0.0f, 4.107f, 6.845f},
      4.749f,
@@ -756,6 +726,14 @@ public:
         spring.prepare(sr, SPRING);
         for (size_t m = 0; m < MODE_COUNT; ++m) {
             eq[m].design(VOICINGS[m].eq, sr);
+            const EarlyKernel& kernel = EARLY[m];
+            const auto seconds = static_cast<double>(kernel.offset + kernel.length) /
+                                 static_cast<double>(kernel.rate);
+            std::vector<float> own_a, own_b;
+            if (kernel.length > 0) {
+                tank_response(m, static_cast<size_t>(std::ceil(seconds * sr)) + 64, own_a, own_b);
+            }
+            early[m].prepare(sr, kernel, db_to_gain(VOICINGS[m].gain_db), own_a, own_b);
         }
         prepare_shimmer();
         smooth_k = 1.0f - std::exp(-1.0f / (0.02f * rate));
@@ -766,6 +744,9 @@ public:
     void reset() noexcept {
         for (auto& t : tanks) {
             t.reset();
+        }
+        for (auto& e : early) {
+            e.reset();
         }
         spring.reset();
         shifter.reset();
@@ -794,6 +775,12 @@ public:
         configured = false;
     }
 
+    // Without the measured early responses: the tanks alone (tools/capture/rv6_early.py
+    // measures them so). Call it with the audio stopped.
+    void set_early_enabled(bool enabled) noexcept {
+        early_enabled = enabled;
+    }
+
     // Per block (audio thread): the mode and the three knobs, 0–1 of their turn.
     void set_controls(Mode new_mode, float time, float tone, float level_knob) noexcept {
         const auto m = static_cast<size_t>(new_mode);
@@ -804,6 +791,7 @@ public:
             } else {
                 tanks[m].reset();
             }
+            early[m].reset();
             if (mode == Mode::SHIMMER) {
                 shifter.reset();
                 grain_shifter.reset();
@@ -834,6 +822,11 @@ public:
             }
             // A longer tail starts quieter: the wet's energy held (∝ RT60 at a fixed input).
             time_gain = std::sqrt(v.rt60_1k[2] / rt) * db_to_gain(knob_table(v.energy_db, time));
+            // The early response was measured at noon: the tank's decay at this Time re noon's
+            // (3 ln 10 nepers per RT60).
+            constexpr float NEPERS_PER_RT60 = 6.9078f;
+            early[m].set_time(NEPERS_PER_RT60 * (1.0f / rt - 1.0f / v.rt60_1k[2]),
+                              db_to_gain(knob_table(EARLY[m].gain_db, time)));
         }
         if (!configured || tone != last_tone) {
             last_tone = tone;
@@ -881,12 +874,33 @@ public:
         } else {
             tanks[m].process(x, 0.0f, a, b);
         }
+        float early_a = 0.0f, early_b = 0.0f;
+        if (early_enabled && !early[m].empty()) {
+            early[m].process(x, early_a, early_b);
+        }
         level += smooth_k * (target_level - level);
-        a = level * tone_state[0].process(eq_state[0].process(a, eq[m]), tone);
-        b = level * tone_state[1].process(eq_state[1].process(b, eq[m]), tone);
+        a = level * tone_state[0].process(eq_state[0].process(a, eq[m]) + early_a, tone);
+        b = level * tone_state[1].process(eq_state[1].process(b, eq[m]) + early_b, tone);
     }
 
 private:
+    // The tank's impulse response at noon as process() has it before the level: through the
+    // mode's EQ (Tone is flat at noon). Leaves the tank reset.
+    void tank_response(size_t m, size_t length, std::vector<float>& a, std::vector<float>& b) {
+        a.assign(length, 0.0f);
+        b.assign(length, 0.0f);
+        tanks[m].reset();
+        tanks[m].set_rt60(VOICINGS[m].rt60_1k[2]);
+        array<BiquadChainState<4>, 2> state{};
+        for (size_t i = 0; i < length; ++i) {
+            float out_a = 0.0f, out_b = 0.0f;
+            tanks[m].process(i == 0 ? 1.0f : 0.0f, 0.0f, out_a, out_b);
+            a[i] = state[0].process(out_a, eq[m]);
+            b[i] = state[1].process(out_b, eq[m]);
+        }
+        tanks[m].reset();
+    }
+
     void prepare_shimmer() {
         TankShape tank_shape = TANKS[static_cast<size_t>(Mode::SHIMMER)];
         tank_shape.high_ratio *= shimmer.high_scale;
@@ -956,6 +970,8 @@ private:
     ShimmerShape shimmer = SHIMMER;
     Voicing shimmer_voicing = VOICINGS[static_cast<size_t>(Mode::SHIMMER)];
     Tank shimmer_long;
+    array<EarlyResponse, MODE_COUNT> early;
+    bool early_enabled = true;
     BiquadChain<3> shimmer_shift{};
     BiquadChainState<3> shimmer_shift_state{};
     BiquadChain<3> shimmer_band{}, shimmer_forward_band{};

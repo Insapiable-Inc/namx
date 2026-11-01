@@ -331,12 +331,30 @@ Shimmer are dimmed. The engine is [`src/dsp/Rv6Reverb.h`](../../../src/dsp/Rv6Re
   pedal's. A mono output sums A and B at equal power.
 - **Room, Hall, Plate, Modulate, Shimmer:** 16-line feedback delay networks (Hadamard
   feedback, a low/mid/high loss per line from the RT60 at 1 kHz and the pedal's ratios),
-  input taps for the start (Room 47 ms and Plate 41 ms into the tank, plus the tank's own
-  delay; Hall a swell of 18 taps from 26 to 298 ms and 16 direct first echoes, smeared;
-  Modulate first echoes at 27 and 35 ms), an input sign pattern that reaches the outputs on
-  the first pass (a Hadamard row there cancelled and built the tail ~60 ms late). Static
-  except Modulate and Shimmer: one 1.35 Hz LFO, ±0.2 ms per line (5.0 / 6.0 cents RMS at
-  1 kHz against the pedal's 4.7 / 4.7).
+  input taps for the start (Room 47 ms, Plate 41 ms and Hall 26 ms into the tank, plus the
+  tank's own delay; Modulate first echoes at 27 and 35 ms), an input sign pattern that
+  reaches the outputs on the first pass (a Hadamard row there cancelled and built the tail
+  ~60 ms late). Static except Modulate and Shimmer: one 1.35 Hz LFO, ±0.2 ms per line (5.0 /
+  6.0 cents RMS at 1 kHz against the pedal's 4.7 / 4.7).
+- **Room, Hall, Plate: the pedal's own start** (2026-11-01, after "I don't hear them that
+  different" in live play — the tanks matched the decays, levels and colours but not the
+  first few hundred milliseconds, where most of each mode's character is): the pedal's
+  measured wet at noon over its first 350 / 450 / 450 ms (from 10 ms before its onset, faded
+  out over the last 30 ms; [`Rv6EarlyData.h`](../../../src/dsp/Rv6EarlyData.h), from the
+  sweeps by [`rv6_early.py`](../../../tools/capture/rv6_early.py)) is played by convolution
+  ([`Rv6Early.h`](../../../src/dsp/Rv6Early.h): uniformly partitioned, 256-sample blocks, no
+  added latency — the wet starts tens of milliseconds in) less the tank's own response over
+  the same window, rendered at the engine's rate in `prepare()`: tank plus kernel is the
+  pedal there, the tank alone carries the tail after. Time reshapes the kernel by partition,
+  exp(−Δα (t − t₀)) with Δα the tank's decay rate at that Time less noon's, and a level per
+  Time position on top (Hall's swell keeps its level while its tank shortens: −8.5 dB at
+  7:00 against the wet's own Time gain); t₀ and the levels are fitted on the follow-up's
+  sweeps at the other four Time positions. Against those, the envelope (10 ms steps) is
+  within 0.6–2.4 dB everywhere, where the tanks alone were 1.2–11 dB off (Hall's 7:00 the
+  worst); the waveform over the window correlates 0.93–0.99 with the pedal's (Hall at 7:00
+  / 9:00: 0.73 / 0.79), 0.0 before. Hall's 18-tap swell and 16 direct echoes are gone (one
+  tap; the swell is the kernel's). 44.1 and 96 kHz give the 48 kHz response (correlation
+  0.99+); `prepare()` takes 16 ms at 48 kHz, 60 at 96 (the kernels resampled).
 - **Spring:** three loops of 24 stretched first-order all-passes (K = 7 at 48 kHz: the
   group delay peaks at 3.43 kHz) and a delay, a one-pole band in each loop (the edges'
   short decay); A mostly the 40 ms loop, B the 46 ms one after the 23 ms one. First
@@ -401,20 +419,23 @@ pedal:
 
 | | Room | Hall | Plate | Spring | Modulate |
 |---|---:|---:|---:|---:|---:|
-| RT60 at 1 kHz, five Time positions | within 1 % | 1 % | 1 % | 1 % | 1 % |
+| RT60 at 1 kHz, five Time positions | within 1 % | 4 % (7:00, 9:00) | 2 % | 1 % | 1 % |
 | RT60 per octave, worst at noon | 250 Hz +28 % (the pedal's dip) | 4 kHz +9 % | 250 Hz +5 % | 8 kHz −11 % | 250 Hz +17 % |
 | wet energy re noon, five positions | 0.0 dB | 0.0 | 0.0 | 0.0 | 0.0 |
-| wet at noon re the dry | −16.0 dB | −21.1 | −16.7 | −22.8 | −14.8 |
+| wet at noon re the dry | −16.0 dB | −21.2 | −16.6 | −22.8 | −14.8 |
 | spectrum 125 Hz–12.5 kHz, rms | 0.5 dB | 0.2 | 1.4 | 2.1 | 0.2 |
-| onset / peak, ms (pedal) | 58 / 96 (60 / 76) | 56 / 275 (33 / 219) | 58 / 181 (60 / 133) | 73 / 92 (75 / 99) | 27 / 138 (23 / 155) |
-| echo density 50 ms after onset (pedal) | 1.00 (0.75) | 0.58 (0.58) | 0.94 (0.75) | 0.49 (0.39) | 0.89 (0.94) |
+| onset / peak, ms (pedal) | 60 / 76 (60 / 76) | 33 / 219 (33 / 219) | 60 / 133 (60 / 133) | 73 / 92 (75 / 99) | 27 / 138 (23 / 155) |
+| echo density 50 ms after onset (pedal) | 0.75 (0.75) | 0.58 (0.58) | 0.75 (0.75) | 0.49 (0.39) | 0.89 (0.94) |
 
-Room and Plate get dense a little sooner than the pedal; Hall's −20 dB onset is later
-because its first echoes sit just under that line (its envelope follows the pedal's from
-~30 ms, `rv-6-early`). The Time law, the per-octave decays at every position (within
-~10 % but for the low end above) and the coherence match as well. CPU, one core at 48 kHz:
-0.5–0.6 % for Room, Hall, Plate, Spring, 1.1 % Modulate, 2.2 % Shimmer (the classic types
-0.4–1 %). `DspGoldenTest` renders each RV-6 type (`reverb-rv6-3` … `-8`).
+Room's, Hall's and Plate's starts are the pedal's (before the early responses: onset / peak
+59 / 96, 56 / 275, 58 / 181 ms, Room and Plate dense at once — 1.00 and 0.94). Their spectra
+and Time laws were refitted with the kernels in place (`fit_rv6.py --modes`); their tails
+still decay a little slower than the pedal's at first (early decay at 1 kHz: Room 1.11 s /
+pedal 1.10, Hall 3.57 / 3.40, Plate 3.05 / 2.70): the pedal's decay curves, a tank's is one
+slope. The Time law, the per-octave decays at every position (within ~10 % but for the low
+end above) and the coherence match as well. CPU, one core at 48 kHz: 1.3–1.6 % for Room,
+Hall, Plate (the convolution; 0.5 % before), 0.5 % Spring, 1.1 % Modulate, 2.2 % Shimmer (the
+classic types 0.4–1 %). `DspGoldenTest` renders each RV-6 type (`reverb-rv6-3` … `-8`).
 
 ## Still open
 

@@ -10,7 +10,9 @@
 // band_q= band_lp= block_ms= forward_delay_ms= share_loss= forward_hp= forward_lp=
 // long_gain=
 // grain_ms= long_high_scale= long_rt_scale= long_low_scale= high_scale= mod_scale= mod_spread=
-// rt60=v,v,v,v,v energy=v,v,v,v,v gain_db=. Build from the repository root:
+// rt60=v,v,v,v,v energy=v,v,v,v,v gain_db=; early=0 leaves Room's, Hall's and Plate's
+// measured early responses out (the tanks alone); rate=HZ runs the engine (input and
+// output) at another rate. Build from the repository root:
 //
 //   g++ -std=c++23 -O2 -Isrc/dsp -Iexternal/signalsmith-stretch/include
 //       -Iexternal/signalsmith-linear/include tools/capture/render_rv6.cpp -o render_rv6
@@ -56,6 +58,8 @@ int main(int argc, char** argv) {
     }
     ShimmerShape shape = SHIMMER;
     Voicing voicing = VOICINGS[static_cast<size_t>(Mode::SHIMMER)];
+    bool early = true;
+    double rate = 48000.0;
     for (int i = 5; i < argc; ++i) {
         const std::string arg = argv[i];
         const size_t eq = arg.find('=');
@@ -114,6 +118,10 @@ int main(int argc, char** argv) {
             shape.mod_spread = v[0];
         } else if (name == "gain_db") {
             voicing.gain_db = v[0];
+        } else if (name == "early") {
+            early = v[0] != 0.0f;
+        } else if (name == "rate") {
+            rate = v[0];
         } else {
             ok = false;
         }
@@ -129,8 +137,9 @@ int main(int argc, char** argv) {
         input.insert(input.end(), chunk, chunk + count);
     }
     Engine engine;
-    engine.prepare(48000.0);
+    engine.prepare(rate);
     engine.set_shimmer_shape(shape, voicing);
+    engine.set_early_enabled(early);
     const auto mode = static_cast<Mode>(std::atoi(argv[1]));
     const float time = std::strtof(argv[2], nullptr);
     const float tone = std::strtof(argv[3], nullptr);
