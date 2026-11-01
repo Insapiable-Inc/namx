@@ -3,7 +3,7 @@
 to the Shimmer session by simulation.
 
     python -I tools/capture/fit_rv6_shimmer.py --render BINARY --audio WAV_DIRECTORY
-        [--block-ms 20 40 ...] [--forward-delay-ms 0 40 ...] [--write] [--evaluate]
+        [--grain-ms 299 ...] [--block-ms 80] [--forward-delay-ms 0 40 ...] [--write] [--evaluate]
         [--report JSON] [--figure SVG]
 
 BINARY is tools/capture/render_rv6.cpp built against the current header; WAV_DIRECTORY holds
@@ -18,16 +18,27 @@ against the pedal's numbers in the session's rv-6-shimmer.json:
   decay    each line's fall after the note, re its held level, 0.2-2.5 s after the stop,
            where the pedal's is 10 dB over its floor;
   pluck    the 82 Hz pluck's 1x-8x re the dry pluck's peak, its first 4 s, and each line's
-           peak on its own.
+           peak on its own;
+  spectrum the wet in third octaves (80 Hz-10 kHz) while held and in three windows of its
+           tail, every take but the plucks' second (cut) note, the chord and the fifth included,
+           re the dry's loudest band; where the pedal is down at its noise floor, NAM-X only
+           pays for sounding over it;
+  spread   how much of each octave sits on its line (within 0.3 %, re 6 % around): the
+           pedal's are spread by its grains (82-1319 Hz, 2x and 4x);
+  chord    the chord's and the fifth's lines, each note's octaves re its own dry (a
+           frequency two notes share counts once).
+The chord, the fifth and the pluck count more (TAKE_WEIGHT): what a player plays; a held
+sine samples one point of a tank's irregular response.
 
-Onsets aren't fitted (10 ms steps): the shifter's block (each pass up an octave) and the
-forward octave's delay (the first) set them, so each pair of --block-ms and
---forward-delay-ms gets its own fit and the report compares their onsets. Free: the forward gain and the shifted
+Onsets aren't fitted (10 ms steps), nor is the grain (the spread jumps with it): the
+shifter (--grain-ms, the delay-line one; 0 for the STFT one at --block-ms) and the forward
+octave's delay set them, so each pair gets its own fit. Free: the forward gain and the shifted
 share at Tone noon and 5:00 (7:00 is none of either), the shared recirculation's gain, the
-the share of it the loop loses, the climb's, the forward octave's and the 1x's bands, the
-longer tank's level, the tank's RT60 at 1 kHz with nothing shifted at Time 7:00,
+share of it the loop loses, the climb's, the forward octave's and the 1x's bands (the
+latter's floor Q too), the longer tank's level, RT60, low and high decay, both tanks' high
+decay and modulation depth, the tank's RT60 at 1 kHz with nothing shifted at Time 7:00,
 noon and 5:00 (9:00 and 3:00 follow the pedal's 1 kHz law), the wet's gain and its energy
-at Time 7:00 and 5:00. --write rewrites the header with the best block's fit (then run
+at Time 7:00 and 5:00. The Jacobian's columns render in parallel (JACOBIAN_WORKERS). --write rewrites the header with the best block's fit (then run
 clang-format); --evaluate only measures the header as it stands. --figure draws the pedal's
 lines (thin) and NAM-X's (thick) for the held notes, A and B in power.
 """
@@ -57,14 +68,17 @@ SHIMMER_MODE = 5
 PEDAL_RT_LAW = [2.7, 2.9, 8.5, 11.8, 14.9]
 PLUCK_F0 = 82.41
 NAMES = ["forward_noon", "forward_5", "share_noon", "share_5", "back_gain", "share_loss", "shift_hp",
-         "shift_lp", "forward_hp", "forward_lp", "band_hp", "band_lp", "long_gain", "rt_noon", "rt_7_ratio",
-         "rt_5_ratio", "gain_db", "energy_7", "energy_5"]
+         "shift_lp", "forward_hp", "forward_lp", "band_hp", "band_lp", "long_gain", "long_high_scale", "rt_noon",
+         "rt_7_ratio", "rt_5_ratio", "gain_db", "energy_7", "energy_5", "long_rt_scale", "long_low_scale",
+         "high_scale", "mod_scale", "band_q"]
+SCALES = ["long_high_scale", "long_rt_scale", "long_low_scale", "high_scale", "mod_scale"]
 LOG = {"forward_noon", "forward_5", "back_gain", "shift_hp", "shift_lp", "forward_hp", "forward_lp", "band_hp",
-       "band_lp", "long_gain", "rt_noon", "rt_7_ratio", "rt_5_ratio"}
+       "band_lp", "long_gain", "rt_noon", "rt_7_ratio", "rt_5_ratio", "band_q", *SCALES}
 BOUNDS = {"forward_noon": (0.02, 10), "forward_5": (0.02, 12), "share_noon": (0.0, 0.45),
-          "share_5": (0.0, 0.5), "back_gain": (0.1, 12), "share_loss": (0.0, 1.0), "shift_hp": (40, 500), "shift_lp": (800, 14000),
-          "forward_hp": (40, 600), "forward_lp": (1000, 16000), "long_gain": (0.01, 3.0),
-          "band_hp": (40, 800), "band_lp": (300, 8000), "rt_noon": (0.8, 40), "rt_7_ratio": (0.05, 1.2),
+          "share_5": (0.0, 0.5), "back_gain": (0.1, 12), "share_loss": (0.0, 1.0), "shift_hp": (20, 500), "shift_lp": (800, 14000),
+          "forward_hp": (150, 600), "forward_lp": (1000, 16000), "long_gain": (0.01, 3.0), "long_high_scale": (0.2, 1.5),
+          "long_rt_scale": (0.5, 4.0), "long_low_scale": (0.3, 4.0), "high_scale": (0.2, 1.5), "mod_scale": (0.2, 8.0),
+          "band_hp": (40, 800), "band_q": (0.4, 3.0), "band_lp": (300, 8000), "rt_noon": (0.8, 40), "rt_7_ratio": (0.05, 1.2),
           "rt_5_ratio": (0.9, 4.0), "gain_db": (-50, 10), "energy_7": (-12, 12), "energy_5": (-12, 12)}
 
 
@@ -84,7 +98,7 @@ def takes():
         spec = m["signal"]
         if m["settings"].get("Mode") != "Shimmer":
             continue
-        if (spec["type"] == "sine" and not isinstance(spec["freq"], list)) or name == "shimmer-plucks":
+        if spec["type"] == "sine" or name == "shimmer-plucks":
             used[name] = m
     return used
 
@@ -103,12 +117,14 @@ def tables(p):
             "energy": [e7, 0.6 * e7, 0.0, 0.6 * e5, e5]}
 
 
-def overrides(p, block_ms, delay_ms):
+def overrides(p, block_ms, delay_ms, grain_ms=0.0):
     t = tables(p)
     out = [f"{k}={','.join(f'{v:.6g}' for v in t[k])}" for k in ("forward", "share", "rt60", "energy")]
     out += [f"{k}={p[k]:.6g}" for k in ("back_gain", "share_loss", "shift_hp", "shift_lp", "forward_hp",
-                                         "forward_lp", "band_hp", "band_lp", "long_gain", "gain_db")]
-    return out + [f"block_ms={block_ms:g}", f"forward_delay_ms={delay_ms:g}"]
+                                         "forward_lp", "band_hp", "band_q", "band_lp", "long_gain",
+                                         "gain_db")]
+    out += [f"{k}={p.get(k, 1.0):.6g}" for k in SCALES]
+    return out + [f"block_ms={block_ms:g}", f"forward_delay_ms={delay_ms:g}", f"grain_ms={grain_ms:g}"]
 
 
 def render_take(binary, audio, name, m, args):
@@ -124,12 +140,77 @@ def render_take(binary, audio, name, m, args):
     return [(rv.bandlimit(y[:, ch] - dry), rv.bandlimit(dry), offset) for ch in (0, 1)]
 
 
-def measure_take(binary, audio, name, m, args):
-    outs = render_take(binary, audio, name, m, args)
+THIRD_HZ = 1000 * 2 ** (np.arange(-11, 11) / 3)  # 80 Hz .. 10 kHz
+HELD_WINDOWS = [(0.5, 4.0), (4.3, 5.5), (5.5, 7.5), (7.5, 10.0)]
+PLUCK_WINDOWS = [(0.0, 1.0), (1.0, 3.0), (3.0, 6.0), (6.0, 10.0)]
+SPREAD_F0 = {"shimmer-tone-0082": 82.41, "shimmer-tone-0165": 164.81, "shimmer-tone-0330": 329.63,
+             "shimmer-tone-0659": 659.26, "shimmer-tone-1319": 1318.51}
+
+
+def third_levels(v, a, b):
+    """Power per third octave of v[a:b] (samples), dB."""
+    from scipy import signal
+    f, power = signal.welch(v[a:b], FS, nperseg=4096)
+    return np.array([10 * np.log10(np.sum(power[(f >= c / 2 ** (1 / 6)) & (f < c * 2 ** (1 / 6))]) + 1e-30)
+                     for c in THIRD_HZ])
+
+
+def octave_spread(wet, offset, f):
+    """dB of the line's energy within ±0.3 % of f, re ±6 % around it, over the held part."""
+    from scipy import signal
+    seg = wet[int((offset + 0.8) * FS):int((offset + 3.9) * FS)]
+    s = np.abs(np.fft.rfft(seg * signal.windows.blackmanharris(len(seg)), 8 * len(seg))) ** 2
+    fr = np.fft.rfftfreq(8 * len(seg), 1 / FS)
+    return float(10 * np.log10(np.sum(s[np.abs(fr / f - 1) < 0.003]) / np.sum(s[np.abs(fr / f - 1) < 0.06])))
+
+
+def chord_lines(outs, spec):
+    """A chord's or a fifth's lines, each note's octaves re that note's dry: {Hz: [held dB
+    (A and B in power), floor dB]}; a frequency two notes share counts once (the lower note's)."""
+    lines = {}
+    for f0 in sorted(spec["freq"]):
+        a, b = (rv.note_lines(*parts, spec["seconds"], f0)["lines"] for parts in outs)
+        for k, line in a.items():
+            hz = round(float(k[:-1]) * f0)
+            if all(abs(hz - other) > 2 for other in lines):
+                lines[hz] = [float(power_mean(line["steady_db"], b[k]["steady_db"])),
+                             max(line["floor_db"], b[k]["floor_db"])]
+    return lines
+
+
+def analyse(name, m, outs):
+    """Everything compared for one take, from its outputs' (wet, dry, offset)."""
     spec = m["signal"]
+    result = {}
     if name == "shimmer-plucks":
-        return {out: rv.pluck_lines_of(*parts, PLUCK_F0, 0.0) for out, parts in zip("AB", outs)}
-    return {out: rv.note_lines(*parts, spec["seconds"], spec["freq"]) for out, parts in zip("AB", outs)}
+        for out, parts in zip("AB", outs):
+            result[out] = rv.pluck_lines_of(*parts, PLUCK_F0, 0.0)
+        windows, note = PLUCK_WINDOWS, (0.0, 1.0)
+    else:
+        if not isinstance(spec["freq"], list):
+            for out, parts in zip("AB", outs):
+                result[out] = rv.note_lines(*parts, spec["seconds"], spec["freq"])
+        else:
+            result["chord_lines"] = chord_lines(outs, spec)
+        windows, note = HELD_WINDOWS, (0.5, 4.0)
+    offset = outs[0][2]
+    o = int(offset * FS)
+    reference = max(np.max(third_levels(dry, o + int(note[0] * FS), o + int(note[1] * FS))) for _, dry, _ in outs)
+
+    def mean_levels(a, b):
+        return 10 * np.log10(np.mean([10 ** (third_levels(wet, a, b) / 10) for wet, _, _ in outs], axis=0))
+
+    result["spectra"] = [mean_levels(o + int(a * FS), o + int(b * FS)) - reference for a, b in windows]
+    result["floor"] = mean_levels(int(0.05 * FS), o - int(0.05 * FS)) - reference
+    if name in SPREAD_F0:
+        f0 = SPREAD_F0[name]
+        result["spread"] = {k: float(np.mean([octave_spread(wet, off, k * f0) for wet, _, off in outs]))
+                            for k in (2, 4)}
+    return result
+
+
+def measure_take(binary, audio, name, m, args):
+    return analyse(name, m, render_take(binary, audio, name, m, args))
 
 
 def measure_all(binary, audio, used, args):
@@ -138,62 +219,97 @@ def measure_all(binary, audio, used, args):
         return {name: f.result() for name, f in futures.items()}
 
 
-def pedal_numbers():
-    report = json.loads((SESSION / "fit/rv-6-shimmer.json").read_text())
-    pedal = {}
-    for key, entry in report["held"].items():
-        name, out = key.rsplit("_", 1)
-        pedal.setdefault(name, {})[out] = entry
-    pedal["shimmer-plucks"] = {out: report["plucks"][f"82_{out}"] for out in "AB"}
-    return pedal
+def pedal_numbers(audio, used):
+    """The pedal measured by the same code, from the session's recordings."""
+    session = rv.Session(SESSION, audio)
+    return {name: analyse(name, m, [rv.take_parts(session, name, ch) for ch in (0, 2)])
+            for name, m in used.items()}
+
+
+def compare_spectra(p, q, residual, rows):
+    """Third octaves per window: where the pedal is 6 dB over its floor, the difference;
+    where it isn't, NAM-X pays only for sounding 6 dB over that floor."""
+    errors = []
+    for i, (a, b) in enumerate(zip(p["spectra"], q["spectra"])):
+        heard = a > p["floor"] + 6
+        d = np.where(heard, b - a, np.maximum(b - (p["floor"] + 6), 0.0))
+        residual.extend(d / 3 / math.sqrt(len(d) / 5))
+        errors.append(round(float(np.sqrt(np.mean(d ** 2))), 1))
+    rows["spectra_rms_db"] = errors
+
+
+# What a player plays counts more than the single sines: the chord's and the plucks' spectra
+# say what is heard (the sines sample a tank's irregular response one point at a time).
+TAKE_WEIGHT = {"shimmer-chord": 2.0, "shimmer-fifth": 1.5, "shimmer-plucks": 2.0}
 
 
 def compare(pedal, model, used, details=False):
     """The residual vector (dB, weighted) and, with details, a per-take table."""
     residual, table = [], {}
     for name, m in used.items():
-        p, q = pedal[name], model[name]
-        rows = {}
-        if name == "shimmer-plucks":
-            for k in ("1x", "2x", "4x", "8x"):
-                a = power_mean(p["A"]["lines"][k]["trajectory_100ms"], p["B"]["lines"][k]["trajectory_100ms"])
-                b = power_mean(q["A"]["lines"][k]["trajectory_100ms"], q["B"]["lines"][k]["trajectory_100ms"])
-                n = min(len(a), len(b), 42)  # -0.2 to 4 s
-                keep = a[:n] > np.max(a) - 40
-                d = (b[:n] - a[:n])[keep]
-                residual.extend(d / 3 / math.sqrt(max(1, len(d)) / 5))
-                residual.append(float(np.max(b[:n]) - np.max(a)))  # the peak itself: the low E's octave
-                rows[k] = {"pedal_peak_db": float(np.max(a)), "model_peak_db": float(np.max(b[:n])),
-                           "rms_db": float(np.sqrt(np.mean(d ** 2))) if len(d) else None}
-            table[name] = rows
-            continue
-        seconds = m["signal"]["seconds"]
-        for k, pa in p["A"]["lines"].items():
-            pb = p["B"]["lines"][k]
-            ma, mb = q["A"]["lines"][k], q["B"]["lines"][k]
-            floor = max(pa["floor_db"], pb["floor_db"])
-            held = float(power_mean(pa["steady_db"], pb["steady_db"]))
-            model_held = float(power_mean(ma["steady_db"], mb["steady_db"]))
-            row = {"pedal_db": round(held, 1), "model_db": round(model_held, 1)}
-            if held > floor + 20:
-                residual.append(model_held - held)
-                tp = power_mean(pa["trajectory_100ms"], pb["trajectory_100ms"]) - held
-                tm = power_mean(ma["trajectory_100ms"], mb["trajectory_100ms"]) - model_held
-                t = -0.2 + 0.1 * np.arange(min(len(tp), len(tm)))
-                span = (t >= seconds + 0.2) & (t <= seconds + 2.5) & (tp[:len(t)] > floor + 10 - held)
-                d = (tm[:len(t)] - tp[:len(t)])[span]
-                if len(d):
-                    residual.extend(d / 4 / math.sqrt(len(d) / 5))
-                    row["decay_rms_db"] = round(float(np.sqrt(np.mean(d ** 2))), 1)
-                for side, a, b in (("A", pa, ma), ("B", pb, mb)):
-                    if a.get("onset_ms") is not None and b.get("onset_ms") is not None:
-                        row[f"onset_{side}"] = [round(a["onset_ms"]), round(b["onset_ms"])]
-            elif model_held > floor + 10:
-                residual.append((model_held - floor - 10) / 2)  # an octave the pedal hasn't
-            rows[k] = row
-        table[name] = rows
+        weight_from = len(residual)
+        compare_take(name, m, pedal[name], model[name], residual, table)
+        residual[weight_from:] = [TAKE_WEIGHT.get(name, 1.0) * r for r in residual[weight_from:]]
     residual = np.array(residual)
     return (residual, table) if details else residual
+
+
+def compare_take(name, m, p, q, residual, table):
+    """One take's residual entries (appended) and table rows."""
+    rows = {}
+    if name == "shimmer-plucks":
+        compare_spectra(p, q, residual, rows)
+        for k in ("1x", "2x", "4x", "8x"):
+            a = power_mean(p["A"]["lines"][k]["trajectory_100ms"], p["B"]["lines"][k]["trajectory_100ms"])
+            b = power_mean(q["A"]["lines"][k]["trajectory_100ms"], q["B"]["lines"][k]["trajectory_100ms"])
+            n = min(len(a), len(b), 42)  # -0.2 to 4 s
+            keep = a[:n] > np.max(a) - 40
+            d = (b[:n] - a[:n])[keep]
+            residual.extend(d / 3 / math.sqrt(max(1, len(d)) / 5))
+            # The peak itself (the low E's octave), weighted: one number against many.
+            residual.append(2 * float(np.max(b[:n]) - np.max(a)))
+            rows[k] = {"pedal_peak_db": float(np.max(a)), "model_peak_db": float(np.max(b[:n])),
+                       "rms_db": float(np.sqrt(np.mean(d ** 2))) if len(d) else None}
+        table[name] = rows
+        return
+    compare_spectra(p, q, residual, rows)
+    if "A" not in p:  # the chord and the fifth: spectra and each note's lines
+        for hz, (held, floor) in p["chord_lines"].items():
+            model_held = q["chord_lines"][hz][0]
+            if held > floor + 20:
+                residual.append((model_held - held) / 2)
+                rows[f"{hz} Hz"] = [round(held, 1), round(model_held, 1)]
+        table[name] = rows
+        return
+    seconds = m["signal"]["seconds"]
+    for k, pa in p["A"]["lines"].items():
+        pb = p["B"]["lines"][k]
+        ma, mb = q["A"]["lines"][k], q["B"]["lines"][k]
+        floor = max(pa["floor_db"], pb["floor_db"])
+        held = float(power_mean(pa["steady_db"], pb["steady_db"]))
+        model_held = float(power_mean(ma["steady_db"], mb["steady_db"]))
+        row = {"pedal_db": round(held, 1), "model_db": round(model_held, 1)}
+        if held > floor + 20:
+            residual.append(model_held - held)
+            tp = power_mean(pa["trajectory_100ms"], pb["trajectory_100ms"]) - held
+            tm = power_mean(ma["trajectory_100ms"], mb["trajectory_100ms"]) - model_held
+            t = -0.2 + 0.1 * np.arange(min(len(tp), len(tm)))
+            span = (t >= seconds + 0.2) & (t <= seconds + 2.5) & (tp[:len(t)] > floor + 10 - held)
+            d = (tm[:len(t)] - tp[:len(t)])[span]
+            if len(d):
+                residual.extend(d / 4 / math.sqrt(len(d) / 5))
+                row["decay_rms_db"] = round(float(np.sqrt(np.mean(d ** 2))), 1)
+            for side, a, b in (("A", pa, ma), ("B", pb, mb)):
+                if a.get("onset_ms") is not None and b.get("onset_ms") is not None:
+                    row[f"onset_{side}"] = [round(a["onset_ms"]), round(b["onset_ms"])]
+        else:  # an octave the pedal hasn't (an entry either way: the vector keeps its length)
+            residual.append(max(model_held - floor - 10, 0.0) / 2)
+        rows[k] = row
+    if "spread" in p:
+        for k in (2, 4):
+            residual.append((q["spread"][k] - p["spread"][k]) / 4)
+            rows[f"spread_{k}x"] = [round(p["spread"][k], 1), round(q["spread"][k], 1)]
+    table[name] = rows
 
 
 def to_vector(p):
@@ -243,26 +359,30 @@ def figure(path, pedal, model, title):
 
 # --- The header ---
 
+# ShimmerShape's fields after the forward and share tables, in its order.
+SHAPE_FIELDS = ["back_gain", "shift_hp", "shift_lp", "band_hp", "band_q", "band_lp", "block_ms", "delay_ms",
+                "share_loss", "forward_hp", "forward_lp", "long_gain", "grain_ms", *SCALES]
+
+
 def read_shape():
     text = HEADER.read_text()
     block = text[text.index("// BEGIN FITTED SHIMMER"):text.index("// END FITTED SHIMMER")]
     v = fit_rv6.numbers(block[block.index("SHIMMER{"):])
     forward, share = v[0:5], v[5:10]
-    shape = dict(zip(["back_gain", "shift_hp", "shift_lp", "band_hp", "band_lp", "block_ms", "delay_ms",
-                      "share_loss", "forward_hp", "forward_lp", "long_gain"], v[10:21]))
+    shape = dict(zip(SHAPE_FIELDS, v[10:]))
     _, _, _, voicings, _ = fit_rv6.read_block()
     s = voicings[SHIMMER_MODE]
     p = {"forward_noon": forward[2] or 0.02, "forward_5": forward[4] or 0.02, "share_noon": share[2],
          "share_5": share[4],
          **{k: shape[k] for k in ("back_gain", "share_loss", "shift_hp", "shift_lp", "forward_hp", "forward_lp",
-                                  "band_hp", "band_lp")},
-         "long_gain": max(shape["long_gain"], 0.01),
+                                  "band_hp", "band_q", "band_lp")},
+         "long_gain": max(shape["long_gain"], 0.01), **{k: shape.get(k, 1.0) for k in SCALES},
          "rt_noon": s["rt"][2], "rt_7_ratio": s["rt"][0] / s["rt"][2], "rt_5_ratio": s["rt"][4] / s["rt"][2],
          "gain_db": s["gain"], "energy_7": s["energy"][0], "energy_5": s["energy"][4]}
-    return p, shape["block_ms"], shape["delay_ms"]
+    return p, shape["block_ms"], shape["delay_ms"], shape["grain_ms"]
 
 
-def write_shape(p, block_ms, delay_ms):
+def write_shape(p, block_ms, delay_ms, grain_ms=0.0):
     t = tables(p)
     f = fit_rv6.f
     text, begin, end, voicings, tone = fit_rv6.read_block()
@@ -271,27 +391,50 @@ def write_shape(p, block_ms, delay_ms):
     fit_rv6.write_block(text, begin, end, voicings, tone)
     text = HEADER.read_text()
     begin, end = text.index("// BEGIN FITTED SHIMMER"), text.index("// END FITTED SHIMMER")
+    given = {"block_ms": block_ms, "delay_ms": delay_ms, "grain_ms": grain_ms}
+    fields = [given[k] if k in given else p.get(k, 1.0) if k in SCALES else p[k] for k in SHAPE_FIELDS]
     body = (f"// BEGIN FITTED SHIMMER (tools/capture/fit_rv6_shimmer.py --write rewrites this block)\n"
             f"constexpr ShimmerShape SHIMMER{{{{{', '.join(map(f, t['forward']))}}}, "
-            f"{{{', '.join(map(f, t['share']))}}}, "
-            + ", ".join(f(p[k]) for k in ("back_gain", "shift_hp", "shift_lp", "band_hp", "band_lp"))
-            + f", {f(block_ms)}, {f(delay_ms)}, "
-            + ", ".join(f(p[k]) for k in ("share_loss", "forward_hp", "forward_lp", "long_gain")) + "};\n")
+            f"{{{', '.join(map(f, t['share']))}}}, " + ", ".join(map(f, fields)) + "};\n")
     HEADER.write_text(text[:begin] + body + text[end:])
 
 
-def fit(binary, audio, used, pedal, start, block_ms, delay_ms, max_nfev):
+DIFF_STEP = 0.03
+JACOBIAN_WORKERS = 4  # whole evaluations at once: one alone leaves most cores waiting on its longest take
+
+
+def fit(binary, audio, used, pedal, start, block_ms, delay_ms, grain_ms, max_nfev):
     lo, hi = bounds()
     calls = [0]
+    last = {}
 
     def residual(v):
         calls[0] += 1
-        return compare(pedal, measure_all(binary, audio, used, overrides(from_vector(v), block_ms, delay_ms)),
-                       used)
+        r = compare(pedal, measure_all(binary, audio, used, overrides(from_vector(v), block_ms, delay_ms,
+                                                                       grain_ms)), used)
+        last["x"], last["f"] = v.copy(), r
+        return r
+
+    def jacobian(v):
+        """Forward differences as scipy's '2-point' takes them, the columns evaluated in parallel."""
+        f0 = last["f"] if "x" in last and np.array_equal(last["x"], v) else residual(v)
+        h = DIFF_STEP * np.where(v >= 0, 1.0, -1.0) * np.maximum(1.0, np.abs(v))
+        h = np.where((v + h > hi) | (v + h < lo), -h, h)
+
+        def column(i):
+            x = v.copy()
+            x[i] += h[i]
+            return (compare(pedal, measure_all(binary, audio, used, overrides(from_vector(x), block_ms, delay_ms,
+                                                                              grain_ms)), used) - f0) / h[i]
+
+        with ThreadPoolExecutor(max_workers=JACOBIAN_WORKERS) as pool:
+            columns = list(pool.map(column, range(len(v))))
+        calls[0] += len(v)
+        return np.column_stack(columns)
 
     x0 = np.clip(to_vector(start), lo + 1e-6, hi - 1e-6)
-    result = optimize.least_squares(residual, x0, bounds=(lo, hi), diff_step=0.03, loss="soft_l1",
-                                    f_scale=3.0, max_nfev=max_nfev, verbose=0)
+    result = optimize.least_squares(residual, x0, jac=jacobian, bounds=(lo, hi), loss="soft_l1", f_scale=3.0,
+                                    max_nfev=max_nfev, verbose=0)
     return from_vector(result.x), float(np.sqrt(np.mean(result.fun ** 2))), calls[0]
 
 
@@ -299,7 +442,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--render", type=Path, required=True)
     parser.add_argument("--audio", type=Path, required=True)
-    parser.add_argument("--block-ms", type=float, nargs="+")
+    parser.add_argument("--block-ms", type=float)
+    parser.add_argument("--grain-ms", type=float, nargs="+")
     parser.add_argument("--forward-delay-ms", type=float, nargs="+")
     parser.add_argument("--max-nfev", type=int, default=40)
     parser.add_argument("--write", action="store_true")
@@ -307,34 +451,37 @@ def main():
     parser.add_argument("--report", type=Path, help="write the comparison here (JSON)")
     parser.add_argument("--figure", type=Path, help="draw the best fit against the pedal here (SVG)")
     args = parser.parse_args()
-    used, pedal = takes(), pedal_numbers()
-    start, header_block, header_delay = read_shape()
+    used = takes()
+    pedal = pedal_numbers(args.audio, used)
+    start, header_block, header_delay, header_grain = read_shape()
+    block_ms = args.block_ms or header_block
     results = {}
-    for block_ms in (args.block_ms or [header_block]):
+    for grain_ms in (args.grain_ms or [header_grain]):
         for delay_ms in (args.forward_delay_ms or [header_delay]):
             if args.evaluate:
                 p, calls = start, 0
             else:
-                p, _, calls = fit(args.render, args.audio, used, pedal, start, block_ms, delay_ms, args.max_nfev)
-            r, table = compare(pedal, measure_all(args.render, args.audio, used, overrides(p, block_ms, delay_ms)),
-                               used, True)
+                p, _, calls = fit(args.render, args.audio, used, pedal, start, block_ms, delay_ms, grain_ms,
+                                  args.max_nfev)
+            model = measure_all(args.render, args.audio, used, overrides(p, block_ms, delay_ms, grain_ms))
+            r, table = compare(pedal, model, used, True)
             rms = float(np.sqrt(np.mean(r ** 2)))
-            results[(block_ms, delay_ms)] = {"block_ms": block_ms, "forward_delay_ms": delay_ms, "params": p,
-                                             "tables": tables(p), "residual_rms": rms, "evaluations": calls,
-                                             "takes": table}
-            print(f"block {block_ms:g} ms, forward delay {delay_ms:g} ms: residual rms {rms:.3f} "
-                  f"({calls} evaluations)", flush=True)
+            results[(block_ms, delay_ms, grain_ms)] = {"block_ms": block_ms, "forward_delay_ms": delay_ms,
+                                                       "grain_ms": grain_ms, "params": p, "tables": tables(p),
+                                                       "residual_rms": rms, "evaluations": calls, "takes": table}
+            print(f"grain {grain_ms:g} ms (block {block_ms:g}), forward delay {delay_ms:g} ms: residual rms "
+                  f"{rms:.3f} ({calls} evaluations)", flush=True)
             print("  " + ", ".join(f"{k} {v:.4g}" for k, v in p.items()), flush=True)
     best = min(results, key=lambda b: results[b]["residual_rms"])
     if args.figure:
         model = measure_all(args.render, args.audio, used, overrides(results[best]["params"], *best))
-        figure(args.figure, pedal, model, f"RV-6 Shimmer against NAM-X's (block {best[0]:g} ms, "
-                                          f"forward delay {best[1]:g} ms): residual {results[best]['residual_rms']:.2f}")
+        figure(args.figure, pedal, model, f"RV-6 Shimmer against NAM-X's (grain {best[2]:g} ms, forward delay "
+                                          f"{best[1]:g} ms): residual {results[best]['residual_rms']:.2f}")
     if args.report:
         args.report.write_text(json.dumps(list(results.values()), indent=1) + "\n")
     if args.write and not args.evaluate:
         write_shape(results[best]["params"], *best)
-        print(f"Wrote the fit at block {best[0]:g} ms, forward delay {best[1]:g} ms into {HEADER}")
+        print(f"Wrote the fit at grain {best[2]:g} ms, forward delay {best[1]:g} ms into {HEADER}")
 
 
 if __name__ == "__main__":
