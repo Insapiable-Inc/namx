@@ -265,9 +265,9 @@ outlasts the fundamental (A, 1.5 s later: 1 kHz −78 dBFS, 2 kHz −58). The to
 ~0.6 s is masked by the marker's shimmered tail, so the build-up timing comes from the
 plucks. Decay at 1 kHz: 2.7 / 2.9 / 8.5 / 11.8 / 14.9 s from 7:00 to 5:00.
 
-The Shimmer session settles its structure: the octaves are made only in the tank's feedback,
-which **Tone** cross-fades from unshifted (7:00: no octave at all) towards shifted; see
-[The Shimmer session](#the-shimmer-session-2026-11-01).
+The Shimmer session settles its structure: **Tone** sets the octave, fed forward from the
+note and climbing through the tank's recirculation (7:00: no octave at all); the tails fall
+fast, then linger; see [The Shimmer session](#the-shimmer-session-2026-11-01).
 
 ## Against NAM-X's Reverb
 
@@ -305,8 +305,8 @@ Per mode:
 - **Shimmer → NAM-X's Shimmer** does the same thing (octave-up feedback through
   `StretchShifter`), on the Modulate tank; the pedal's levels (the octave at the
   fundamental's level, ~14 dB lost per pass below 2 kHz, more above) give a target.
-  (The Shimmer session corrects this: no forward path, Tone sets the octaves, and the
-  shifter's latency in the loop matters.)
+  (The Shimmer session refines this: Tone sets the octave, the recirculated share is taken
+  from the loop, the tails have two slopes, and the shifter's latency in the loop matters.)
 
 A NAM-X **RV-6 Type** would also need the pedal's frame, unlike the Reverb's Mix: the dry
 always at unity, Level = the wet's gain (x², 7:00 = off, noon = −12 dB re 5:00), Tone = one
@@ -443,31 +443,44 @@ unchanged (as in Hall).
 
 ### The structure
 
-One tank whose **recirculation is cross-faded between unshifted and an octave up, by
-Tone**. At 7:00 all of it stays unshifted: a long plain reverb, no octave. Towards 5:00 a
-growing share goes up an octave each pass: the 1× tail shortens (its own recirculation
-drops), each octave feeds the next (a constant step below the last — the ~14 dB), and
-energy climbs (the higher octaves gain most and ring longer). **No forward path**: with
-nothing shifted in the loop (7:00) nothing is shifted at all, and the plucks' octave
-peaks late. Time scales the loop's gain, Level the output; the shifter is linear and
-exact, the spread lines its modulated tank's (Modulate's LFO).
+*Corrected 2026-11-01, the same day: the first reading said "no forward path"; the octave
+steps say otherwise.*
 
-What NAM-X's first Shimmer gets wrong against it, and the fit's targets:
+**Tone sets the octave, which enters two ways.** At 7:00 neither: a plain long reverb,
+no octave at all.
 
-1. **The forward path goes** (`SHIMMER.forward` 2.0 → 0): the octave comes only from the
-   tank's recirculation, shifted.
-2. **Tone in this type is the cross-fade**: the shifted share s (0 at 7:00, fitted at noon
-   and 5:00) and the unshifted recirculation scaled by (1 − s); NAM-X's other RV-6 modes
-   keep the tilt.
-3. **The shifter's latency in the loop**: each octave comes 20–100 ms after the one below;
-   `StretchShifter`'s 150 ms (its 120 ms block) would space them ≥ 150 ms plus the loop.
-   This type needs a shorter block (Signalsmith Stretch is configurable; a few tens of ms,
-   tried by ear on the low E) — a second instance, the classic Reverb's and Delay's
-   Shimmer keep theirs (approved).
-4. **The band**: the 1× and the shifted path's filters fitted to the pitch series (the
-   band's edges near 165 Hz and 1.3 kHz).
-5. **Fit by simulation**: render NAM-X's Shimmer on the session's played files and measure
-   it with the same `--shimmer` code; targets on trends (A and B in power, neighbouring
-   pitches together), not single cells: octave steps within ~2 dB, onsets within ~30 ms,
-   the normalized decays within ~15 %, the Tone and Time ends, and the 82 Hz pluck's late
-   octave peak. Then the listening pair (pedal, NAM-X) on the plucks.
+- **Forward**: the note itself, shifted, into the tank. The first octave stands
+  ~7 dB over the 1× on average (+6, +12, +4, −0.5, +5, +16 dB from 82 Hz to 2.6 kHz on A),
+  while every later step is ~14 dB *down*. A single loop can't do that: in its steady
+  state each octave is the same fraction of the one below, the first included. So the
+  first octave has a feed of its own, and Tone scales it too (nothing at 7:00). The 82 Hz
+  pluck's octave peaking late doesn't argue against it: the recirculation keeps adding to
+  the octave while the note rings.
+- **Recirculation**: a share of each pass goes up an octave and the rest recirculates as
+  it is. Each octave feeds the next (the constant ~14 dB step); a larger share
+  (towards 5:00) lifts the higher octaves most and shortens the unshifted tail (the 1×
+  rings far longer at 7:00). Time scales this loop's gain, octaves included.
+
+**The tails have two slopes.** After the note every line falls fast for 20–40 dB
+(~−20 dB/s), then lingers at about −7 dB/s, the slope the 1× has from the start at Tone
+7:00. A single loop shortened by the share gives one slope; the pedal behaves as if part
+of its tail isn't shortened by it.
+
+**The octaves come ~70 ms apart**, the first after the note as late as each further one
+after the last (A means: 1× 75 ms, 2× 148, 4× 200, 8× 296, 16× 362).
+
+Level is the output; the shifter is linear and exact, its lines spread.
+
+What a model needs against NAM-X's first Shimmer (forward 2.0 plus an added, weak
+feedback, through one shifter at 150 ms latency, Tone a tilt):
+
+1. **Tone as the octave's amount**: the forward gain and the shared share, both zero at
+   7:00, fitted at noon and 5:00; the shared share taken from the loop.
+2. **Separate bands**: the forward octave passes 2.6 kHz at full level, the climb from
+   there is weak (−31 dB for 1319 Hz's 4×).
+3. **A tail that lingers**: a part of the tank the share doesn't shorten.
+4. **The shifter's latency in the loop**: each step waits for it. A short STFT block can't
+   part the low E from its octave (a 40 ms block left the low notes' climb buried while
+   they played), so the block is a compromise between the bass and the climb's speed.
+5. **A fit by simulation** on the session's played files, measured with the same
+   `--shimmer` code, on trends (A and B in power), not single cells.
