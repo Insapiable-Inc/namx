@@ -45,6 +45,7 @@ CLIENT_NAME = "namx-capture"
 EXPECTED_RATE = 48000
 CLIP_DBFS = -0.1
 SILENT_DBFS = -60.0
+PLUCK_CUT_DB = -60.0  # how far a pluck must have decayed where the signal stops it
 DEFAULT_REF_DBFS = -20.0
 CALIBRATION_SECONDS = 2.0
 QUIET_DBFS = -75.0  # the pedal input's peak, per 0.1 s, counted as silent (noise peaks ~-85);
@@ -504,6 +505,12 @@ def load_plan(path):
             signals.validate(take["signal"])
         except ValueError as error:
             sys.exit(f"{path}: take {name!r}: {error}")
+        # Here, not in signals.validate: an old session's signal must still regenerate as played.
+        cut = signals.pluck_cut_db(take["signal"])
+        if cut is not None and cut > PLUCK_CUT_DB:
+            sys.exit(f"{path}: take {name!r}: a pluck is cut at {cut:.0f} dB (rv-6-shimmer.json's "
+                     f"last pluck, cut at -11 dB, rang in the reverb); let it decay to "
+                     f"{PLUCK_CUT_DB:.0f} dB: more seconds or period, or a shorter decay")
         if not take.get("bypass"):
             settings = take.get("settings", {})
             if set(settings) != set(knobs):
