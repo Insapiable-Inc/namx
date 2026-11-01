@@ -687,20 +687,20 @@ constexpr array<Voicing, MODE_COUNT> VOICINGS{{
        {FilterKind::LOW_SHELF, 210.0f, 0.7f, 1.907f},
        {FilterKind::PEAK, 702.4f, 1.0f, 3.363f},
        {FilterKind::HIGH_SHELF, 7734.1f, 0.7f, -6.511f}}}},
-    {{1.064f, 1.129f, 2.704f, 5.295f, 7.028f},
-     {-0.5007f, -0.4394f, 0.0f, -0.6713f, -1.2f},
-     -21.46f,
+    {{1.178f, 1.267f, 2.787f, 5.288f, 7.028f},
+     {-0.4068f, -0.3168f, 0.0f, -0.4965f, -0.984f},
+     -22.37f,
      {{{FilterKind::HIGH_PASS, 20.0f, 0.5412f, 0.0f},
-       {FilterKind::HIGH_PASS, 105.8f, 1.307f, 0.0f},
-       {FilterKind::LOW_PASS, 15831.5f, 0.9f, 0.0f},
-       {FilterKind::PEAK, 3153.7f, 1.0f, -5.17f}}}},
+       {FilterKind::HIGH_PASS, 208.2f, 1.307f, 0.0f},
+       {FilterKind::LOW_PASS, 16000.0f, 0.9f, 0.0f},
+       {FilterKind::PEAK, 1482.7f, 1.0f, -3.336f}}}},
     {{0.6575f, 0.7173f, 2.964f, 7.189f, 11.15f},
-     {1.675f, 1.549f, 0.0f, -0.9568f, -1.345f},
-     -14.91f,
-     {{{FilterKind::HIGH_PASS, 20.0f, 0.7f, 0.0f},
-       {FilterKind::LOW_SHELF, 175.5f, 0.7f, -11.62f},
-       {FilterKind::PEAK, 1386.1f, 1.0f, 7.51f},
-       {FilterKind::HIGH_SHELF, 6780.3f, 0.7f, 6.351f}}}},
+     {2.292f, 2.127f, 0.0f, -0.4554f, -0.43f},
+     -14.82f,
+     {{{FilterKind::HIGH_PASS, 34.54f, 0.7f, 0.0f},
+       {FilterKind::LOW_SHELF, 154.4f, 0.7f, -13.51f},
+       {FilterKind::PEAK, 1328.7f, 1.0f, 5.401f},
+       {FilterKind::HIGH_SHELF, 7685.9f, 0.7f, 1.434f}}}},
     {{0.7218f, 0.8092f, 3.832f, 7.028f, 10.04f},
      {1.985f, 1.994f, 0.0f, -1.022f, -1.465f},
      -11.77f,
@@ -756,10 +756,12 @@ constexpr ShimmerShape SHIMMER{{0.0f, 0.4094f, 1.024f, 1.53f, 1.868f},
                                0.6f};
 // END FITTED SHIMMER
 
-// The tails' finer shape, per mode (Room, Hall, Plate, Modulate; fit_rv6_decay.py fits it to
+// The tails' finer shape, per mode (Room, Hall, Modulate; fit_rv6_decay.py fits it to
 // the pedal's octave bands at every Time position): the pedal's decay bends — each 10 dB takes
 // longer than the last, 20–35 % longer by 50 dB down — where one tank's is straight; a second,
-// slower tank (lines × 1.13) under the first makes the bend (Modulate has no use for one).
+// slower tank (lines × 1.13) under the first makes the bend (Modulate has no use for one;
+// Plate's traded its short Time settings for it: its measured start takes the tanks off as
+// they are at noon).
 // Also the tank's own RT ratios re TANKS, and a band of its own (Room's and Modulate's lows
 // die sooner around 200 Hz than at 125 and 500).
 struct DecayShape
@@ -773,12 +775,14 @@ struct DecayShape
     float slow_gain = 0.0f; // its level (0: none)
     float slow_low_scale = 1.0f; // its low and high ratios, re the tank's
     float slow_high_scale = 1.0f;
+    array<float, 5> slow_at{1.0f, 1.0f, 1.0f, 1.0f,
+                            1.0f}; // its level at KNOB_AT (Time), re slow_gain
 };
 
 // BEGIN FITTED DECAY (tools/capture/fit_rv6_decay.py --write rewrites this block)
 constexpr array<DecayShape, MODE_COUNT> DECAYS{
     {DecayShape{1.124f, 1.082f, 202.3f, 1.5f, 0.7185f, 1.0f, 0.0f, 1.0f, 1.0f}, DecayShape{},
-     DecayShape{0.9854f, 0.5f, 1219.2f, 0.5f, 0.7515f, 1.477f, 0.8251f, 0.5f, 1.15f},
+     DecayShape{},
      DecayShape{1.018f, 0.892f, 100.0f, 1.5f, 0.8574f, 1.387f, 0.7372f, 0.5584f, 0.5f},
      DecayShape{1.169f, 0.918f, 199.3f, 1.5f, 0.5789f, 1.158f, 0.1102f, 1.962f, 0.5034f},
      DecayShape{}}};
@@ -900,6 +904,7 @@ public:
                 if (decays[m].slow_gain > 0.0f) {
                     slow_tanks[m].set_rt60(rt * decays[m].slow_rt);
                 }
+                slow_level = decays[m].slow_gain * knob_table(decays[m].slow_at, time);
             }
             if (mode == Mode::SHIMMER) {
                 shimmer_long.set_rt60(rt * shimmer.long_rt_scale);
@@ -961,8 +966,8 @@ public:
             if (d.slow_gain > 0.0f) {
                 float slow_a = 0.0f, slow_b = 0.0f;
                 slow_tanks[m].process(x, 0.0f, slow_a, slow_b);
-                a += d.slow_gain * slow_a;
-                b += d.slow_gain * slow_b;
+                a += slow_level * slow_a;
+                b += slow_level * slow_b;
             }
         }
         float early_a = 0.0f, early_b = 0.0f;
@@ -1008,8 +1013,8 @@ private:
             if (d.slow_gain > 0.0f) {
                 float slow_a = 0.0f, slow_b = 0.0f;
                 slow_tanks[m].process(x, 0.0f, slow_a, slow_b);
-                out_a += d.slow_gain * slow_a;
-                out_b += d.slow_gain * slow_b;
+                out_a += d.slow_gain * d.slow_at[2] * slow_a;
+                out_b += d.slow_gain * d.slow_at[2] * slow_b;
             }
             a[i] = state[0].process(out_a, eq[m]);
             b[i] = state[1].process(out_b, eq[m]);
@@ -1127,6 +1132,7 @@ private:
     array<DecayShape, MODE_COUNT> decays = DECAYS;
     SpringShape spring_shape = SPRING;
     array<Tank, MODE_COUNT> slow_tanks;
+    float slow_level = 0.0f; // the slower tank's level at this Time
     BiquadChain<3> shimmer_shift{};
     BiquadChainState<3> shimmer_shift_state{};
     BiquadChain<3> shimmer_band{}, shimmer_forward_band{};

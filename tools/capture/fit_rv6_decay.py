@@ -46,7 +46,10 @@ STEP_S = 0.1
 FIELDS = ["low_scale", "high_scale", "mid_hz", "mid_q", "mid_ratio", "slow_rt", "slow_gain", "slow_low_scale",
           "slow_high_scale"]
 DEFAULT = {"low_scale": 1.0, "high_scale": 1.0, "mid_hz": 250.0, "mid_q": 1.0, "mid_ratio": 1.0, "slow_rt": 1.0,
-           "slow_gain": 0.0, "slow_low_scale": 1.0, "slow_high_scale": 1.0}
+           "slow_gain": 0.0, "slow_low_scale": 1.0, "slow_high_scale": 1.0, "slow_at": [1.0] * 5}
+# slow_at (the slower tank's level per Time position) is set by hand, not fitted. Fading Plate's out
+# at 7:00 and 9:00 (where the pedal's Plate decays straight) broke the measured start there: its
+# kernel takes the tanks off as they are at noon, the slower one included.
 START = {**DEFAULT, "mid_ratio": 0.97, "slow_rt": 1.6, "slow_gain": 0.25}
 BOUNDS = {"low_scale": (0.5, 2.0), "high_scale": (0.5, 2.0), "mid_hz": (100.0, 2000.0), "mid_q": (0.5, 1.5),
           "mid_ratio": (0.5, 2.0), "slow_rt": (1.02, 4.0), "slow_gain": (0.003, 1.5), "slow_low_scale": (0.5, 2.0),
@@ -54,6 +57,8 @@ BOUNDS = {"low_scale": (0.5, 2.0), "high_scale": (0.5, 2.0), "mid_hz": (100.0, 2
 # decay changes over octaves, and a narrow dip on one note (a fit once put one on each of the
 # plucks' notes) would make that note die early in play.
 PLUCK_WEIGHT = 0.0  # the plucks are pure sines: each samples a few modes; reported, not fitted
+HELD_WEIGHT = 1.0  # held notes (--held): the Schroeder curves average energy, so a fit on them alone
+# let the typical note die ~1 dB fast (Plate) while their energy matched
 
 
 def positions(mode):
@@ -166,6 +171,45 @@ def pluck_levels(wets, start, notes, length):
     return out
 
 
+HELD_T = (0.5, 1.0, 2.0)
+HELD_POSITIONS = ("12:00", "3:00", "5:00")
+
+
+def held_notes(irs, n, noise_from=None):
+    """How held notes die: for a sine held and then stopped, the level after the stop is the
+    IR's tail from t on seen at its frequency, |FT of h(tau >= t)|^2 re |FT of h|^2. Per octave
+    band (125 Hz-1 kHz, A and B averaged per bin), the median over the band's bins at HELD_T.
+    With noise_from (s): what the IR's noise alone (from there to the end) gives, re the same
+    held level."""
+    f = np.fft.rfftfreq(n, 1 / FS)
+    held = np.mean([np.abs(np.fft.rfft(h[:n])) ** 2 for h in irs], axis=0)
+    out = np.zeros((4, len(HELD_T)))
+    for j, t in enumerate(HELD_T):
+        k = int((noise_from if noise_from is not None else t) * FS)
+        left = np.mean([np.abs(np.fft.rfft(np.r_[np.zeros(k), h[k:n]])) ** 2 for h in irs], axis=0)
+        ratio = 10 * np.log10(left / (held + 1e-30) + 1e-30)
+        for b, fc in enumerate(BANDS[:4]):
+            sel = (f >= fc / math.sqrt(2)) & (f < fc * math.sqrt(2))
+            out[b, j] = np.median(ratio[sel])
+    return out
+
+
+def held_targets(sessions, mode):
+    """The pedal's held notes at the Time positions long enough for them (noon, 3:00, 5:00), and
+    where they stand 10 dB over what its noise alone gives (its IR's last second as a tail)."""
+    out = []
+    for pos, which, take in positions(mode):
+        if pos not in HELD_POSITIONS:
+            continue
+        irs = [sessions[which].wet_ir(take, ch) for ch in (0, 2)]
+        n = min(len(irs[0]), int(20 * FS))
+        pedal = held_notes(irs, n)
+        noise = held_notes(irs, n, noise_from=(n - FS) / FS)
+        out.append({"pos": pos, "fraction": rv.clock_fraction(pos), "n": n, "pedal": pedal,
+                    "usable": pedal > noise + 10})
+    return out
+
+
 def render(binary, mode, fraction, n, decay, x=None, knobs=None):
     if x is None:
         x = np.zeros(n + int(0.2 * FS), np.float32)
@@ -173,13 +217,21 @@ def render(binary, mode, fraction, n, decay, x=None, knobs=None):
     knobs = knobs or [fraction, 0.5, 0.5]
     args = [str(binary), str(MODES.index(mode))] + [f"{k:.6g}" for k in knobs]
     args += [f"decay.{k}={decay[k]:.6g}" for k in FIELDS]
+    args.append("decay.slow_at=" + ",".join(f"{v:.6g}" for v in decay.get("slow_at", DEFAULT["slow_at"])))
     out = subprocess.run(args, input=np.asarray(x, np.float32).tobytes(), capture_output=True, check=True).stdout
     y = np.frombuffer(out, np.float32).reshape(-1, 2).astype(float)
     return y, np.asarray(x, float)
 
 
-def residual(binary, mode, targets, plucks, decay, details=False):
+def residual(binary, mode, targets, plucks, decay, details=False, held=None):
     out, table = [], {}
+    for h in held or []:
+        y, x = render(binary, mode, h["fraction"], h["n"], decay)
+        model = held_notes([rv.bandlimit(y[:, c] - x)[:h["n"]] for c in (0, 1)], h["n"])
+        d = np.where(h["usable"], model - h["pedal"], 0.0)
+        for b in range(d.shape[0]):
+            out.extend(HELD_WEIGHT * d[b] / math.sqrt(len(HELD_T)))
+        table[f"held {h['pos']}"] = {BANDS[b]: round(float(np.sqrt(np.mean(d[b] ** 2))), 1) for b in range(d.shape[0])}
     for t in targets:
         y, x = render(binary, mode, t["fraction"], t["n"], decay)
         bins = band_bins([rv.bandlimit(y[:, c] - x)[:t["n"]] for c in (0, 1)], t["n"])
@@ -206,7 +258,7 @@ def residual(binary, mode, targets, plucks, decay, details=False):
     return (out, table) if details else out
 
 
-def fit(binary, mode, targets, plucks, start, max_nfev):
+def fit(binary, mode, targets, plucks, start, max_nfev, held=None):
     """least_squares over the shape's values in logs; with the slower tank off (slow_gain 0, as
     Modulate's: a fit found no use for it) its four stay as they are."""
     free = [k for k in FIELDS if not (start["slow_gain"] == 0.0 and k.startswith("slow"))]
@@ -224,7 +276,7 @@ def fit(binary, mode, targets, plucks, start, max_nfev):
     last = {}
 
     def f(v):
-        r = residual(binary, mode, targets, plucks, from_vector(v))
+        r = residual(binary, mode, targets, plucks, from_vector(v), held=held)
         last["x"], last["f"] = v.copy(), r
         return r
 
@@ -235,7 +287,7 @@ def fit(binary, mode, targets, plucks, start, max_nfev):
         def column(i):
             x = v.copy()
             x[i] += h[i]
-            return (residual(binary, mode, targets, plucks, from_vector(x)) - f0) / h[i]
+            return (residual(binary, mode, targets, plucks, from_vector(x), held=held) - f0) / h[i]
 
         with ThreadPoolExecutor(max_workers=len(v)) as pool:
             return np.column_stack(list(pool.map(column, range(len(v)))))
@@ -248,12 +300,17 @@ def fit(binary, mode, targets, plucks, start, max_nfev):
 def read_decays():
     text = HEADER.read_text()
     block = text[text.index("// BEGIN FITTED DECAY"):text.index("// END FITTED DECAY")]
-    found = re.findall(r"DecayShape\{([^{}]*)\}", block)
     decays = [dict(DEFAULT) for _ in MODES]
-    for m, body in enumerate(found[:len(MODES)]):
-        values = fit_rv6.numbers(body)
+    at = block.index("DECAYS{")
+    for m in range(len(MODES)):
+        start = block.index("DecayShape{", at) + len("DecayShape")
+        end = fit_rv6.braces(block, start)
+        values = fit_rv6.numbers(block[start + 1:end - 1])
         for k, v in zip(FIELDS, values):
             decays[m][k] = v
+        if len(values) >= len(FIELDS) + 5:
+            decays[m]["slow_at"] = values[len(FIELDS):len(FIELDS) + 5]
+        at = end
     return decays
 
 
@@ -266,7 +323,9 @@ def write_decays(decays):
         if d == DEFAULT:
             entries.append("DecayShape{}")
         else:
-            entries.append("DecayShape{" + ", ".join(f(d[k]) for k in FIELDS) + "}")
+            at = d.get("slow_at", DEFAULT["slow_at"])
+            tail = "" if list(at) == DEFAULT["slow_at"] else ", {" + ", ".join(f(v) for v in at) + "}"
+            entries.append("DecayShape{" + ", ".join(f(d[k]) for k in FIELDS) + tail + "}")
     body = ("// BEGIN FITTED DECAY (tools/capture/fit_rv6_decay.py --write rewrites this block)\n"
             "constexpr array<DecayShape, MODE_COUNT> DECAYS{{" + ", ".join(entries) + "}};\n")
     HEADER.write_text(text[:begin] + body + text[end:])
@@ -277,12 +336,13 @@ def main():
     parser.add_argument("--render", type=Path, required=True)
     parser.add_argument("--audio", type=Path, required=True)
     parser.add_argument("--followup-audio", type=Path, required=True)
-    parser.add_argument("--modes", nargs="+", default=["room", "hall", "plate", "modulate"],
+    parser.add_argument("--modes", nargs="+", default=["room", "hall", "modulate"],
                         choices=list(START_S))
     parser.add_argument("--max-nfev", type=int, default=30)
     parser.add_argument("--evaluate", action="store_true", help="only measure the header's shapes")
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--held", action="store_true", help="fit the held notes' decay too")
     args = parser.parse_args()
     sessions = {"first": rv.Session(STUDY / "2026-10-31", args.audio),
                 "second": rv.Session(STUDY / "2026-10-31-followup", args.followup_audio)}
@@ -292,11 +352,13 @@ def main():
     def one(mode):
         targets = pedal_targets(sessions, mode)
         plucks = pluck_targets(sessions, mode)
+        held = held_targets(sessions, mode)
         current = decays[MODES.index(mode)]
         start = current if current != DEFAULT else START
-        _, before = residual(args.render, mode, targets, plucks, current, True)
-        fitted = current if args.evaluate else fit(args.render, mode, targets, plucks, start, args.max_nfev)
-        r, after = residual(args.render, mode, targets, plucks, fitted, True)
+        _, before = residual(args.render, mode, targets, plucks, current, True, held)
+        fitted = current if args.evaluate else fit(args.render, mode, targets, plucks, start, args.max_nfev,
+                                                   held if args.held else None)
+        r, after = residual(args.render, mode, targets, plucks, fitted, True, held)
         return mode, fitted, before, after, float(np.sqrt(np.mean(r ** 2)))
 
     with ThreadPoolExecutor(max_workers=len(args.modes)) as pool:
@@ -306,7 +368,7 @@ def main():
         report[mode] = {"decay": fitted, "before_db": before, "after_db": after}
         print(f"{mode}: " + ", ".join(f"{k} {fitted[k]:.4g}" for k in FIELDS), flush=True)
         for pos in after:
-            keys = list(after[pos]) if pos == "plucks" else BANDS
+            keys = list(after[pos]) if pos == "plucks" or pos.startswith("held") else BANDS
             print(f"  {pos:>6s}  dB rms before/after: " + " ".join(
                 f"{b}:{before[pos].get(b, '-')}/{after[pos].get(b, '-')}" for b in keys), flush=True)
     if args.report:
