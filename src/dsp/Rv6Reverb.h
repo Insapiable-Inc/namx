@@ -119,6 +119,9 @@ struct TankShape
     float mod_hz = 0.0f; // the lines' modulation (0: a static tank)
     float mod_ms = 0.0f; // peak, per line
     float mod_spread = 0.0f; // > 0: each line its own rate, mod_hz × (1 ± mod_spread / 2)
+    float mid_hz = 250.0f; // a band whose RT60 is mid_ratio × the 1 kHz one (1: none)
+    float mid_q = 1.0f;
+    float mid_ratio = 1.0f;
 };
 
 // First-order shelf (bilinear), one sample at a time.
@@ -149,6 +152,37 @@ struct Shelf
     }
     void clear() noexcept {
         x1 = y1 = 0.0f;
+    }
+};
+
+// Second-order peaking filter (Audio EQ Cookbook), one sample at a time.
+struct Peak
+{
+    float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
+    float x1 = 0.0f, x2 = 0.0f, y1 = 0.0f, y2 = 0.0f;
+
+    // `gain_db` at the centre; `w` = 2π f / fs.
+    void design(float gain_db, float w, float q) noexcept {
+        const float amp = std::pow(10.0f, gain_db / 40.0f);
+        const float alpha = std::sin(w) / (2.0f * q);
+        const float c = std::cos(w);
+        const float a0 = 1.0f + alpha / amp;
+        b0 = (1.0f + alpha * amp) / a0;
+        b1 = -2.0f * c / a0;
+        b2 = (1.0f - alpha * amp) / a0;
+        a1 = -2.0f * c / a0;
+        a2 = (1.0f - alpha / amp) / a0;
+    }
+    float process(float x) noexcept {
+        const float y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1;
+        x1 = x;
+        y2 = y1;
+        y1 = y;
+        return y;
+    }
+    void clear() noexcept {
+        x1 = x2 = y1 = y2 = 0.0f;
     }
 };
 
@@ -203,6 +237,7 @@ public:
             lines[i].clear();
             low[i].clear();
             high[i].clear();
+            mid[i].clear();
         }
         for (auto& d : diffusers) {
             d.clear();
@@ -219,10 +254,11 @@ public:
     }
 
     // The loss per line for an RT60 of `rt60` seconds at 1 kHz, with the shape's ratios
-    // below low_hz and above high_hz.
+    // below low_hz, above high_hz and (mid_ratio ≠ 1) around mid_hz.
     void set_rt60(float rt60) noexcept {
         const float k_low = std::tan(std::numbers::pi_v<float> * shape.low_hz / rate);
         const float k_high = std::tan(std::numbers::pi_v<float> * shape.high_hz / rate);
+        const float w_mid = 2.0f * std::numbers::pi_v<float> * shape.mid_hz / rate;
         for (size_t i = 0; i < shape.lines; ++i) {
             const float seconds = length[i] / rate;
             base_gain[i] = std::pow(10.0f, -3.0f * seconds / rt60);
@@ -230,6 +266,12 @@ public:
             const float g_high = std::pow(10.0f, -3.0f * seconds / (rt60 * shape.high_ratio));
             low[i].design_low(g_low / base_gain[i], k_low);
             high[i].design_high(g_high / base_gain[i], k_high);
+            if (shape.mid_ratio != 1.0f) {
+                // The extra loss there per pass, in dB (60 dB per RT60 of delay).
+                const float extra_db =
+                    -60.0f * seconds * (1.0f / (rt60 * shape.mid_ratio) - 1.0f / rt60);
+                mid[i].design(extra_db, w_mid, shape.mid_q);
+            }
             gain[i] = base_gain[i] * recirculation;
         }
     }
@@ -297,6 +339,9 @@ public:
                 v = lines[i].at(static_cast<size_t>(length[i]) - 1);
             }
             y[i] = low[i].process(high[i].process(gain[i] * v));
+            if (shape.mid_ratio != 1.0f) {
+                y[i] = mid[i].process(y[i]);
+            }
         }
         float sum_a = 0.0f, sum_b = 0.0f;
         for (size_t i = 0; i < shape.lines; ++i) {
@@ -342,6 +387,7 @@ private:
     array<float, MAX_LINES> length{}, base_gain{}, gain{}, lfo_offset{};
     array<float, MAX_LINES> line_phase{}, line_step{};
     array<Shelf, MAX_LINES> low{}, high{};
+    array<Peak, MAX_LINES> mid{};
     array<reverb_tanks::AllPass, 4> diffusers;
     array<array<reverb_tanks::AllPass, 3>, 2> early_smear;
     DelayLine input, b_line;
@@ -635,40 +681,40 @@ constexpr SpringShape SPRING{3,
 // BEGIN FITTED (tools/capture/fit_rv6.py --write rewrites this block)
 constexpr array<Voicing, MODE_COUNT> VOICINGS{{
     {{0.8508f, 1.081f, 5.749f, 10.36f, 15.03f},
-     {1.004f, 0.5877f, 0.0f, 0.3405f, 0.6409f},
-     -8.602f,
-     {{{FilterKind::HIGH_PASS, 69.42f, 0.7f, 0.0f},
-       {FilterKind::LOW_SHELF, 138.3f, 0.7f, 2.574f},
-       {FilterKind::PEAK, 708.9f, 1.0f, 3.366f},
-       {FilterKind::HIGH_SHELF, 7912.6f, 0.7f, -6.483f}}}},
-    {{1.134f, 1.206f, 2.732f, 5.302f, 7.039f},
-     {0.05755f, 0.08367f, 0.0f, -0.8658f, -1.459f},
-     -20.97f,
-     {{{FilterKind::HIGH_PASS, 74.53f, 0.5412f, 0.0f},
-       {FilterKind::HIGH_PASS, 137.1f, 1.307f, 0.0f},
-       {FilterKind::LOW_PASS, 3051.4f, 0.9f, 0.0f},
-       {FilterKind::PEAK, 10000.0f, 1.0f, -18.0f}}}},
+     {0.8929f, 0.4968f, 0.0f, 0.3606f, 0.6724f},
+     -8.74f,
+     {{{FilterKind::HIGH_PASS, 68.37f, 0.7f, 0.0f},
+       {FilterKind::LOW_SHELF, 210.0f, 0.7f, 1.907f},
+       {FilterKind::PEAK, 702.4f, 1.0f, 3.363f},
+       {FilterKind::HIGH_SHELF, 7734.1f, 0.7f, -6.511f}}}},
+    {{1.064f, 1.129f, 2.704f, 5.295f, 7.028f},
+     {-0.5007f, -0.4394f, 0.0f, -0.6713f, -1.2f},
+     -21.46f,
+     {{{FilterKind::HIGH_PASS, 20.0f, 0.5412f, 0.0f},
+       {FilterKind::HIGH_PASS, 105.8f, 1.307f, 0.0f},
+       {FilterKind::LOW_PASS, 15831.5f, 0.9f, 0.0f},
+       {FilterKind::PEAK, 3153.7f, 1.0f, -5.17f}}}},
     {{0.6575f, 0.7173f, 2.964f, 7.189f, 11.15f},
-     {1.28f, 1.156f, 0.0f, -0.2273f, -0.2772f},
-     -13.82f,
-     {{{FilterKind::HIGH_PASS, 71.8f, 0.7f, 0.0f},
-       {FilterKind::LOW_SHELF, 176.4f, 0.7f, -7.774f},
-       {FilterKind::PEAK, 1318.0f, 1.0f, 6.848f},
-       {FilterKind::HIGH_SHELF, 7681.8f, 0.7f, 2.864f}}}},
+     {1.675f, 1.549f, 0.0f, -0.9568f, -1.345f},
+     -14.91f,
+     {{{FilterKind::HIGH_PASS, 20.0f, 0.7f, 0.0f},
+       {FilterKind::LOW_SHELF, 175.5f, 0.7f, -11.62f},
+       {FilterKind::PEAK, 1386.1f, 1.0f, 7.51f},
+       {FilterKind::HIGH_SHELF, 6780.3f, 0.7f, 6.351f}}}},
     {{0.7218f, 0.8092f, 3.832f, 7.028f, 10.04f},
-     {2.412f, 2.178f, 0.0f, -0.6115f, -0.8461f},
-     -10.58f,
-     {{{FilterKind::HIGH_PASS, 33.24f, 0.7f, 0.0f},
-       {FilterKind::LOW_SHELF, 1000.0f, 0.7f, 3.455f},
-       {FilterKind::PEAK, 1415.2f, 1.0f, 6.228f},
-       {FilterKind::HIGH_SHELF, 6400.8f, 0.7f, -3.681f}}}},
+     {1.985f, 1.994f, 0.0f, -1.022f, -1.465f},
+     -11.77f,
+     {{{FilterKind::HIGH_PASS, 20.0f, 0.7f, 0.0f},
+       {FilterKind::LOW_SHELF, 1000.0f, 0.7f, 2.551f},
+       {FilterKind::PEAK, 1530.4f, 1.0f, 5.833f},
+       {FilterKind::HIGH_SHELF, 7122.9f, 0.7f, -2.908f}}}},
     {{0.3971f, 0.4318f, 1.256f, 3.392f, 5.226f},
-     {0.6837f, 0.596f, 0.0f, -0.3631f, -0.4887f},
-     -9.892f,
-     {{{FilterKind::HIGH_PASS, 72.95f, 0.7f, 0.0f},
-       {FilterKind::LOW_SHELF, 272.4f, 0.7f, 4.438f},
-       {FilterKind::PEAK, 1453.9f, 1.0f, 3.671f},
-       {FilterKind::HIGH_SHELF, 8400.1f, 0.7f, -5.418f}}}},
+     {0.6098f, 0.5278f, 0.0f, -0.2126f, -0.245f},
+     -9.68f,
+     {{{FilterKind::HIGH_PASS, 221.8f, 0.7f, 0.0f},
+       {FilterKind::LOW_SHELF, 350.1f, 0.7f, 13.5f},
+       {FilterKind::PEAK, 1350.6f, 1.0f, 4.115f},
+       {FilterKind::HIGH_SHELF, 9112.1f, 0.7f, -6.258f}}}},
     {{2.285f, 2.454f, 7.408f, 11.93f, 16.74f},
      {-1.901f, -1.141f, 0.0f, 4.107f, 6.845f},
      4.749f,
@@ -710,6 +756,34 @@ constexpr ShimmerShape SHIMMER{{0.0f, 0.4094f, 1.024f, 1.53f, 1.868f},
                                0.6f};
 // END FITTED SHIMMER
 
+// The tails' finer shape, per mode (Room, Hall, Plate, Modulate; fit_rv6_decay.py fits it to
+// the pedal's octave bands at every Time position): the pedal's decay bends — each 10 dB takes
+// longer than the last, 20–35 % longer by 50 dB down — where one tank's is straight; a second,
+// slower tank (lines × 1.13) under the first makes the bend (Modulate has no use for one).
+// Also the tank's own RT ratios re TANKS, and a band of its own (Room's and Modulate's lows
+// die sooner around 200 Hz than at 125 and 500).
+struct DecayShape
+{
+    float low_scale = 1.0f; // the tank's low_ratio, re TANKS
+    float high_scale = 1.0f; // its high_ratio
+    float mid_hz = 250.0f; // its band (TankShape's mid_*; ratio 1: none)
+    float mid_q = 1.0f;
+    float mid_ratio = 1.0f;
+    float slow_rt = 1.0f; // the slower tank's RT60, re the tank's
+    float slow_gain = 0.0f; // its level (0: none)
+    float slow_low_scale = 1.0f; // its low and high ratios, re the tank's
+    float slow_high_scale = 1.0f;
+};
+
+// BEGIN FITTED DECAY (tools/capture/fit_rv6_decay.py --write rewrites this block)
+constexpr array<DecayShape, MODE_COUNT> DECAYS{
+    {DecayShape{1.124f, 1.082f, 202.3f, 1.5f, 0.7185f, 1.0f, 0.0f, 1.0f, 1.0f}, DecayShape{},
+     DecayShape{0.9854f, 0.5f, 1219.2f, 0.5f, 0.7515f, 1.477f, 0.8251f, 0.5f, 1.15f},
+     DecayShape{1.018f, 0.892f, 100.0f, 1.5f, 0.8574f, 1.387f, 0.7372f, 0.5584f, 0.5f},
+     DecayShape{1.169f, 0.918f, 199.3f, 1.5f, 0.5789f, 1.158f, 0.1102f, 1.962f, 0.5034f},
+     DecayShape{}}};
+// END FITTED DECAY
+
 // --- The engine: one mode at a time, the pedal's frame around it ---
 
 class Engine
@@ -717,23 +791,9 @@ class Engine
 public:
     void prepare(double sr) {
         rate = static_cast<float>(sr);
+        spring.prepare(sr, spring_shape);
         for (size_t m = 0; m < MODE_COUNT; ++m) {
-            if (static_cast<Mode>(m) == Mode::SPRING) {
-                continue;
-            }
-            tanks[m].prepare(sr, TANKS[m]);
-        }
-        spring.prepare(sr, SPRING);
-        for (size_t m = 0; m < MODE_COUNT; ++m) {
-            eq[m].design(VOICINGS[m].eq, sr);
-            const EarlyKernel& kernel = EARLY[m];
-            const auto seconds = static_cast<double>(kernel.offset + kernel.length) /
-                                 static_cast<double>(kernel.rate);
-            std::vector<float> own_a, own_b;
-            if (kernel.length > 0) {
-                tank_response(m, static_cast<size_t>(std::ceil(seconds * sr)) + 64, own_a, own_b);
-            }
-            early[m].prepare(sr, kernel, db_to_gain(VOICINGS[m].gain_db), own_a, own_b);
+            prepare_mode(m);
         }
         prepare_shimmer();
         smooth_k = 1.0f - std::exp(-1.0f / (0.02f * rate));
@@ -743,6 +803,9 @@ public:
 
     void reset() noexcept {
         for (auto& t : tanks) {
+            t.reset();
+        }
+        for (auto& t : slow_tanks) {
             t.reset();
         }
         for (auto& e : early) {
@@ -775,6 +838,23 @@ public:
         configured = false;
     }
 
+    // Another spring (fitting it: tools/capture/render_rv6.cpp). Allocates: call it with the
+    // audio stopped, then reset().
+    void set_spring_shape(const SpringShape& shape) {
+        spring_shape = shape;
+        spring.prepare(rate, spring_shape);
+        prepare_mode(static_cast<size_t>(Mode::SPRING));
+        configured = false;
+    }
+
+    // Another decay shape for a mode (fitting it: tools/capture/render_rv6.cpp). Allocates:
+    // call it with the audio stopped, then reset().
+    void set_decay_shape(Mode m, const DecayShape& shape) {
+        decays[static_cast<size_t>(m)] = shape;
+        prepare_mode(static_cast<size_t>(m));
+        configured = false;
+    }
+
     // Without the measured early responses: the tanks alone (tools/capture/rv6_early.py
     // measures them so). Call it with the audio stopped.
     void set_early_enabled(bool enabled) noexcept {
@@ -790,6 +870,7 @@ public:
                 spring.reset();
             } else {
                 tanks[m].reset();
+                slow_tanks[m].reset();
             }
             early[m].reset();
             if (mode == Mode::SHIMMER) {
@@ -816,6 +897,9 @@ public:
                 spring.set_rt60(rt);
             } else {
                 tanks[m].set_rt60(rt);
+                if (decays[m].slow_gain > 0.0f) {
+                    slow_tanks[m].set_rt60(rt * decays[m].slow_rt);
+                }
             }
             if (mode == Mode::SHIMMER) {
                 shimmer_long.set_rt60(rt * shimmer.long_rt_scale);
@@ -873,6 +957,13 @@ public:
                 shimmer.grain_ms > 0.0f ? grain_shifter.process(into) : shifter.process(into);
         } else {
             tanks[m].process(x, 0.0f, a, b);
+            const DecayShape& d = decays[m];
+            if (d.slow_gain > 0.0f) {
+                float slow_a = 0.0f, slow_b = 0.0f;
+                slow_tanks[m].process(x, 0.0f, slow_a, slow_b);
+                a += d.slow_gain * slow_a;
+                b += d.slow_gain * slow_b;
+            }
         }
         float early_a = 0.0f, early_b = 0.0f;
         if (early_enabled && !early[m].empty()) {
@@ -884,21 +975,82 @@ public:
     }
 
 private:
-    // The tank's impulse response at noon as process() has it before the level: through the
-    // mode's EQ (Tone is flat at noon). Leaves the tank reset.
+    // The tank's (or the spring's) impulse response at noon as process() has it before the
+    // level: through the mode's EQ (Tone is flat at noon). Leaves it reset.
     void tank_response(size_t m, size_t length, std::vector<float>& a, std::vector<float>& b) {
         a.assign(length, 0.0f);
         b.assign(length, 0.0f);
+        if (static_cast<Mode>(m) == Mode::SPRING) {
+            spring.reset();
+            spring.set_rt60(VOICINGS[m].rt60_1k[2]);
+            array<BiquadChainState<4>, 2> state{};
+            for (size_t i = 0; i < length; ++i) {
+                float out_a = 0.0f, out_b = 0.0f;
+                spring.process(i == 0 ? 1.0f : 0.0f, out_a, out_b);
+                a[i] = state[0].process(out_a, eq[m]);
+                b[i] = state[1].process(out_b, eq[m]);
+            }
+            spring.reset();
+            return;
+        }
+        const DecayShape& d = decays[m];
         tanks[m].reset();
         tanks[m].set_rt60(VOICINGS[m].rt60_1k[2]);
+        if (d.slow_gain > 0.0f) {
+            slow_tanks[m].reset();
+            slow_tanks[m].set_rt60(VOICINGS[m].rt60_1k[2] * d.slow_rt);
+        }
         array<BiquadChainState<4>, 2> state{};
         for (size_t i = 0; i < length; ++i) {
+            const float x = i == 0 ? 1.0f : 0.0f;
             float out_a = 0.0f, out_b = 0.0f;
-            tanks[m].process(i == 0 ? 1.0f : 0.0f, 0.0f, out_a, out_b);
+            tanks[m].process(x, 0.0f, out_a, out_b);
+            if (d.slow_gain > 0.0f) {
+                float slow_a = 0.0f, slow_b = 0.0f;
+                slow_tanks[m].process(x, 0.0f, slow_a, slow_b);
+                out_a += d.slow_gain * slow_a;
+                out_b += d.slow_gain * slow_b;
+            }
             a[i] = state[0].process(out_a, eq[m]);
             b[i] = state[1].process(out_b, eq[m]);
         }
         tanks[m].reset();
+        slow_tanks[m].reset();
+    }
+
+    // A mode's tanks (the slower one too), EQ and early response: at prepare() and when its
+    // decay shape changes. Spring has its own engine; Shimmer's tank is prepare_shimmer()'s.
+    void prepare_mode(size_t m) {
+        eq[m].design(VOICINGS[m].eq, rate);
+        const auto which = static_cast<Mode>(m);
+        if (which != Mode::SPRING && which != Mode::SHIMMER) {
+            const DecayShape& d = decays[m];
+            TankShape shape = TANKS[m];
+            shape.low_ratio *= d.low_scale;
+            shape.high_ratio *= d.high_scale;
+            shape.mid_hz = d.mid_hz;
+            shape.mid_q = d.mid_q;
+            shape.mid_ratio = d.mid_ratio;
+            tanks[m].prepare(rate, shape);
+            if (d.slow_gain > 0.0f) {
+                TankShape slow = shape;
+                for (size_t i = 0; i < slow.lines; ++i) {
+                    slow.line_ms[i] *= 1.13f;
+                }
+                slow.early = 0; // the first echoes come once, from the tank
+                slow.low_ratio *= d.slow_low_scale;
+                slow.high_ratio *= d.slow_high_scale;
+                slow_tanks[m].prepare(rate, slow);
+            }
+        }
+        const EarlyKernel& kernel = EARLY[m];
+        std::vector<float> own_a, own_b;
+        if (kernel.length > 0) {
+            const auto seconds = static_cast<double>(kernel.offset + kernel.length) /
+                                 static_cast<double>(kernel.rate);
+            tank_response(m, static_cast<size_t>(std::ceil(seconds * rate)) + 64, own_a, own_b);
+        }
+        early[m].prepare(rate, kernel, db_to_gain(VOICINGS[m].gain_db), own_a, own_b);
     }
 
     void prepare_shimmer() {
@@ -972,6 +1124,9 @@ private:
     Tank shimmer_long;
     array<EarlyResponse, MODE_COUNT> early;
     bool early_enabled = true;
+    array<DecayShape, MODE_COUNT> decays = DECAYS;
+    SpringShape spring_shape = SPRING;
+    array<Tank, MODE_COUNT> slow_tanks;
     BiquadChain<3> shimmer_shift{};
     BiquadChainState<3> shimmer_shift_state{};
     BiquadChain<3> shimmer_band{}, shimmer_forward_band{};

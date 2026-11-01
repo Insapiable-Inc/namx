@@ -10,9 +10,12 @@
 // band_q= band_lp= block_ms= forward_delay_ms= share_loss= forward_hp= forward_lp=
 // long_gain=
 // grain_ms= long_high_scale= long_rt_scale= long_low_scale= high_scale= mod_scale= mod_spread=
-// rt60=v,v,v,v,v energy=v,v,v,v,v gain_db=; early=0 leaves Room's, Hall's and Plate's
-// measured early responses out (the tanks alone); rate=HZ runs the engine (input and
-// output) at another rate. Build from the repository root:
+// rt60=v,v,v,v,v energy=v,v,v,v,v gain_db=; early=0 leaves the measured early responses
+// (Room, Hall, Plate, Spring) out: the tanks alone; rate=HZ runs the engine (input and
+// output) at another rate; decay.FIELD= (low_scale, high_scale, mid_hz, mid_q, mid_ratio,
+// slow_rt, slow_gain, slow_low_scale, slow_high_scale) another DecayShape for the mode;
+// spring.FIELD= (low_cut_hz, high_cut_hz, allpass, transition_hz) another spring.
+// Build from the repository root:
 //
 //   g++ -std=c++23 -O2 -Isrc/dsp -Iexternal/signalsmith-stretch/include
 //       -Iexternal/signalsmith-linear/include tools/capture/render_rv6.cpp -o render_rv6
@@ -60,6 +63,11 @@ int main(int argc, char** argv) {
     Voicing voicing = VOICINGS[static_cast<size_t>(Mode::SHIMMER)];
     bool early = true;
     double rate = 48000.0;
+    const auto mode = static_cast<Mode>(std::atoi(argv[1]));
+    DecayShape decay = DECAYS[static_cast<size_t>(mode)];
+    bool decay_set = false;
+    SpringShape spring = SPRING;
+    bool spring_set = false;
     for (int i = 5; i < argc; ++i) {
         const std::string arg = argv[i];
         const size_t eq = arg.find('=');
@@ -122,6 +130,35 @@ int main(int argc, char** argv) {
             early = v[0] != 0.0f;
         } else if (name == "rate") {
             rate = v[0];
+        } else if (name.starts_with("spring.")) {
+            const std::string field = name.substr(7);
+            float* const target = field == "low_cut_hz"      ? &spring.low_cut_hz
+                                  : field == "high_cut_hz"   ? &spring.high_cut_hz
+                                  : field == "allpass"       ? &spring.allpass
+                                  : field == "transition_hz" ? &spring.transition_hz
+                                                             : nullptr;
+            ok = ok && target != nullptr;
+            if (ok) {
+                *target = v[0];
+                spring_set = true;
+            }
+        } else if (name.starts_with("decay.")) {
+            const std::string field = name.substr(6);
+            float* const target = field == "low_scale"         ? &decay.low_scale
+                                  : field == "high_scale"      ? &decay.high_scale
+                                  : field == "mid_hz"          ? &decay.mid_hz
+                                  : field == "mid_q"           ? &decay.mid_q
+                                  : field == "mid_ratio"       ? &decay.mid_ratio
+                                  : field == "slow_rt"         ? &decay.slow_rt
+                                  : field == "slow_gain"       ? &decay.slow_gain
+                                  : field == "slow_low_scale"  ? &decay.slow_low_scale
+                                  : field == "slow_high_scale" ? &decay.slow_high_scale
+                                                               : nullptr;
+            ok = ok && target != nullptr;
+            if (ok) {
+                *target = v[0];
+                decay_set = true;
+            }
         } else {
             ok = false;
         }
@@ -139,8 +176,13 @@ int main(int argc, char** argv) {
     Engine engine;
     engine.prepare(rate);
     engine.set_shimmer_shape(shape, voicing);
+    if (decay_set) {
+        engine.set_decay_shape(mode, decay);
+    }
+    if (spring_set) {
+        engine.set_spring_shape(spring);
+    }
     engine.set_early_enabled(early);
-    const auto mode = static_cast<Mode>(std::atoi(argv[1]));
     const float time = std::strtof(argv[2], nullptr);
     const float tone = std::strtof(argv[3], nullptr);
     const float level = std::strtof(argv[4], nullptr);

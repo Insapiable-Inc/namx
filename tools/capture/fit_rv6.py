@@ -2,7 +2,7 @@
 """Fit the RV-6 types' corrections in src/dsp/Rv6Reverb.h (its FITTED block) to the study.
 
     python -I tools/capture/fit_rv6.py --render BINARY [--write] [--rounds N] [--build CMD]
-        [--modes plate hall ...]
+        [--modes plate hall ...] [--audio FIRST_SESSION_WAVS] [--keep-rt]
 
 The targets are the study's reports (captures/boss/rv-6/2026-10-31*/fit/*.json): no audio
 is needed. BINARY is tools/capture/render_reverb.cpp built against the current header.
@@ -22,7 +22,13 @@ fit_rv6_shimmer.py fits it (its VOICINGS entry and the SHIMMER block) on the Shi
 session's held notes.
 Without --write it prints the comparison; with it the block is rewritten (then run
 clang-format on the header). --build CMD rebuilds BINARY between --rounds. --modes fits only
-those modes and leaves the others and the Tone filter as they are.
+those modes and leaves the others and the Tone filter as they are. Where a mode starts with
+the pedal's measured early response (Rv6EarlyData.h: Room, Hall, Plate, Spring) its EQ shapes
+only the tail, and the first 2 s are mostly that exact start: with --audio (the first
+session's WAVs) the colour is fitted on the 2 s after the measured start instead, the pedal's
+from its noon sweep. --keep-rt leaves the RT60 tables as they are (Room, Hall and Plate: their
+decay shapes are fitted on whole decay curves by fit_rv6_decay.py, which this one's T30 at
+1 kHz would only pull back and forth).
 The tanks' structure (lines, taps, diffusion, the spring's geometry, Shimmer's loop) is
 set by hand in the header against the same reports and the impulse responses' early
 envelopes; captures/boss/rv-6/README.md → "In NAM-X" has the comparison. Room, Hall and
@@ -188,15 +194,58 @@ def render(binary, mode, time_pct, seconds):
     return rv.bandlimit(y[:, 0] - x), rv.bandlimit(y[:, 1] - x)
 
 
-def measure(a, b):
+def third_levels(a, b, span, relative=True):
+    """1/3-octave levels of (A + B) / 2 over `span` (a slice), re 1 kHz (or absolute)."""
+    levels = np.array([10 * np.log10(np.sum(rv.band((a + b) / 2, fc, 3)[span] ** 2) + 1e-30) for fc in THIRDS])
+    return levels - levels[THIRDS.index(1000)] if relative else levels
+
+
+def measure(a, b, tail=None):
     n = len(a)
     noise = slice(n - int(0.6 * FS), n - int(0.1 * FS))
     rt = [rv.rt60(h, 1000, noise)[0] for h in (a, b)]
     onset = rv.onset_ms((a + b) / 2)[0] / 1000
-    s = slice(int(onset * FS), int((onset + 2) * FS))
-    levels = np.array([10 * np.log10(np.sum(rv.band((a + b) / 2, fc, 3)[s] ** 2)) for fc in THIRDS])
-    return {"rt": float(np.mean(rt)), "energy": float(10 * np.log10((np.sum(a * a) + np.sum(b * b)) / 2)),
-            "spectrum": levels - levels[THIRDS.index(1000)]}
+    out = {"rt": float(np.mean(rt)), "energy": float(10 * np.log10((np.sum(a * a) + np.sum(b * b)) / 2)),
+           "spectrum": third_levels(a, b, slice(int(onset * FS), int((onset + 2) * FS)))}
+    if tail is not None:
+        span = slice(int(tail[0] * FS), int(tail[1] * FS))
+        out["tail_spectrum"] = third_levels(a, b, span)
+        out["tail_energy"] = float(10 * np.log10((np.sum(a[span] ** 2) + np.sum(b[span] ** 2)) / 2))
+    return out
+
+
+def early_ends():
+    """Each mode's measured early response's end (Rv6EarlyData.h), s; absent: none."""
+    text = (REPOSITORY / "src/dsp/Rv6EarlyData.h").read_text()
+    out = {}
+    for name, length, offset in re.findall(r"EarlyKernel\{(\w+)_EARLY_A\.data\(\),\s*\w+\.data\(\),\s*(\d+),\s*(\d+)",
+                                           text):
+        out[name.lower()] = (int(length) + int(offset)) / 48000.0
+    return out
+
+
+def tail_span(mode, end, goal):
+    """From the measured start's end over 0.6 x the RT60 at noon (its first ~36 dB), at most 2 s."""
+    return end, end + min(2.0, 0.6 * goal[mode]["rt"][2])
+
+
+def pedal_tails(audio, ends, goal):
+    """The pedal's colour over each tail span (its noon sweep, A and B), and which bands stand
+    10 dB over its noise there (the sweep's last second, over as long a span)."""
+    session = rv.Session(STUDY / "2026-10-31", audio)
+    out = {}
+    for mode, end in ends.items():
+        a, b = (session.wet_ir(f"{mode}-sweep", ch) for ch in (0, 2))
+        start, stop = tail_span(mode, end, goal)
+        span = slice(int(start * FS), int(stop * FS))
+        levels = third_levels(a, b, span, relative=False)
+        n = len(a)
+        quiet = slice(n - (span.stop - span.start) - int(0.1 * FS), n - int(0.1 * FS))
+        noise = third_levels(a, b, quiet, relative=False)
+        # The tail's energy re the dry, the noise's (as long a span) taken off.
+        energy = ((np.sum(a[span] ** 2) + np.sum(b[span] ** 2)) - (np.sum(a[quiet] ** 2) + np.sum(b[quiet] ** 2))) / 2
+        out[mode] = (levels - levels[THIRDS.index(1000)], levels > noise + 10, float(10 * np.log10(energy)))
+    return out
 
 
 # Where each kind of section may sit, Hz (its Q stays as written: 9 band levels can't pin
@@ -209,8 +258,9 @@ def fit_eq(sections, correction_db):
     """New chain parameters: the old chain's response plus `correction_db`, least squares on
     each section's frequency and gain (a small penalty keeps the gains modest)."""
     freqs = np.array(THIRDS, float)
-    goal = chain_db(sections, freqs) + correction_db
-    weights = np.where(freqs < 100, 0.5, 1.0)
+    goal = chain_db(sections, freqs) + np.nan_to_num(correction_db)
+    # A band whose correction is unknown (NaN: the pedal there is its noise) counts for nothing.
+    weights = np.where(np.isnan(correction_db), 0.0, np.where(freqs < 100, 0.5, 1.0))
 
     def unpack(p):
         return [(k, math.exp(p[2 * i]), q, p[2 * i + 1]) for i, (k, _, q, _) in enumerate(sections)]
@@ -223,7 +273,7 @@ def fit_eq(sections, correction_db):
     lo = np.concatenate([[math.log(EQ_RANGE[s[0]][0]), -18] for s in sections])
     hi = np.concatenate([[math.log(EQ_RANGE[s[0]][1]), 18] for s in sections])
     fit = optimize.least_squares(residual, np.clip(p0, lo + 1e-9, hi - 1e-9), bounds=(lo, hi))
-    error = chain_db(unpack(fit.x), freqs) - goal
+    error = (chain_db(unpack(fit.x), freqs) - goal)[weights > 0]
     return unpack(fit.x), float(np.sqrt(np.mean(error ** 2)))
 
 
@@ -260,10 +310,12 @@ def fit_tone(tone, centres, curves):
     return new, float(np.sqrt(np.mean(fit.fun ** 2)))
 
 
-def round_once(binary, write, only=None):
+def round_once(binary, write, only=None, tails=None, keep_rt=False):
     goal, centres, curves = targets()
     text, begin, end, voicings, tone = read_block()
+    ends = early_ends() if tails else {}
     report = {}
+    usable = None
     for m, mode in enumerate(MODES):
         if mode == "shimmer" or (only and mode not in only):
             continue  # Shimmer: fit_rv6_shimmer.py
@@ -271,24 +323,43 @@ def round_once(binary, write, only=None):
         if not v["eq"]:
             v["eq"] = list(DEFAULT_EQ)
         rows = []
+        tail = tail_span(mode, ends[mode], goal) if tails and mode in tails else None
         for i, pos in enumerate(TIME):
             seconds = float(np.clip(3.0 * g["rt"][i] + 1.0, 6.0, 40.0))
-            rows.append(measure(*render(binary, mode, rv.clock_fraction(pos) * 100, seconds)))
+            rows.append(measure(*render(binary, mode, rv.clock_fraction(pos) * 100, seconds),
+                                tail if i == 2 else None))
         noon = rows[2]
+        # With a measured start, the colour of the tail after it (the EQ's only part), where
+        # the pedal's stands over its noise.
+        spectrum_model = noon["tail_spectrum"] if tail is not None else noon["spectrum"]
+        spectrum_pedal = tails[mode][0] if tail is not None else np.array(g["spectrum"])
+        usable = tails[mode][1] if tail is not None else np.ones(len(THIRDS), bool)
         report[mode] = {"rt_model": [r["rt"] for r in rows], "rt_pedal": g["rt"],
                         "energy_model": [r["energy"] - noon["energy"] for r in rows], "energy_pedal": g["energy"],
-                        "spectrum_model": noon["spectrum"].round(1).tolist(), "spectrum_pedal": g["spectrum"],
+                        "spectrum_model": spectrum_model.round(1).tolist(),
+                        "spectrum_pedal": np.round(spectrum_pedal, 1).tolist(),
+                        "spectrum_span": "tail" if tail is not None else "first 2 s",
+                        "usable": usable.tolist(),
                         "gain_model": noon["energy"], "gain_pedal": g["gain"]}
-        v["rt"] = [old * want / got for old, want, got in zip(v["rt"], g["rt"], report[mode]["rt_model"])]
+        if not keep_rt:
+            v["rt"] = [old * want / got for old, want, got in zip(v["rt"], g["rt"], report[mode]["rt_model"])]
         v["energy"] = [old + want - got for old, want, got in
                        zip(v["energy"], g["energy"], report[mode]["energy_model"])]
         before = chain_db(v["eq"], np.array(THIRDS, float))
-        v["eq"], eq_rms = fit_eq(v["eq"], np.array(g["spectrum"]) - noon["spectrum"])
+        v["eq"], eq_rms = fit_eq(v["eq"], np.where(usable, spectrum_pedal - spectrum_model, np.nan))
         after = chain_db(v["eq"], np.array(THIRDS, float))
         # The new EQ changes the wet's energy too: estimate it from the band energies' shift.
-        band_energy = 10 ** (noon["spectrum"] / 10)
+        band_energy = 10 ** (spectrum_model / 10)
         shift = 10 * np.log10(np.sum(band_energy * 10 ** ((after - before) / 10)) / np.sum(band_energy))
-        v["gain"] = v["gain"] + g["gain"] - noon["energy"] - shift
+        if tail is not None:
+            # The gain only moves the tail here (the measured start doesn't follow it, Rv6Early.h):
+            # fitted on the tail's energy, which the whole response's would follow only by the
+            # tail's share of it (Spring's: 8 %).
+            v["gain"] = v["gain"] + tails[mode][2] - noon["tail_energy"] - shift
+            report[mode]["tail_energy_model"] = noon["tail_energy"]
+            report[mode]["tail_energy_pedal"] = tails[mode][2]
+        else:
+            v["gain"] = v["gain"] + g["gain"] - noon["energy"] - shift
         report[mode]["eq_fit_rms_db"] = eq_rms
     if not only:
         tone, tone_rms = fit_tone(tone, centres, curves)
@@ -305,20 +376,26 @@ def main():
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--build")
     parser.add_argument("--modes", nargs="+", choices=[m for m in MODES if m != "shimmer"])
+    parser.add_argument("--audio", type=Path, help="the first session's WAVs: fit measured starts' tails")
+    parser.add_argument("--keep-rt", action="store_true", help="leave the RT60 tables as they are")
     args = parser.parse_args()
+    tails = pedal_tails(args.audio, early_ends(), targets()[0]) if args.audio else None
     for r in range(args.rounds):
-        report = round_once(args.render, args.write, args.modes)
+        report = round_once(args.render, args.write, args.modes, tails, args.keep_rt)
         print(f"Round {r + 1}")
         for mode in MODES:
             if mode not in report:
                 print(f"  {mode:9s} " + ("fitted by fit_rv6_shimmer.py" if mode == "shimmer" else "left as it is"))
                 continue
             q = report[mode]
+            tail_text = (f" (tail {q['tail_energy_model']:+.1f}/{q['tail_energy_pedal']:+.1f})"
+                         if "tail_energy_model" in q else "")
             print(f"  {mode:9s} RT 1k model/pedal " + " ".join(f"{a:.2f}/{b:.2f}" for a, b in zip(q["rt_model"], q["rt_pedal"]))
                   + f" | energy re noon " + " ".join(f"{a:+.1f}/{b:+.1f}" for a, b in zip(q["energy_model"], q["energy_pedal"]))
-                  + f" | wet {q['gain_model']:+.1f}/{q['gain_pedal']:+.1f} dB | EQ fit {q['eq_fit_rms_db']:.1f} dB rms")
-            print(f"  {'':9s} spectrum model/pedal " + " ".join(f"{fc}:{a:+.0f}/{b:+.0f}" for fc, a, b in
-                                                              zip(THIRDS, q["spectrum_model"], q["spectrum_pedal"])))
+                  + f" | wet {q['gain_model']:+.1f}/{q['gain_pedal']:+.1f}{tail_text} dB | EQ fit {q['eq_fit_rms_db']:.1f} dB rms")
+            print(f"  {'':9s} spectrum ({q['spectrum_span']}) model/pedal " + " ".join(
+                f"{fc}:{a:+.0f}/{b:+.0f}" + ("" if ok else "~") for fc, a, b, ok in
+                zip(THIRDS, q["spectrum_model"], q["spectrum_pedal"], q["usable"])))
         if "tone_fit_rms_db" in report:
             print(f"  Tone fit {report['tone_fit_rms_db']:.2f} dB rms")
         if args.build and r + 1 < args.rounds:
