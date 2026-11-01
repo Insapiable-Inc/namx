@@ -1,6 +1,6 @@
 # Boss RV-6 Reverb
 
-Recorded and analysed 2026-10-31, two sessions. Modes (user): **Modulate, Spring, Plate,
+Recorded and analysed 2026-10-31 (two sessions) and 2026-11-01 (Shimmer). Modes (user): **Modulate, Spring, Plate,
 Hall, Room, Shimmer**, in the Mode knob's order; Dynamic and +Delay left out. Knobs: Level,
 Tone, Time, Mode. 9 V adapter, **stereo**: Input A → Outputs A and B; Input B and EXP empty.
 
@@ -8,6 +8,7 @@ Tone, Time, Mode. 9 V adapter, **stereo**: Input A → Outputs A and B; Input B 
 |---|---|---|
 | [`2026-10-31/`](2026-10-31/) | [`rv-6.json`](../../../tools/capture/plans/rv-6.json) | 39 takes, 8.7 min: bypass (sweep, burst, plucks); per mode at noon a 50 ms noise burst (−12 dB), a −24 dB sweep and plucks, then bursts at Time 7:00 and 5:00 (tails 4 / 8 / 15 s); Tone 7:00/5:00 bursts in Spring and Hall; Level 7:00/5:00 sweeps in Hall |
 | [`2026-10-31-followup/`](2026-10-31-followup/) | [`rv-6-followup.json`](../../../tools/capture/plans/rv-6-followup.json) | 31 takes, 9.7 min: sweeps at Time 7:00/9:00/3:00/5:00 in Spring, Plate, Hall, Room; Hall sweeps at Tone 7:00/9:00/3:00/5:00 and Level 9:00/3:00; held 1 kHz tones (Modulate, Hall, Shimmer) and 250 Hz (Modulate) at Level 5:00; Time 9:00/3:00 bursts in Modulate and Shimmer; a bypass sweep |
+| [`2026-11-01-shimmer/`](2026-11-01-shimmer/) | [`rv-6-shimmer.json`](../../../tools/capture/plans/rv-6-shimmer.json) | 19 takes, 8.1 min, the marker on the loopback only: 4 s held notes from silence in Shimmer (the low E and its octaves to 2.6 kHz; 330 Hz also quieter, louder, at Tone, Time and Level ends), Modulate on 82 and 330 Hz, a fifth, an open E chord, two plucks; a bypass sweep ([The Shimmer session](#the-shimmer-session-2026-11-01)) |
 
 Analysis: [`analyze_rv6.py`](../../../tools/capture/analyze_rv6.py) →
 [`2026-10-31/fit/rv-6.json`](2026-10-31/fit/rv-6.json) and
@@ -23,7 +24,15 @@ python -I tools/capture/analyze_rv6.py captures/boss/rv-6/2026-10-31 \
 The audio folders hold the WAVs (only read); `--namx-render` is
 [`render_reverb.cpp`](../../../tools/capture/render_reverb.cpp) built against NAM-X (the
 command is in its header) — without it the comparison with NAM-X is skipped;
-`--followup-only` skips the first session's own report.
+`--followup-only` skips the first session's own report. The Shimmer session is measured
+alone (30 s), into
+[`2026-11-01-shimmer/fit/rv-6-shimmer.json`](2026-11-01-shimmer/fit/rv-6-shimmer.json) and
+three figures:
+
+```sh
+python -I tools/capture/analyze_rv6.py --shimmer captures/boss/rv-6/2026-11-01-shimmer \
+  --shimmer-audio "$RV6_SHIMMER_AUDIO"
+```
 
 ## Summary
 
@@ -256,6 +265,10 @@ outlasts the fundamental (A, 1.5 s later: 1 kHz −78 dBFS, 2 kHz −58). The to
 ~0.6 s is masked by the marker's shimmered tail, so the build-up timing comes from the
 plucks. Decay at 1 kHz: 2.7 / 2.9 / 8.5 / 11.8 / 14.9 s from 7:00 to 5:00.
 
+The Shimmer session settles its structure: the octaves are made only in the tank's feedback,
+which **Tone** cross-fades from unshifted (7:00: no octave at all) towards shifted; see
+[The Shimmer session](#the-shimmer-session-2026-11-01).
+
 ## Against NAM-X's Reverb
 
 NAM-X's Plate, Hall and Room rendered with
@@ -292,10 +305,13 @@ Per mode:
 - **Shimmer → NAM-X's Shimmer** does the same thing (octave-up feedback through
   `StretchShifter`), on the Modulate tank; the pedal's levels (the octave at the
   fundamental's level, ~14 dB lost per pass below 2 kHz, more above) give a target.
+  (The Shimmer session corrects this: no forward path, Tone sets the octaves, and the
+  shifter's latency in the loop matters.)
 
 A NAM-X **RV-6 Type** needs the pedal's frame, unlike the Reverb's Mix: the dry
 always at unity, Level = the wet's gain (x², 7:00 = off, noon = −12 dB re 5:00), Tone = one
-post tilt filter for all modes (the table above), Time = decay by the five-point law with
+post tilt filter for all modes (the table above) but Shimmer, where it sets the octaves (the
+Shimmer session; whether it also tilts there is unmeasured), Time = decay by the five-point law with
 the wet's energy held constant. That is what the RV-6 types do (next section).
 
 ## In NAM-X
@@ -340,6 +356,9 @@ Shimmer are dimmed. The engine is [`src/dsp/Rv6Reverb.h`](../../../src/dsp/Rv6Re
   the octave −1.5 / +0.5 dB (pedal −0.8 / +6.0), the next −43 / −40 (pedal −35 / −28). On
   the plucks the octaves are within ~5–8 dB of the pedal's, the low E's first octave the
   most (+8 dB in its first second).
+  The Shimmer session (below) shows the pedal's structure differs: no forward path, Tone
+  cross-fading the tank's recirculation towards the octave — the shifted share taken from
+  the loop, not added to it, which is why the pedal's loop doesn't run away.
 
 The fitted part — each mode's RT60 table, energy-vs-Time correction, colour EQ and level,
 and the Tone filter — is [`fit_rv6.py`](../../../tools/capture/fit_rv6.py) against this
@@ -366,90 +385,158 @@ because its first echoes sit just under that line (its envelope follows the peda
 
 ## Still open
 
-- Tone and Level were measured in Hall only (Tone's 7:00/5:00 also in Spring, agreeing);
-  Time in every mode.
+- Tone and Level were measured in Hall (Tone's 7:00/5:00 also in Spring, agreeing) and,
+  on one held note, in Shimmer, where Tone sets the octaves; Time in every mode.
 - The Time law between the measured positions is an interpolation (five points).
 - Modulate's LFO waveform (sine, triangle) can't be read from a sum of paths; the rate
   and depth are what a model needs.
 - Dynamic and +Delay modes, Input B (true stereo in): left out by the user.
 
-## Next session: the Shimmer experiment
+## The Shimmer session (2026-11-01)
 
-Planned 2026-10-31, not recorded yet:
-[`rv-6-shimmer.json`](../../../tools/capture/plans/rv-6-shimmer.json), 19 takes, 8 min of
-audio. The first NAM-X Shimmer (branch `dsp/reverb-rv6`) matches the held 1 kHz tone but
-misses the plucks' octaves by 5–8 dB (the low E's first octave +8 dB). The takes above
-can't tell its structure apart: the plucks overlap and die while their octaves build, the
-one held tone is one pitch, steady state only, its first 0.6 s under the marker's own
-shimmered tail, and nothing shows what Tone, Time or Level do to the octaves.
+Planned 2026-10-31 and recorded 2026-11-01:
+[`rv-6-shimmer.json`](../../../tools/capture/plans/rv-6-shimmer.json), 19 takes. The first
+NAM-X Shimmer (branch `dsp/reverb-rv6`) matched the held 1 kHz tone but missed the plucks'
+octaves by 5–8 dB, and the earlier takes couldn't tell its structure apart: the plucks
+overlap and die while their octaves build, and the one held tone is one pitch, its start
+under the marker's own shimmered tail.
 
-### What each take answers
+### The takes
 
-| Takes | Signal | Answers |
+| Takes | Signal | Asks |
 |---|---|---|
 | `bypass-sweep` | sweep, pedal off | the session's dry path |
-| `modulate-tone-0082`, `-0330` | 4 s sines, Modulate, Level 5:00 | the tank alone on a note: is Shimmer's 1× path Modulate's tank? |
-| `shimmer-tone-0082` … `-2637` | 4 s sines on the low E and its octaves (82, 165, 330, 659, 1319, 2637 Hz), −24 dB | per pitch, for 1×, 2×, 4×, 8×: when each octave appears (the shifter's latency), how fast it builds (forward vs regenerated), its steady level (the octave path's frequency response: where it stops shifting), and the decay after the note stops (an octave that outlasts its note is regenerated by the tail; the decay rates give the feedback per pass) |
+| `modulate-tone-0082`, `-0330` | 4 s sines, Modulate, Level 5:00 | the tank alone on a note: is Shimmer's 1× Modulate's tank? |
+| `shimmer-tone-0082` … `-2637` | 4 s sines on the low E and its octaves (82, 165, 330, 659, 1319, 2637 Hz), −24 dB | per pitch and line (½×, 1×, 2× … 16×): onset, steady level, decay after the note |
 | `shimmer-tone-0330-quiet`, `-loud` | 330 Hz at −36 and −12 dB | is the octave linear in level? |
-| `shimmer-fifth`, `shimmer-chord` | 220 + 330 Hz; an open E chord (82–330 Hz), held | does the shifter keep notes apart? An FFT shifter does; a grain shifter makes intermodulation (e.g. 2·330 − 220 = 440 Hz, an octave of neither) |
-| `shimmer-plucks` | the 82 and 330 Hz plucks, 15 s apart | the plucks again, each tail on its own: the check against the earlier session |
-| `shimmer-tone-0330-tone-0700`, `-0500` | Tone at its ends | Tone before the shifter (the octave's balance changes) or after (it doesn't) |
-| `shimmer-tone-0330-time-0700`, `-0500` | Time at its ends | Time on the octaves' feedback too, or only on the tank |
-| `shimmer-tone-0330-level-1200` | Level 12:00 | Level a plain output gain in Shimmer too (all other Shimmer takes are at Level 5:00, for the wet's level against the dry) |
+| `shimmer-fifth`, `shimmer-chord` | 220 + 330 Hz; an open E chord (82–330 Hz), held | a linear shifter keeps notes apart; a nonlinear octave adds their sum and difference (550 and 110 Hz for the fifth) |
+| `shimmer-plucks` | the 82 and 330 Hz plucks, 15 s apart | the plucks again, each tail on its own |
+| `shimmer-tone-0330-tone-0700`, `-0500` | Tone at its ends | what Tone does in Shimmer |
+| `shimmer-tone-0330-time-0700`, `-0500` | Time at its ends | Time on the octaves too, or only on the tank |
+| `shimmer-tone-0330-level-1200` | Level 12:00 | Level a plain output gain here too |
 
-The marker plays on the **loopback only** (the plan's `"marker_to_pedal": false`, new in
-`capture.py`; each sidecar records it): the pedal starts every take from silence, and the
-latency still comes from the loopback.
+The marker plays on the **loopback only** (`"marker_to_pedal": false`, in each sidecar):
+the pedal starts every take from silence. All takes at Level 5:00, Tone and Time noon, but
+for the knob takes.
 
-### Before recording
+**Checks.** No slip in any take: `capture.py`'s own check abstains on tones (a periodic
+signal matches a period away), so a 96-tap FIR from the played file to the loopback stood
+in — it leaves −44 to −82 dB over each take, its worst 20 ms at the onsets (a slip leaves
+~0 dB from there on). No clicks or dropouts on either output (1 ms high-band spikes
+against their ±50 ms surroundings, and a linear-prediction scan that catches every pluck
+attack at ×300); `shimmer-tone-0330`'s two reported xruns left no trace. One stimulus
+defect: **the second pluck (330 Hz) was cut** 1 s after its onset at about −11 dB (the
+plan gave the 16 s body's last pluck 1 s), a step the reverb then rang with; its 82 Hz
+pluck is clean. `capture.py` now refuses plans whose plucks are cut above −60 dB (every
+earlier pluck plan cut its last at −33 to −58 dB — on 2026-10-31 the 330 Hz pluck at −33 dB).
 
-1. The tools in the main checkout (untracked there) must have the marker option and chord
-   sines:
-   ```
-   for f in capture.py signals.py plans/rv-6-shimmer.json; do
-     git -C ~/Git/namx show captures/rv-6:tools/capture/$f > ~/Git/namx/tools/capture/$f; done
-   ```
-2. The rig as on 2026-10-31 (Claude switches it, [capture rig](../../../tools/capture/README.md)):
-   Pro Audio profile, outputs 3/4 from PCM 3/4, pads on inputs 1 and 2, input 2 to the
-   headphones (`numid=30` → 2); RV-6 Input A ← out 3, Output A → input 2, **Output B →
-   input 1** (unplug the microphone), loopback out 4 → input 5; gains fully counter-clockwise.
-3. `capture.py init captures/boss/rv-6/<date>-shimmer --from captures/boss/rv-6/2026-10-31-followup`
-   (copies `pedal_in_b` and the reference level), then check the ports.
-4. Run: `capture.py run captures/boss/rv-6/<date>-shimmer tools/capture/plans/rv-6-shimmer.json`.
-   The pedal goes Modulate → Shimmer (Mode only turns one way); Level stays fully up but
-   for the last take. Keep the cables still.
+**Measurement** (`--shimmer`): the wet is the recording minus the loopback through the
+dry path (zero before the signal: the pedal heard silence there). Each line k·f0 is
+followed by complex demodulation through a Blackman-Harris window (sidelobes −92 dB) of
+max(20 ms, 10/f0) — 121 ms at 82 Hz, 30 ms at 330 — not a brick-wall band, whose ringing
+reaches before the onsets; levels in dB re the dry note at the same output, measured the
+same way. Onsets: the first frame within 20 dB of the line's steady level (2.5 s to the
+note's end), re the dry note's own onset.
 
-### After recording
+![Shimmer, held notes per pitch](2026-11-01-shimmer/fit/rv-6-shimmer-pitches.svg)
 
-Restore the interface (profile, routing, both pads off, `numid=30` → 0). Check the run log
-for slips (redo a take whose slip lands inside the note or the first seconds of its tail:
-there the octave's onset and build-up are measured) and scan for clicks (the
-`glitch.py`/`dip.py` scans of 2026-10-31). Commit the sidecars and run log on
-`captures/rv-6`, merge into `pedals/all`.
+### What it shows
 
-### Analysis
+**Steady levels**, dB re the dry note (A / B):
 
-1. **Measure** (add to `analyze_rv6.py`, `--shimmer SESSION`): per take and output, the
-   wet (dry cancelled through the session's bypass), narrowband envelopes at k·f0 for
-   k = ½, 1, 2, 4, 8 (brick-wall, ±1/24 octave, 20 ms frames): onset (−20 dB re steady),
-   rise time, steady level (2.5–4 s) re the note, the decay rate of each after the stop;
-   the chord takes' spectra (intermodulation lines); Modulate's 1× against Shimmer's 1×.
-   Note: with the marker off the pedal, a sweep is deconvolved from the signal on (as
-   now) and the burst rule doesn't arise (no bursts in this plan).
-2. **Decide the structure** from those numbers before fitting: forward share (octave level
-   in the first ~200 ms, before any regeneration) and feedback share (its growth and its
-   slower decay), the octave path's corners (where 2× stops across the six pitches), the
-   shifter's latency (2×'s onset re 1×), linear or not, FFT or grain shifter, where Tone
-   and Time sit.
-3. **Fit by simulation**: render NAM-X's Shimmer on the same played files and fit its
-   parameters (forward and feedback gains, the corners, a latency compensation if the
-   pedal's octave comes earlier than `StretchShifter`'s 150 ms, the tank's RT) to the
-   octave envelopes of all takes at once — the trajectories, not summary numbers. It
-   needs the parameters at runtime: give `rv6::Engine` a `set_shimmer(ShimmerShape)` used
-   only by `render_reverb` (or extend `fit_rv6.py`'s rewrite-and-rebuild loop to the
-   SHIMMER constant). Target: each octave's steady level within ~2 dB, onset within
-   ~30 ms, decay rates within ~15 %, on every pitch.
-4. If the pedal turns out to be a grain shifter (intermodulation on the chord, a ripple at
-   the grain rate on the octave), say so and ask before replacing `StretchShifter` in this
-   type (it also serves the classic Reverb's and Delay's Shimmer, whose sound is approved).
-5. Update the study and the `dsp/reverb-rv6` Shimmer, re-render the listening pair.
+| note | 1× | 2× | 4× | 8× | 16× |
+|---|---:|---:|---:|---:|---:|
+| 82 Hz | −17.0 / −23.6 | −10.8 / −15.1 | −23.1 / −30.4 | −36.7 / −36.3 | −47.1 / −49.0 |
+| 165 Hz | −10.8 / −11.8 | +0.9 / +3.7 | −18.0 / −17.7 | −29.0 / −24.1 | −40.3 / −41.3 |
+| 330 Hz | +1.5 / +5.8 | +5.8 / +6.8 | −8.4 / −9.7 | −25.5 / −20.3 | −38.0 / −36.9 |
+| 659 Hz | +5.7 / +6.7 | +5.2 / +3.8 | −12.5 / −9.0 | −25.5 / −25.0 | −39.7 / −40.2 |
+| 1319 Hz | −7.8 / −10.2 | −3.2 / +1.8 | −33.4 / −29.7 | −45.0 / −45.4 | |
+| 2637 Hz | −24.2 / −20.4 | −8.5 / −11.7 | −57.7 / −52.8 | | |
+| Modulate 82 Hz | +8.2 / +3.9 | ≤ −76 | | | |
+| Modulate 330 Hz | +9.7 / −9.5 | ≤ −83 | | | |
+
+No ½× anywhere (at the noise). A single held sine samples one point of a reverb's
+irregular response (Modulate's 330 Hz: +9.7 dB on A, −9.5 on B), so read trends, not
+single cells: Shimmer's wet is a **band** — its 1× peaks at 330–659 Hz (+1.5 to +6.7 dB)
+and falls to −17 / −24 dB at 82 Hz and −24 / −20 at 2.6 kHz, where Modulate's tank is full
+at 82 Hz (so Shimmer's 1× is not Modulate's tank as is). The octave is **about as loud as
+the note** (−3 to +7 dB) from 165 Hz to 1.3 kHz, and each further octave ~14 dB weaker on
+average (on the 82–659 Hz notes: 2×→4× −12 to −21 dB, 4×→8× −6 to −17, 8×→16× −10 to
+−17), more lost above ~2.5 kHz.
+
+**Nothing builds up.** Every line reaches its level within ~0.3–0.5 s and holds it flat
+for the whole note. Onsets at 330 Hz (A / B, ms after the dry note): 1× 80 / 140, 2× 180 /
+160, 4× 200 / 210, 8× 290 / 310, 16× 340 / 350 — each octave 20–100 ms after the one
+below (~60 on average), alike at every pitch (A: 2× 110–180 ms, 4× 180–230, 8× 270–320,
+16× 340–400).
+
+**Decay after the note: one law per frequency.** Normalized to its held level, the same
+frequency reached by different routes (1× of 1319 Hz, 2× of 659, 4× of 330, 8× of 165, 16×
+of 82) falls along one curve for the first 25–30 dB (~1.5–2 s); later the 2× lines, the
+loudest, keep a slower tail above the noise, 15–20 dB down (the JSON's single-slope
+`decay_db_per_s` mixes the two slopes and the floors: read the trajectories). Nothing
+like a separate long octave reverb.
+
+**Linear, exact, smeared.** Quiet, noon and loud (−36, −24, −12 dB) give every line within
+0.3 dB. The fifth shows no intermodulation: its sum (550 Hz) sits at −57 / −54 dB, where
+it sits in the 330 Hz-only take too, and the difference (110 Hz) isn't there — a linear
+shifter, not a nonlinear octave. The 2× is exactly 2:1 (+0.25 cents on every 330 and
+659 Hz take that has one; the other pitches read ±4–25 cents, where the window can't part the line
+from its spread). Each Shimmer line is **spread** (side peaks 4–15 Hz off — 10–40 cents —
+11–23 dB down) where Modulate's 1× is one clean line (all else ≥ 68 dB down); the
+octaves' envelopes ripple at the LFO's 1.37 Hz and its harmonics (31 % on A, 58 % on B
+for 330 Hz's 2×), with no grain rate of their own.
+
+![Shimmer at 330 Hz: level, Tone, Time, Level](2026-11-01-shimmer/fit/rv-6-shimmer-knobs.svg)
+
+**Tone sets the octaves.** At 7:00 there is **no octave at all** (2× to 16× at the noise,
+−77 to −93 dB) and the 1× rings far longer (~−6 dB/s against ~−21 at noon). At 5:00 the
+octaves grow, the higher ones most (2× +2.4 / +2.1 dB re noon, 4× +5.0 / +3.8, 8× +7.5 /
++5.0, 16× +7.5 / +7.0), the 2× decays faster and the 4×–8× slower. Whether Tone also tilts
+the wet here isn't measured (one pitch).
+
+**Time sets the loop**, octaves included: at 7:00 the higher octaves are weaker (4× −4.5 /
+−5.3 dB, 8× −3.0 / −2.3 re noon) and die fast after the note; at 5:00 stronger (4× +1.3 / +1.0, 8×
++9.8 / +6.7, 16× +11 / +10) and ring long; the 2×'s held level barely moves (+6.6, +5.8,
++2.6 dB on A).
+
+**Level** is a plain output gain: at 12:00 every line is 12.0 ± 0.4 dB down, decays
+unchanged (as in Hall).
+
+**The 82 Hz pluck** (re the dry pluck's peak, A / B): 1× peaks at −15.1 / −20.1 dB at 0.28 /
+0.39 s, 2× at −12.1 / −13.7 dB at 0.84 / 0.61 s, 4× at −17.6 / −23.2 dB at 0.52 / 0.46 s,
+8× at −34.5 / −32.9 dB — the octave peaks well after the note. The 330 Hz pluck was cut
+(above) and isn't used.
+
+![Shimmer, the fifth and the chord](2026-11-01-shimmer/fit/rv-6-shimmer-chords.svg)
+
+### The structure
+
+One tank whose **recirculation is cross-faded between unshifted and an octave up, by
+Tone**. At 7:00 all of it stays unshifted: a long plain reverb, no octave. Towards 5:00 a
+growing share goes up an octave each pass: the 1× tail shortens (its own recirculation
+drops), each octave feeds the next (a constant step below the last — the ~14 dB), and
+energy climbs (the higher octaves gain most and ring longer). **No forward path**: with
+nothing shifted in the loop (7:00) nothing is shifted at all, and the plucks' octave
+peaks late. Time scales the loop's gain, Level the output; the shifter is linear and
+exact, the spread lines its modulated tank's (Modulate's LFO).
+
+What NAM-X's first Shimmer gets wrong against it, and the fit's targets:
+
+1. **The forward path goes** (`SHIMMER.forward` 2.0 → 0): the octave comes only from the
+   tank's recirculation, shifted.
+2. **Tone in this type is the cross-fade**: the shifted share s (0 at 7:00, fitted at noon
+   and 5:00) and the unshifted recirculation scaled by (1 − s); NAM-X's other RV-6 modes
+   keep the tilt.
+3. **The shifter's latency in the loop**: each octave comes 20–100 ms after the one below;
+   `StretchShifter`'s 150 ms (its 120 ms block) would space them ≥ 150 ms plus the loop.
+   This type needs a shorter block (Signalsmith Stretch is configurable; a few tens of ms,
+   tried by ear on the low E) — a second instance, the classic Reverb's and Delay's
+   Shimmer keep theirs (approved).
+4. **The band**: the 1× and the shifted path's filters fitted to the pitch series (the
+   band's edges near 165 Hz and 1.3 kHz).
+5. **Fit by simulation**: render NAM-X's Shimmer on the session's played files and measure
+   it with the same `--shimmer` code; targets on trends (A and B in power, neighbouring
+   pitches together), not single cells: octave steps within ~2 dB, onsets within ~30 ms,
+   the normalized decays within ~15 %, the Tone and Time ends, and the 82 Hz pluck's late
+   octave peak. Then the listening pair (pedal, NAM-X) on the plucks.

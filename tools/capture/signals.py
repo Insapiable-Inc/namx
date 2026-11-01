@@ -78,6 +78,19 @@ def validate(spec):
         raise ValueError(f"{kind} signal: unknown keys {', '.join(sorted(unknown))}")
 
 
+def pluck_cut_db(spec):
+    """How far a pluck has decayed (dB) where the signal stops it: the end of a plucks
+    period, or a pluck-train's end for its last pluck; None for other signals. A pluck
+    still ringing there is cut, a step into the pedal that a reverb then rings with."""
+    if spec["type"] == "plucks":
+        ring = spec["period"]
+    elif spec["type"] == "pluck-train":
+        ring = spec["seconds"] - max(spec["onsets"])
+    else:
+        return None
+    return -20 * np.log10(np.e) * ring / spec["decay_seconds"]
+
+
 def recording(spec):
     path = REPOSITORY / spec["path"]
     if not path.exists():

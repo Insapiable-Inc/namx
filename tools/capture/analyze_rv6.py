@@ -228,12 +228,16 @@ class Session:
         s = self.meta[name]["signal"]
         return s["tail"] if s["type"] == "sweep" else s["tail"] + 0.05
 
+    def dry_whole(self, name, ch):
+        """The take's dry at that output: its loopback through the bypass path, the whole take."""
+        _, y = self.load(name)
+        piece, before = self.dry(ch), int(0.002 * FS)
+        return signal.fftconvolve(y[:, 1], piece)[before:before + len(y)]
+
     def wet_signal(self, name, ch, lo=SWEEP_BAND[0], hi=SWEEP_BAND[1]):
         """The recording minus its dry (the loopback through the dry path), from the signal's start."""
         _, y = self.load(name)
-        piece, before = self.dry(ch), int(0.002 * FS)
-        dry = signal.fftconvolve(y[:, 1], piece)[before:before + len(y)]
-        return bandlimit(y[:, ch] - dry, lo, hi)[self.meta[name]["signal_start"]:]
+        return bandlimit(y[:, ch] - self.dry_whole(name, ch), lo, hi)[self.meta[name]["signal_start"]:]
 
     def predict(self, sweep, take, ch, seconds=8.0):
         """`take` recorded and as predicted from its loopback through `sweep`'s response."""
@@ -802,6 +806,269 @@ def held_octaves(second, f0=1000.0, frames=40):
     return report
 
 
+# The Shimmer session (rv-6-shimmer.json): one held note per take from silence, the marker on
+# the loopback only. Each line k·f0 is followed by complex demodulation, not a brick-wall band
+# (whose ringing would reach before the onsets this session is for); levels are dB re the
+# dry note at the same output, measured the same way.
+SHIMMER_K = (0.5, 1, 2, 4, 8, 16)  # an octave below the note to four above
+LINE_TOP_HZ = 12000.0  # past the pedal's band, and near the 16 kHz taper
+HOP_S = 0.01
+SHIMMER_PITCHES = ["0082", "0165", "0330", "0659", "1319", "2637"]
+SHIMMER_330 = ["shimmer-tone-0330", "shimmer-tone-0330-quiet", "shimmer-tone-0330-loud",
+               "shimmer-tone-0330-tone-0700", "shimmer-tone-0330-tone-0500",
+               "shimmer-tone-0330-time-0700", "shimmer-tone-0330-time-0500",
+               "shimmer-tone-0330-level-1200", "modulate-tone-0330"]
+
+
+def line_window_s(f0):
+    """Long enough that the Blackman-Harris main lobe (±4/T) stays within half the spacing
+    to the nearest followed line (f0/2, from ½× to 1×); 20 ms at least."""
+    return max(0.02, 10.0 / f0)
+
+
+def line_level(v, f, window_s):
+    """The line at f over time, dB of a sine's peak: complex demodulation through a
+    Blackman-Harris window (sidelobes -92 dB) centred every HOP_S. The frame times are the
+    windows' centres, in seconds from the start of v."""
+    n = int(window_s * FS) | 1
+    w = signal.windows.blackmanharris(n)
+    t = np.arange(len(v)) / FS
+    z = signal.oaconvolve(v * np.exp(-2j * np.pi * f * t), w / w.sum(), mode="same")
+    index = np.arange(0, len(v), int(HOP_S * FS))
+    return index / FS, db(2 * np.abs(z[index]))
+
+
+def first_at(times, level, threshold, after):
+    hits = np.nonzero((times >= after) & (level >= threshold))[0]
+    return float(times[hits[0]]) if len(hits) else None
+
+
+def take_parts(session, name, ch):
+    """The take's wet and dry at one output, whole (t = 0 at the signal's start, given as an
+    offset). With the marker on the loopback only, the pedal heard silence before the signal,
+    so the dry there is zero (the loopback's marker through the dry path isn't the pedal's)."""
+    m = session.meta[name]
+    _, y = session.load(name)
+    dry = session.dry_whole(name, ch)
+    if not m.get("marker_to_pedal", True):
+        dry[:m["signal_start"]] = 0
+    return bandlimit(y[:, ch] - dry), bandlimit(dry), m["signal_start"] / FS
+
+
+def held_note_lines(session, name, ch, f0):
+    """Per line: the steady level (2.5 s to the note's end), its growth there, the noise floor
+    (the silence before the signal), the onset and the -3 dB point re the steady level (from
+    the note's own onset, measured the same way on the dry), the decay after the note stops
+    and the trajectory in 100 ms steps."""
+    wet, dry, offset = take_parts(session, name, ch)
+    seconds = session.meta[name]["signal"]["seconds"]
+    window = line_window_s(f0)
+    times, note = line_level(dry, f0, window)
+    times = times - offset
+    steady = (times >= 2.5) & (times <= seconds - window / 2 - 0.02)
+    lead = (times >= -offset + 0.05 + window / 2) & (times <= -window / 2 - 0.02)
+    ref = float(np.median(note[steady]))
+    note_onset = first_at(times, note - ref, -20, -0.2)
+    lines = {}
+    for k in SHIMMER_K:
+        if not 30 <= k * f0 <= LINE_TOP_HZ:
+            continue
+        level = line_level(wet, k * f0, window)[1] - ref
+        floor, held = float(np.median(level[lead])), float(np.median(level[steady]))
+        entry = {"steady_db": held, "floor_db": floor,
+                 "growth_db_per_s": float(np.polyfit(times[steady], level[steady], 1)[0])}
+        if held > floor + 20:
+            onset = first_at(times, level, held - 20, -0.2)
+            rise = first_at(times, level, held - 3, -0.2)
+            entry["onset_ms"] = None if onset is None else 1000 * (onset - note_onset)
+            entry["rise_ms"] = None if rise is None else 1000 * (rise - note_onset)
+            start = seconds + window / 2 + 0.1
+            low = np.nonzero((times > start) & (level < floor + 10))[0]
+            end = min(times[low[0]] if len(low) else times[-1], start + 8.0)
+            span = (times > start) & (times < end)
+            if end - start > 0.3 and np.ptp(level[span]) > 15:
+                slope = float(np.polyfit(times[span], level[span], 1)[0])
+                entry["decay_db_per_s"] = slope
+                entry["t60_s"] = float(-60 / slope) if slope < 0 else None
+        keep = (times >= -0.2) & (times <= seconds + 10)
+        entry["trajectory_100ms"] = [round(float(v), 1) for v in level[keep][::10]]
+        lines[f"{k:g}x"] = entry
+    return {"note_onset_ms": 1000 * note_onset, "window_ms": 1000 * window,
+            "trajectory_start_s": -0.2, "lines": lines}
+
+
+def labels(f, notes, tolerance=0.004):
+    """What a spectral line at f could be, from the notes played: octaves, fifths and
+    harmonics of each, and second- and third-order products of pairs (a grain or nonlinear
+    shifter's tell)."""
+    found = []
+    for i, a in enumerate(notes):
+        for k in (0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 12, 16):
+            if abs(f / (k * a) - 1) < tolerance:
+                found.append(f"{k:g}x{a:g}")
+        for b in notes[i + 1:]:
+            for text, g in ((f"{a:g}+{b:g}", a + b), (f"|{a:g}-{b:g}|", abs(a - b)),
+                            (f"2*{a:g}-{b:g}", abs(2 * a - b)), (f"2*{b:g}-{a:g}", abs(2 * b - a)),
+                            (f"2*{a:g}+{b:g}", 2 * a + b), (f"2*{b:g}+{a:g}", 2 * b + a)):
+                if g > 0 and abs(f / g - 1) < tolerance:
+                    found.append(text)
+    return found
+
+
+def steady_spectrum(session, name, ch, span=None):
+    """The wet's spectrum over the held part (Blackman-Harris, 8× zero-padded), dB re the dry
+    notes' mean line amplitude; the peaks at least 10 dB above their surroundings, labelled."""
+    wet, dry, offset = take_parts(session, name, ch)
+    spec = session.meta[name]["signal"]
+    notes = spec["freq"] if isinstance(spec["freq"], list) else [spec["freq"]]
+    a, b = span or (2.5, spec["seconds"] - 0.1)
+    w = signal.windows.blackmanharris(int((b - a) * FS))
+    n = 8 * len(w)
+
+    def amplitude(v):
+        piece = v[int((offset + a) * FS):int((offset + a) * FS) + len(w)]
+        return 2 * np.abs(fft.rfft(piece * w, n)) / w.sum()
+
+    f = fft.rfftfreq(n, 1 / FS)
+    dry_amplitude = amplitude(dry)
+    dry_lines = [np.max(dry_amplitude[np.abs(f - x) < 2]) for x in notes]
+    ref = db(np.mean(dry_lines))
+    level = db(amplitude(wet)) - ref
+    ok = (f > 30) & (f < LINE_TOP_HZ)
+    peaks, props = signal.find_peaks(np.where(ok, level, -200), prominence=10, height=-80)
+    order = np.argsort(props["peak_heights"])[::-1][:40]
+    listed = [{"hz": round(float(f[p]), 2), "db": round(float(level[p]), 1), "is": labels(f[p], notes)}
+              for p in peaks[order]]
+    return {"notes_hz": notes, "span_s": [a, b], "peaks": listed, "_curve": (f[ok][::8], level[ok][::8])}
+
+
+def octave_pitch_cents(session, name, ch, f0, k=2):
+    """The k× line's frequency over the held part, cents re exactly k·f0 (parabolic peak of
+    the zero-padded spectrum)."""
+    wet, _, offset = take_parts(session, name, ch)
+    seconds = session.meta[name]["signal"]["seconds"]
+    piece = wet[int((offset + 1.0) * FS):int((offset + seconds - 0.1) * FS)]
+    n = 16 * len(piece)
+    s = np.abs(fft.rfft(piece * signal.windows.blackmanharris(len(piece)), n))
+    f = fft.rfftfreq(n, 1 / FS)
+    near = np.nonzero(np.abs(f - k * f0) < 0.02 * k * f0)[0]
+    i = near[np.argmax(s[near])]
+    a, b, c = np.log(s[i - 1:i + 2])
+    peak = f[i] + 0.5 * (a - c) / (a - 2 * b + c) * (f[1] - f[0])
+    return float(1200 * np.log2(peak / (k * f0)))
+
+
+def envelope_ripple(session, name, ch, f0, k=2):
+    """The k× line's amplitude modulation over the held part: the strongest rate (0.5-45 Hz)
+    and its depth (peak-to-mean, %). A grain shifter ripples at its grain rate; the tank's
+    own modulation (Modulate's ~1.3 Hz) shows up too."""
+    wet, _, offset = take_parts(session, name, ch)
+    times, level = line_level(wet, k * f0, line_window_s(f0))
+    seconds = session.meta[name]["signal"]["seconds"]
+    keep = (times - offset >= 1.0) & (times - offset <= seconds - 0.1)
+    a = 10 ** (level[keep] / 20)
+    s = np.abs(np.fft.rfft((a - a.mean()) * np.hanning(len(a)))) / np.hanning(len(a)).sum() * 2
+    rates = np.fft.rfftfreq(len(a), HOP_S)
+    band = (rates >= 0.5) & (rates <= 45)
+    i = np.argmax(np.where(band, s, 0))
+    return {"rate_hz": float(rates[i]), "depth_pct": float(100 * s[i] / a.mean())}
+
+
+def pluck_lines(session, name, ch, f0, onset_s, seconds=10.0):
+    """A pluck's lines in 100 ms steps from its onset, dB re the dry pluck's peak at f0."""
+    wet, dry, offset = take_parts(session, name, ch)
+    window = line_window_s(f0)
+    times, note = line_level(dry, f0, window)
+    times = times - offset - onset_s
+    keep = (times >= -0.2) & (times <= seconds)
+    ref = float(np.max(note[keep]))
+    lines = {}
+    for k in (1, 2, 4, 8):
+        level = line_level(wet, k * f0, window)[1][keep] - ref
+        lines[f"{k}x"] = {"peak_db": float(level.max()), "peak_s": float(times[keep][np.argmax(level)]),
+                          "trajectory_100ms": [round(float(v), 1) for v in level[::10]]}
+    return {"trajectory_start_s": -0.2, "lines": lines}
+
+
+def shimmer_session(third):
+    report = {"held": {}, "spectra": {}, "octave_pitch_cents": {}, "ripple_2x": {}, "plucks": {}}
+    curves = {}
+    for name, m in third.meta.items():
+        spec = m["signal"]
+        if spec["type"] != "sine":
+            continue
+        print(f"  {name}", flush=True)
+        notes = spec["freq"] if isinstance(spec["freq"], list) else [spec["freq"]]
+        for ch, out in ((0, "A"), (2, "B")):
+            key = f"{name}_{out}"
+            if len(notes) == 1:
+                report["held"][key] = held_note_lines(third, name, ch, notes[0])
+                if name.startswith("shimmer"):
+                    report["octave_pitch_cents"][key] = octave_pitch_cents(third, name, ch, notes[0])
+                    report["ripple_2x"][key] = envelope_ripple(third, name, ch, notes[0])
+            spectrum = steady_spectrum(third, name, ch)
+            curves[key] = spectrum.pop("_curve")
+            report["spectra"][key] = spectrum
+    for ch, out in ((0, "A"), (2, "B")):
+        report["plucks"][f"82_{out}"] = pluck_lines(third, "shimmer-plucks", ch, 82.41, 0.0)
+        report["plucks"][f"330_{out}"] = {**pluck_lines(third, "shimmer-plucks", ch, 329.63, 15.0),
+                                          "note": "cut at 1 s, about -11 dB (the plan's 16 s body): the "
+                                                  "step rings in the tail from 1 s on"}
+    return report, curves
+
+
+def plot_shimmer(directory, report, curves):
+    colours = {"0.5x": "tab:gray", "1x": "black", "2x": "tab:blue", "4x": "tab:orange",
+               "8x": "tab:green", "16x": "tab:red"}
+    fig, axes = plt.subplots(2, 3, figsize=(15, 8.5), sharey=True)
+    for ax, pitch in zip(axes.flat, SHIMMER_PITCHES):
+        for out, style in (("A", "-"), ("B", ":")):
+            held = report["held"][f"shimmer-tone-{pitch}_{out}"]
+            for k, entry in held["lines"].items():
+                y = entry["trajectory_100ms"]
+                ax.plot(-0.2 + 0.1 * np.arange(len(y)), y, style, color=colours[k], lw=1,
+                        label=k if out == "A" else None)
+        ax.axvspan(0, 4, color="0.92")
+        ax.set_title(f"Shimmer, {int(pitch)} Hz held 4 s (A solid, B dotted)")
+        ax.set_ylim(-90, 10)
+        ax.set_xlabel("s")
+        ax.grid(alpha=0.3)
+    axes[0, 0].set_ylabel("dB re the dry note")
+    axes[0, 0].legend(loc="lower right", fontsize=8)
+    save_figure(fig, directory, "rv-6-shimmer-pitches")
+
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.8), sharey=True)
+    for ax, k in zip(axes, ("1x", "2x", "4x")):
+        for name in SHIMMER_330:
+            entry = report["held"][f"{name}_A"]["lines"].get(k)
+            if entry:
+                y = entry["trajectory_100ms"]
+                label = name.replace("shimmer-tone-0330", "noon").replace("-tone-0330", "").replace("noon-", "")
+                ax.plot(-0.2 + 0.1 * np.arange(len(y)), y, "--" if name.startswith("modulate") else "-",
+                        lw=1, label=label)
+        ax.axvspan(0, 4, color="0.92")
+        ax.set_title(f"330 Hz, line {k}, output A")
+        ax.set_ylim(-90, 10)
+        ax.set_xlabel("s")
+        ax.grid(alpha=0.3)
+    axes[0].set_ylabel("dB re the dry note")
+    axes[0].legend(fontsize=7)
+    save_figure(fig, directory, "rv-6-shimmer-knobs")
+
+    fig, axes = plt.subplots(2, 1, figsize=(13, 7.5))
+    for ax, name in zip(axes, ("shimmer-fifth", "shimmer-chord")):
+        f, level = curves[f"{name}_A"]
+        ax.semilogx(f, level, lw=0.7, color="black")
+        for peak in report["spectra"][f"{name}_A"]["peaks"][:20]:
+            ax.annotate(", ".join(peak["is"][:2]) or "?", (peak["hz"], peak["db"]), fontsize=6,
+                        rotation=60, xytext=(2, 4), textcoords="offset points")
+        ax.set_xlim(30, LINE_TOP_HZ)
+        ax.set_ylim(-110, 10)
+        ax.set_title(f"{name}, output A, held part (2.5 s to the end), dB re the dry notes")
+        ax.grid(alpha=0.3, which="both")
+    save_figure(fig, directory, "rv-6-shimmer-chords")
+
+
 def plot_followup(directory, results):
     fig, axes = plt.subplots(2, 3, figsize=(15, 8.5))
     law = results["time_law"]
@@ -878,13 +1145,40 @@ def json_default(value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("session", type=Path)
+    parser.add_argument("session", type=Path, nargs="?", help="the first session (rv-6.json)")
     parser.add_argument("--audio-source", type=Path)
     parser.add_argument("--namx-render", type=Path)
     parser.add_argument("--followup", type=Path, help="the follow-up session (rv-6-followup.json)")
     parser.add_argument("--followup-audio", type=Path, help="its WAVs, if not in --followup")
     parser.add_argument("--followup-only", action="store_true", help="skip the first session's own report")
+    parser.add_argument("--shimmer", type=Path, help="the Shimmer session (rv-6-shimmer.json), measured alone")
+    parser.add_argument("--shimmer-audio", type=Path, help="its WAVs, if not in --shimmer")
     args = parser.parse_args()
+    if args.shimmer:
+        third = Session(args.shimmer, args.shimmer_audio or args.shimmer)
+        directory = args.shimmer / "fit"
+        directory.mkdir(exist_ok=True)
+        print("Measuring (Shimmer session)", flush=True)
+        measured, curves = shimmer_session(third)
+        report = {"pedal": "Boss RV-6 Reverb, stereo", "session": args.shimmer.name,
+                  "take_count": len(third.meta), **measured,
+                  "method": {"lines": "complex demodulation at k·f0, Blackman-Harris window of max(20 ms, 10/f0), "
+                                      "10 ms hop; dB re the dry note (the loopback through the bypass path) "
+                                      "measured the same way",
+                             "onset_ms": "first frame within 20 dB of the steady level (2.5 s to the note's end), "
+                                         "re the dry note's own onset; rise_ms: within 3 dB",
+                             "decay": "a line fitted from 0.1 s after the note stops to 10 dB over the floor "
+                                      "(the silence before the signal), at most 8 s",
+                             "spectra": "the held part's wet, Blackman-Harris, peaks 10 dB above their "
+                                        "surroundings, labelled by what they could be"}}
+        (directory / "rv-6-shimmer.json").write_text(json.dumps(report, indent=1, default=json_default,
+                                                                allow_nan=False) + "\n")
+        plot_shimmer(directory, measured, curves)
+        print(f"Wrote {directory}")
+        if not args.session:
+            return
+    if not args.session:
+        parser.error("give the first session, or --shimmer")
     session = Session(args.session, args.audio_source or args.session)
     if args.followup:
         second = Session(args.followup, args.followup_audio or args.followup)
