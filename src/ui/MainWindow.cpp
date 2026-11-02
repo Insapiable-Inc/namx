@@ -1203,6 +1203,33 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_phaser()] = col;
     }
 
+    // Low Bit (the JOYO Aquarius's Low Bit delay, without the delay)
+    {
+        LowBitProcessor& lb = engine->get_lowbit();
+        KnobWidget* mix = late_knob("lowbit", "mix", new KnobWidget("Mix", 0.0, 100.0, 100.0, "%"),
+                                    [&lb](double v) {
+                                        lb.set_mix_pct(static_cast<float>(v));
+                                    });
+        mix->set_scroll_step(1.0);
+        mix->setToolTip("The held signal against the dry one (100 % = the held signal only)");
+        KnobWidget* rate = late_knob(
+            "lowbit", "rate",
+            new KnobWidget("Sample Rate", 1000.0, 16000.0, LowBitProcessor::AQUARIUS_RATE_HZ, "Hz"),
+            [&lb](double v) {
+                lb.set_rate_hz(static_cast<float>(v));
+            });
+        rate->set_log_taper(true);
+        rate->set_value_formatter([](double hz) {
+            return QString("%1 kHz").arg(hz / 1000.0, 0, 'f', hz < 10000.0 ? 2 : 1);
+        });
+        rate->setToolTip("How often the signal is sampled and held, with no filter in front: "
+                         "everything above half this rate folds back down as metallic, "
+                         "off-key tones. 5.51 kHz = the JOYO Aquarius's Low Bit");
+        QWidget* col = make_effect_row("Low Bit", sw_lowbit_enable, {mix, rate});
+        Theme::tag_card(col, "lowbit");
+        fx_cols[&lb] = col;
+    }
+
     // Chorus
     {
         using namespace NAMConstants;
@@ -1531,6 +1558,7 @@ void MainWindow::setup_ui() {
         {&engine->get_phaser(), sw_phaser_enable},
         {&engine->get_nam(), sw_nam_enable},
         {&engine->get_eq(), sw_eq_enable},
+        {&engine->get_lowbit(), sw_lowbit_enable},
         {&engine->get_chorus(), sw_chorus_enable},
         {&engine->get_tremolo(), sw_tremolo_enable},
         {&engine->get_delay(), sw_delay_enable},
@@ -3018,6 +3046,9 @@ void MainWindow::register_parameters() {
         e->get_eq().set_treble_gain(v);
     });
 
+    toggle_param("lowbit", "enabled", sw_lowbit_enable, [e](bool b) {
+        e->get_lowbit().set_enabled(b);
+    });
     toggle_param("chorus", "enabled", sw_chorus_enable, [e](bool b) {
         e->get_chorus().set_enabled(b);
     });

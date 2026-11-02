@@ -363,6 +363,7 @@ private:
     KnobWidget* knob_ph_feedback = nullptr;
     KnobWidget* knob_ph_mix = nullptr;
 
+    ToggleSwitch* sw_lowbit_enable = nullptr;
     ToggleSwitch* sw_chorus_enable = nullptr;
     ToggleSwitch* sw_chorus_stereo = nullptr;
     KnobWidget* knob_ch_rate = nullptr;

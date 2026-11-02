@@ -18,6 +18,7 @@
 #include "FlangerProcessor.h"
 #include "IAudioBackend.h"
 #include "IRProcessor.h"
+#include "LowBitProcessor.h"
 #include "Metronome.h"
 #include "NamProcessor.h"
 #include "NoiseGateProcessor.h"
@@ -184,6 +185,9 @@ public:
     EQProcessor& get_eq() {
         return eq;
     }
+    LowBitProcessor& get_lowbit() {
+        return lowbit;
+    }
     ChorusProcessor& get_chorus() {
         return chorus;
     }
@@ -327,6 +331,7 @@ private:
     PhaserProcessor phaser;
     NamProcessor nam;
     EQProcessor eq;
+    LowBitProcessor lowbit;
     ChorusProcessor chorus;
     TremoloProcessor tremolo;
     DelayProcessor delay;

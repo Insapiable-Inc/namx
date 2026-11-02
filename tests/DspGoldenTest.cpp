@@ -45,6 +45,7 @@
 #include "EQProcessor.h"
 #include "FlangerProcessor.h"
 #include "IRProcessor.h"
+#include "LowBitProcessor.h"
 #include "NoiseGateProcessor.h"
 #include "OutputLimiter.h"
 #include "PhaserProcessor.h"
@@ -264,6 +265,14 @@ static unique_ptr<PhaserProcessor> make_phaser_feedback() {
     return fx;
 }
 
+// Low Bit at another rate, half dry: the dry's delay lines up with the held signal's.
+static unique_ptr<LowBitProcessor> make_lowbit_mix() {
+    auto fx = make_unique<LowBitProcessor>();
+    fx->set_rate_hz(3000.0f);
+    fx->set_mix_pct(50.0f);
+    return fx;
+}
+
 static unique_ptr<DriveProcessor> make_drive() {
     auto fx = make_unique<DriveProcessor>();
     fx->set_drive_pct(70.0f);
@@ -475,6 +484,10 @@ void DspGoldenTest::initTestCase() {
     both("phaser-feedback", &make_phaser_feedback);
     both("drive", &make_drive);
     both("eq", &make_eq);
+    both("lowbit", [] {
+        return make_unique<LowBitProcessor>(); // the Aquarius's 5512.5 Hz, all held
+    });
+    both("lowbit-mix", &make_lowbit_mix);
     for (int mode = std::to_underlying(ChorusProcessor::Mode::NORMAL);
          mode <= std::to_underlying(ChorusProcessor::Mode::SPATIAL); ++mode) {
         both("chorus-" + std::to_string(mode), [mode] {

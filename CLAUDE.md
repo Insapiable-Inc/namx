@@ -106,14 +106,14 @@ Qt6 application with a platform audio backend behind the `IAudioBackend` interfa
 
 ### Signal chain
 
-`AudioEngine` (implements `IAudioBackend::Callback`) owns all processors and a **double-buffered chain** (two `std::vector<EffectBase*>` + atomic index) iterated every callback. **Processing order = UI order** — `MainWindow::rebuild_effect_strip` lays the cards out by iterating `get_chain()`, and the user can reorder by dragging cards. Each effect has a stable string ID (`AudioEngine::effect_table` — never rename); `set_chain_order(ids)` sanitizes (unknown IDs dropped, missing effects at default slot) and swaps RT-safely, flagging moved effects for an audio-thread `reset()` via `request_reset()`/`consume_pending_reset()`. All 16 effects reorder freely — nothing is pinned; only the Input/Output gain stages, the output limiter and the metronome sit outside the chain. New effect IDs are appended to the table at their default slot, and old sessions/presets get them there via the sanitizer. The default order:
+`AudioEngine` (implements `IAudioBackend::Callback`) owns all processors and a **double-buffered chain** (two `std::vector<EffectBase*>` + atomic index) iterated every callback. **Processing order = UI order** — `MainWindow::rebuild_effect_strip` lays the cards out by iterating `get_chain()`, and the user can reorder by dragging cards. Each effect has a stable string ID (`AudioEngine::effect_table` — never rename); `set_chain_order(ids)` sanitizes (unknown IDs dropped, missing effects at default slot) and swaps RT-safely, flagging moved effects for an audio-thread `reset()` via `request_reset()`/`consume_pending_reset()`. All 17 effects reorder freely — nothing is pinned; only the Input/Output gain stages, the output limiter and the metronome sit outside the chain. New effect IDs are appended to the table at their default slot, and old sessions/presets get them there via the sanitizer. The default order:
 
 ```
 mono input → input gain (smoothed)
   → Tuner → Transpose → Gate → Compressor → Wah → Flanger → Phaser → Drive   (mono section)
   → NAM model (a stereo input runs one model per channel — never summed to mono)
   → Volume pedal (first in the effects loop) → EQ
-  → Chorus → Tremolo → Delay → Reverb                              (stereo-capable)
+  → Chorus → Low Bit → Tremolo → Delay → Reverb                    (stereo-capable)
   → Cabinet (one IR in the UI; the DSP has a second slot, its controls disabled)
   → output gain (smoothed) → meter (guitar) → + metronome → output limiter → stereo out (L, R)
 ```
@@ -157,6 +157,7 @@ All effects inherit `EffectBase` (`src/dsp/EffectBase.h` — the header comment 
 | `NoiseGateProcessor`, `CompressorProcessor`, `DynamicWahProcessor` | `src/dsp/…` | Mono dynamics (envelope gate, feedforward comp, envelope wah) |
 | `ChorusProcessor`, `FlangerProcessor`, `PhaserProcessor`, `TremoloProcessor` | `src/dsp/…` | Modulation effects; stereo variants use LFO phase offsets |
 | `Phase90Circuit` | `src/dsp/Phase90Circuit.h` | The Phaser: MXR Phase 90 circuit model (polimi-ispl paper's MIT MATLAB in closed form — JFET channel resistance from the LFO and Vds); Feedback solved in-loop, capped at 90 % (runs away near 98 %); chosen by ear 2026-10-04, replacing the digital phaser + Vibe |
+| `LowBitProcessor` | `src/dsp/LowBitProcessor.h/cpp` | Low Bit (effect ID `lowbit`, after the Chorus; added 2026-11-02): the JOYO R-07 Aquarius's Low Bit delay without the delay, from its measurement (branch `captures/aquarius`, `captures/joyo/aquarius/README.md`) — a sample-and-hold at Sample Rate (5512.5 Hz = the pedal's 44.1 kHz ÷ 8) with no anti-alias filter, inside a first-order pre-/de-emphasis at 1.2 kHz (aliases ~15 dB louder) and 11 / 13 kHz low-passes; no bit reduction (the pedal's is inaudible). The held value is the signal interpolated (Catmull-Rom) at the exact instant and each step is band-limited by a two-sample polyBLEP; 2 samples + half a hold of latency, the dry delayed to match for Mix. Mono, per-channel state for stereo input |
 | `DelayProcessor` | `src/dsp/DelayProcessor.h/cpp` | Stereo delay: two independent lines (Time / R Time, each syncable); ping-pong Cross-feed in the DSP, no knob |
 | `ReverbProcessor` | `src/dsp/ReverbProcessor.h/cpp`, `ReverbAlgorithms.h` | Plate (Dattorro), Hall and Room (8- / 16-line FDNs) + pre-delay (tempo-syncable), wet cuts, level-matched types; Decay keeps its 0–100 preset key `roomSize` and shows 0.2–10 s (`decay_seconds`); Shimmer (octave-up feedback, `StretchShifter`) |
 | `DriveProcessor`, `VolumeProcessor`, `TransposeProcessor` | `src/dsp/…` | Phase 17 stages: Tube Screamer drive, volume pedal with mid-point, ±12 st transpose |

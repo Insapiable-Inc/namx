@@ -121,6 +121,8 @@ set(GUI_SOURCES
     src/dsp/NoiseGateProcessor.h
     src/dsp/CompressorProcessor.cpp
     src/dsp/CompressorProcessor.h
+    src/dsp/LowBitProcessor.cpp
+    src/dsp/LowBitProcessor.h
     src/dsp/ChorusProcessor.cpp
     src/dsp/ChorusProcessor.h
     src/dsp/FlangerProcessor.cpp

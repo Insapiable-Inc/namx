@@ -44,6 +44,7 @@ AudioEngine::AudioEngine() {
         {"volume", &volume}, // first in the effects loop: swells without touching amp gain
         {"eq", &eq},
         {"chorus", &chorus},
+        {"lowbit", &lowbit}, // 2026-11-02: after the amp and modulation, as a delay pedal sits
         {"tremolo", &tremolo},
         {"delay", &delay},
         {"reverb", &reverb},
