@@ -1032,10 +1032,13 @@ commit.
 - [~] **Effect interface + generic parameters → deferred** to the optional milestone
       below (decided 2026-10-01). Effects keep `EffectBase` and their atomics for now.
 
-### Optional milestone — parameter model (not scheduled)
+### Milestone — parameter model (decided 2026-11-02: "something we should do anyways"; not scheduled yet)
 
 Goal: one definition per parameter driving presets, session, MIDI and the knob
-widgets; prerequisite for **multiple instances of an effect** (today `AudioEngine`
+widgets, **out of `MainWindow`**: today `knob_param`/`toggle_param` there wire each widget
+to the engine, the session save and the MIDI mapper, and `ParamDesc` holds widget pointers,
+so nothing can read or set a parameter without the window (a headless test, a plugin, the
+graph view). Prerequisite for the `MainWindow` split (Phase 28), **multiple instances of an effect** (today `AudioEngine`
 holds exactly one of each, addressed by fixed IDs). `Constants.h` stays the single
 place where the numbers are edited. Options weighed on 2026-10-01:
 - **Small:** each effect gets a knob table (key, label, unit, range from
@@ -1328,6 +1331,12 @@ second Amplifier instance. What it needs beyond instancing:
       ‹ › / drag-and-drop loading into the selected instance.
 - [ ] The library can show and sort by gear type (amp / pedal / pedal + amp).
 
+**A possible first step (2026-11-02):** adding and removing without duplicates — an
+"Add effect" menu and a remove button per card, each effect at most once. IDs stay unique,
+so the registry, presets (plus which effects are present; old ones show all), session and
+MIDI keep working as they are; most of the UI below gets built, none of the data-format
+work. Duplicates then come with the instance IDs.
+
 **Decide with the user first (not designed yet):**
 - [ ] How adding/removing looks: a "+ Add effect" row at the end of the strip, a `+`
       between cards, right-click a card → Duplicate / Remove, a palette of effect
@@ -1509,6 +1518,25 @@ carries the final name.
     UI work → its own `ui/` branch.
   - **Follow-up decision:** once clips are visible, whether the pedal types keep them as
     measured or get a switch to drop them (don't change an approved sound without asking).
+  - **Where (2026-11-02):** on `main` only the Drive, the Delay's saturation and the limiter
+    clip; the pedal types on `pedals/all` add a dozen clip stages (BF-3, CS-3, DD-8, GE-7,
+    the OC-5's input, …). Order: the shared part on a `ui/clip-leds` branch from `main`
+    (a clip report in `EffectBase`: a per-block flag and the amount over; the card LED; the
+    meter-timer readout; main's own clippers reporting), then a few lines per pedal type
+    on its `dsp/*` branch, so the types stay mergeable to `main` one at a time.
+  - **Open:** only "this effect clips" (red), or also "its output is over 0 dBFS" (amber —
+    noisier: a boosted EQ or a hot amp sits there harmlessly for long stretches).
+- **Latency per effect** (user, 2026-11-02): each effect already reports `latency_ms()`
+  and `AudioEngine::processing_latency()` lists them, but they're only seen in the status
+  bar's tooltip. Show it on the card: quiet text in the title row ("4.2 ms"), dimmed, only
+  when the effect adds more than ~0.5 ms (Transpose ~20 ms in the bass, the Drive's
+  oversampling, the Amplifier's resampler; on `pedals/all` the OC-5 Poly and the shimmer
+  types). Open: always visible or on hover. Same `ui/` branch as the clip LEDs.
+- **Graph view** (2026-11-02): a node graph instead of the rack (parallel paths, duplicates)
+  is a rethinking of the program, not a feature. A first version exists on `ui/node-graph`
+  (2026-10-17/18, the user's design decisions, never ported forward): revive it rather
+  than start over, once it's decided whether the rack stays. Needs Phase 24's instances
+  and the parameter model first.
 - **Card badges** (user, 2026-10-03, nice to have): a small text tag after an effect's
   title — "Beta", "Experimental", "Deprecated", … — with a tooltip saying why (e.g.
   Transpose: the faint beat on long held chords). One optional flag on
@@ -1532,7 +1560,7 @@ carries the final name.
   LibraryPanel / window state / Settings → Library all change.
 - Song mode: cue list of preset changes on a song timeline, clock from an external
   player (MPRIS / SMTC) or an in-app file player with A/B loop, slow-down, pitch.
-- Headless CLAP was discussed and **rejected** with the no-plugin decision.
+- Headless CLAP was discussed and **rejected** with the no-plugin decision. **Raised again 2026-11-02** (VST/CLAP mode), undecided: the decision stands until the user reverses it. Feasible — `src/dsp` is Qt-free, `RtSlot` handles swaps, CLAP (MIT) and VST3 (GPLv3 option) fit our license — but needs the registry out of `MainWindow` (the parameter model, now decided), plugin state through `PresetSerializer`, and Qt inside a host's window is the hard part; a CLAP with the host's generic parameter UI is the cheap first step. The official NAM plugin already covers a model in a DAW; the open question is what NAM-X adds there (the whole rack, the pedal types, reamping DI tracks).
 - Sample-rate renegotiation while running (effect SR is cached at start).
 
 ## Deferred — superseded
