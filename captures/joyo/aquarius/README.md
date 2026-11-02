@@ -85,8 +85,16 @@ model functions if gone.
 
 ## In NAM-X
 
-Not yet. As a Delay type it would be: pre-emphasis → 11 kHz low-pass → hold at 5512.5 Hz
-(exactly 8 samples at 44.1 kHz; at 48 kHz a fractional hold whose steps need band-limiting —
-polyBLEP — or the engine's steps alias on their own) → delay line with flat feedback (the
-measured taper; Feedback 5:00 = unity) → de-emphasis → 13 kHz low-pass → Level (the same
-taper). The Time map above. The overall inversion is inaudible and can be left out.
+**Low Bit**, a standalone effect (user, 2026-11-02: the sound without the delay), branch
+`dsp/lowbit` (`src/dsp/LowBitProcessor.h/cpp`, effect ID `lowbit`, after the Chorus): the
+pre-emphasis → 11 kHz low-pass → hold → de-emphasis → 13 kHz low-pass above, Sample Rate
+(1–16 kHz, default 5512.5 Hz) and Mix. At the engine's rate the hold is fractional: the held
+value is the signal interpolated (Catmull-Rom) at the hold's instant, each step band-limited by
+a two-sample polyBLEP. Rendered over this session's takes: the low-E DI's repeats to −24.5 dB
+(as the analysis model); the Time 5:00 sweep's cells a median 0.6 dB off below half the hold
+rate and 1.7 dB in the aliasing, its aliases 1–1.5 dB louder than the analysis model's
+(bilinear pre-emphasis near Nyquist; a two-sample BLEP where the model band-limits with a 4×
+FIR) — 2× oversampling the hold would close that if it's heard. Not judged by ear yet.
+
+A Delay type with the pedal's repeats (the loop, the Time map, the shared Level/Feedback taper)
+is not done.
