@@ -8,7 +8,7 @@ the sidecars, rigs, fits, figures and each pedal's study are committed.
 
 ## Status
 
-The collection: 17 Boss pedals, on a Focusrite Scarlett 8i6 (3rd gen).
+The collection: 17 Boss pedals and a JOYO R-07 Aquarius, on a Focusrite Scarlett 8i6 (3rd gen).
 
 | Pedal | What | Status | Study |
 |---|---|---|---|
@@ -26,6 +26,7 @@ The collection: 17 Boss pedals, on a Focusrite Scarlett 8i6 (3rd gen).
 | **OC-5** Octave | pitch | **Measured** 2026-10-29 (mono, GUITAR): digital (dry 1.00 ms, +0.3 dB at Direct 12:00, flat; a hard clip at −8.1 dB re the guitar's peak, before Direct — a hard pick's attack loses ~8 dB); **Vintage** = a divider: square subs (−1 locks in 3–10 ms, −2 in 9–52), monophonic, the OC-2's warble on chords, tracking to 659 Hz; **Poly** = a polyphonic shifter (both notes, 7–84 ms to lock); **Range** 7:00 = lowest note only (a clean near-sine sub), above it a ceiling (~500 Hz at 12:00, ~1 kHz at 5:00); one audio taper for the knobs. In NAM-X 2026-10-29 as the Octave effect (branch `dsp/octave-oc5`): **by ear "still not there"**, parked by the user. A reamp of the user's low-E DI (`2026-10-29-reamp-lowe`) puts levels within ~2 dB of the pedal and its octaves much cleaner than the model's; the open items (Vintage's structure, a dark Poly −1, a long DI) are in the study | [`boss/oc-5/README.md`](boss/oc-5/README.md) |
 | **AC-3** Acoustic Simulator | filters | **First look** 2026-10-31, 24 takes: modelable — per-mode fixed filters (a 200 Hz body peak, a 1.5–3 kHz scoop, +25–36 dB treble), Body/Top as two path levels, an output ceiling near the guitar's peak, a short room reverb (RT60 0.7–1.2 s). A modelling session needs −48 dB signals (the plan's −24 dB ones hit the ceiling in the treble); no NAM-X counterpart | [`boss/ac-3/README.md`](boss/ac-3/README.md) |
 | TU-3 Tuner | | nothing to capture | |
+| **JOYO R-07 Aquarius** (multi delay + looper) | delay | **Low Bit measured** 2026-11-02 (25 takes, mono): "Low Bit" is a low sample rate, not a low bit depth — the repeats held at 5512.5 Hz (44.1 kHz ÷ 8) with no anti-alias filter, inside a first-order pre-/de-emphasis (~1.2 kHz) that makes the aliases ~15 dB louder; no audible quantization. Dry digital (0.94 ms, flat), the whole pedal inverts; Time 46 ms–2.0 s; Feedback flat per pass, 5:00 = unity hold; Level and Feedback one taper. The model reproduces the low-E DI's repeats to −24.5 dB (whole output 0.26 dB rms per third octave). Other modes not measured; no NAM-X implementation | [`joyo/aquarius/README.md`](joyo/aquarius/README.md) |
 
 Every pedal on a 9 V supply, not a battery: the TR-2's tired battery (8.37 V) held the top
 of its cycle ~0.5 dB high at full Depth, and a drained battery won't boot the DD-8.

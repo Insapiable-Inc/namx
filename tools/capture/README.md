@@ -2,7 +2,7 @@
 
 Tools for measuring real pedals through an audio interface and fitting models of them,
 so NAM-X's own effects can be voiced after the real thing. Started 2026-10-26 with a
-collection of Boss pedals. Done so far: the TR-2 tremolo, the DD-8 delay, the CE-5 chorus, the BF-3 flanger and the CS-3 compressor, the NS-2, GE-7, PH-3, OC-5 and the RV-6 reverb — see
+collection of Boss pedals. Done so far: the TR-2 tremolo, the DD-8 delay, the CE-5 chorus, the BF-3 flanger and the CS-3 compressor, the NS-2, GE-7, PH-3, OC-5, the RV-6 reverb and the JOYO Aquarius's Low Bit delay — see
 [`captures/README.md`](../../captures/README.md) for every pedal's status and what's next.
 
 | File | What it does |
@@ -20,6 +20,7 @@ collection of Boss pedals. Done so far: the TR-2 tremolo, the DD-8 delay, the CE
 | `analyze_ph3.py` | The PH-3 (five sessions): every static sweep against its bypass, the notches and their order (simple or double zeros), the Res factor against the all-pass chain's phase, Step's hold time per Rate, the LFO rate per Rate, the level per Depth — and the fitted models (all-pass sections per mode, the 12 Stage twin passes, the Res loop, the sweep laws) drawn over them. The fits themselves were done with exploratory scripts (not kept); their results are the script's `FINDINGS` table and the study explains how they were obtained |
 | `analyze_oc5.py` | The OC-5: the dry path (delay, gain, its clip from a held sine), the Direct and −1 OCT laws, each octave's waveform and harmonics, tracking per note (pitch, level, lock-on time), two-note chords, dying notes |
 | `analyze_rv6.py` | The RV-6 (stereo: Output A, loopback, Output B): bursts deconvolved with the marker in (it plays through the reverb), sweeps from the signal on (two excitations leave ghosts), the pedal's ~3 kHz whine notched before decay fits, the dry path and the wet over it, time-invariance (bursts predicted from sweeps), RT60 per octave per Time, onsets and the Time-invariant start, stereo coherence, echo density, spectra, Level and Tone, Spring's dispersion, Shimmer's octaves; with `--shimmer`, the Shimmer session (each line k·f0 followed by complex demodulation, re the dry note: onsets, steady levels, decays, line listings); with `--namx-render`, NAM-X's Plate/Hall/Room at matched settings; with `--followup`, the second session: Time/Tone/Level laws, the modulation from held tones (line spectra), Shimmer's octaves, the first session's bursts predicted from its sweeps |
+| `analyze_aquarius.py` | The JOYO Aquarius in Low Bit mode: deconvolved sweeps (dry path, delay per Time, Level, the repeat's tone, polarity), the hold rate from a held sine's mirror image, the ladder (repeat level and what's beside it, per input level, at two Level positions), click repeats, feedback per pass, noise, and the sample-and-hold model rendered over the Time 5:00 sweep and the low-E DI |
 | `render_reverb.cpp` | NAM-X's Reverb offline (wet only, any type/Decay/Damping/pre-delay/Shimmer), raw float32 in and out, for `analyze_rv6.py`; build command in its header |
 | `fit_voicings.py` | Refits NAM-X's pedal filter chains (DD-8 voicings, BF-3 wet tone, CS-3 Tone, NS-2 top end) to the studies' measurements, band-averaged as measured, and prints them as C++ constants |
 | `fit_rv6.py` | Fits the RV-6 Reverb types (`src/dsp/Rv6Reverb.h`, its FITTED block) to the RV-6 study's JSON: per mode the Time law's RT60 table, the wet's energy against Time, the colour EQ and the level; the shared Tone filter (Shimmer apart: `fit_rv6_shimmer.py`). Renders through `render_reverb` and measures like `analyze_rv6.py`; `--write` rewrites the block, `--build` rebuilds between rounds, `--modes` fits only those (the others and Tone as they are); with `--audio` (the first session's WAVs) a mode with a measured start has its colour and level fitted on its tail, which is all its EQ and gain move; `--keep-rt` leaves the RT60 tables to `fit_rv6_decay.py` |
@@ -193,7 +194,9 @@ A session is one pedal on one day: `captures/<maker>/<pedal>/<date>/`.
 - `rig.json`: ports, reference level (`ref_dbfs`), calibration, free-text note.
 - `<take>.wav`: float32, 2 channels: 1 = pedal output, 2 = loopback. **Git-ignored**
   (~10 MB per take, ~240 MB per pedal); back them up separately.
-- `played/<take>.wav`: exactly what was played (mono float32). Git-ignored too.
+- `played/<take>.wav`: exactly what was played on the loopback (mono float32). Git-ignored too.
+  With `marker_to_pedal: false` the pedal got the same with everything before `signal_start`
+  silenced: zero that part before using the file as the pedal's input.
 - `<take>.json`: the take's sidecar: pedal, bypass flag, knob settings, signal spec,
   sample rate, reference level, `marker_start` and `signal_start` (samples, in the
   played file), `latency_samples` and its correlation quality, peaks, xruns, SHA-256 of
