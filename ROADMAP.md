@@ -1532,6 +1532,26 @@ carries the final name.
   when the effect adds more than ~0.5 ms (Transpose ~20 ms in the bass, the Drive's
   oversampling, the Amplifier's resampler; on `pedals/all` the OC-5 Poly and the shimmer
   types). Open: always visible or on hover. Same `ui/` branch as the clip LEDs.
+- **CPU per effect** (user, 2026-11-02: yes): which card is expensive (NAM models, the
+  RV-6 starts, Transpose, the OC-5 Poly). The audio thread times each effect's `process()`
+  (a steady-clock read per effect per block), smoothed into a % of the block budget per
+  effect, read by the meter timer like the GR meters; `namx-bench --only` stays the
+  reference for exact numbers. **Screen space:** clip, latency and CPU share one status
+  area in the card's title row — the clip LED always shown; latency and CPU as dimmed
+  text on hover, or always with a View → **Show effect stats** toggle (off by default:
+  on while building a preset, off while playing). Same `ui/` branch as the clip LEDs.
+- **Record** (user, 2026-11-02: "very nice to have in the absence of a DAW host"): a
+  record button writing the processed output (stereo) and the dry guitar (the input port,
+  before the input gain) to WAV side by side, sample-aligned, at the engine's rate. The
+  DI can then be run again through other settings — and through each pedal-capture type
+  for an A/B — and it is the in-app source of the long guitar DI the capture reamps need.
+  Audio thread: copies into a lock-free ring buffer (no allocation, no file I/O); a
+  writer thread drains it to disk (float32 WAV, or 24-bit), and a full buffer counts
+  dropped blocks instead of blocking. UI: a record button with elapsed time (tempo bar or
+  status bar), the folder in Settings (default: Music/NAM-X), file names by date and
+  preset. Open: count-in from the metronome, whether the metronome is recorded (not by
+  default), and the companion **file player** (a WAV into the rack instead of the guitar
+  — comparing presets on identical playing, the start of the song mode below).
 - **Graph view** (2026-11-02): a node graph instead of the rack (parallel paths, duplicates)
   is a rethinking of the program, not a feature. A first version exists on `ui/node-graph`
   (2026-10-17/18, the user's design decisions, never ported forward): revive it rather
