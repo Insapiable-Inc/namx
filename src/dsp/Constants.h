@@ -19,20 +19,15 @@ constexpr double EQ_BAND_MIN = -12.0;
 constexpr double EQ_BAND_MAX = 12.0;
 constexpr double EQ_BAND_DEFAULT = 0.0;
 
-// Noise Gate
-// Threshold reaches down to -100 dB so the knob's minimum is effectively
-// "gate never closes"; -70 dB suits typical interface noise floors.
-constexpr double GATE_THRESH_MIN = -100.0;
-constexpr double GATE_THRESH_MAX = -20.0;
+// Noise Gate: the NS-2's spans (Ns2Gate.h) — Threshold 7:00 … 5:00 as where it opens
+// (ns2::OPENS_LOW_DBFS / _HIGH_DBFS), Decay 7:00 … 5:00 (ns2::DECAY_MS). -70 dB suits typical
+// interface noise floors.
+constexpr double GATE_THRESH_MIN = -74.11;
+constexpr double GATE_THRESH_MAX = -32.04;
 constexpr double GATE_THRESH_DEFAULT = -70.0;
 
-// Fast attack so pick transients aren't clipped while the gate opens.
-constexpr double GATE_ATTACK_MIN = 0.1;
-constexpr double GATE_ATTACK_MAX = 50.0;
-constexpr double GATE_ATTACK_DEFAULT = 1.0;
-
-constexpr double GATE_RELEASE_MIN = 10.0;
-constexpr double GATE_RELEASE_MAX = 1000.0;
+constexpr double GATE_RELEASE_MIN = 24.6;
+constexpr double GATE_RELEASE_MAX = 460.3;
 constexpr double GATE_RELEASE_DEFAULT = 100.0;
 
 // Compressor

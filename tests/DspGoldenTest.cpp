@@ -225,17 +225,10 @@ static bool write_ir(const QString& path, double decay_samples, double frequency
 }
 
 // Effect configurations rendered by the cases below.
-static unique_ptr<NoiseGateProcessor> make_gate() {
-    auto fx = make_unique<NoiseGateProcessor>();
-    fx->set_threshold(-40.0f);
-    return fx;
-}
-
-// The NS-2 type: opening near the top of its range so the test signal's quiet parts close
-// it, Decay about 3:00.
+// The NS-2: opening near the top of its range so the test signal's quiet parts close it,
+// Decay about 3:00.
 static unique_ptr<NoiseGateProcessor> make_gate_ns2() {
     auto fx = make_unique<NoiseGateProcessor>();
-    fx->set_type(NoiseGateProcessor::NS2);
     fx->set_threshold(-40.0f);
     fx->set_release(220.0f);
     return fx;
@@ -532,7 +525,6 @@ void DspGoldenTest::initTestCase() {
         }
     };
 
-    both("gate", &make_gate);
     both("gate-ns2", &make_gate_ns2);
     both("compressor-cs3", [] {
         return make_compressor_cs3(CompressorProcessor::CS3);
@@ -700,7 +692,6 @@ void DspGoldenTest::tuner_detects_pitch() {
 // output, not a cold or stale right channel.
 void DspGoldenTest::mono_to_stereo_edge() {
     const std::map<string, std::function<unique_ptr<EffectBase>()>> makers = {
-        {"gate", make_gate},
         {"gate-ns2", make_gate_ns2},
         {"compressor",
          [] {
