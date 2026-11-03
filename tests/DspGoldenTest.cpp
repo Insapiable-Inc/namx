@@ -229,14 +229,6 @@ static unique_ptr<NoiseGateProcessor> make_gate() {
     return fx;
 }
 
-static unique_ptr<CompressorProcessor> make_compressor() {
-    auto fx = make_unique<CompressorProcessor>();
-    fx->set_threshold(-24.0f);
-    fx->set_ratio(4.0f);
-    fx->set_makeup(6.0f);
-    return fx;
-}
-
 // The CS-3 type: Sustain about 12:00, a fast Attack (short recovery), Tone brighter, some
 // Level; the test signal's swells cross the ceiling.
 static unique_ptr<CompressorProcessor> make_compressor_cs3(int type) {
@@ -244,7 +236,7 @@ static unique_ptr<CompressorProcessor> make_compressor_cs3(int type) {
     fx->set_type(type);
     fx->set_threshold(-38.0f);
     fx->set_release(62.0f);
-    fx->set_cs3_tone_pct(70.0f);
+    fx->set_tone_pct(70.0f);
     fx->set_makeup(10.0f);
     return fx;
 }
@@ -474,7 +466,6 @@ void DspGoldenTest::initTestCase() {
     };
 
     both("gate", &make_gate);
-    both("compressor", &make_compressor);
     both("compressor-cs3", [] {
         return make_compressor_cs3(CompressorProcessor::CS3);
     });
@@ -594,7 +585,10 @@ void DspGoldenTest::tuner_detects_pitch() {
 void DspGoldenTest::mono_to_stereo_edge() {
     const std::map<string, std::function<unique_ptr<EffectBase>()>> makers = {
         {"gate", make_gate},
-        {"compressor", make_compressor},
+        {"compressor",
+         [] {
+             return make_compressor_cs3(CompressorProcessor::CS3);
+         }},
         {"wah", make_wah_pedal},
         {"flanger", make_flanger},
         {"phaser", make_phaser_feedback},
