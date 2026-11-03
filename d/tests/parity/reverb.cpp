@@ -1,5 +1,3 @@
-#include <array>
-#include <cstdlib>
 #include <string>
 
 #include "ReverbProcessor.h"
@@ -8,8 +6,7 @@
 // The RV-6's six modes, mono and in stereo (outputs A and B), at the C++ golden test's knobs
 // (Level 70, Tone 35, Time 60: off noon, so every law counts); the knobs' ends in Hall, Plate,
 // Room and Spring, some with the loud/quiet stimulus (dynamic) so the tails fall to near
-// silence; Shimmer's long tail likewise; and every mode in turn with the knobs moving (rendered
-// here block by block, as reverb_test.d does).
+// silence; Shimmer's long tail likewise; and every mode in turn with the knobs moving.
 
 namespace
 {
@@ -66,38 +63,41 @@ Both roomLong{"reverb-rv6-room-long-bright", Type::RV6_ROOM, {95.0f, 90.0f, 45.0
 Both springTail{"reverb-rv6-spring-tail", Type::RV6_SPRING, {80.0f, 65.0f, 85.0f}, true};
 Both shimmerLong{"reverb-rv6-shimmer-long", Type::RV6_SHIMMER, {100.0f, 80.0f, 85.0f}, true};
 
-// Every mode in turn, 16 blocks each, the knobs moving every block (the same schedule as
-// reverb_test.d's sweep()); stereo out, the stimulus's stereo blocks included.
-parity::Case sweep{
-    "reverb-rv6-sweep", [](FILE* file) {
-        namx::ReverbProcessor reverb;
-        reverb.set_stereo_mode(true);
-        reverb.set_enabled(true);
-        for (const double rate : parity::RATES) {
-            reverb.set_sample_rate(rate);
-            reverb.reset();
-            for (int block = 0; block < parity::BLOCKS; ++block) {
-                const int type = static_cast<int>(Type::RV6_MODULATE) + block / 16 % 6;
-                reverb.set_type(type);
-                reverb.set_room_size_pct(static_cast<float>(block % 7 * 15));
-                reverb.set_damping_pct(static_cast<float>(block % 5 * 25));
-                reverb.set_mix_pct(static_cast<float>(40 + block % 3 * 30));
-                std::array<float, parity::FRAMES> left{}, right{};
-                for (int i = 0; i < parity::FRAMES; ++i) {
-                    left[i] = parity::left_input(block, i);
-                    right[i] = parity::right_input(block, i);
-                }
-                const bool stereo = parity::stereo_block(block);
-                if (!stereo) {
-                    right = left;
-                }
-                reverb.process(left.data(), right.data(), left.size(), stereo);
-                if (std::fwrite(left.data(), sizeof(float), left.size(), file) != left.size() ||
-                    std::fwrite(right.data(), sizeof(float), right.size(), file) != right.size()) {
-                    std::abort();
-                }
-            }
-        }
-    }};
+// Every mode in turn, 16 blocks each, the knobs moving every block (reverb_test.d's Sweep);
+// stereo out, the stimulus's stereo blocks included.
+class Sweep
+{
+public:
+    void set_stereo_mode(bool on) {
+        reverb.set_stereo_mode(on);
+    }
+    void set_enabled(bool on) {
+        reverb.set_enabled(on);
+    }
+    void set_sample_rate(double rate) {
+        reverb.set_sample_rate(rate);
+    }
+    void reset() {
+        block = 0;
+        reverb.reset();
+    }
+    bool process(float* left, float* right, size_t frames, bool stereo) {
+        reverb.set_type(static_cast<int>(Type::RV6_MODULATE) + block / 16 % 6);
+        reverb.set_room_size_pct(static_cast<float>(block % 7 * 15));
+        reverb.set_damping_pct(static_cast<float>(block % 5 * 25));
+        reverb.set_mix_pct(static_cast<float>(40 + block % 3 * 30));
+        ++block;
+        return reverb.process(left, right, frames, stereo);
+    }
+
+private:
+    namx::ReverbProcessor reverb;
+    int block = 0;
+};
+
+parity::Case sweep{"reverb-rv6-sweep", [](FILE* file) {
+                       Sweep reverb;
+                       parity::render(file, reverb, true);
+                   }};
 
 } // namespace

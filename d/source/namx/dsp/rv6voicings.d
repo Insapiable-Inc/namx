@@ -1,7 +1,8 @@
 module namx.dsp.rv6voicings;
 
+import namx.dsp.core : dbToGain;
 import namx.dsp.filters : FilterKind, FilterSection;
-import namx.dsp.knobs : clockPositions, dbToGain, knobMap, knobMapLog;
+import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
 import namx.dsp.rv6early : EarlyKernel;
 import namx.dsp.rv6earlydata : hallEarly, plateEarly, roomEarly, springEarly;
 import namx.dsp.rv6tanks : FirstEcho, SpringLoop, SpringShape, TankShape;

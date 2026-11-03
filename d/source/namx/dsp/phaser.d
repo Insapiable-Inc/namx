@@ -1,7 +1,7 @@
 module namx.dsp.phaser;
 
-import namx.dsp.core : RightChannel, Routing;
-import namx.dsp.knobs : clockPositions, dbToGain, knobMap;
+import namx.dsp.core : RightChannel, Routing, dbToGain, powf;
+import namx.dsp.knobs : clockPositions, knobMap;
 import ranges = namx.dsp.constants;
 import std.algorithm : clamp, max, min;
 import std.math : abs, cos, exp, exp2, floor, isFinite, log, pow, sin, tan, PI;
@@ -266,14 +266,6 @@ private float stepHoldMs(float rateHz) @safe pure nothrow @nogc {
         return 1000.0f / (stepsPerFastCycle * rateHz);
     }
     return logInterpolate(stepRatesHz, stepHoldsMs, rateHz);
-}
-
-/// pow on float arguments, as the C++'s powf takes them. Inlined under DMD -O, Phobos' pow (which
-/// computes in real) takes the arguments' expressions at extended precision instead, a different
-/// result for most inputs; kept out of line, it gets them rounded to float.
-pragma(inline, false)
-private float powf(float base, float exponent) @safe pure nothrow @nogc {
-    return pow(base, exponent);
 }
 
 /// A 0–1 triangle LFO: 0 at phase 0, 1 half a cycle on.

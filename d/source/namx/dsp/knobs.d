@@ -1,7 +1,7 @@
 module namx.dsp.knobs;
 
 import std.algorithm : clamp;
-import std.math : exp, log, pow;
+import std.math : exp, log;
 
 /// A pedal knob read from the positions it was measured at. The fits give a value at a few
 /// fractions of the rotation (most at 7:00, 9:00, 12:00, 3:00 and 5:00 — `clockPositions`);
@@ -35,10 +35,6 @@ if (n >= 2) {
     return exp(knobMap(positions, logs, fraction));
 }
 
-float dbToGain(float db) @safe pure nothrow @nogc {
-    return pow(10.0f, db / 20.0f);
-}
-
 @safe unittest {
     import std.math : isClose;
     static immutable float[5] rate = [0.25f, 0.375f, 0.858f, 2.515f, 5.934f];
@@ -46,5 +42,4 @@ float dbToGain(float db) @safe pure nothrow @nogc {
     assert(knobMap(clockPositions, rate, 2.0f) == 5.934f);
     assert(isClose(knobMap(clockPositions, rate, 0.35f), (0.375f + 0.858f) / 2));
     assert(isClose(knobMapLog(clockPositions, rate, 0.5f), 0.858f));
-    assert(isClose(dbToGain(-6.0206f), 0.5f, 1e-4));
 }

@@ -1,5 +1,6 @@
 module namx.dsp.yin;
 
+import namx.dsp.filters : Biquad, BiquadFilter;
 import std.algorithm : max, min, minIndex;
 import std.math : abs, cos, isFinite, lround, sin, PI;
 
@@ -33,7 +34,7 @@ struct YinPitch
     private enum antiAliasFraction = 0.2f; // of the decimated rate
     private static immutable float[2] butterworthQ = [0.5412f, 1.3066f];
 
-    private Section[2] antiAlias;
+    private BiquadFilter[2] antiAlias;
     private float[ringLength] ring = 0;
     private size_t next; // where the next decimated sample goes
     private size_t stored; // decimated samples in the ring, up to its length
@@ -51,7 +52,8 @@ struct YinPitch
         factor = max(1, cast(int) lround(sampleRate / decimatedRateHz));
         const rate = cast(float) sampleRate / cast(float) factor;
         foreach (k, q; butterworthQ) {
-            antiAlias[k] = Section.lowPass(antiAliasFraction * rate, q, cast(float) sampleRate);
+            antiAlias[k] =
+                BiquadFilter(Biquad.lowPass(antiAliasFraction * rate, q, cast(float) sampleRate));
         }
         shortestLag = max(size_t(2), cast(size_t)(rate / highestHz));
         longestLag = min(maximumLag, cast(size_t)(rate / lowestHz));
@@ -177,45 +179,6 @@ struct YinPitch
         }
         candidate = refined;
         period = refined;
-    }
-}
-
-/// One section of the anti-alias filter: RBJ's low-pass, designed in single precision as the
-/// C++ tracker designs it (filters.d's designs run in double), in transposed direct form II.
-private struct Section
-{
-    float b0 = 1;
-    float b1 = 0;
-    float b2 = 0;
-    float a1 = 0;
-    float a2 = 0;
-    float s1 = 0;
-    float s2 = 0;
-
-    static Section lowPass(float hz, float q, float sampleRate) @safe pure nothrow @nogc {
-        const w = 2.0f * cast(float) PI * hz / sampleRate;
-        const alpha = sin(w) / (2.0f * q);
-        const c = cos(w);
-        const a0 = 1.0f + alpha;
-        Section section;
-        section.b0 = (1.0f - c) / 2.0f / a0;
-        section.b1 = (1.0f - c) / a0;
-        section.b2 = (1.0f - c) / 2.0f / a0;
-        section.a1 = -2.0f * c / a0;
-        section.a2 = (1.0f - alpha) / a0;
-        return section;
-    }
-
-    float process(float x) @safe pure nothrow @nogc {
-        const y = b0 * x + s1;
-        s1 = b1 * x - a1 * y + s2;
-        s2 = b2 * x - a2 * y;
-        return y;
-    }
-
-    void clear() @safe pure nothrow @nogc {
-        s1 = 0;
-        s2 = 0;
     }
 }
 

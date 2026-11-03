@@ -1,7 +1,7 @@
 module namx.dsp.wah;
 
-import namx.dsp.core : RightChannel, Routing;
-import namx.dsp.knobs : clockPositions, dbToGain, knobMap;
+import namx.dsp.core : RightChannel, Routing, dbToGain, powf;
+import namx.dsp.knobs : clockPositions, knobMap;
 import ranges = namx.dsp.constants;
 import std.algorithm : clamp, max, min;
 import std.math : exp, isFinite, lround, pow, sqrt, tan, PI;
@@ -35,7 +35,7 @@ struct WahParameters
     WahMode mode = WahMode.up;
     float sensitivityPercent = cast(float) ranges.wahSensitivity.initial; // Sens
     float manualPercent = cast(float) ranges.wahPosition.initial; // where the filter rests
-    float decayPercent = cast(float) wahDecay.initial;
+    float decayPercent = cast(float) ranges.wahDecay.initial; // 0–100 % = 7:00–5:00
     float mixPercent = cast(float) ranges.wahMix.initial; // below 100 blends the dry signal in
 }
 
@@ -47,10 +47,6 @@ enum WahMode : ubyte
     down = 2,
     sharp = 3,
 }
-
-// Decay's travel and default (the C++ registry's dynamicWah/aw3Decay, 50 % = 12:00); it belongs
-// in constants.d beside wahPosition. Sens, Manual and Decay all run 0–100 % = 7:00–5:00.
-private enum wahDecay = ranges.ParameterRange(0.0, 100.0, 50.0);
 
 private enum float pi = PI; // the designs run in float, as the C++'s
 
@@ -168,14 +164,6 @@ private float hourly(ref const float[hourPoints] values, float fraction) @safe p
 
 private float lerp(float from, float to, float t) @safe pure nothrow @nogc {
     return from + t * (to - from);
-}
-
-/// pow on float arguments, as the C++'s powf takes them. Inlined under DMD -O, Phobos' pow (which
-/// computes in real) takes the arguments' expressions at extended precision instead, a different
-/// result for most inputs; kept out of line, it gets them rounded to float.
-pragma(inline, false)
-private float powf(float base, float exponent) @safe pure nothrow @nogc {
-    return pow(base, exponent);
 }
 
 /// The resonator's calibration at `hz`: linear between the points, held past the ends.

@@ -1,9 +1,9 @@
 module namx.dsp.reverb;
 
-import namx.dsp.core : Routing;
+import namx.dsp.core : Routing, dbToGain;
 import namx.dsp.filters : Biquad, BiquadChain, BiquadChainState, FilterKind, FilterSection;
 import namx.dsp.grainshifter : GrainShifter;
-import namx.dsp.knobs : clockPositions, dbToGain, knobMap;
+import namx.dsp.knobs : clockPositions, knobMap;
 import namx.dsp.rv6early : EarlyResponse;
 import namx.dsp.rv6tanks : Spring, Tank, TankShape, Wet;
 import namx.dsp.rv6voicings : ShimmerShape, ShimmerVoicing, SpringVoicing, TankVoicing, Voicing;

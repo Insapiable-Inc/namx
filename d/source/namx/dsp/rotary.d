@@ -1,8 +1,10 @@
 module namx.dsp.rotary;
 
 import namx.dsp.core : DelayLine, RightChannel, Routing;
+import namx.dsp.filters : Biquad, BiquadFilter;
+import ranges = namx.dsp.constants;
 import std.algorithm : clamp, max, min;
-import std.math : cos, exp, floor, isFinite, pow, sin, PI, SQRT2;
+import std.math : cos, exp, floor, isFinite, pow, sin, PI, SQRT1_2;
 
 /// The Rotary: a rotary speaker after a Leslie 122-style cabinet. A crossover splits the
 /// signal between a treble horn and a bass drum rotor, turning in opposite directions. For
@@ -22,15 +24,17 @@ import std.math : cos, exp, floor, isFinite, pow, sin, PI, SQRT2;
 /// 122 figures, the Doppler swing comes from the horn's ~15 cm radius; no amplifier drive, no
 /// cabinet resonance. (RotaryProcessor.h)
 ///
-/// The knobs are 0–100 %, at the Rotary card's defaults (MainWindow.cpp; Constants.h has no
-/// entry for them).
+/// The knobs are 0–100 %.
 struct RotaryParameters
 {
     bool enabled = false;
     bool fast = false; // the rotors at tremolo speed; off: chorale
-    float mixPercent = 100; // the speaker against the dry signal: 100 % = the speaker only
-    float balancePercent = 50; // 0 % = the drum only, 50 % = both, 100 % = the horn only
-    float widthPercent = 70; // the stereo microphones: 0 % = both in front, 100 % = 90° aside
+    // The speaker against the dry signal: 100 % = the speaker only.
+    float mixPercent = cast(float) ranges.rotaryMix.initial;
+    // 0 % = the drum only, 50 % = both, 100 % = the horn only.
+    float balancePercent = cast(float) ranges.rotaryBalance.initial;
+    // The stereo microphones: 0 % = both in front, 100 % = 90° aside.
+    float widthPercent = cast(float) ranges.rotaryWidth.initial;
 }
 
 private enum pi = cast(float) PI;
@@ -39,6 +43,7 @@ private enum pi = cast(float) PI;
 // evaluates such an operand at x87 extended precision, where the C++ rounds it.
 
 private enum crossoverHz = 800.0f;
+private enum float butterworthQ = SQRT1_2; // each crossover filter's
 private enum baseMs = 1.5f; // the Doppler delay's centre
 private enum hornDullHz = 2500.0f; // the horn's tone facing away from the microphone …
 private enum hornBrightHz = 14_000.0f; // … and facing it
@@ -111,8 +116,8 @@ struct Rotary
         inputs[1].horn = DelayLine(storage[2 * length .. 3 * length]);
         inputs[1].drum = DelayLine(storage[3 * length .. $]);
         // Two Butterworths in a row: a Linkwitz-Riley crossover, the bands summing flat.
-        const lowPass = Section.lowPass(crossoverHz, sampleRate);
-        const highPass = Section.highPass(crossoverHz, sampleRate);
+        const lowPass = BiquadFilter(Biquad.lowPass(crossoverHz, butterworthQ, sampleRate));
+        const highPass = BiquadFilter(Biquad.highPass(crossoverHz, butterworthQ, sampleRate));
         foreach (index; 0 .. inputs.length) {
             inputs[index].low[] = lowPass;
             inputs[index].high[] = highPass;
@@ -278,8 +283,8 @@ private struct Rotor
 /// One input channel: its crossover and its rotors' delay lines.
 private struct Input
 {
-    Section[2] low; // the drum's band
-    Section[2] high; // the horn's
+    BiquadFilter[2] low; // the drum's band
+    BiquadFilter[2] high; // the horn's
     DelayLine horn;
     DelayLine drum;
 
@@ -297,59 +302,6 @@ private struct Input
         }
         horn.clear();
         drum.clear();
-    }
-}
-
-/// A Butterworth section of the crossover (Q = 1/√2), designed in single precision as the C++
-/// effect designs it (filters.d's designs run in double), in transposed direct form II.
-private struct Section
-{
-    float b0 = 1;
-    float b1 = 0;
-    float b2 = 0;
-    float a1 = 0;
-    float a2 = 0;
-    float s1 = 0;
-    float s2 = 0;
-
-    static Section lowPass(float hz, float sampleRate) @safe pure nothrow @nogc {
-        const w = 2.0f * pi * hz / sampleRate;
-        const alpha = sin(w) / cast(float) SQRT2;
-        const c = cos(w);
-        const a0 = 1.0f + alpha;
-        Section section;
-        section.b0 = (1.0f - c) / 2.0f / a0;
-        section.b1 = (1.0f - c) / a0;
-        section.b2 = section.b0;
-        section.a1 = -2.0f * c / a0;
-        section.a2 = (1.0f - alpha) / a0;
-        return section;
-    }
-
-    static Section highPass(float hz, float sampleRate) @safe pure nothrow @nogc {
-        const w = 2.0f * pi * hz / sampleRate;
-        const alpha = sin(w) / cast(float) SQRT2;
-        const c = cos(w);
-        const a0 = 1.0f + alpha;
-        Section section;
-        section.b0 = (1.0f + c) / 2.0f / a0;
-        section.b1 = -(1.0f + c) / a0;
-        section.b2 = section.b0;
-        section.a1 = -2.0f * c / a0;
-        section.a2 = (1.0f - alpha) / a0;
-        return section;
-    }
-
-    float process(float x) @safe pure nothrow @nogc {
-        const y = b0 * x + s1;
-        s1 = b1 * x - a1 * y + s2;
-        s2 = b2 * x - a2 * y;
-        return y;
-    }
-
-    void clear() @safe pure nothrow @nogc {
-        s1 = 0;
-        s2 = 0;
     }
 }
 

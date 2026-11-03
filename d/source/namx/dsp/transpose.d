@@ -1,39 +1,66 @@
 module namx.dsp.transpose;
 
-import namx.dsp.constants : minimumSampleRateHz, maximumSampleRateHz;
-import std.complex : Complex, complex, conj, abs, arg;
-import std.math : abs, exp, pow, log10, sin, cos, sqrt, atan2, PI;
-import std.algorithm : clamp, min, max;
+import namx.dsp.core : Routing;
+import ranges = namx.dsp.constants;
+import std.algorithm : clamp, max, min;
+import std.complex : Complex, abs, arg, complex, conj;
+import std.math : PI, abs, atan2, cos, exp, isFinite, log10, pow, sin, sqrt;
 
-// ERB-rate scale and bandwidth from the gammatone auditory-filter model.
+/// The ERB-rate scale and the bands' widths, from the gammatone auditory-filter model (Glasberg
+/// & Moore): ERB-rate(f) = 21.4 · log10(1 + 0.00437 f), ERB(f) = 24.7 + f / 9.265 Hz.
 private enum erbScale = 21.4;
 private enum erbFrequencyScale = 0.00437;
 private enum erbWidthOffsetHz = 24.7;
 private enum erbWidthDivisor = 9.265;
+
+/// The bank: two bands per ERB from 40 Hz to 20 kHz (0.45 × the rate at most), each 0.7 of a
+/// gammatone's bandwidth (1.019 ERB) wide.
 private enum bandsPerErb = 2.0;
 private enum bandwidthScale = 0.7;
 private enum gammatoneBandwidthCorrection = 1.019;
 private enum lowestBandHz = 40.0;
 private enum highestBandHz = 20000.0;
+
+/// Hohmann's alignment: each band is delayed so its impulse response peaks this late (the
+/// bass bands, which peak later still, aren't), and the bands sum in phase.
 private enum alignmentDelaySeconds = 0.004;
+
+/// How much of each band's impulse response is rendered to find its peak.
 private enum designImpulseSeconds = 0.15;
-private enum latencyReferenceHz =
-    82.41; // Guitar low E; slowest musically relevant band.
+
+/// The band whose peak is the reported latency: the guitar's low E, the slowest that matters.
+private enum latencyReferenceHz = 82.41;
+
+/// Passes that even out the bands' summed response at their centres.
 private enum equalizationPasses = 20;
+
+/// The partials are tracked again every this many samples.
 private enum controlIntervalSamples = 16;
+
+/// A band's rotation pulls toward its partial's over about this long.
 private enum phasePullMs = 5.0f;
+
+/// Neighbouring bands within this fraction of a frequency hold the same partial.
 private enum partialFrequencyTolerance = 0.02f;
+
+/// A rotation phasor shorter than this has lost its direction: it takes its partial's.
 private enum minimumPhasorMagnitude = 1e-6f;
+
 private alias ComplexSample = Complex!double;
-private ComplexSample polar(double magnitude, double phase) {
+
+private ComplexSample polar(double magnitude, double phase) @safe pure nothrow @nogc {
     return complex(magnitude * cos(phase), magnitude * sin(phase));
 }
 
-// Gammatone bank with per-partial rotation and Hohmann delay alignment.
-// Preparation computes the resynthesis weights; the callback owns all state.
+/// A polyphonic pitch shifter on a filter bank (FilterBankShifter.h): complex fourth-order
+/// gammatone bands, each band's output rotated at (ratio − 1) × the frequency of the partial it
+/// holds, delayed so the bands' impulse responses peak together (Hohmann) and summed with
+/// equalized weights. About 20 ms of latency at the low E, 4 ms higher up. `prepare` allocates
+/// and designs; nothing else allocates.
 struct FilterBankShifter
 {
     @disable this(this);
+
     private struct BandState
     {
         float poleReal = 0;
@@ -41,28 +68,28 @@ struct FilterBankShifter
         float gain = 0;
         float[4] realState = 0;
         float[4] imaginary = 0;
-        float correlationReal = 0;
+        float correlationReal = 0; // the output against itself one sample back: its frequency
         float correlationImaginary = 0;
         float energy = 0;
-        float rotationReal = 1;
+        float rotationReal = 1; // the shift's phasor, advanced by `step` every sample
         float rotationImaginary = 0;
         float stepReal = 1;
         float stepImaginary = 0;
     }
 
     private BandState[] bank;
-    private float[] center;
-    private float[] energy;
-    private float[] omega;
-    private float[] weightReal;
+    private float[] center; // each band's centre, in radians per sample
+    private float[] energy; // smoothed per control interval
+    private float[] omega; // each band's measured frequency, in radians per sample
+    private float[] weightReal; // the resynthesis weights, faded out toward Nyquist
     private float[] weightImaginary;
-    private float[] pendingReal;
+    private float[] pendingReal; // the next rotations, while they're worked out
     private float[] pendingImaginary;
-    private float[] delayReal;
+    private float[] delayReal; // the bands' outputs, `lineLength` frames of `bank.length`
     private float[] delayImaginary;
     private ComplexSample[] weights;
-    private size_t[] owner;
-    private size_t[] delay;
+    private size_t[] owner; // the band holding each band's partial
+    private size_t[] delay; // each band's alignment delay, in samples
     private size_t lineLength = 1;
     private size_t position = 0;
     private size_t bassLatency = 0;
@@ -70,19 +97,21 @@ struct FilterBankShifter
     private double rate = 48000;
     private float ratio = 1;
 
-    private static double erb(double hz) {
+    private static double erb(double hz) @safe pure nothrow @nogc {
         return erbScale * log10(1 + erbFrequencyScale * hz);
     }
 
-    private static double hz(double e) {
+    private static double hz(double e) @safe pure nothrow @nogc {
         return (pow(10.0, e / erbScale) - 1) / erbFrequencyScale;
     }
 
-    double latencySamples() const nothrow @nogc {
+    double latencySamples() const @safe nothrow @nogc {
         return cast(double) bassLatency;
     }
 
-    void prepare(double sampleRate) {
+    /// Designs the bank for `sampleRate` (allocates) and resets.
+    void prepare(double sampleRate) @safe nothrow
+    in (isFinite(sampleRate) && sampleRate > 0) {
         rate = sampleRate;
         const lo = erb(lowestBandHz);
         const hi = erb(min(highestBandHz, 0.45 * rate));
@@ -149,6 +178,8 @@ struct FilterBankShifter
             const den = 1 - poles[k] * polar(1, -w);
             return gains[k] / (den * den * den * den) * polar(1, -w * delay[k]);
         }
+        // Where an undelayed band meets its neighbour, its phase follows the neighbour's at
+        // their crossover, from the top down.
         for (size_t k = count - 1; k-- > 0;) {
             if (delay[k] && delay[k + 1]) {
                 continue;
@@ -184,13 +215,13 @@ struct FilterBankShifter
         reset();
     }
 
-    void reset() nothrow @nogc {
-        foreach (ref b; bank) {
-            b.realState[] = 0;
-            b.imaginary[] = 0;
-            b.correlationReal = b.correlationImaginary = b.energy = b.rotationImaginary =
-                b.stepImaginary = 0;
-            b.rotationReal = b.stepReal = 1;
+    void reset() @safe nothrow @nogc {
+        foreach (ref band; bank) {
+            band.realState[] = 0;
+            band.imaginary[] = 0;
+            band.correlationReal = band.correlationImaginary = band.energy =
+                band.rotationImaginary = band.stepImaginary = 0;
+            band.rotationReal = band.stepReal = 1;
         }
         energy[] = 0;
         omega[] = 0;
@@ -200,15 +231,17 @@ struct FilterBankShifter
         position = 0;
     }
 
-    void semitones(float value) nothrow @nogc {
-        const next = pow(2.0f, value / 12);
+    /// The shift, in semitones (±12: an octave).
+    void tune(float semitones) @safe nothrow @nogc {
+        const next = pow(2.0f, semitones / 12);
         if (next != ratio) {
             ratio = next;
             updateWeights();
         }
     }
 
-    private void updateWeights() nothrow @nogc {
+    /// The weights, faded out where a band's shifted centre would pass 0.9 × Nyquist.
+    private void updateWeights() @safe nothrow @nogc {
         const limit = 0.9f * cast(float) PI;
         foreach (k; 0 .. bank.length) {
             const fade = clamp((limit - center[k] * ratio) / (0.05f * limit), 0.0f, 1.0f);
@@ -217,11 +250,15 @@ struct FilterBankShifter
         }
     }
 
-    private void control() nothrow @nogc {
-        foreach (k, ref b; bank) {
-            energy[k] = 0.5f * energy[k] + 0.5f * b.energy;
-            omega[k] = atan2(b.correlationImaginary, b.correlationReal);
-            b.correlationReal = b.correlationImaginary = b.energy = 0;
+    /// Every control interval: each band's frequency from its correlation, the band holding
+    /// each band's partial (climbing to the strongest neighbour within
+    /// partialFrequencyTolerance), and the rotations, stepping at their partial's shift and
+    /// pulled toward its phase.
+    private void control() @safe nothrow @nogc {
+        foreach (k, ref band; bank) {
+            energy[k] = 0.5f * energy[k] + 0.5f * band.energy;
+            omega[k] = atan2(band.correlationImaginary, band.correlationReal);
+            band.correlationReal = band.correlationImaginary = band.energy = 0;
         }
         foreach (k; 0 .. bank.length) {
             size_t j = k;
@@ -246,65 +283,70 @@ struct FilterBankShifter
         }
         const pull = 1 - exp(-cast(float) controlIntervalSamples /
                              (phasePullMs * 0.001f * cast(float) rate));
-        foreach (k, ref b; bank) {
-            const p = owner[k];
-            const step = (ratio - 1) * omega[p];
-            b.stepReal = cos(step);
-            b.stepImaginary = sin(step);
-            float nr = b.rotationReal;
-            float ni = b.rotationImaginary;
-            if (p != k) {
-                nr += pull * (bank[p].rotationReal - nr);
-                ni += pull * (bank[p].rotationImaginary - ni);
+        foreach (k, ref band; bank) {
+            const partial = owner[k];
+            const step = (ratio - 1) * omega[partial];
+            band.stepReal = cos(step);
+            band.stepImaginary = sin(step);
+            float nr = band.rotationReal;
+            float ni = band.rotationImaginary;
+            if (partial != k) {
+                nr += pull * (bank[partial].rotationReal - nr);
+                ni += pull * (bank[partial].rotationImaginary - ni);
             }
-            const magnitude = sqrt(nr * nr + ni * ni);
+            // sqrt's operand gets a float of its own: inlined, DMD would take the expression at
+            // x87 precision, where the C++ rounds it.
+            const squared = nr * nr + ni * ni;
+            const magnitude = sqrt(squared);
             if (magnitude > minimumPhasorMagnitude) {
                 nr /= magnitude;
                 ni /= magnitude;
             } else {
-                nr = bank[p].rotationReal;
-                ni = bank[p].rotationImaginary;
+                nr = bank[partial].rotationReal;
+                ni = bank[partial].rotationImaginary;
             }
             pendingReal[k] = nr;
             pendingImaginary[k] = ni;
         }
-        foreach (k, ref b; bank) {
-            b.rotationReal = pendingReal[k];
-            b.rotationImaginary = pendingImaginary[k];
+        foreach (k, ref band; bank) {
+            band.rotationReal = pendingReal[k];
+            band.rotationImaginary = pendingImaginary[k];
         }
     }
 
-    float process(float input) nothrow @nogc {
+    float process(float input) @safe nothrow @nogc
+    in (bank.length > 0) {
         const count = bank.length;
-        assert(count);
-        foreach (k, ref b; bank) {
-            const oldR = b.realState[3];
-            const oldI = b.imaginary[3];
-            float xr = b.gain * input;
+        foreach (k, ref band; bank) {
+            const previousReal = band.realState[3];
+            const previousImaginary = band.imaginary[3];
+            float xr = band.gain * input;
             float xi = 0;
             foreach (stage; 0 .. 4) {
-                const r =
-                    b.poleReal * b.realState[stage] - b.poleImaginary * b.imaginary[stage] + xr;
-                const im =
-                    b.poleReal * b.imaginary[stage] + b.poleImaginary * b.realState[stage] + xi;
-                b.realState[stage] = xr = r;
-                b.imaginary[stage] = xi = im;
+                const r = band.poleReal * band.realState[stage] -
+                          band.poleImaginary * band.imaginary[stage] + xr;
+                const im = band.poleReal * band.imaginary[stage] +
+                           band.poleImaginary * band.realState[stage] + xi;
+                band.realState[stage] = xr = r;
+                band.imaginary[stage] = xi = im;
             }
-            b.correlationReal += xr * oldR + xi * oldI;
-            b.correlationImaginary += xi * oldR - xr * oldI;
-            b.energy += xr * xr + xi * xi;
-            const qr = b.rotationReal * b.stepReal - b.rotationImaginary * b.stepImaginary;
-            const qi = b.rotationReal * b.stepImaginary + b.rotationImaginary * b.stepReal;
-            b.rotationReal = qr;
-            b.rotationImaginary = qi;
+            band.correlationReal += xr * previousReal + xi * previousImaginary;
+            band.correlationImaginary += xi * previousReal - xr * previousImaginary;
+            band.energy += xr * xr + xi * xi;
+            const qr =
+                band.rotationReal * band.stepReal - band.rotationImaginary * band.stepImaginary;
+            const qi =
+                band.rotationReal * band.stepImaginary + band.rotationImaginary * band.stepReal;
+            band.rotationReal = qr;
+            band.rotationImaginary = qi;
             delayReal[position * count + k] = xr * qr - xi * qi;
             delayImaginary[position * count + k] = xr * qi + xi * qr;
         }
         float output = 0;
         foreach (k; 0 .. count) {
-            const pos = (position + lineLength - delay[k]) % lineLength;
-            output += weightReal[k] * delayReal[pos * count + k] -
-                      weightImaginary[k] * delayImaginary[pos * count + k];
+            const read = (position + lineLength - delay[k]) % lineLength;
+            output += weightReal[k] * delayReal[read * count + k] -
+                      weightImaginary[k] * delayImaginary[read * count + k];
         }
         position = (position + 1) % lineLength;
         if (++counter == controlIntervalSamples) {
@@ -315,56 +357,82 @@ struct FilterBankShifter
     }
 }
 
+/// Closer to 0 semitones than this, the Transpose passes the signal through.
+private enum float unisonSemitones = 0.01f;
+
+/// The Transpose (TransposeProcessor.h): ±12 semitones at the front of the chain, Mix blending
+/// the dry signal back in (100 % = transposed only). At 0 semitones it passes the signal
+/// straight through (no added latency), except in continuous mode (whammy sweeps), where the
+/// shifter keeps running so a pedal passing through 0 doesn't jump between the dry and the
+/// delayed path. No stereo output: a stereo input runs each channel through its own shifter.
 struct TransposeParameters
 {
     bool enabled = false;
-    bool continuous = false;
-    float semitones = 0;
-    float mixPercent = 100;
+    bool continuous = false; // the shifter runs at 0 semitones too
+    float semitones = cast(float) ranges.transposeSemitones.initial;
+    float mixPercent = cast(float) ranges.transposeMix.initial; // 100 % = transposed only
 }
 
 struct Transpose
 {
-    @disable this(this);
-    private FilterBankShifter[2] shifts;
+    @disable this(this); // the shifters own their banks
+
+    private FilterBankShifter[2] shifters; // [0] the left (or mono) channel's
     private double rate = 0;
 
-    void prepare(double sampleRate) {
-        // Explicit channels avoid a DMD 2.113 -O -inline failure observed with
-        // ref foreach over these noncopyable, allocation-owning shifters.
-        shifts[0].prepare(sampleRate);
-        shifts[1].prepare(sampleRate);
+    /// Designs the shifters for `sampleRate` (allocates) and resets.
+    void prepare(double sampleRate) @safe nothrow
+    in (isFinite(sampleRate) && sampleRate > 0) {
+        foreach (ref shifter; shifters) {
+            shifter.prepare(sampleRate);
+        }
         rate = sampleRate;
     }
 
-    void reset() nothrow @nogc {
-        shifts[0].reset();
-        shifts[1].reset();
+    void reset() @safe nothrow @nogc {
+        foreach (ref shifter; shifters) {
+            shifter.reset();
+        }
     }
 
-    double latencyMs(TransposeParameters p) const nothrow @nogc {
-        return p.enabled && (abs(p.semitones) >= 0.01f || p.continuous) && rate > 0
-                   ? shifts[0].latencySamples() / rate * 1000
+    /// The shifter's latency in the bass while it runs, in ms (0 while it doesn't).
+    double latencyMs(in TransposeParameters parameters) const @safe nothrow @nogc {
+        return parameters.enabled && shifting(parameters) && rate > 0
+                   ? shifters[0].latencySamples() / rate * 1000
                    : 0;
     }
 
-    void process(float[] left, float[] right, bool stereo, ref const TransposeParameters p) nothrow
-        @nogc {
-        assert(left.length == right.length && rate > 0);
-        if (!p.enabled) {
+    void process(float[] left, float[] rightBuffer, Routing routing,
+        in TransposeParameters parameters) @safe nothrow @nogc
+    in (left.length == rightBuffer.length && rate > 0) {
+        if (!parameters.enabled) {
             return;
         }
-        if (abs(p.semitones) >= 0.01f || p.continuous) {
-            foreach (ch; 0 .. (stereo ? 2 : 1)) {
-                shifts[ch].semitones(p.semitones);
-                foreach (ref sample; ch == 0 ? left : right) {
-                    sample = sample * (1 - p.mixPercent / 100) +
-                             shifts[ch].process(sample) * (p.mixPercent / 100);
-                }
+        // No stereo output: an expanded block is a mono one. Nor a right-channel sync, as in
+        // the C++: after mono blocks the right shifter carries on from where it stopped.
+        const stereo = routing == Routing.stereo;
+        if (shifting(parameters)) {
+            shift(left, shifters[0], parameters);
+            if (stereo) {
+                shift(rightBuffer, shifters[1], parameters);
             }
         }
         if (!stereo) {
-            right[] = left[];
+            rightBuffer[] = left[];
+        }
+    }
+
+    private static bool shifting(in TransposeParameters parameters) @safe pure nothrow @nogc {
+        return abs(parameters.semitones) >= unisonSemitones || parameters.continuous;
+    }
+
+    /// One channel through `shifter`, Mix blending the dry signal back in.
+    private static void shift(float[] samples, ref FilterBankShifter shifter,
+        in TransposeParameters parameters) @safe nothrow @nogc {
+        shifter.tune(parameters.semitones);
+        const mix = parameters.mixPercent / 100;
+        foreach (ref sample; samples) {
+            sample = sample * (1 - mix) + shifter.process(sample) * mix;
         }
     }
 }

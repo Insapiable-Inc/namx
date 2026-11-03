@@ -1,8 +1,8 @@
 module namx.dsp.flanger;
 
-import namx.dsp.core : DelayLine, RightChannel, Routing;
+import namx.dsp.core : DelayLine, RightChannel, Routing, dbToGain;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
-import namx.dsp.knobs : clockPositions, dbToGain, knobMap, knobMapLog;
+import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
 import ranges = namx.dsp.constants;
 import std.algorithm : clamp;
 import std.math : abs, exp, pow, PI, isFinite;

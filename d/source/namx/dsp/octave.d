@@ -1,9 +1,11 @@
 module namx.dsp.octave;
 
-import namx.dsp.core : RightChannel, Routing;
-import namx.dsp.knobs : clockPositions, dbToGain, knobMap, knobMapLog;
+import namx.dsp.core : RightChannel, Routing, dbToGain;
+import namx.dsp.filters : Biquad, BiquadFilter;
+import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
 import namx.dsp.transpose : FilterBankShifter;
 import namx.dsp.yin : YinPitch;
+import ranges = namx.dsp.constants;
 import std.algorithm : clamp, max, min;
 import std.math : abs, cos, exp, floor, isFinite, pow, sin, sqrt, PI;
 
@@ -35,15 +37,14 @@ import std.math : abs, cos, exp, floor, isFinite, pow, sin, sqrt, PI;
 /// guitar peak at NAM-X's input, as for the other pedal models: a hotter input squares off
 /// more of every attack, as the pedal does (up to 8 dB). (OctaveProcessor.h)
 ///
-/// The knobs are fractions of their travel, 0–100 % (50 % = 12:00), at the Octave card's
-/// defaults (MainWindow.cpp; Constants.h has no entry for them).
+/// The knobs are fractions of their travel, 0–100 % (50 % = 12:00).
 struct OctaveParameters
 {
     bool enabled = false;
-    float directPercent = 50; // the dry signal; 7:00 mutes it
-    float downPercent = 50; // −1 OCT
-    float upPercent = 0; // +1 OCT
-    float down2Percent = 0; // −2 OCT in Vintage, Range in Poly
+    float directPercent = cast(float) ranges.octaveDirect.initial; // the dry; 7:00 mutes it
+    float downPercent = cast(float) ranges.octaveDown.initial; // −1 OCT
+    float upPercent = cast(float) ranges.octaveUp.initial; // +1 OCT
+    float down2Percent = cast(float) ranges.octaveDown2.initial; // −2 OCT, or Poly's Range
     OctaveMode mode = OctaveMode.vintage;
 }
 
@@ -220,7 +221,7 @@ struct Octave
         designedRange = range;
         const hz = ceilingHz(range);
         foreach (k, q; butterworth8Q) {
-            const design = Coefficients.lowPass(hz, q, timing.sampleRate);
+            const design = Biquad.lowPass(hz, q, timing.sampleRate);
             polys[0].ceiling[k].coefficients = design;
             polys[1].ceiling[k].coefficients = design;
         }
@@ -277,10 +278,10 @@ private struct Crossing
 private struct Channel
 {
     YinPitch pitch; // the fundamental's period
-    Section detect; // a band-pass at it: the comparator's input
+    BiquadFilter detect; // a band-pass at it: the comparator's input
     float detectHz = 0; // where `detect` is tuned
     float narrow = 1; // the −2's extra fall above the band, at detectHz
-    Section[2] band; // a 4th-order low-pass: the divider's band
+    BiquadFilter[2] band; // a 4th-order low-pass: the divider's band
     PeakFollower detectPeak; // the comparator input's peak, which sets its hysteresis
     bool armed; // the input went under −hysteresis since the last cycle
     float lastDetect = 0; // the comparator's input one sample ago
@@ -299,7 +300,7 @@ private struct Channel
         const rate = cast(float) sampleRate;
         pitch.prepare(sampleRate);
         foreach (k, q; butterworth4Q) {
-            band[k].coefficients = Coefficients.lowPass(bandHz, q, rate);
+            band[k].coefficients = Biquad.lowPass(bandHz, q, rate);
         }
         bandLevel.smoothing.a = onePoleCoefficient(envelopeSmoothHz, rate);
         fullLevel.smoothing.a = onePoleCoefficient(envelopeSmoothHz, rate);
@@ -366,7 +367,7 @@ private struct Channel
         const estimate = pitch.periodSamples();
         const hz = estimate > 0 ? sampleRate / estimate : 0.0f;
         if (hz > 0 && abs(hz - detectHz) > retuneFraction * hz) {
-            detect.coefficients = Coefficients.bandPass(hz, detectQ, sampleRate);
+            detect.coefficients = Biquad.bandPass(hz, detectQ, sampleRate);
             detectHz = hz;
             const rolloff = 1.0f + pow(hz / bandHz, 8.0f);
             narrow = 1.0f / sqrt(rolloff);
@@ -477,7 +478,7 @@ private struct Channel
 /// Range's ceiling, and an octave up.
 private struct Poly
 {
-    Section[4] ceiling; // Range: an 8th-order low-pass on what the −1 shifts
+    BiquadFilter[4] ceiling; // Range: an 8th-order low-pass on what the −1 shifts
     FilterBankShifter down;
     FilterBankShifter up;
     // Whether each ran last block: one switched back on starts clean, not from the audio it
@@ -485,17 +486,19 @@ private struct Poly
     bool downLive;
     bool upLive;
 
-    void prepare(double sampleRate) @safe {
-        tune(down, sampleRate, -12); // allocates
-        tune(up, sampleRate, 12);
+    void prepare(double sampleRate) @safe nothrow {
+        down.prepare(sampleRate); // allocates
+        down.tune(-12);
+        up.prepare(sampleRate);
+        up.tune(12);
     }
 
     void clear() @safe nothrow @nogc {
         foreach (ref section; ceiling) {
             section.clear();
         }
-        restart(down);
-        restart(up);
+        down.reset();
+        up.reset();
         downLive = false;
         upLive = false;
     }
@@ -503,13 +506,13 @@ private struct Poly
     /// This block's shifters: one coming on starts clean.
     void engage(bool downOn, bool upOn) @safe nothrow @nogc {
         if (downOn && !downLive) {
-            restart(down);
+            down.reset();
             foreach (ref section; ceiling) {
                 section.clear();
             }
         }
         if (upOn && !upLive) {
-            restart(up);
+            up.reset();
         }
         downLive = downOn;
         upLive = upOn;
@@ -519,27 +522,12 @@ private struct Poly
         foreach (ref section; ceiling) {
             x = section.process(x);
         }
-        return shift(down, x);
+        return down.process(x);
     }
 
     float octaveUp(float x) @safe nothrow @nogc {
-        return shift(up, x);
+        return up.process(x);
     }
-}
-
-// FilterBankShifter (transpose.d) is memory-safe, but its methods aren't annotated @safe: the
-// Octave calls them through these until they are.
-private void tune(ref FilterBankShifter shifter, double sampleRate, float semitones) @trusted {
-    shifter.prepare(sampleRate);
-    shifter.semitones(semitones);
-}
-
-private void restart(ref FilterBankShifter shifter) @trusted nothrow @nogc {
-    shifter.reset();
-}
-
-private float shift(ref FilterBankShifter shifter, float x) @trusted nothrow @nogc {
-    return shifter.process(x);
 }
 
 /// A flip-flop: ±1, toggled by each clock.
@@ -654,66 +642,6 @@ private struct OnePole
 
     float highPass(float x) @safe pure nothrow @nogc {
         return x - lowPass(x);
-    }
-}
-
-/// A biquad's coefficients (a0 = 1): RBJ's designs in single precision, as the C++ effect
-/// designs them (filters.d's run in double).
-private struct Coefficients
-{
-    float b0 = 1;
-    float b1 = 0;
-    float b2 = 0;
-    float a1 = 0;
-    float a2 = 0;
-
-    /// The corner held under 0.45 × the rate.
-    static Coefficients lowPass(float hz, float q, float sampleRate) @safe pure nothrow @nogc {
-        const w = 2.0f * pi * min(hz, 0.45f * sampleRate) / sampleRate;
-        const alpha = sin(w) / (2.0f * q);
-        const c = cos(w);
-        const a0 = 1.0f + alpha;
-        Coefficients design;
-        design.b0 = (1.0f - c) / 2.0f / a0;
-        design.b1 = (1.0f - c) / a0;
-        design.b2 = design.b0;
-        design.a1 = -2.0f * c / a0;
-        design.a2 = (1.0f - alpha) / a0;
-        return design;
-    }
-
-    /// 0 dB at `hz`.
-    static Coefficients bandPass(float hz, float q, float sampleRate) @safe pure nothrow @nogc {
-        const w = 2.0f * pi * min(hz, 0.45f * sampleRate) / sampleRate;
-        const alpha = sin(w) / (2.0f * q);
-        const a0 = 1.0f + alpha;
-        Coefficients design;
-        design.b0 = alpha / a0;
-        design.b1 = 0;
-        design.b2 = -alpha / a0;
-        design.a1 = -2.0f * cos(w) / a0;
-        design.a2 = (1.0f - alpha) / a0;
-        return design;
-    }
-}
-
-/// A biquad section in transposed direct form II.
-private struct Section
-{
-    Coefficients coefficients;
-    float s1 = 0;
-    float s2 = 0;
-
-    float process(float x) @safe pure nothrow @nogc {
-        const y = coefficients.b0 * x + s1;
-        s1 = coefficients.b1 * x - coefficients.a1 * y + s2;
-        s2 = coefficients.b2 * x - coefficients.a2 * y;
-        return y;
-    }
-
-    void clear() @safe pure nothrow @nogc {
-        s1 = 0;
-        s2 = 0;
     }
 }
 

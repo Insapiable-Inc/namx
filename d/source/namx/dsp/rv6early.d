@@ -1,6 +1,7 @@
 module namx.dsp.rv6early;
 
-import namx.dsp.knobs : clockPositions, dbToGain, knobMap;
+import namx.dsp.core : dbToGain;
+import namx.dsp.knobs : clockPositions, knobMap;
 import namx.dsp.rv6tanks : Wet;
 import std.algorithm : countUntil, max, min;
 import std.complex : Complex, conj;

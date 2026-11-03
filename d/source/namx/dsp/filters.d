@@ -1,5 +1,6 @@
 module namx.dsp.filters;
 
+import std.algorithm : min;
 import std.math : cos, sin, sqrt, pow, hypot, PI;
 
 /// RBJ biquads (the Audio EQ Cookbook's designs) for the pedal voicings fitted to captures:
@@ -90,6 +91,52 @@ struct Biquad
                       cast(float)(na1 / na0), cast(float)(na2 / na0));
     }
 
+    /// RBJ's low-pass designed in float, as the C++ effects that design their filters in float
+    /// do (the OC-5 and its YIN tracker, the rotary's crossover), the corner held under 0.45 ×
+    /// the rate.
+    static Biquad lowPass(float hz, float q, float sampleRate) @safe pure nothrow @nogc {
+        const w = 2.0f * floatPi * min(hz, 0.45f * sampleRate) / sampleRate;
+        const alpha = sin(w) / (2.0f * q);
+        const c = cos(w);
+        const a0 = 1.0f + alpha;
+        Biquad design;
+        design.b0 = (1.0f - c) / 2.0f / a0;
+        design.b1 = (1.0f - c) / a0;
+        design.b2 = design.b0;
+        design.a1 = -2.0f * c / a0;
+        design.a2 = (1.0f - alpha) / a0;
+        return design;
+    }
+
+    /// RBJ's high-pass, the same way.
+    static Biquad highPass(float hz, float q, float sampleRate) @safe pure nothrow @nogc {
+        const w = 2.0f * floatPi * min(hz, 0.45f * sampleRate) / sampleRate;
+        const alpha = sin(w) / (2.0f * q);
+        const c = cos(w);
+        const a0 = 1.0f + alpha;
+        Biquad design;
+        design.b0 = (1.0f + c) / 2.0f / a0;
+        design.b1 = -(1.0f + c) / a0;
+        design.b2 = design.b0;
+        design.a1 = -2.0f * c / a0;
+        design.a2 = (1.0f - alpha) / a0;
+        return design;
+    }
+
+    /// RBJ's band-pass (0 dB at `hz`), the same way.
+    static Biquad bandPass(float hz, float q, float sampleRate) @safe pure nothrow @nogc {
+        const w = 2.0f * floatPi * min(hz, 0.45f * sampleRate) / sampleRate;
+        const alpha = sin(w) / (2.0f * q);
+        const a0 = 1.0f + alpha;
+        Biquad design;
+        design.b0 = alpha / a0;
+        design.b1 = 0;
+        design.b2 = -alpha / a0;
+        design.a1 = -2.0f * cos(w) / a0;
+        design.a2 = (1.0f - alpha) / a0;
+        return design;
+    }
+
     /// |H| at `hz`.
     double magnitude(double hz, double sampleRate) const @safe pure nothrow @nogc {
         const w = 2.0 * PI * hz / sampleRate;
@@ -98,6 +145,33 @@ struct Biquad
         const denominatorRe = 1.0 + a1 * cos(w) + a2 * cos(2.0 * w);
         const denominatorIm = -(a1 * sin(w) + a2 * sin(2.0 * w));
         return hypot(numeratorRe, numeratorIm) / hypot(denominatorRe, denominatorIm);
+    }
+}
+
+private enum float floatPi = PI;
+
+/// One biquad running: its coefficients and its state, in transposed direct form II (as the
+/// chains run).
+struct BiquadFilter
+{
+    Biquad coefficients;
+    private float z1 = 0;
+    private float z2 = 0;
+
+    this(Biquad design) @safe pure nothrow @nogc {
+        coefficients = design;
+    }
+
+    float process(float x) @safe pure nothrow @nogc {
+        const y = coefficients.b0 * x + z1;
+        z1 = coefficients.b1 * x - coefficients.a1 * y + z2;
+        z2 = coefficients.b2 * x - coefficients.a2 * y;
+        return y;
+    }
+
+    void clear() @safe pure nothrow @nogc {
+        z1 = 0;
+        z2 = 0;
     }
 }
 

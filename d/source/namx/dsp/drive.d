@@ -1,14 +1,16 @@
 module namx.dsp.drive;
 
-import ranges = namx.dsp.constants;
+import namx.dsp.core : RightChannel, Routing, dbToGain, powf;
 import namx.interop.effects : Clipper;
-import std.math : exp, pow, PI;
+import ranges = namx.dsp.constants;
 import std.algorithm : clamp;
+import std.math : exp, isFinite, PI;
 
-// The tone control sweeps one decade, from 600 Hz to 6 kHz.
-private enum toneMinimumHz = 600.0f;
-private enum toneFrequencyRatio = 10.0f;
-private enum outputCalibrationGain = 0.255f; // Match the pedal's nominal level.
+/// The Overdrive, in front of the amp (DriveProcessor.*): the Tube Screamer's clipping stage
+/// modelled as a circuit (TubeScreamerClipper.h, a wave digital filter run natively through
+/// the effects bridge: only what's above ~720 Hz gets the gain and the diodes, the clean signal
+/// is added back), then a tone low-pass and Level. No stereo output: a stereo input runs each
+/// channel through its own circuit.
 struct DriveParameters
 {
     bool enabled = false;
@@ -17,15 +19,25 @@ struct DriveParameters
     float levelDb = cast(float) ranges.driveLevel.initial;
 }
 
+/// Tone sweeps its low-pass over one decade, from 600 Hz to 6 kHz.
+private enum float toneLowestHz = 600.0f;
+private enum float toneSweepRatio = 10.0f;
+
+/// The output's trim: Level 0 dB matches the pedal's nominal level.
+private enum float makeupGain = 0.255f;
+
 struct Drive
 {
-    @disable this(this);
-    private Clipper[2] circuits;
-    private float[2] toneState = 0;
-    private float rate = 0;
-    private bool rightFed = true;
+    @disable this(this); // the circuits are native objects
 
-    void prepare(double sampleRate) {
+    private Clipper[2] circuits; // [0] the left (or mono) channel's
+    private float[2] tone = 0; // each channel's low-pass state
+    private float rate = 0;
+    private RightChannel right;
+
+    /// Creates the circuits for `sampleRate` (allocates natively) and resets.
+    void prepare(double sampleRate)
+    in (isFinite(sampleRate) && sampleRate > 0) {
         foreach (ref circuit; circuits) {
             circuit.prepare(sampleRate);
         }
@@ -33,6 +45,7 @@ struct Drive
         reset();
     }
 
+    /// Frees the circuits.
     void dispose() nothrow @nogc {
         foreach (ref circuit; circuits) {
             circuit.dispose();
@@ -43,40 +56,49 @@ struct Drive
         foreach (ref circuit; circuits) {
             circuit.reset();
         }
-        toneState[] = 0;
-        rightFed = true;
+        tone[] = 0;
+        right.reset();
     }
 
+    /// The oversampling's latency while it runs, in ms.
     double latencyMs(bool enabled) const nothrow @nogc {
         return enabled && rate > 0 ? Clipper.latencySamples / rate * 1000 : 0;
     }
 
-    void process(float[] left, float[] right, bool stereo, DriveParameters parameters) nothrow
-        @nogc {
-        assert(left.length == right.length && rate > 0);
+    void process(float[] left, float[] rightBuffer, Routing routing,
+        in DriveParameters parameters) nothrow @nogc
+    in (left.length == rightBuffer.length && rate > 0) {
         if (!parameters.enabled) {
             return;
         }
-        if (stereo && !rightFed) {
+        // No stereo output: an expanded block is a mono one.
+        const stereo = routing == Routing.stereo;
+        if (right.needsSync(stereo ? Routing.stereo : Routing.mono)) {
+            // The circuit can't be copied (its elements refer to each other): a cleared one
+            // settles within a few samples and has no tail (DriveProcessor::sync_right_channel).
             circuits[1].reset();
-            toneState[1] = toneState[0];
+            tone[1] = tone[0];
         }
-        rightFed = stereo;
         const drive = clamp(parameters.drivePercent, 0.0f, 100.0f) / 100;
-        const tone = clamp(parameters.tonePercent, 0.0f, 100.0f) / 100;
-        const toneCoefficient = 1 - exp(-2.0f * cast(float) PI *
-                                        (toneMinimumHz * pow(toneFrequencyRatio, tone)) / rate);
-        const level = pow(10.0f, parameters.levelDb / 20) * outputCalibrationGain;
-        foreach (channel; 0 .. (stereo ? 2 : 1)) {
-            circuits[channel].drive(drive);
-            foreach (ref sample; channel == 0 ? left : right) {
-                toneState[channel] +=
-                    toneCoefficient * (circuits[channel].process(sample) - toneState[channel]);
-                sample = toneState[channel] * level;
-            }
+        const toneFraction = clamp(parameters.tonePercent, 0.0f, 100.0f) / 100;
+        const cornerHz = toneLowestHz * powf(toneSweepRatio, toneFraction);
+        const toneStep = 1 - exp(-2.0f * cast(float) PI * cornerHz / rate);
+        const level = dbToGain(parameters.levelDb) * makeupGain;
+        run(left, 0, drive, toneStep, level);
+        if (stereo) {
+            run(rightBuffer, 1, drive, toneStep, level);
+        } else {
+            rightBuffer[] = left[];
         }
-        if (!stereo) {
-            right[] = left[];
+    }
+
+    /// One channel through its circuit, the tone low-pass and Level, in place.
+    private void run(float[] samples, size_t channel, float drive, float toneStep, float level)
+        nothrow @nogc {
+        circuits[channel].drive(drive);
+        foreach (ref sample; samples) {
+            tone[channel] += toneStep * (circuits[channel].process(sample) - tone[channel]);
+            sample = tone[channel] * level;
         }
     }
 }

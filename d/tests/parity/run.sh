@@ -4,8 +4,8 @@
 # Narrower builds (while one effect's port is in progress) through the environment:
 #   PARITY_CPP     the C++ case files     (default: d/tests/parity/*.cpp but reference.cpp)
 #   PARITY_TESTS   the D test modules     (default: d/tests/parity/*_test.d)
-#   PARITY_MODULES the D modules to build (default: d/source/namx/dsp/*.d but engine.d,
-#                  plus interop/effects.d)
+#   PARITY_MODULES the D modules to build (default: d/source/namx/dsp/*.d but engine.d and
+#                  amplifier.d, which need the NAM bridge; plus interop/effects.d)
 #   NAMX_D_BUILD   the native bridge's build directory (default /tmp/namx-d-build)
 #   PARITY_OUT     where the references and binaries go (default: a fresh temporary directory)
 # Every D build runs twice, unoptimized and with -O -inline: both must pass.
@@ -22,7 +22,7 @@ mkdir -p "$out"
 
 read -r -a cpp_cases <<< "${PARITY_CPP:-$(ls d/tests/parity/*.cpp | grep -v '/reference\.cpp$' | tr '\n' ' ')}"
 read -r -a d_tests <<< "${PARITY_TESTS:-$(ls d/tests/parity/*_test.d | tr '\n' ' ')}"
-read -r -a d_modules <<< "${PARITY_MODULES:-$(ls d/source/namx/dsp/*.d | grep -v '/engine\.d$' | tr '\n' ' ') d/source/namx/interop/effects.d}"
+read -r -a d_modules <<< "${PARITY_MODULES:-$(ls d/source/namx/dsp/*.d | grep -v -e '/engine\.d$' -e '/amplifier\.d$' | tr '\n' ' ') d/source/namx/interop/effects.d}"
 
 # The C++ effects under test, as the app compiles them (no Qt, no backends, no NAM core).
 cpp_sources=(src/dsp/{Chorus,Compressor,Delay,Drive,DynamicWah,EQ,Flanger,NoiseGate,Octave,Phaser,Reverb,Rotary,Tremolo,Volume}Processor.cpp)

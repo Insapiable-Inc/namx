@@ -1,8 +1,8 @@
 module namx.dsp.delay;
 
-import namx.dsp.core : DelayLine, RightChannel, Routing;
+import namx.dsp.core : DelayLine, RightChannel, Routing, dbToGain;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
-import namx.dsp.knobs : dbToGain, knobMap;
+import namx.dsp.knobs : knobMap;
 import ranges = namx.dsp.constants;
 import std.algorithm : clamp;
 import std.math : abs, exp, pow, sin, PI, isFinite;
