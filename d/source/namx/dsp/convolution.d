@@ -147,7 +147,10 @@ struct Convolver
         auto spectra = new ComplexSample[count * transformFrames];
         spectra[] = ComplexSample(0, 0);
         foreach (p; 0 .. count) {
-            ComplexSample[transformFrames] frame = ComplexSample(0, 0);
+            // Assigned, not initialized: DMD 2.113's inliner skips a Complex array's initializer
+            // (see PORTING.txt).
+            ComplexSample[transformFrames] frame;
+            frame[] = ComplexSample(0, 0);
             foreach (i;
                      0 .. min(partitionFrames, ir.length - partitionFrames - p * partitionFrames)) {
                 frame[i] = ComplexSample(ir[partitionFrames + p * partitionFrames + i], 0);
@@ -219,8 +222,12 @@ struct Convolver
         if (++c.position == partitionFrames) {
             c.position = 0;
             c.newest = (c.newest + 1) % count;
-            ComplexSample[transformFrames] frame = ComplexSample(0, 0);
-            ComplexSample[transformFrames] sum = ComplexSample(0, 0);
+            // Assigned, not initialized: DMD 2.113's inliner skips a Complex array's initializer
+            // (see PORTING.txt).
+            ComplexSample[transformFrames] frame;
+            ComplexSample[transformFrames] sum;
+            frame[] = ComplexSample(0, 0);
+            sum[] = ComplexSample(0, 0);
             foreach (i; 0 .. transformFrames) {
                 frame[i] = ComplexSample(c.frame[i], 0);
             }

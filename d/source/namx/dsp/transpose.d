@@ -119,7 +119,10 @@ struct FilterBankShifter
             bank[k].gain = cast(float) g;
             poles[k] = a;
             gains[k] = g;
-            ComplexSample[4] state = ComplexSample(0, 0);
+            // Assigned, not initialized: DMD 2.113's inliner skips a Complex array's initializer
+            // (the array keeps the last pass's values; see PORTING.txt).
+            ComplexSample[4] state;
+            state[] = ComplexSample(0, 0);
             double peak = -1;
             size_t peakAt = 0;
             ComplexSample atPeak = ComplexSample(1, 0);
