@@ -5,9 +5,14 @@
 #include <numbers>
 
 #include "Common.h"
+#include "Constants.h"
 
 namespace namx
 {
+
+static_assert(static_cast<float>(NAMConstants::CHORUS_RATE_MIN) == ce5::RATE_HZ.front() &&
+                  static_cast<float>(NAMConstants::CHORUS_RATE_MAX) == ce5::RATE_HZ.back(),
+              "the Rate knob spans the pedal's");
 
 void ChorusProcessor::on_sample_rate_changed(double sr) {
     const size_t length = static_cast<size_t>((BASE_MS + MAX_DEPTH_MS + 5.0f) * sr / 1000.0f) + 4;
