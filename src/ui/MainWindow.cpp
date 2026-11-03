@@ -925,30 +925,16 @@ void MainWindow::describe_controls() {
     show_clock(knob_tr_depth, true);
     show_clock(knob_tr_wave, true);
 
-    // Delay | DD-8
-    const bool dd8 = std::lround(knob_del_type->value()) != DelayProcessor::DIGITAL;
-    const bool stereo_delay = sw_delay_stereo->isChecked();
-    if (dd8) {
-        new_name |= describe(
-            knob_del_mix, "E.Level",
-            "The DD-8's E.Level: how loud the repeats are. Your dry signal always stays at "
-            "full level");
-        new_name |=
-            describe(knob_del_feedback, "F.Back",
-                     "The DD-8's F.Back: how many repeats. Fully up (90 %, the pedal's 5:00) they "
-                     "never fade; in Analog they slowly build up");
-    } else {
-        new_name |= describe(knob_del_mix, "Mix", "The repeats against your dry signal");
-        new_name |=
-            describe(knob_del_feedback, "Feedback",
-                     "How many repeats: low is a single slapback, high long trails that fade "
-                     "slowly");
-    }
-    new_name |=
-        describe(knob_del_time, dd8 && !stereo_delay ? "Time" : "L/Mono Time",
-                 QString(dd8 ? "The DD-8's Time: the" : "The") +
-                     " gap between repeats (with Stereo on, the left side's). Sync locks it to the "
-                     "tempo as a note value");
+    // Delay (DD-8)
+    new_name |= describe(knob_del_mix, "E.Level",
+                         "The DD-8's E.Level: how loud the repeats are. Your dry signal always "
+                         "stays at full level");
+    new_name |= describe(knob_del_feedback, "F.Back",
+                         "The DD-8's F.Back: how many repeats. Fully up (90 %, the pedal's 5:00) "
+                         "they never fade; in Analog they slowly build up");
+    new_name |= describe(knob_del_time, sw_delay_stereo->isChecked() ? "L/Mono Time" : "Time",
+                         "The DD-8's Time: the gap between repeats (with Stereo on, the left "
+                         "side's). Sync locks it to the tempo as a note value");
 
     // Octave (OC-5): Vintage's −2 OCT is Poly's Range.
     const bool poly = std::lround(knob_octave_mode->value()) == OctaveProcessor::POLY;
@@ -988,10 +974,6 @@ void MainWindow::update_inactive_controls() {
     set_inactive(knob_del_right_time, knob_del_right_time, mono_delay, why_mono);
     KnobWidget* right_note = sync_of(knob_del_right_time).note_knob;
     set_inactive(right_note, right_note, mono_delay, why_mono);
-    const bool dd8 = std::lround(knob_del_type->value()) != DelayProcessor::DIGITAL;
-    const QString why_dd8 = "the DD-8 types have the pedal's own saturation and no shimmer";
-    set_inactive(knob_del_saturation, knob_del_saturation, dd8, why_dd8);
-    set_inactive(knob_del_shimmer, knob_del_shimmer, dd8, why_dd8);
     const bool cs3 = std::lround(knob_comp_type->value()) != CompressorProcessor::COMPRESSOR;
     const QString why_cs3 = "the CS-3 has a fixed ratio and one Attack knob (here Release)";
     set_inactive(knob_comp_ratio, knob_comp_ratio, cs3, why_cs3);
@@ -1938,7 +1920,7 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_tremolo()] = col;
     }
 
-    // Delay
+    // Delay: the Boss DD-8 (Dd8Delay.h)
     {
         using namespace NAMConstants;
         knob_del_time =
@@ -1956,25 +1938,27 @@ void MainWindow::setup_ui() {
         knob_del_right_time->set_scroll_step(1.0);
         knob_del_right_time->setToolTip(
             "Right repeat time (Stereo on): different from L/Mono Time for a wide, uneven bounce");
-        knob_del_type = late_knob(
-            "delay", "type", new KnobWidget("Type", 0.0, DelayProcessor::TYPE_COUNT - 1.0, 0.0, ""),
-            [this](double v) {
-                engine->get_delay().set_type(static_cast<int>(std::lround(v)));
-            });
+        knob_del_mix->setToolTip("The DD-8's Level: how loud the repeats are; the dry stays at "
+                                 "full level");
+        knob_del_feedback->setToolTip("The DD-8's Feedback: how many repeats; at maximum they "
+                                      "never fade (Analog slowly builds up)");
+        knob_del_type =
+            late_knob("delay", "type",
+                      new KnobWidget("Type", DelayProcessor::FIRST_TYPE, DelayProcessor::LAST_TYPE,
+                                     DelayProcessor::DD8_STANDARD, ""),
+                      [this](double v) {
+                          engine->get_delay().set_type(static_cast<int>(std::lround(v)));
+                      });
         knob_del_type->set_snap(1.0);
         knob_del_type->set_scroll_step(1.0);
         knob_del_type->set_value_formatter([](double v) {
-            static const QString names[DelayProcessor::TYPE_COUNT] = {
-                "Digital", "DD-8 Standard", "DD-8 Analog", "DD-8 Tape", "DD-8 Warm", "DD-8 Mod"};
-            return names[std::clamp<long>(std::lround(v), 0, DelayProcessor::TYPE_COUNT - 1)];
+            // Index order is the preset value (delay/type), from FIRST_TYPE.
+            static const QString names[] = {"Standard", "Analog", "Tape", "Warm", "Mod"};
+            const long first = DelayProcessor::FIRST_TYPE, last = DelayProcessor::LAST_TYPE;
+            return names[std::clamp(std::lround(v), first, last) - first];
         });
-        knob_del_type->setToolTip(
-            "Digital: NAM-X's delay · DD-8: models of a Boss DD-8's Standard, Analog, Tape, Warm "
-            "and Mod modes, measured from the real pedal. In the DD-8 types Mix is the pedal's "
-            "Level (the dry stays at full level) and Feedback its knob: at maximum the repeats "
-            "never fade (Analog slowly builds up)");
-        connect(knob_del_type, &KnobWidget::value_changed, this,
-                &MainWindow::update_inactive_controls);
+        knob_del_type->setToolTip("Models of a Boss DD-8 Digital Delay's Standard, Analog, Tape, "
+                                  "Warm and Mod modes, measured from the real pedal");
         QWidget* col = make_effect_row(
             "Delay", sw_delay_enable,
             {knob_del_mix, knob_del_time, knob_del_right_time, knob_del_feedback, knob_del_type},
@@ -2025,26 +2009,6 @@ void MainWindow::setup_ui() {
                 //     "100 % = ping-pong between the sides · 0 % = two separate echoes"),
                 low_cut,
                 high_cut,
-                knob_del_saturation = make_delay_pct_knob(
-                    "saturation", "Saturation", DELAY_SAT_MIN, DELAY_SAT_MAX, DELAY_SAT_DEFAULT,
-                    [this](double v) {
-                        engine->get_delay().set_saturation(static_cast<float>(v));
-                    },
-                    "Tape-style rounding of the repeats as they build up"),
-                // GUIDELINE EXCEPTION (commented-out code, user's call 2026-10-01): Modulation is
-                // off; repeats stay steady (its 0 % default).
-                // make_delay_pct_knob(
-                //     "modulation", "Modulation", DELAY_MOD_MIN, DELAY_MOD_MAX, DELAY_MOD_DEFAULT,
-                //     [this](double v) {
-                //         engine->get_delay().set_modulation(static_cast<float>(v));
-                //     },
-                //     "Wobble on the repeats (tape flutter / chorused echoes)"),
-                knob_del_shimmer = make_delay_pct_knob(
-                    "shimmer", "Shimmer", 0.0, 100.0, 0.0,
-                    [this](double v) {
-                        engine->get_delay().set_shimmer_pct(static_cast<float>(v));
-                    },
-                    "Shimmer: octave-up repeats, each echo climbs higher"),
             });
         sw_delay_stereo->setChecked(true);
         connect(sw_delay_stereo, &ToggleSwitch::toggled, this,

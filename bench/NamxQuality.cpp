@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <numbers>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <NAM/activations.h>
@@ -344,18 +345,22 @@ void reverb() {
 // ---- Delay modulation ------------------------------------------------------------------
 
 void delay_modulation() {
-    std::printf("\n## Delay modulation\n\nA 1 kHz sine through the delay (250 ms, feedback 0, mix "
-                "100 %%). The modulation's wanted sidebands sit within ±50 Hz of the note; the "
-                "energy further away (zipper noise, interpolation artifacts) relative to the "
-                "total:\n\n| Modulation | Off-note energy |\n|---|---|\n");
-    for (const float mod : {0.0f, 30.0f, 100.0f}) {
+    std::printf("\n## Delay modulation\n\nA 1 kHz sine through the DD-8 voicings that move the "
+                "delay time (250 ms, Feedback 0, Level 100 %%; the dry stays). The modulation's "
+                "wanted sidebands sit within ±50 Hz of the note; the energy further away (zipper "
+                "noise, interpolation artifacts) relative to the total:\n\n| Type | Off-note "
+                "energy |\n|---|---|\n");
+    const std::pair<int, const char*> types[] = {{DelayProcessor::DD8_STANDARD, "Standard"},
+                                                 {DelayProcessor::DD8_TAPE, "Tape"},
+                                                 {DelayProcessor::DD8_MOD, "Mod"}};
+    for (const auto& [type, name] : types) {
         DelayProcessor d;
+        d.set_type(type);
         d.set_sample_rate(SR);
         d.set_enabled(true);
         d.set_time(250.0f);
         d.set_feedback_pct(0.0f);
         d.set_mix_pct(100.0f);
-        d.set_modulation(mod);
         const double f = on_bin(1000.0);
         const vector<float> y = render(
             size_t(3 * SR),
@@ -372,7 +377,7 @@ void delay_modulation() {
             near += p[static_cast<size_t>(k)];
         }
         const double total = total_energy(p);
-        std::printf("| %.0f %% | %.1f dB |\n", mod, db((total - near) / total));
+        std::printf("| %s | %.1f dB |\n", name, db((total - near) / total));
     }
 }
 

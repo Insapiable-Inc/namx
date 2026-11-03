@@ -388,33 +388,6 @@ static unique_ptr<TremoloProcessor> make_tremolo_tr2(bool stereo) {
     return fx;
 }
 
-static unique_ptr<DelayProcessor> make_delay() {
-    auto fx = make_unique<DelayProcessor>();
-    fx->set_time(180.0f);
-    fx->set_right_time(180.0f);
-    fx->set_feedback_pct(55.0f);
-    fx->set_mix_pct(40.0f);
-    return fx;
-}
-
-static unique_ptr<DelayProcessor> make_delay_stereo_mod_sat() {
-    auto fx = make_unique<DelayProcessor>();
-    fx->set_stereo_mode(true);
-    fx->set_time(240.0f);
-    fx->set_right_time(240.0f);
-    fx->set_modulation(50.0f);
-    fx->set_saturation(50.0f);
-    fx->set_cross_feed(30.0f);
-    return fx;
-}
-
-static unique_ptr<DelayProcessor> make_delay_shimmer() {
-    auto fx = make_unique<DelayProcessor>();
-    fx->set_stereo_mode(true);
-    fx->set_shimmer_pct(60.0f);
-    return fx;
-}
-
 // A DD-8 type, high Feedback and Level so the voicing's loop, clip and LFO all show; the
 // test signal's peaks (~-7 dBFS) reach the clip.
 static unique_ptr<DelayProcessor> make_delay_dd8(int type, bool stereo) {
@@ -635,10 +608,7 @@ void DspGoldenTest::initTestCase() {
     both("tremolo-tr2-stereo", [] {
         return make_tremolo_tr2(true);
     });
-    both("delay", &make_delay);
-    both("delay-stereo-mod-sat", &make_delay_stereo_mod_sat);
-    both("delay-shimmer", &make_delay_shimmer);
-    for (int type = DelayProcessor::DD8_STANDARD; type < DelayProcessor::TYPE_COUNT; ++type) {
+    for (int type = DelayProcessor::FIRST_TYPE; type <= DelayProcessor::LAST_TYPE; ++type) {
         both("delay-dd8-" + std::to_string(type), [type] {
             return make_delay_dd8(type, false);
         });
