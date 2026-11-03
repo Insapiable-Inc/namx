@@ -192,19 +192,20 @@ the note started.
 
 ### Reverb decay
 
-Re-measured 2026-11-03, when the Reverb became the RV-6 alone. Impulse response of each RV-6 mode at Level 5:00 (the dry, always at unity, taken off), Tone 12:00, band-passed to 500 Hz – 2 kHz (where decay is quoted and heard); RT60 from Schroeder backward integration (T20, extrapolated to 60 dB) at the Time knob's clock positions.
+Re-measured 2026-11-03, when the Reverb became the RV-6 alone (with the measured starts and the bent tails of `dsp/rv6-early`). Impulse response of each RV-6 mode at Level 5:00 (the dry, always at unity, taken off), Tone 12:00, band-passed to 500 Hz – 2 kHz (where decay is quoted and heard); RT60 from Schroeder backward integration (T20, extrapolated to 60 dB) at the Time knob's clock positions.
 
 | Time | Modulate | Spring | Plate | Hall | Room | Shimmer |
 |---|---|---|---|---|---|---|
-| 7:00 | 0.81 s | 1.11 s | 0.64 s | 0.63 s | 0.40 s | 1.03 s |
-| 9:30 | 1.35 s | 1.32 s | 0.90 s | 0.91 s | 0.48 s | 1.15 s |
-| 12:00 | 5.33 s | 2.60 s | 2.93 s | 3.70 s | 1.23 s | 2.25 s |
-| 2:30 | 8.48 s | 4.42 s | 6.14 s | 6.05 s | 2.80 s | 4.35 s |
-| 5:00 | 13.20 s | 6.29 s | 11.03 s | 9.62 s | 5.01 s | 8.10 s |
+| 7:00 | 0.82 s | 1.13 s | 0.63 s | 0.61 s | 0.38 s | 1.03 s |
+| 9:30 | 1.36 s | 1.35 s | 0.90 s | 0.98 s | 0.48 s | 1.15 s |
+| 12:00 | 5.42 s | 2.75 s | 2.93 s | 3.48 s | 1.22 s | 2.25 s |
+| 2:30 | 8.61 s | 4.57 s | 6.12 s | 5.62 s | 2.77 s | 4.35 s |
+| 5:00 | 13.43 s | 6.40 s | 11.01 s | 9.00 s | 4.93 s | 8.10 s |
 
 The pedal's own law at 1 kHz, 7:00 / 12:00 / 5:00 (its study): Modulate 0.8 / 5.3 / 13.5 s,
 Spring 1.1 / 2.7 / 6.7, Plate 0.7 / 3.0 / 11.1, Hall 0.6 / 3.7 / 9.6, Room 0.4 / 1.3 / 5.1,
-Shimmer 2.7 / 8.5 / 14.9 (its tail climbs, which T20 reads short). The classic Plate, Hall
+Shimmer 2.7 / 8.5 / 14.9 (its tail climbs, which T20 reads short; Room and Hall's bent tails
+read a little short at 5:00 too: T20 sees the first slope). The classic Plate, Hall
 and Room (2026-10-03: within ~10 % of the Decay knob's time from 0.5 s up) are gone.
 
 ### Delay modulation
