@@ -17,9 +17,7 @@ add_test(NAME bridge COMMAND bridge_test)
 set_target_properties(namx_nam PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 add_library(namx_effects SHARED native/effects_bridge.cpp)
 target_compile_features(namx_effects PRIVATE cxx_std_23)
-target_include_directories(namx_effects SYSTEM PRIVATE
-    ../external/signalsmith-stretch/include ../external/signalsmith-linear/include
-    ../external/chowdsp_wdf/include)
+target_include_directories(namx_effects SYSTEM PRIVATE ../external/chowdsp_wdf/include)
 set_target_properties(namx_effects PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
 option(NAMX_D_BACKENDS "Build adapters for the existing platform audio drivers" OFF)

@@ -1,40 +1,10 @@
 #include "effects_bridge.h"
 // Only third-party-backed primitives live here; effect routing and mixing are D.
 #include <cmath>
+#include <memory>
 
-#include "../../src/dsp/StretchShifter.h"
 #include "../../src/dsp/TubeScreamerClipper.h"
 extern "C" {
-void* namx_stretch_create(double rate, float semitones) noexcept {
-    if (!std::isfinite(rate) || rate < 8000 || rate > 384000 || !std::isfinite(semitones)) {
-        return nullptr;
-    }
-    try {
-        auto p = std::make_unique<namx::StretchShifter>();
-        p->prepare(rate, semitones);
-        return p.release();
-    } catch (...) {
-        return nullptr;
-    }
-}
-void namx_stretch_destroy(void* p) noexcept {
-    delete static_cast<namx::StretchShifter*>(p);
-}
-void namx_stretch_reset(void* p) noexcept {
-    static_cast<namx::StretchShifter*>(p)->reset();
-}
-size_t namx_stretch_latency(void* p) noexcept {
-    return static_cast<namx::StretchShifter*>(p)->latency_samples();
-}
-int namx_stretch_process(void* p, float input, float* output) noexcept {
-    try {
-        *output = static_cast<namx::StretchShifter*>(p)->process(input);
-        return 0;
-    } catch (...) {
-        *output = 0;
-        return 1;
-    }
-}
 void* namx_clipper_create(double rate) noexcept {
     if (!std::isfinite(rate) || rate < 8000 || rate > 384000) {
         return nullptr;
