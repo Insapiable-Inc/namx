@@ -134,7 +134,22 @@ expected<void, QString> validate(const QJsonObject& obj, const ParamRegistry& pa
     return {};
 }
 
+// NAM-X's own Plate, Hall and Room reverbs (reverb/type 0–2) were removed on 2026-11-03: they
+// load as the RV-6's Plate, Hall and Room (5, 6, 7).
+static void upgrade_reverb_type(QJsonObject& obj) {
+    QJsonObject reverb = obj["reverb"].toObject();
+    if (!reverb.contains("type")) {
+        return;
+    }
+    const long old_type = std::lround(reverb["type"].toDouble());
+    if (old_type >= 0 && old_type <= 2) {
+        reverb["type"] = static_cast<double>(old_type + 5);
+        obj["reverb"] = reverb;
+    }
+}
+
 QJsonObject upgrade(QJsonObject obj) {
+    upgrade_reverb_type(obj);
     QJsonObject delay = obj["delay"].toObject();
     if (!delay.contains("rightRatio")) {
         return obj;

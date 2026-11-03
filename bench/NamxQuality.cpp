@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <numbers>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <NAM/activations.h>
@@ -303,21 +304,24 @@ double rt60_t20(const vector<float>& y) {
 }
 
 void reverb() {
-    std::printf("\n## Reverb decay\n\nImpulse response at mix 100 %%, damping 50 %%, width 100 "
-                "%%, band-passed to 500 Hz – 2 kHz (where decay is quoted and heard); RT60 from "
-                "Schroeder backward integration (T20, extrapolated to 60 dB), against the time "
-                "the Decay knob shows.\n\n| Decay | Shown | Plate | Hall | Room |\n"
-                "|---|---|---|---|---|\n");
-    for (const float decay : {0.0f, 25.0f, 50.0f, 75.0f, 100.0f}) {
-        std::printf("| %.0f %% | %.2f s |", decay, ReverbProcessor::decay_seconds(decay));
-        for (int type = 0; type < 3; ++type) {
+    std::printf("\n## Reverb decay\n\nImpulse response of each RV-6 mode at Level 5:00 (the dry, "
+                "always at unity, taken off), Tone 12:00, band-passed to 500 Hz – 2 kHz (where "
+                "decay is quoted and heard); RT60 from Schroeder backward integration (T20, "
+                "extrapolated to 60 dB) at the Time knob's clock positions.\n\n| Time | "
+                "Modulate | Spring | Plate | Hall | Room | Shimmer |\n"
+                "|---|---|---|---|---|---|---|\n");
+    const std::pair<float, const char*> times[] = {
+        {0.0f, "7:00"}, {25.0f, "9:30"}, {50.0f, "12:00"}, {75.0f, "2:30"}, {100.0f, "5:00"}};
+    for (const auto& [time, clock] : times) {
+        std::printf("| %s |", clock);
+        for (int type = ReverbProcessor::FIRST_TYPE; type <= ReverbProcessor::LAST_TYPE; ++type) {
             ReverbProcessor rv;
             rv.set_sample_rate(SR);
             rv.set_enabled(true);
-            rv.set_stereo_mode(true);
             rv.set_mix_pct(100.0f);
+            rv.set_damping_pct(50.0f);
             rv.set_type(type);
-            rv.set_room_size_pct(decay);
+            rv.set_room_size_pct(time);
             vector<float> y = render(
                 size_t(20 * SR),
                 [](size_t t) {
@@ -326,6 +330,7 @@ void reverb() {
                 [&](float* l, float* r, size_t n) {
                     rv.process(l, r, n, false);
                 });
+            y[0] -= 1.0f; // the dry impulse
             for (int pass = 0; pass < 2; ++pass) {
                 butterworth(y, 500.0, true);
                 butterworth(y, 2000.0, false);

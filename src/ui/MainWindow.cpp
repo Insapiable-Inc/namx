@@ -994,16 +994,14 @@ void MainWindow::describe_controls() {
                      " gap between repeats (with Stereo on, the left side's). Sync locks it to the "
                      "tempo as a note value");
 
-    // Reverb | RV-6: Mix, Decay and Damping are the pedal's Level, Time and Tone.
-    const long rev_type = std::lround(knob_rev_type->value());
-    const bool rv6 = rev_type >= static_cast<long>(ReverbProcessor::Type::RV6_MODULATE);
-    if (rv6) {
+    // Reverb (RV-6): Mix, Decay and Damping are the pedal's Level, Time and Tone.
+    {
         // The pedal's decay at 1 kHz at Time 7:00 / 12:00 / 5:00 (the study's five-point law).
         static const char* const times[] = {"0.8 / 5.3 / 13.5", "1.1 / 2.7 / 6.7",
                                             "0.7 / 3.0 / 11.1", "0.6 / 3.7 / 9.6",
                                             "0.4 / 1.3 / 5.1",  "2.7 / 8.5 / 14.9"};
         const auto mode =
-            static_cast<size_t>(rev_type - static_cast<long>(ReverbProcessor::Type::RV6_MODULATE));
+            static_cast<size_t>(std::lround(knob_rev_type->value()) - ReverbProcessor::FIRST_TYPE);
         new_name |=
             describe(knob_rev_mix, "Level",
                      "The RV-6's Level: how loud the reverb is beside your dry signal, which "
@@ -1018,24 +1016,10 @@ void MainWindow::describe_controls() {
             describe(knob_rev_damping, "Tone",
                      "The RV-6's Tone: below 12:00 the reverb gets darker and fuller (treble "
                      "down, bass up); above, brighter (the treble lifted up to about 10 dB)");
-        show_clock(knob_rev_room, true);
-    } else {
-        new_name |= describe(knob_rev_mix, "Mix", "The reverb against your dry signal");
-        new_name |=
-            describe(knob_rev_room, "Decay",
-                     "Decay: how long the tail takes to fade by 60 dB, 0.2–10 s (the shortest "
-                     "settings bottom out at ~0.6 s on Plate and ~0.3 s on Hall)");
-        new_name |= describe(knob_rev_damping, "Damping",
-                             "How fast the tail loses its treble: high is a dark, soft room, "
-                             "low a bright, splashy one");
-        // Decay keeps its 0–100 position (the preset key roomSize) and shows the decay time.
-        knob_rev_room->set_value_formatter([](double v) {
-            const double s = ReverbProcessor::decay_seconds(static_cast<float>(v));
-            return QString("%1 s").arg(s, 0, 'f', s < 1.0 ? 2 : 1);
-        });
+        for (KnobWidget* k : {knob_rev_mix, knob_rev_room, knob_rev_damping}) {
+            show_clock(k, true);
+        }
     }
-    show_clock(knob_rev_mix, rv6);
-    show_clock(knob_rev_damping, rv6);
 
     // Octave (OC-5): Vintage's −2 OCT is Poly's Range.
     const bool poly = std::lround(knob_octave_mode->value()) == OctaveProcessor::POLY;
@@ -1117,17 +1101,6 @@ void MainWindow::update_inactive_controls() {
     set_inactive(knob_tr_wave, knob_tr_wave,
                  std::lround(knob_tr_type->value()) != TremoloProcessor::TR2,
                  "the Sine type has one shape; Wave is the TR-2's");
-    const bool rv6 = std::lround(knob_rev_type->value()) >=
-                     static_cast<long>(ReverbProcessor::Type::RV6_MODULATE);
-    const QString why_rv6 = "the RV-6 types have the pedal's own stereo, start and tone";
-    for (KnobWidget* k : {knob_rev_width, knob_rev_pre, sync_of(knob_rev_pre).note_knob,
-                          knob_rev_low_cut, knob_rev_high_cut}) {
-        set_inactive(k, k, rv6, why_rv6);
-    }
-    ToggleSwitch* pre_sync = sync_of(knob_rev_pre).sync;
-    set_inactive(pre_sync->parentWidget(), pre_sync, rv6, why_rv6);
-    set_inactive(knob_rev_shimmer, knob_rev_shimmer, rv6,
-                 "the RV-6's Shimmer is a mode of its own (Type); the other modes have none");
     const bool ge7 = std::lround(knob_eq_type->value()) == EQProcessor::GE7;
     for (KnobWidget* k : eq_parametric_knobs) {
         set_inactive(k, k, ge7, "the GE-7 type uses its own sliders (the second detail row)");
@@ -2196,87 +2169,41 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_delay()] = col;
     }
 
-    // Reverb
+    // Reverb: the Boss RV-6 (Rv6Reverb.h)
     {
         using namespace NAMConstants;
         knob_rev_room =
-            new KnobWidget("Decay", REVERB_ROOM_MIN, REVERB_ROOM_MAX, REVERB_ROOM_DEFAULT, "%");
-        knob_rev_damping = new KnobWidget("Damping", REVERB_DAMPING_MIN, REVERB_DAMPING_MAX,
+            new KnobWidget("Time", REVERB_ROOM_MIN, REVERB_ROOM_MAX, REVERB_ROOM_DEFAULT, "%");
+        knob_rev_damping = new KnobWidget("Tone", REVERB_DAMPING_MIN, REVERB_DAMPING_MAX,
                                           REVERB_DAMPING_DEFAULT, "%");
-        knob_rev_width =
-            new KnobWidget("Width", REVERB_WIDTH_MIN, REVERB_WIDTH_MAX, REVERB_WIDTH_DEFAULT, "%");
         knob_rev_mix =
-            new KnobWidget("Mix", REVERB_MIX_MIN, REVERB_MIX_MAX, REVERB_MIX_DEFAULT, "%");
+            new KnobWidget("Level", REVERB_MIX_MIN, REVERB_MIX_MAX, REVERB_MIX_DEFAULT, "%");
         knob_rev_room->set_scroll_step(1.0);
         knob_rev_damping->set_scroll_step(1.0);
-        knob_rev_width->set_scroll_step(1.0);
         knob_rev_mix->set_scroll_step(1.0);
-        knob_rev_width->setToolTip("How wide the tail spreads in stereo: 0 % is mono, 100 % "
-                                   "fully wide");
 
-        constexpr int last_type = ReverbProcessor::TYPE_COUNT - 1;
         KnobWidget* rev_type = late_knob(
-            "reverb", "type", new KnobWidget("Type", 0.0, last_type, 0.0, ""), [this](double v) {
+            "reverb", "type",
+            new KnobWidget("Type", ReverbProcessor::FIRST_TYPE, ReverbProcessor::LAST_TYPE,
+                           static_cast<int>(ReverbProcessor::Type::RV6_PLATE), ""),
+            [this](double v) {
                 engine->get_reverb().set_type(static_cast<int>(std::lround(v)));
             });
         rev_type->set_snap(1.0);
         rev_type->set_scroll_step(1.0);
         rev_type->set_value_formatter([](double v) {
-            // Index order is the preset value (reverb/type): append only.
-            static const char* const names[] = {"Plate",         "Hall",        "Room",
-                                                "RV-6 Modulate", "RV-6 Spring", "RV-6 Plate",
-                                                "RV-6 Hall",     "RV-6 Room",   "RV-6 Shimmer"};
-            return QString(names[std::clamp(static_cast<int>(std::lround(v)), 0,
-                                            ReverbProcessor::TYPE_COUNT - 1)]);
+            // Index order is the preset value (reverb/type), from FIRST_TYPE: append only.
+            static const char* const names[] = {"Modulate", "Spring", "Plate",
+                                                "Hall",     "Room",   "Shimmer"};
+            const long first = ReverbProcessor::FIRST_TYPE, last = ReverbProcessor::LAST_TYPE;
+            return QString(names[std::clamp(std::lround(v), first, last) - first]);
         });
-        rev_type->setToolTip(
-            "Plate: dense, bright studio plate · Hall: a big space, distinct early echoes · "
-            "Room: a smaller space, quick dense echoes · RV-6 Modulate, Spring, Plate, Hall, "
-            "Room, Shimmer: models of a Boss RV-6's modes, measured from the real pedal; Mix, "
-            "Decay and Damping become its Level, Time and Tone and show its clock positions");
+        rev_type->setToolTip("Models of a Boss RV-6 Reverb's Modulate, Spring, Plate, Hall, Room "
+                             "and Shimmer modes, measured from the real pedal");
         knob_rev_type = rev_type;
         connect(rev_type, &KnobWidget::value_changed, this, &MainWindow::update_inactive_controls);
-        QWidget* col = make_effect_row(
-            "Reverb", sw_reverb_enable,
-            {knob_rev_mix, rev_type, knob_rev_room, knob_rev_damping, knob_rev_width});
-        knob_rev_pre = new KnobWidget("Pre-delay", REVERB_PRE_DELAY_MIN, REVERB_PRE_DELAY_MAX,
-                                      REVERB_PRE_DELAY_DEFAULT, "ms");
-        KnobWidget* pre = knob_rev_pre;
-        pre->set_scroll_step(5.0);
-        pre->setToolTip("Gap before the tail starts: keeps the note clear of the room");
-        KnobWidget* low_cut = late_knob(
-            "reverb", "lowCut",
-            new KnobWidget("Low Cut", LOW_CUT_MIN, REVERB_LOW_CUT_MAX, LOW_CUT_DEFAULT, "Hz"),
-            [this](double v) {
-                engine->get_reverb().set_low_cut(static_cast<float>(v));
-            });
-        low_cut->set_log_taper(true);
-        low_cut->set_value_formatter(hz_label(LOW_CUT_MIN + 0.5));
-        low_cut->setToolTip("Removes bass from the tail: keeps it from muddying your playing. All "
-                            "the way down is Off");
-        knob_rev_low_cut = low_cut;
-        KnobWidget* high_cut = late_knob(
-            "reverb", "highCut",
-            new KnobWidget("High Cut", REVERB_HIGH_CUT_MIN, HIGH_CUT_MAX, HIGH_CUT_DEFAULT, "Hz"),
-            [this](double v) {
-                engine->get_reverb().set_high_cut(static_cast<float>(v));
-            });
-        high_cut->set_log_taper(true);
-        high_cut->set_value_formatter(hz_label(-(HIGH_CUT_MAX - 1.0)));
-        high_cut->setToolTip("Darkens the tail: a softer, warmer room. All the way up is Off");
-        knob_rev_high_cut = high_cut;
-        KnobWidget* shimmer = late_knob(
-            "reverb", "shimmer", new KnobWidget("Shimmer", 0.0, 100.0, 0.0, "%"), [this](double v) {
-                engine->get_reverb().set_shimmer_pct(static_cast<float>(v));
-            });
-        shimmer->set_scroll_step(1.0);
-        shimmer->setToolTip("Octave-up feedback into the tail — the shimmer reverb");
-        knob_rev_shimmer = shimmer;
-        add_detail_row(col, {pre, low_cut, high_cut, shimmer});
-        add_tempo_sync(col, pre, "Pre-delay", true, 13 /* 1/16 */, REVERB_PRE_DELAY_MIN,
-                       REVERB_PRE_DELAY_SYNC_MAX, [this](double v) {
-                           engine->get_reverb().set_pre_delay(static_cast<float>(v));
-                       });
+        QWidget* col = make_effect_row("Reverb", sw_reverb_enable,
+                                       {knob_rev_mix, rev_type, knob_rev_room, knob_rev_damping});
         Theme::tag_card(col, "reverb");
 
         fx_cols[&engine->get_reverb()] = col;
@@ -3696,6 +3623,14 @@ void MainWindow::restore_session_state() {
         s.setValue("delay/rightSyncNote", delay["rightSyncNote"].toDouble());
         s.remove("delay/rightRatio");
     }
+    // And an old session's Plate, Hall or Room reverb becomes the RV-6's.
+    if (s.contains("reverb/type")) {
+        const QJsonObject reverb{{"type", s.value("reverb/type").toDouble()}};
+        s.setValue("reverb/type",
+                   PresetSerializer::upgrade(QJsonObject{{"reverb", reverb}})["reverb"]
+                       .toObject()["type"]
+                       .toDouble());
+    }
     for (const auto& p : params) {
         const QString path = p.group.isEmpty() ? p.key : p.group + "/" + p.key;
         if (!s.contains(path)) {
@@ -3961,17 +3896,9 @@ void MainWindow::register_parameters() {
     knob_param("reverb", "damping", knob_rev_damping, [e](double v) {
         e->get_reverb().set_damping_pct(static_cast<float>(v));
     });
-    knob_param("reverb", "width", knob_rev_width, [e](double v) {
-        e->get_reverb().set_width_pct(static_cast<float>(v));
-    });
     knob_param("reverb", "mix", knob_rev_mix, [e](double v) {
         e->get_reverb().set_mix_pct(static_cast<float>(v));
     });
-    knob_param("reverb", "preDelay", knob_rev_pre, synced_handler(knob_rev_pre));
-    toggle_param("reverb", "preDelaySync", sync_of(knob_rev_pre).sync,
-                 synced_handler(knob_rev_pre));
-    knob_param("reverb", "preDelaySyncNote", sync_of(knob_rev_pre).note_knob,
-               synced_handler(knob_rev_pre));
 
     toggle_param("", "irEnabled", sw_ir_enable, [e](bool b) {
         e->get_ir().set_enabled(b);
