@@ -208,13 +208,15 @@ Freeverb measured 0.19 / 0.25 / 0.39 / 0.83 / 9.14 s at these knob positions.
 
 ### Delay modulation
 
-A 1 kHz sine through the delay (250 ms, feedback 0, mix 100 %). The modulation's wanted sidebands sit within ±50 Hz of the note; the energy further away (zipper noise, interpolation artifacts) relative to the total:
+Re-measured 2026-11-03, when the Delay became the DD-8 alone (NAM-X's own delay and its
+Modulation knob are gone). A 1 kHz sine through the DD-8 voicings that move the delay time
+(250 ms, Feedback 0, Level 100 %; the dry stays). The modulation's wanted sidebands sit within ±50 Hz of the note; the energy further away (zipper noise, interpolation artifacts) relative to the total:
 
-| Modulation | Off-note energy |
+| Type | Off-note energy |
 |---|---|
-| 0 % | -124.4 dB |
-| 30 % | -63.9 dB |
-| 100 % | -63.9 dB |
+| Standard | -88.0 dB |
+| Tape | -19.7 dB |
+| Mod | -63.6 dB |
 
 ### EQ response
 
@@ -240,8 +242,9 @@ Ceiling −0.3 dBFS. Worst overshoot over four brutal inputs (sine bursts at +6 
   ~0.3 s; at 100 % Damping short Hall/Room tails come out shorter — the Damping strength
   was kept as approved by ear rather than eased). Was:
   Freeverb's 0–75 % covered only 0.19–0.83 s and the last quarter jumped to 9 s.
-- **Delay modulation** is clean (off-note energy −64 dB, the linear interpolation's own
-  images); without modulation, −124 dB.
+- **Delay modulation** (2026-11-03, the DD-8): Mod is clean (−64 dB, the linear
+  interpolation's own images); Tape's −20 dB is its wow and flutter, sidebands wider than
+  ±50 Hz on purpose; Standard, unmodulated, −88 dB.
 - **EQ** matches the Audio EQ Cookbook to 0.03 dB; the **limiter** never exceeds its
   ceiling (0.000 dB worst overshoot, sample peaks).
 

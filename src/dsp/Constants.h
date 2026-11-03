@@ -210,8 +210,6 @@ constexpr double DELAY_CROSS_MIN = 0.0, DELAY_CROSS_MAX = 100.0,
                  DELAY_CROSS_DEFAULT = 0.0; // 0 = two independent lines, 100 = ping-pong
 constexpr double DELAY_LOW_CUT_MAX = 1000.0;
 constexpr double DELAY_HIGH_CUT_MIN = 1000.0;
-constexpr double DELAY_SAT_MIN = 0.0, DELAY_SAT_MAX = 100.0, DELAY_SAT_DEFAULT = 0.0;
-constexpr double DELAY_MOD_MIN = 0.0, DELAY_MOD_MAX = 100.0, DELAY_MOD_DEFAULT = 0.0;
 
 // Phase 17: Reverb
 // The knob goes to 250 ms; a synced note value may reach REVERB_PRE_DELAY_SYNC_MAX (2 s:

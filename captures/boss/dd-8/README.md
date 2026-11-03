@@ -133,8 +133,9 @@ y = x_dry + Level · LP10k( delay_T( clip(x) + F · repeats ) )
 
 ## Implementing it
 
-Done 2026-10-27 (branch `dsp/delay-dd8`): NAM-X's Delay has a Type knob — Digital (its
-own) or DD-8 Standard, Analog, Tape, Warm, Mod (`src/dsp/Dd8Delay.h`), built from
+Done 2026-10-27 (branch `dsp/delay-dd8`): NAM-X's Delay has a Type knob — DD-8 Standard,
+Analog, Tape, Warm, Mod (`src/dsp/Dd8Delay.h`; NAM-X's own Digital delay was removed on
+2026-11-03, the DD-8 being the only delay since), built from
 [the voicings side by side](#the-four-voicings-side-by-side). Rendered and measured like
 the pedal, the C++ gives the repeat levels within 0.15 dB, the Feedback map within
 0.05 dB per repeat, the clip curves within 0.4 dB and the tones within ~1–2 dB (Analog
@@ -142,7 +143,8 @@ the pedal, the C++ gives the repeat levels within 0.15 dB, the Feedback map with
 loop can rise above 1 kHz and run away). Choices beyond the data: the clip is calibrated
 to a guitar peak of −6 dBFS after the amp model; Tape's band and Warm's tilt sit on the
 output (their loop placement wasn't measured); Tape's 2.4 dB level wobble is left out;
-a static clip overstates the pedal's third harmonic by 3–6 dB. Not approved by ear yet.
+a static clip overstates the pedal's third harmonic by 3–6 dB. The user, 2026-11-03:
+"despite not being 100 % accurate, all effects sound very good".
 
 ## Not measured yet
 
