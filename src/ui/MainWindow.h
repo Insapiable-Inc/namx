@@ -342,11 +342,10 @@ private:
 
     ToggleSwitch* sw_wah_enable = nullptr;
     KnobWidget* knob_wah_sens = nullptr;
-    KnobWidget* knob_wah_res = nullptr;
     KnobWidget* knob_wah_mix = nullptr;
     KnobWidget* knob_wah_pos = nullptr;
     KnobWidget* knob_wah_type = nullptr;
-    KnobWidget* knob_wah_aw3_decay = nullptr; // AW-3 types only
+    KnobWidget* knob_wah_aw3_decay = nullptr;
 
     ToggleSwitch* sw_flanger_enable = nullptr;
     KnobWidget* knob_fl_rate = nullptr;
@@ -357,7 +356,6 @@ private:
 
     ToggleSwitch* sw_phaser_enable = nullptr;
     ToggleSwitch* sw_phaser_stereo = nullptr;
-    ToggleSwitch* sw_wah_manual = nullptr; // Mode: Auto / Manual
     ToggleSwitch* sw_wah_reverse = nullptr;
     KnobWidget* knob_ph_rate = nullptr;
     KnobWidget* knob_ph_depth = nullptr;
