@@ -34,6 +34,19 @@ bool isStereoBlock(int block) @safe pure nothrow @nogc {
     return block >= 4 && block < 9;
 }
 
+/// With `dynamic`, the input's level per block, in runs of 16 blocks: full, −40 dB, full,
+/// −70 dB — so gates close, compressors recover and followers fall (parity.hpp's).
+float dynamicLevel(int block) @safe pure nothrow @nogc {
+    switch ((block / 16) % 4) {
+        case 1:
+            return 0.01f;
+        case 3:
+            return 0.0003f;
+        default:
+            return 1.0f;
+    }
+}
+
 alias Render = float function(const(float)[] expected);
 
 struct Case
@@ -50,19 +63,21 @@ void register(string name, float tolerance, Render render) {
 }
 
 /// Renders `effect` over the stimulus the way parity.hpp's render() runs the C++ effect —
-/// prepared (so reset) at each rate, then every block, routed as the C++ engine would — and
-/// returns the largest difference from `expected`, which it must use up exactly.
+/// prepared (so reset) at each rate, then every block, routed as the C++ engine would, the
+/// input scaled by dynamicLevel() when `dynamic` — and returns the largest difference from
+/// `expected`, which it must use up exactly.
 float largestError(Effect, Parameters)(ref Effect effect, auto ref Parameters parameters,
-    const(float)[] expected, bool expand = false) {
+    const(float)[] expected, bool expand = false, bool dynamic = false) {
     float worst = 0;
     foreach (rate; rates) {
         effect.prepare(rate);
         foreach (block; 0 .. blocks) {
             float[frames] left = void;
             float[frames] right = void;
+            const level = dynamic ? dynamicLevel(block) : 1.0f;
             foreach (i; 0 .. frames) {
-                left[i] = leftInput(block, i);
-                right[i] = rightInput(block, i);
+                left[i] = level * leftInput(block, i);
+                right[i] = level * rightInput(block, i);
             }
             const stereo = isStereoBlock(block);
             if (expand && !stereo) {

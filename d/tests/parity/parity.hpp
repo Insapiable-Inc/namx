@@ -44,6 +44,19 @@ inline bool stereo_block(int block) {
     return block >= 4 && block < 9;
 }
 
+// With `dynamic`, the input's level per block, in runs of 16 blocks (~90 ms at 44.1 kHz):
+// full, −40 dB, full, −70 dB — so gates close, compressors recover and followers fall.
+inline float dynamic_level(int block) {
+    switch ((block / 16) % 4) {
+        case 1:
+            return 0.01f;
+        case 3:
+            return 0.0003f;
+        default:
+            return 1.0f;
+    }
+}
+
 struct Case;
 
 inline std::vector<Case*>& registry() {
@@ -64,9 +77,10 @@ struct Case
 };
 
 // Renders `effect` (enabled, in stereo mode when `expand`) over the stimulus at every rate,
-// resetting it per rate, and writes each block's left then right frames.
+// resetting it per rate, and writes each block's left then right frames. `dynamic` scales
+// each block's input by dynamic_level().
 template <class Effect>
-void render(FILE* file, Effect& effect, bool expand = false) {
+void render(FILE* file, Effect& effect, bool expand = false, bool dynamic = false) {
     effect.set_stereo_mode(expand);
     effect.set_enabled(true);
     for (const double rate : RATES) {
@@ -74,9 +88,10 @@ void render(FILE* file, Effect& effect, bool expand = false) {
         effect.reset();
         for (int block = 0; block < BLOCKS; ++block) {
             std::array<float, FRAMES> left{}, right{};
+            const float level = dynamic ? dynamic_level(block) : 1.0f;
             for (int i = 0; i < FRAMES; ++i) {
-                left[i] = left_input(block, i);
-                right[i] = right_input(block, i);
+                left[i] = level * left_input(block, i);
+                right[i] = level * right_input(block, i);
             }
             const bool stereo = stereo_block(block);
             if (expand && !stereo) {
