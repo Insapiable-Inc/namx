@@ -1,9 +1,11 @@
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 
 #include <NAM/get_dsp.h>
 
@@ -14,7 +16,13 @@
             throw std::runtime_error(#x); \
     } while (0)
 int main() {
-    const auto path = std::filesystem::temp_directory_path() / "namx-bridge-test.nam";
+    // A new directory of its own: the test removes nothing it didn't make.
+    const auto directory =
+        std::filesystem::temp_directory_path() /
+        ("namx-bridge-test-" +
+         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    CHECK(std::filesystem::create_directory(directory));
+    const auto path = directory / "linear.nam";
     std::ofstream(path)
         << R"({"version":"0.5.4","architecture":"Linear","config":{"receptive_field":2,"bias":false},"weights":[0.25,0.75],"sample_rate":48000})";
     namx_model *l = nullptr, *r = nullptr;
@@ -46,7 +54,7 @@ int main() {
     CHECK(namx_model_process(l, nullptr, nullptr, 0) == 0);
     namx_model_destroy(l);
     namx_model_destroy(r);
-    std::filesystem::remove(path);
+    std::filesystem::remove_all(directory);
     CHECK(namx_model_load_pair(path.c_str(), &l, &r, error, sizeof error) != 0);
     CHECK(!l && !r && error[0]);
 }

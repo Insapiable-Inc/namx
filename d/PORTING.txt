@@ -1,5 +1,5 @@
 NAM-X D DSP port
-Branch: port/d-core-dsp
+Branch: port/d-core-dsp, on pedals/all (the rack of Boss pedal models, 2026-11-03)
 
 Build (Linux, installed DMD/Phobos and C++ toolchain; vendored dependencies)
   cmake -S d -B /tmp/namx-d-build -DCMAKE_BUILD_TYPE=Release
@@ -12,23 +12,50 @@ on Linux. Windows selects the vendored ASIO SDK and WASAPI sources. No fetching,
 installation or package manager is involved.
 
 Validation
-  bash d/tests/test-all.sh
+  bash d/tests/test-all.sh          everything below (NAMX_D_BUILD: the build directory)
+  bash d/tests/test-dsp.sh          parity with the C++ effects; the DSP modules' unit tests,
+                                    unoptimized and -O -inline
+  d/tests/parity/run.sh [case…]     parity alone: every case, or the named ones
 
-The script builds the native boundaries, tests NAM directly and through D,
-compares D effects with C++ reference renders in debug and optimized builds,
-runs D unit tests and engine lifecycle/concurrency tests, then checks backend
-linking/capabilities without starting a device stream.
+test-all.sh builds the native boundaries, tests NAM directly and through D,
+runs test-dsp.sh, the engine's lifecycle/concurrency tests in debug and
+optimized builds, and checks backend linking/capabilities without starting a
+device stream.
+
+Parity with the C++ effects (d/tests/parity)
+- One pair of files per effect: <effect>.cpp registers C++ cases by name
+  (parity.hpp), <effect>_test.d the D cases under the same names, each with a
+  tolerance (harness.d). reference.cpp renders the C++ cases; main.d renders the
+  D ones over the same stimulus and compares them sample by sample.
+- The stimulus (parity.hpp): at 44.1, 48 and 96 kHz, 128 blocks of 257 frames,
+  mono but for blocks 4–8 (a stereo input whose channels differ), so every
+  case crosses the right-channel sync. `expand` cases run with the effect's
+  Stereo switch on; `dynamic` ones put a loud/quiet envelope on the input, for
+  the detectors (gates closing, compressors recovering, envelopes falling).
+- Every D build runs twice, unoptimized and -O -inline: both must pass.
+- A new effect, mode or code path gets a case. While one effect is in
+  progress, PARITY_CPP, PARITY_TESTS and PARITY_MODULES narrow the build
+  (run.sh's header).
 
 Design and host contract
 - D value types own algorithm state; no C++ effect inheritance hierarchy.
+- An effect is a struct: prepare(rate) allocates and resets; reset(); and
+  process(left, right, Routing, in XParameters) on one block, given the
+  routing the engine picked (core.d): `mono` (left in, the same out on both
+  sides), `stereo` (a stereo input, each channel through its own state) or
+  `expand` (a mono input out in stereo, for the effects with a stereo output
+  whose Stereo switch is on). Parameters are block snapshots with the C++
+  defaults.
 - prepare() allocates and requires stopped processing. reset()/process() do not
   allocate D GC memory and are declared nothrow @nogc. Pure D modules use @safe
   where practical. Foreign calls and publication deliberately remain @system.
 - All left/right slices must be disjoint, equal length, and valid for the call.
   Processing methods require prepare first. Empty blocks are supported.
 - Parameters are finite block snapshots within the knob ranges in constants.d.
-  Call AudioEngine.publish() from one serialized control thread. AudioEngine
-  owns all live processor state; do not mutate it from UI callbacks.
+  AudioEngine.publish() refuses nonfinite numbers, enum values outside their
+  members, LFO rates out of range and orders that aren't a permutation. Call it
+  from one serialized control thread. AudioEngine owns all live processor
+  state; do not mutate it from UI callbacks.
 - Publication retains GC roots for active/retired data. One audio reader calls
   endBlock after each acquisition scope; native resources are disposed only on
   the control thread after completed blocks or after stopping audio.
@@ -48,25 +75,36 @@ Design and host contract
 Migration map (all src/dsp responsibilities)
   Common.h                      D modules, slices, standard library
   Constants.h                   dsp/constants.d typed parameter ranges
-  EffectBase.h                  explicit routing + EngineSettings snapshots
+  EffectBase.h                  dsp/core.d Routing, RightChannel; the engine's routing
   DelayLine.h                   dsp/core.d DelayLine
-  VolumeProcessor.*             dsp/core.d Volume
-  TremoloProcessor.*            dsp/core.d Tremolo
-  NoiseGateProcessor.*          dsp/dynamics.d NoiseGate
-  CompressorProcessor.*         dsp/dynamics.d Compressor
-  EQProcessor.*                 dsp/equalizer.d
-  DynamicWahProcessor.*         dsp/wah.d
-  ChorusProcessor.*             dsp/modulation.d Chorus
-  FlangerProcessor.*            dsp/modulation.d Flanger
-  Phase90Circuit.h              dsp/phaser.d Phase90
-  PhaserProcessor.*             dsp/phaser.d Phaser
+  (float math as the C++ does)  dsp/core.d powf, dbToGain
+  BiquadChain.h                 dsp/filters.d (FilterSection, BiquadChain; BiquadFilter and
+                                  the float-designed Biquad.lowPass/highPass/bandPass for the
+                                  effects whose C++ designs in float)
+  KnobWidget::set_taper, the    dsp/knobs.d (knobMap, knobMapLog, clockPositions)
+    pedals' knob tables
+  VolumeProcessor.*             dsp/volume.d
+  TremoloProcessor.*, Tr2Tremolo.h            dsp/tremolo.d (TR-2)
+  NoiseGateProcessor.*, Ns2Gate.h             dsp/gate.d (NS-2)
+  CompressorProcessor.*, Cs3Compressor.h      dsp/compressor.d (CS-3, CS-3 refit)
+  EQProcessor.*, Ge7Eq.h                      dsp/equalizer.d (GE-7, Low/High Cut)
+  DynamicWahProcessor.*, Aw3Wah.h             dsp/wah.d (AW-3)
+  ChorusProcessor.*, Ce5Chorus.h              dsp/chorus.d (CE-5)
+  FlangerProcessor.*, Bf3Flanger.h            dsp/flanger.d (BF-3, its refit)
+  PhaserProcessor.*, Ph3Phaser.h              dsp/phaser.d (PH-3)
+  OctaveProcessor.*, YinPitch.h               dsp/octave.d, dsp/yin.d (OC-5)
+  RotaryProcessor.*                           dsp/rotary.d
+  DelayProcessor.*, Dd8Delay.h                dsp/delay.d (DD-8)
+  ReverbProcessor.*, Rv6Reverb.h,             dsp/reverb.d, dsp/rv6tanks.d,
+    Rv6Early.h, Rv6EarlyData.h,                 dsp/rv6early.d, dsp/rv6earlydata.d,
+    ReverbAlgorithms.h, GrainShifter.h          dsp/rv6voicings.d, dsp/grainshifter.d (RV-6;
+                                                rv6earlydata.d is generated by
+                                                d/tools/generate_rv6_data.py)
+  StretchShifter.h              not ported: the RV-6 prepares one and never runs it (its grain
+                                  shifter is the one fitted), and no other effect uses it
   DriveProcessor.*              dsp/drive.d
-  TubeScreamerClipper.h          native/effects_bridge.* (chowdsp WDF boundary)
-  StretchShifter.h              interop/effects.d + native/effects_bridge.*
-  DelayProcessor.*              dsp/delay.d
-  ReverbAlgorithms.h            dsp/tanks.d (Plate, Fdn)
-  ReverbProcessor.*             dsp/reverb.d
-  FilterBankShifter.h            dsp/transpose.d FilterBankShifter
+  TubeScreamerClipper.h         native/effects_bridge.* (chowdsp WDF boundary)
+  FilterBankShifter.h           dsp/transpose.d FilterBankShifter
   TransposeProcessor.h          dsp/transpose.d Transpose
   WavReader.*                   dsp/wav.d
   IRLoader.*                    dsp/convolution.d (Convolver, IRLoader)
@@ -85,50 +123,98 @@ Migration map (all src/dsp responsibilities)
   AsioBackend.*                 existing native implementation, C ABI adapter
   Log.*                         native driver logging; D control errors/status
 
-Native boundaries are intentional: NAM/Eigen, Signalsmith, chowdsp and device
-drivers remain C++. This is a D DSP/engine implementation with those adapters,
-not a pure-D rewrite of Windows COM, the ASIO SDK or the third-party libraries.
-The existing C++ application/UI remains unchanged and is not wired to this D
-engine. There is no D GUI in this phase.
+The pedal models' studies (captures/<maker>/<pedal>/README.md) are the
+reference for what each fitted number means; the D modules cite them, as the
+C++ headers do.
+
+Native boundaries are intentional: NAM/Eigen, chowdsp and device drivers remain
+C++. This is a D DSP/engine implementation with those adapters, not a pure-D
+rewrite of Windows COM, the ASIO SDK or the third-party libraries. The existing
+C++ application/UI remains unchanged and is not wired to this D engine. There is
+no D GUI in this phase.
 
 Behavior and numerical differences
-- DSP coefficients, tunings, stable effect IDs, default routing, dynamics
+- DSP coefficients, fits, tunings, stable effect IDs, default routing, dynamics
   curves, metronome sounds, loudness normalization and limiter ceiling follow
   the C++ implementation.
 - Explicit routing derives stereo output from the left mono input; callers do
   not have to initialize the right input in mono mode.
-- reset/prepare mark channels synchronized. Expanded-stereo processing keeps
-  right-channel state current, avoiding the original base class's stale
-  right_fed flag when moving from mono through expanded stereo to stereo input.
+- RightChannel follows EffectBase's right_fed rule exactly: mono blocks leave
+  the right state stale, expanded blocks leave the flag alone, and the first
+  stereo-input block after mono ones syncs it (sync_right_channel: a copy of
+  the left state, or a clear). An effect whose expanded output runs the right
+  state keeps its own flag for that edge, as its C++ does (the phaser).
 - WAV extensible headers must contain the complete 40-byte format structure.
 - Convolution uses a native D fixed-size FFT and full complex spectra rather
   than Eigen dot products and Signalsmith packed spectra. It retains a direct
   64-tap head and partitioned tail, adding no processing latency.
 - The filter-bank pitch shifter uses per-band value state rather than the
   original eight-lane C++ layout; performance needs measurement on target CPUs.
-- Tests use 2e-5 absolute sample tolerance for most effects and 5e-4 for
-  modulated delay/pitch and shimmer paths, where float phase/read positions amplify
-  cross-compiler rounding differences. These are numerical tests, not a
-  perceptual quality claim or an exhaustive parameter sweep.
+
+Tolerances
+Most cases match the C++ to 2e-5 or better, many bit for bit (the NS-2, the
+GE-7, the Volume, the BF-3's Standard, the DD-8's Standard and Warm). The wider
+ones are set per case, each with its reason beside its register() call, and
+trace to one cause: Phobos' float exp, exp2, log, pow, sin, cos, tan and atan2
+round some results differently in the last bit from glibc's expf, sinf and the
+rest, and in a loop with gain that grows: the CS-3's +30 dB (2.4e-4), the CE-5's
+and the BF-3's modulated lines (3e-4, 6.5e-4), the PH-3's resonant sweeps
+(5.8e-4), the DD-8's modulated repeats (3.4e-4), the filter bank's partial
+tracking (the Transpose and the OC-5's Poly, 1.5e-4), the RV-6's tanks (5.5e-4).
+Swapping glibc's functions in made those cases bit-exact (the filter bank's
+wasn't tried; it is bit-exact at unison, where its rotations step by cos 0 and
+sin 0), so the code is the C++'s; std.math stays (no libc in the DSP).
+The RV-6's measured starts add the
+difference between D's FFT and Signalsmith's (both within 2e-7 of an exact
+convolution). These are numerical tests, not a perceptual quality claim or an
+exhaustive parameter sweep.
+
+DMD (2.113) behaviours to keep in mind; each one moved a result from the C++'s:
+- With -inline, a static array of std.complex.Complex declared with a Complex
+  initializer isn't initialized when the declaration ends up in a loop (directly
+  or through an inlined call): it keeps the last pass's values, or stale stack.
+  Declare it, then slice-assign (`x[] = Complex!float(0, 0);`). This broke the
+  convolver and the filter bank in optimized builds until the unit tests ran
+  there too.
+- A float expression converted to an unsigned integer goes through the x87
+  before it's rounded to float: cast(size_t)(20.0f * 44.1f) is 881, not the
+  C++'s 882. Convert through a signed integer where a delay length depends on it
+  (rv6tanks.d's truncated()).
+- Inlined, sin, cos, sqrt and pow take an expression argument at the x87's
+  extended precision, where the C++ rounds it to float: give the operand a float
+  local of its own, and use core.powf (kept out of line) for the C++'s powf.
+- A constant float expression is folded from its literals' decimal values, not
+  their float roundings: `1.0f / 3.222556f` in an enum comes out an ulp off.
+  Fitted scalars live in static immutable structs and arrays (not folded); the
+  values derived from them are computed at run time.
+- Arithmetic mixing a size_t with a float may run at the x87's extended
+  precision: round to float first where it matters, with a comment.
 
 Validation limits
 Windows builds/device behavior and a live JACK stream have not been exercised.
 Linux backend ownership/capabilities are tested without activating hardware.
 NAM integration tests use generated Linear models; they do not certify every
-NAM architecture. Test renders cover three rates, mono/stereo transitions,
-stereo expansion, shimmer, block partitioning and feedback/tail history.
-Real-device latency, callback deadline headroom and long-duration soak tests
-remain deployment validation work.
-
+NAM architecture. The parity stimulus covers three rates, mono/stereo
+transitions, stereo expansion, block partitioning, level changes and
+feedback/tail history, not every knob position. Real-device latency, callback
+deadline headroom and long-duration soak tests remain deployment validation
+work.
 
 D implementation conventions
 - Use braces for every control-flow body and expand functions onto multiple
   lines. Keep state declarations separate and give parameters descriptive names.
 - Parameter defaults come from dsp/constants.d. Algorithm-specific tunings stay
-  beside the algorithm, with units in names and comments explaining calibration
-  or reference-design values. Reverb delay networks use named tuning tables.
+  beside the algorithm in named tables, with units in names and comments that
+  cite the study or the reference design they come from.
 - Keep ordinary arithmetic identities and unit conversions in the equations;
   name design decisions rather than replacing every number with a symbol.
+- Doc comments (///) on every type and on any function whose name doesn't say
+  it all; say what a thing is for and where its numbers come from, not how the
+  C++ spelled it. No C++ prefixes or one-to-one mirrors of the class layout:
+  model the algorithm (a voicing table, a state struct, a final switch on the
+  mode).
+- Processing is @safe nothrow @nogc where it can be, with contracts (in) for
+  what the caller must hold; per-sample state lives in small structs.
 - Preserve floating-point operation order during readability changes. Verify
   against the C++ renders in debug and optimized DMD builds without relaxing
   tolerances. Audio processing and reset paths remain allocation-free (@nogc);
