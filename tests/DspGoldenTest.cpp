@@ -278,26 +278,13 @@ static unique_ptr<DynamicWahProcessor> make_wah_aw3(int type) {
     return fx;
 }
 
-static unique_ptr<FlangerProcessor> make_flanger() {
-    auto fx = make_unique<FlangerProcessor>();
-    fx->set_feedback_pct(60.0f);
-    return fx;
-}
-
-static unique_ptr<FlangerProcessor> make_flanger_stereo() {
-    auto fx = make_unique<FlangerProcessor>();
-    fx->set_stereo_mode(true);
-    return fx;
-}
-
-// The BF-3 types: Standard at its defaults with Res up; Ultra in stereo with Manual long,
-// Depth and Res high and a fast Rate (the smoothing at work); the test signal reaches the clip.
-static unique_ptr<FlangerProcessor> make_flanger_bf3(int type, bool stereo) {
+// The BF-3 types: Standard at its defaults with Res up; Ultra with Manual long, Depth and Res
+// high and a fast Rate (the smoothing at work); the test signal reaches the clip.
+static unique_ptr<FlangerProcessor> make_flanger_bf3(int type, bool fast) {
     auto fx = make_unique<FlangerProcessor>();
     fx->set_type(type);
-    fx->set_stereo_mode(stereo);
     fx->set_feedback_pct(80.0f);
-    if (stereo) {
+    if (fast) {
         fx->set_rate_hz(2.0f);
         fx->set_depth_pct(90.0f);
         fx->set_range_pct(80.0f);
@@ -617,12 +604,10 @@ void DspGoldenTest::initTestCase() {
     both("wah-aw3-sharp", [] {
         return make_wah_aw3(DynamicWahProcessor::AW3_SHARP);
     });
-    both("flanger", &make_flanger);
-    both("flanger-stereo", &make_flanger_stereo);
     both("flanger-bf3-standard", [] {
         return make_flanger_bf3(FlangerProcessor::BF3_STANDARD, false);
     });
-    both("flanger-bf3-ultra-stereo", [] {
+    both("flanger-bf3-ultra-fast", [] {
         return make_flanger_bf3(FlangerProcessor::BF3_ULTRA, true);
     });
     both("flanger-bf3-standard-refit", [] {
@@ -786,7 +771,10 @@ void DspGoldenTest::mono_to_stereo_edge() {
         {"gate-ns2", make_gate_ns2},
         {"compressor", make_compressor},
         {"wah", make_wah_pedal},
-        {"flanger", make_flanger},
+        {"flanger",
+         [] {
+             return make_flanger_bf3(FlangerProcessor::BF3_STANDARD, false);
+         }},
         {"phaser", make_phaser_feedback},
         {"eq", make_eq},
         {"eq-ge7", make_eq_ge7},

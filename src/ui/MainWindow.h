@@ -359,11 +359,9 @@ private:
     KnobWidget* knob_wah_aw3_decay = nullptr; // AW-3 types only
 
     ToggleSwitch* sw_flanger_enable = nullptr;
-    ToggleSwitch* sw_flanger_stereo = nullptr;
     KnobWidget* knob_fl_rate = nullptr;
     KnobWidget* knob_fl_depth = nullptr;
     KnobWidget* knob_fl_feedback = nullptr;
-    KnobWidget* knob_fl_mix = nullptr;
     KnobWidget* knob_fl_range = nullptr;
     KnobWidget* knob_fl_type = nullptr;
 

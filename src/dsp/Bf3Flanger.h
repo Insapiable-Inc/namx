@@ -93,6 +93,10 @@ constexpr std::array<float, 5> SWING_MS{0.0f, 1.102f, 4.867f, 10.655f, 14.582f};
 constexpr float SMOOTHING_HZ = 1.53f;
 constexpr float POWER = 2.5f;
 
+// Rate: the LFO at KNOB_AT (Hz; periods 18.1, 8.1, 3.07, 0.40 and 0.10 s), the manual's
+// 0.1–18 s end to end. NAM-X's Rate knob follows this curve, log-interpolated in between.
+constexpr std::array<float, 5> RATE_HZ{0.0553f, 0.1228f, 0.326f, 2.52f, 10.0f};
+
 // Res: STANDARD's gain per pass round the loop at 1 kHz (−16.7, −8.1, −3.5, −1.4 dB).
 constexpr std::array<float, 5> STANDARD_RES{0.0f, 0.146f, 0.394f, 0.668f, 0.849f};
 // ULTRA: the loop's gain (re the dry) and the second and third taps' levels. The taps'

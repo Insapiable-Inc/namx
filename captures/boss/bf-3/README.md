@@ -286,11 +286,12 @@ first tap). Three combs on top of each other: the "stronger flanger effect".
 
 ## For NAM-X
 
-The Flanger's **BF-3 Standard** and **BF-3 Ultra** types (`src/dsp/Bf3Flanger.h`, branch
-`dsp/flanger-bf3`): the model above. Range is the pedal's Manual (100 % = 7:00, the long
-end), Depth its Depth, Feedback its Res (0–99 %; negative counts as 0), Rate stays in Hz
-(NAM-X's 0.05–2 Hz: the pedal's top 2–10 Hz is out of reach); Mix is dimmed (the pedal's
-balance is fixed); Stereo gives the mono pedal on both sides. The clip is placed against an
+The Flanger's **Standard** and **Ultra** types (`src/dsp/Bf3Flanger.h`, branch
+`dsp/flanger-bf3`): the model above; since 2026-11-03 the only flanger in NAM-X. Range is the
+pedal's Manual (100 % = 7:00, the long end), Depth its Depth, Feedback its Res (0–99 %), Rate
+in Hz on the pedal's own curve (0.055 Hz at 7:00 … 10 Hz at 5:00, the table under Rate,
+log-interpolated); no Mix (the pedal's balance is fixed) and no Stereo switch (the pedal is
+mono; a stereo input runs it per channel). The clip is placed against an
 assumed −6 dBFS guitar peak, as for the DD-8 and CE-5. Ultra's loop is the best reading
 above, with its gains calibrated by rendering the model against the pedal's echo levels.
 
@@ -298,7 +299,7 @@ Rendered and measured like the pedal (Standard): Manual's delays exact at all fi
 positions, dry and wet levels exact, the wet's tone within 0.6 dB, Res per pass within
 0.06 dB, the sweep's range within 0.03 ms at every Rate/Depth/Manual take. Ultra: the taps
 within 0.02 ms and 0.2 dB, the echo levels per d/2 slot within 0.6–1.9 dB rms (Res 9:00 …
-5:00). Not approved by ear yet.
+5:00). The user, 2026-11-03: "despite not being 100 % accurate, all effects sound very good".
 
 **BF-3 Standard (refit)** (2026-10-30, the Flanger's type 3, beside Standard for an A/B): the
 research candidate from `tools/research/BF3_PHASE_FOLLOWUP.html` and

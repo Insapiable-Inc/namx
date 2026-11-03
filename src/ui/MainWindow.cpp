@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -331,8 +332,8 @@ MainWindow::MainWindow(QWidget* parent)
 
     // Knob tapers (Phase 9): times, rates and frequencies on log dials.
     for (KnobWidget* k :
-         {knob_gate_attack, knob_gate_release, knob_comp_attack, knob_comp_release, knob_fl_rate,
-          knob_ph_rate, knob_ch_rate, knob_tr_rate, knob_del_time, knob_del_right_time}) {
+         {knob_gate_attack, knob_gate_release, knob_comp_attack, knob_comp_release, knob_ph_rate,
+          knob_ch_rate, knob_tr_rate, knob_del_time, knob_del_right_time}) {
         k->set_log_taper(true);
     }
 
@@ -849,44 +850,22 @@ void MainWindow::describe_controls() {
                  "The AW-3's Decay: how slowly the filter returns to rest after you play. 7:00 "
                  "snaps back in about a third of a second, 5:00 glides back over about 2 seconds");
 
-    // Flanger | BF-3
-    const bool bf3 = std::lround(knob_fl_type->value()) != FlangerProcessor::FLANGER;
-    if (bf3) {
-        new_name |=
-            describe(knob_fl_range, "Manual",
-                     "The BF-3's Manual: where the sweep sits. Low is a short delay — bright and "
-                     "metallic (the pedal fully clockwise); 100 % the long, low, jet-like end "
-                     "(fully counter-clockwise). With Depth at 0 it sets a fixed tone");
-        new_name |=
-            describe(knob_fl_feedback, "Res",
-                     "The BF-3's Res: how much of the flanged sound is fed back. Up = a sharper, "
-                     "ringing, whistling sweep (it never runs away into oscillation)");
-        new_name |=
-            describe(knob_fl_depth, "Depth",
-                     "The BF-3's Depth: how far the sweep travels from Manual. 0 % holds it still");
-        new_name |=
-            describe(knob_fl_rate, "Rate", "The BF-3's Rate: how fast the sweep goes up and down");
-    } else {
-        new_name |=
-            describe(knob_fl_range, "Range",
-                     "The delay the sweep works around: low = short and metallic, high = long and "
-                     "jet-like");
-        new_name |=
-            describe(knob_fl_feedback, "Feedback",
-                     "Feeds the flanged sound back into itself for a sharper, ringing, metallic "
-                     "sweep; negative values give a hollower one");
-        new_name |=
-            describe(knob_fl_depth, "Depth",
-                     "How far the sweep travels. 0 % holds it still: a fixed metallic tone set by "
-                     "Range");
-        new_name |=
-            describe(knob_fl_rate, "Rate",
-                     "How fast the sweep goes up and down: slow is a long jet-plane swoosh, fast a "
-                     "wobbly warble. Sync locks it to the tempo");
-    }
-    new_name |= describe(knob_fl_mix, "Mix",
-                         "The flanged sound against your dry signal; around 50 % gives the deepest "
-                         "notches");
+    // Flanger (BF-3)
+    new_name |=
+        describe(knob_fl_range, "Manual",
+                 "The BF-3's Manual: where the sweep sits. Low is a short delay — bright and "
+                 "metallic (the pedal fully clockwise); 100 % the long, low, jet-like end "
+                 "(fully counter-clockwise). With Depth at 0 it sets a fixed tone");
+    new_name |= describe(knob_fl_feedback, "Res",
+                         "The BF-3's Res: how much of the flanged sound is fed back. Up = a "
+                         "sharper, ringing, whistling sweep (it never runs away into oscillation)");
+    new_name |=
+        describe(knob_fl_depth, "Depth",
+                 "The BF-3's Depth: how far the sweep travels from Manual. 0 % holds it still");
+    new_name |= describe(knob_fl_rate, "Rate",
+                         "The BF-3's Rate: how fast the sweep goes up and down, from one sweep "
+                         "in 18 s to ten a second; the knob turns like the pedal's. Sync locks it "
+                         "to the tempo");
 
     // Phaser | PH-3
     const bool ph3 = std::lround(knob_ph_type->value()) != PhaserProcessor::PHASE_90;
@@ -1040,9 +1019,6 @@ void MainWindow::update_inactive_controls() {
     const QString why_ce5 = "the CE-5 type's filter knobs (the Chorus type has none)";
     set_inactive(knob_ch_ce5_low, knob_ch_ce5_low, !ce5, why_ce5);
     set_inactive(knob_ch_ce5_high, knob_ch_ce5_high, !ce5, why_ce5);
-    const bool bf3 = std::lround(knob_fl_type->value()) != FlangerProcessor::FLANGER;
-    set_inactive(knob_fl_mix, knob_fl_mix, bf3,
-                 "the BF-3 types have no mix: the pedal's dry/wet balance is fixed");
     const bool cs3 = std::lround(knob_comp_type->value()) != CompressorProcessor::COMPRESSOR;
     const QString why_cs3 = "the CS-3 has a fixed ratio and one Attack knob (here Release)";
     set_inactive(knob_comp_ratio, knob_comp_ratio, cs3, why_cs3);
@@ -1730,7 +1706,7 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_volume()] = col;
     }
 
-    // Flanger
+    // Flanger: the Boss BF-3 (Bf3Flanger.h)
     {
         using namespace NAMConstants;
         knob_fl_rate =
@@ -1739,46 +1715,50 @@ void MainWindow::setup_ui() {
                                        FLANGER_DEPTH_DEFAULT, "%");
         knob_fl_feedback = new KnobWidget("Feedback", FLANGER_FEEDBACK_MIN, FLANGER_FEEDBACK_MAX,
                                           FLANGER_FEEDBACK_DEFAULT, "%");
-        knob_fl_mix =
-            new KnobWidget("Mix", FLANGER_MIX_MIN, FLANGER_MIX_MAX, FLANGER_MIX_DEFAULT, "%");
-        knob_fl_rate->set_scroll_step(0.1);
+        // Rate turns like the pedal's: 0.06 Hz at 7:00, 0.33 Hz at 12:00, 10 Hz at 5:00.
+        std::array<KnobWidget::TaperPoint, bf3::RATE_HZ.size()> rate_curve{};
+        for (size_t i = 0; i < rate_curve.size(); ++i) {
+            rate_curve[i] = {bf3::KNOB_AT[i], bf3::RATE_HZ[i]};
+        }
+        knob_fl_rate->set_taper(rate_curve);
+        knob_fl_rate->set_value_formatter([](double hz) {
+            return QString("%1 Hz").arg(hz, 0, 'f', hz < 1.0 ? 2 : 1);
+        });
+        knob_fl_rate->setToolTip("The BF-3's Rate: how fast the sweep goes up and down, from "
+                                 "one sweep in 18 s to 10 a second; the knob turns like the "
+                                 "pedal's");
         knob_fl_depth->set_scroll_step(1.0);
         knob_fl_feedback->set_scroll_step(1.0);
-        knob_fl_mix->set_scroll_step(1.0);
+        knob_fl_feedback->setToolTip("The BF-3's Res: how much of the sweep is fed back, from "
+                                     "none to a ringing, metallic resonance");
 
-        knob_fl_type =
-            late_knob("flanger", "type",
-                      new KnobWidget("Type", 0.0, FlangerProcessor::TYPE_COUNT - 1.0, 0.0, ""),
-                      [this](double v) {
-                          engine->get_flanger().set_type(static_cast<int>(std::lround(v)));
-                      });
+        knob_fl_type = late_knob(
+            "flanger", "type",
+            new KnobWidget("Type", FlangerProcessor::FIRST_TYPE, FlangerProcessor::LAST_TYPE,
+                           FlangerProcessor::BF3_STANDARD, ""),
+            [this](double v) {
+                engine->get_flanger().set_type(static_cast<int>(std::lround(v)));
+            });
         knob_fl_type->set_snap(1.0);
         knob_fl_type->set_scroll_step(1.0);
         knob_fl_type->set_value_formatter([](double v) {
             switch (std::lround(v)) {
-                case FlangerProcessor::BF3_STANDARD:
-                    return QString("BF-3 Standard");
                 case FlangerProcessor::BF3_ULTRA:
-                    return QString("BF-3 Ultra");
+                    return QString("Ultra");
                 case FlangerProcessor::BF3_STANDARD_REFIT:
-                    return QString("BF-3 Standard (refit)");
+                    return QString("Standard (refit)");
                 default:
-                    return QString("Flanger");
+                    return QString("Standard");
             }
         });
         knob_fl_type->setToolTip(
-            "Flanger: NAM-X's flanger · BF-3 Standard / Ultra: a model of a Boss BF-3 Flanger's "
-            "two modes, measured from the real pedal (Ultra: four evenly spaced copies, a "
-            "stronger comb; its Res is approximate) · BF-3 Standard (refit): Standard with the "
-            "2026-10-30 refit, truer in the bass and with Res up, to compare with Standard. "
-            "In the BF-3 types Range is the pedal's "
-            "Manual (100 % = the long, low end), Depth its Depth, Feedback its Res (0–99 %); "
-            "Mix does nothing (the pedal's balance is fixed); Stereo gives the same on both sides");
-        connect(knob_fl_type, &KnobWidget::value_changed, this,
-                &MainWindow::update_inactive_controls);
+            "A model of a Boss BF-3 Flanger, measured from the real pedal. Standard / Ultra: its "
+            "two modes (Ultra: four evenly spaced copies, a stronger comb; its Res is "
+            "approximate) · Standard (refit): Standard with the 2026-10-30 refit, truer in the "
+            "bass and with Res up, to compare with Standard. Range is the pedal's Manual (100 % = "
+            "the long, low end), Depth its Depth, Feedback its Res (0–99 %)");
         QWidget* col = make_effect_row("Flanger", sw_flanger_enable,
-                                       {knob_fl_mix, knob_fl_rate, knob_fl_depth, knob_fl_feedback},
-                                       &sw_flanger_stereo);
+                                       {knob_fl_rate, knob_fl_depth, knob_fl_feedback});
         add_tempo_sync(col, knob_fl_rate, "Rate", false, 1 /* 2 bars */, FLANGER_RATE_MIN,
                        FLANGER_RATE_MAX, [this](double v) {
                            engine->get_flanger().set_rate_hz(static_cast<float>(v));
@@ -3762,9 +3742,6 @@ void MainWindow::register_parameters() {
     toggle_param("flanger", "enabled", sw_flanger_enable, [e](bool b) {
         e->get_flanger().set_enabled(b);
     });
-    toggle_param("flanger", "stereo", sw_flanger_stereo, [e](bool b) {
-        e->get_flanger().set_stereo_mode(b);
-    });
     knob_param("flanger", "rate", knob_fl_rate, synced_handler(knob_fl_rate));
     toggle_param("flanger", "sync", sync_of(knob_fl_rate).sync, synced_handler(knob_fl_rate));
     knob_param("flanger", "syncNote", sync_of(knob_fl_rate).note_knob,
@@ -3774,9 +3751,6 @@ void MainWindow::register_parameters() {
     });
     knob_param("flanger", "feedback", knob_fl_feedback, [e](double v) {
         e->get_flanger().set_feedback_pct(static_cast<float>(v));
-    });
-    knob_param("flanger", "mix", knob_fl_mix, [e](double v) {
-        e->get_flanger().set_mix_pct(static_cast<float>(v));
     });
 
     toggle_param("phaser", "enabled", sw_phaser_enable, [e](bool b) {
