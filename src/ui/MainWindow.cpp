@@ -1139,10 +1139,6 @@ void MainWindow::setup_ui() {
             "octave", "down2", new KnobWidget("−2/Range", 0.0, 100.0, 0.0, "%"), [&oct](double v) {
                 oct.set_down2_pct(static_cast<float>(v));
             });
-        knob_octave_down2->setToolTip(
-            "Vintage: two octaves down, its level · Poly: Range — the highest note −1 Oct still "
-            "shifts (~520 Hz at 50 %, ~1.1 kHz at 100 %); at 0 % only the lowest note of a chord, "
-            "as a clean sine an octave under it");
         knob_octave_mode =
             late_knob("octave", "mode",
                       new KnobWidget("Mode", 0.0, OctaveProcessor::MODE_COUNT - 1.0, 0.0, ""),
@@ -1204,11 +1200,6 @@ void MainWindow::setup_ui() {
         knob_comp_thresh->set_scroll_step(1.0);
         knob_comp_release->set_scroll_step(10.0);
         knob_comp_makeup->set_scroll_step(0.5);
-        knob_comp_thresh->setToolTip("The CS-3's Sustain, as the input level that reaches the "
-                                     "pedal's fixed ceiling: lower = more sustain");
-        knob_comp_release->setToolTip("The CS-3's Attack, as how fast the volume comes back "
-                                      "after a loud note: short keeps every pick's attack");
-        knob_comp_makeup->setToolTip("The CS-3's Level: the output volume");
 
         knob_comp_type =
             late_knob("compressor", "type",
@@ -1237,8 +1228,6 @@ void MainWindow::setup_ui() {
                           engine->get_comp().set_tone_pct(static_cast<float>(v));
                       });
         knob_comp_cs3_tone->set_scroll_step(1.0);
-        knob_comp_cs3_tone->setToolTip("The CS-3's Tone knob. 50 % is 12:00; up brightens, down "
-                                       "darkens (a tilt around 1 kHz)");
         append_to_row(col, knob_comp_cs3_tone);
         append_to_row(col, knob_comp_type);
         Theme::tag_card(col, "comp");
@@ -1254,8 +1243,6 @@ void MainWindow::setup_ui() {
         knob_wah_sens->set_scroll_step(1.0);
         knob_wah_mix->set_scroll_step(1.0);
         knob_wah_sens->set_value_formatter(clock_position);
-        knob_wah_sens->setToolTip("The AW-3's Sens: how far your playing moves the filter");
-        knob_wah_mix->setToolTip("Blends the dry signal back in (100 % = the pedal alone)");
         KnobWidget* pos = late_knob(
             "dynamicWah", "position",
             new KnobWidget("Manual", WAH_POSITION_MIN, WAH_POSITION_MAX, WAH_POSITION_DEFAULT, "%"),
@@ -1264,8 +1251,6 @@ void MainWindow::setup_ui() {
             });
         pos->set_scroll_step(1.0);
         pos->set_value_formatter(clock_position);
-        pos->setToolTip("The AW-3's Manual: where the filter rests (map an expression pedal "
-                        "here to sweep it)");
         knob_wah_pos = pos;
         knob_wah_aw3_decay =
             late_knob("dynamicWah", "aw3Decay", new KnobWidget("Decay", 0.0, 100.0, 50.0, "%"),
@@ -1274,9 +1259,6 @@ void MainWindow::setup_ui() {
                       });
         knob_wah_aw3_decay->set_scroll_step(1.0);
         knob_wah_aw3_decay->set_value_formatter(clock_position);
-        knob_wah_aw3_decay->setToolTip(
-            "The AW-3's Decay knob — how slowly the filter returns after you play (7:00 about "
-            "0.3 s, 5:00 about 2 s)");
         knob_wah_type = late_knob("dynamicWah", "type",
                                   new KnobWidget("Type", DynamicWahProcessor::FIRST_TYPE,
                                                  DynamicWahProcessor::LAST_TYPE,
@@ -1445,13 +1427,8 @@ void MainWindow::setup_ui() {
         knob_fl_rate->set_value_formatter([](double hz) {
             return QString("%1 Hz").arg(hz, 0, 'f', hz < 1.0 ? 2 : 1);
         });
-        knob_fl_rate->setToolTip("The BF-3's Rate: how fast the sweep goes up and down, from "
-                                 "one sweep in 18 s to 10 a second; the knob turns like the "
-                                 "pedal's");
         knob_fl_depth->set_scroll_step(1.0);
         knob_fl_feedback->set_scroll_step(1.0);
-        knob_fl_feedback->setToolTip("The BF-3's Res: how much of the sweep is fed back, from "
-                                     "none to a ringing, metallic resonance");
 
         knob_fl_type = late_knob(
             "flanger", "type",
@@ -1516,14 +1493,8 @@ void MainWindow::setup_ui() {
             }
             return QString::number(v, 'f', v < 1.0 ? 2 : 1) + " Hz";
         });
-        knob_ph_rate->setToolTip("LFO rate. All the way down: Stop — the sweep freezes where it "
-                                 "is, a fixed filter (the PH-3's Rate at 7:00)");
         knob_ph_depth->set_scroll_step(1.0);
         knob_ph_feedback->set_scroll_step(1.0);
-        knob_ph_depth->setToolTip("The PH-3's Depth: how far the sweep goes (Rise and Fall sweep "
-                                  "endlessly and don't use it)");
-        knob_ph_feedback->setToolTip("The PH-3's Res: how much is fed back, from none to a "
-                                     "sharp, vocal sweep. 90 % is the pedal fully clockwise");
 
         QWidget* col =
             make_effect_row("Phaser", sw_phaser_enable,
@@ -1603,17 +1574,11 @@ void MainWindow::setup_ui() {
                 engine->get_chorus().set_low_pct(static_cast<float>(v));
             });
         knob_ch_ce5_low->set_scroll_step(1.0);
-        knob_ch_ce5_low->setToolTip("The CE-5's Low filter (the outer knob). 100 % is fully "
-                                    "clockwise, open; turning it down thins the chorus sound's "
-                                    "bass");
         knob_ch_ce5_high = late_knob(
             "chorus", "ce5High", new KnobWidget("High", 0.0, 100.0, 100.0, "%"), [this](double v) {
                 engine->get_chorus().set_high_pct(static_cast<float>(v));
             });
         knob_ch_ce5_high->set_scroll_step(1.0);
-        knob_ch_ce5_high->setToolTip("The CE-5's High filter (the inner knob). 100 % is fully "
-                                     "clockwise, open; turning it down darkens the chorus "
-                                     "sound");
         add_detail_row(col, {knob_ch_ce5_low, knob_ch_ce5_high});
         Theme::tag_card(col, "chorus");
 
@@ -1704,10 +1669,6 @@ void MainWindow::setup_ui() {
         knob_del_right_time->set_scroll_step(1.0);
         knob_del_right_time->setToolTip(
             "Right repeat time (Stereo on): different from L/Mono Time for a wide, uneven bounce");
-        knob_del_mix->setToolTip("The DD-8's Level: how loud the repeats are; the dry stays at "
-                                 "full level");
-        knob_del_feedback->setToolTip("The DD-8's Feedback: how many repeats; at maximum they "
-                                      "never fade (Analog slowly builds up)");
         knob_del_type =
             late_knob("delay", "type",
                       new KnobWidget("Type", DelayProcessor::FIRST_TYPE, DelayProcessor::LAST_TYPE,
