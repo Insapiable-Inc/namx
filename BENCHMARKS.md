@@ -218,7 +218,8 @@ A 1 kHz sine through the delay (250 ms, feedback 0, mix 100 %). The modulation's
 
 ### EQ response
 
-All six bands engaged (Bass +6 dB @ 250 Hz, Middle −6 @ 1 k, High-Mid +3 @ 3 k, Treble −3 @ 4 k, Low Cut 80 Hz, High Cut 8 kHz), 40 sine probes 30 Hz–16 kHz against an independent Audio EQ Cookbook evaluation: **largest deviation 0.026 dB** (at 16000 Hz).
+Re-measured 2026-11-03, when the Equalizer became the GE-7 alone (the parametric bands are
+gone; the GE-7 itself is checked against its captures in its study). The Low Cut (80 Hz) and High Cut (8 kHz) after the GE-7 (its sliders flat, divided out: each probe with the cuts on over the same probe with them off, by RMS), 40 sine probes 30 Hz–16 kHz against an independent Audio EQ Cookbook evaluation: **largest deviation 0.041 dB** (at 49 Hz).
 
 ### Limiter
 
@@ -242,8 +243,9 @@ Ceiling −0.3 dBFS. Worst overshoot over four brutal inputs (sine bursts at +6 
   Freeverb's 0–75 % covered only 0.19–0.83 s and the last quarter jumped to 9 s.
 - **Delay modulation** is clean (off-note energy −64 dB, the linear interpolation's own
   images); without modulation, −124 dB.
-- **EQ** matches the Audio EQ Cookbook to 0.03 dB; the **limiter** never exceeds its
-  ceiling (0.000 dB worst overshoot, sample peaks).
+- **EQ** cuts match the Audio EQ Cookbook to 0.04 dB (2026-11-03; the parametric bands,
+  0.03 dB, are gone); the **limiter** never exceeds its ceiling (0.000 dB worst overshoot,
+  sample peaks).
 
 ## Whole app
 

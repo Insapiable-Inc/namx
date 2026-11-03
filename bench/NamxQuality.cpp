@@ -406,19 +406,16 @@ double rbj_mag(const char* type, double f0, double gain_db, double q, double hz)
 }
 
 void eq() {
-    EQProcessor e;
-    e.set_sample_rate(SR);
-    e.set_enabled(true);
-    e.set_gain(EQProcessor::Band::BASS, 6.0);
-    e.set_gain(EQProcessor::Band::MIDDLE, -6.0);
-    e.set_gain(EQProcessor::Band::HIGH_MID, 3.0);
-    e.set_gain(EQProcessor::Band::TREBLE, -3.0);
-    e.set_freq(EQProcessor::Band::LOW_CUT, 80.0);
-    e.set_freq(EQProcessor::Band::HIGH_CUT, 8000.0);
-    double worst = 0.0, worst_hz = 0.0;
-    for (int i = 0; i < 40; ++i) {
-        const double hz = 30.0 * std::pow(16000.0 / 30.0, i / 39.0);
-        e.reset();
+    // The cuts alone: each probe's level with them on over its level with them off, so the
+    // GE-7 (its sliders flat) divides out.
+    auto probe = [](double hz, bool cuts) {
+        EQProcessor e;
+        e.set_sample_rate(SR);
+        e.set_enabled(true);
+        if (cuts) {
+            e.set_cut(EQProcessor::Cut::LOW, 80.0);
+            e.set_cut(EQProcessor::Cut::HIGH, 8000.0);
+        }
         const vector<float> y = render(
             size_t(SR),
             [hz](size_t t) {
@@ -427,23 +424,28 @@ void eq() {
             [&](float* l, float* r, size_t n) {
                 e.process(l, r, n, false);
             });
-        double peak = 0.0;
+        // RMS, not the sample peak: near Nyquist a sine's sample peak depends on its phase,
+        // and the cuts shift the phase.
+        double sum = 0.0;
         for (size_t t = y.size() / 2; t < y.size(); ++t) {
-            peak = std::max(peak, std::abs(static_cast<double>(y[t])));
+            sum += static_cast<double>(y[t]) * static_cast<double>(y[t]);
         }
+        return std::sqrt(sum / static_cast<double>(y.size() - y.size() / 2));
+    };
+    double worst = 0.0, worst_hz = 0.0;
+    for (int i = 0; i < 40; ++i) {
+        const double hz = 30.0 * std::pow(16000.0 / 30.0, i / 39.0);
         const double expected =
-            rbj_mag("hp", 80.0, 0, 0.7071, hz) * rbj_mag("lowshelf", 250.0, 6.0, 0, hz) *
-            rbj_mag("peak", 1000.0, -6.0, 0.707, hz) * rbj_mag("peak", 3000.0, 3.0, 1.0, hz) *
-            rbj_mag("highshelf", 4000.0, -3.0, 0, hz) * rbj_mag("lp", 8000.0, 0, 0.7071, hz);
-        const double dev = std::abs(20 * std::log10(peak / 0.1 / expected));
+            rbj_mag("hp", 80.0, 0, 0.7071, hz) * rbj_mag("lp", 8000.0, 0, 0.7071, hz);
+        const double dev = std::abs(20 * std::log10(probe(hz, true) / probe(hz, false) / expected));
         if (dev > worst) {
             worst = dev, worst_hz = hz;
         }
     }
-    std::printf("\n## EQ response\n\nAll six bands engaged (Bass +6 dB @ 250 Hz, Middle −6 @ 1 k, "
-                "High-Mid +3 @ 3 k, Treble −3 @ 4 k, Low Cut 80 Hz, High Cut 8 kHz), 40 sine "
-                "probes 30 Hz–16 kHz against an independent Audio EQ Cookbook evaluation: "
-                "**largest deviation %.3f dB** (at %.0f Hz).\n",
+    std::printf("\n## EQ response\n\nThe Low Cut (80 Hz) and High Cut (8 kHz) after the GE-7 "
+                "(its sliders flat, divided out: each probe with the cuts on over the same "
+                "probe with them off), 40 sine probes 30 Hz–16 kHz against an independent Audio "
+                "EQ Cookbook evaluation: **largest deviation %.3f dB** (at %.0f Hz).\n",
                 worst, worst_hz);
 }
 

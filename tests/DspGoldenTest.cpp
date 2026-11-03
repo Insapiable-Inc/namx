@@ -274,24 +274,14 @@ static unique_ptr<DriveProcessor> make_drive() {
     return fx;
 }
 
-static unique_ptr<EQProcessor> make_eq() {
-    auto fx = make_unique<EQProcessor>();
-    fx->set_low_gain(4.0);
-    fx->set_mid_gain(-3.0);
-    fx->set_treble_gain(2.0);
-    return fx;
-}
-
-// The GE-7 type: a mixed setting (boosts, cuts, the top shelf up, Level up) and a low cut,
-// which stays on in GE-7.
+// The GE-7: a mixed setting (boosts, cuts, the top shelf up, Level up) and the Low Cut.
 static unique_ptr<EQProcessor> make_eq_ge7() {
     auto fx = make_unique<EQProcessor>();
-    fx->set_type(EQProcessor::GE7);
     const std::array<double, 8> sliders{-5.0, 10.0, 0.0, -10.0, 5.0, 15.0, -15.0, 5.0};
     for (size_t i = 0; i < sliders.size(); ++i) {
-        fx->set_ge7_slider(i, sliders[i]);
+        fx->set_slider(i, sliders[i]);
     }
-    fx->set_freq(EQProcessor::Band::LOW_CUT, 80.0);
+    fx->set_cut(EQProcessor::Cut::LOW, 80.0);
     return fx;
 }
 
@@ -487,7 +477,6 @@ void DspGoldenTest::initTestCase() {
     });
     both("phaser-feedback", &make_phaser_feedback);
     both("drive", &make_drive);
-    both("eq", &make_eq);
     both("eq-ge7", &make_eq_ge7);
     for (int mode = std::to_underlying(ChorusProcessor::Mode::NORMAL);
          mode <= std::to_underlying(ChorusProcessor::Mode::SPATIAL); ++mode) {
@@ -594,7 +583,6 @@ void DspGoldenTest::mono_to_stereo_edge() {
         {"wah", make_wah_pedal},
         {"flanger", make_flanger},
         {"phaser", make_phaser_feedback},
-        {"eq", make_eq},
         {"eq-ge7", make_eq_ge7},
         {"chorus",
          [] {
