@@ -94,12 +94,12 @@ enum class Mode
     SHARP,
 };
 
-template <int N>
+template <std::size_t N>
 inline float table(const float (&xs)[N], const float (&ys)[N], float x) {
     if (x <= xs[0]) {
         return ys[0];
     }
-    for (int i = 1; i < N; ++i) {
+    for (std::size_t i = 1; i < N; ++i) {
         if (x <= xs[i]) {
             const float t = (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
             return ys[i - 1] + t * (ys[i] - ys[i - 1]);
