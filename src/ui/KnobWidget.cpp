@@ -393,7 +393,7 @@ bool KnobWidget::eventFilter(QObject* obj, QEvent* event) {
             return true;
         }
         int dial_step;
-        if (scroll_step > 0.0 && !log_taper) {
+        if (scroll_step > 0.0 && taper.empty()) {
             dial_step = qMax(1, static_cast<int>(scroll_step / (max - min) * STEPS + 0.5));
         } else {
             dial_step = STEPS / 100;
@@ -407,22 +407,52 @@ bool KnobWidget::eventFilter(QObject* obj, QEvent* event) {
 
 double KnobWidget::dial_to_value(int d) const {
     const double t = static_cast<double>(d) / STEPS;
-    if (log_taper) {
-        return min * std::pow(max / min, t);
+    if (taper.empty()) {
+        return min + (max - min) * t;
     }
-    return min + (max - min) * t;
+    size_t upper = 1; // the segment's upper point: the first at or past t, the last at most
+    while (upper + 1 < taper.size() && taper[upper].travel < t) {
+        ++upper;
+    }
+    const TaperPoint& a = taper[upper - 1];
+    const TaperPoint& b = taper[upper];
+    return a.value * std::pow(b.value / a.value, (t - a.travel) / (b.travel - a.travel));
 }
 
 int KnobWidget::value_to_dial(double v) const {
-    double norm = log_taper ? std::log(qBound(min, v, max) / min) / std::log(max / min)
-                            : (v - min) / (max - min);
+    double norm = 0.0;
+    if (taper.empty()) {
+        norm = (v - min) / (max - min);
+    } else {
+        v = qBound(min, v, max);
+        size_t upper = 1;
+        while (upper + 1 < taper.size() && taper[upper].value < v) {
+            ++upper;
+        }
+        const TaperPoint& a = taper[upper - 1];
+        const TaperPoint& b = taper[upper];
+        norm =
+            a.travel + (b.travel - a.travel) * std::log(v / a.value) / std::log(b.value / a.value);
+    }
     norm = qBound(0.0, norm, 1.0);
     return static_cast<int>(norm * STEPS + 0.5);
 }
 
 void KnobWidget::set_log_taper(bool on) {
+    if (on && min > 0.0 && max > min) { // needs a positive range
+        const TaperPoint ends[] = {{0.0, min}, {1.0, max}};
+        set_taper(ends);
+    } else {
+        set_taper({});
+    }
+}
+
+void KnobWidget::set_taper(std::span<const TaperPoint> points) {
+    Q_ASSERT(points.empty() ||
+             (points.size() >= 2 && points.front().travel == 0.0 && points.front().value == min &&
+              points.back().travel == 1.0 && points.back().value == max && min > 0.0));
     const double v = value();
-    log_taper = on && min > 0.0 && max > min; // needs a positive range
+    taper.assign(points.begin(), points.end());
     const bool blocked = dial->blockSignals(true);
     dial->setValue(value_to_dial(v));
     dial->blockSignals(blocked);

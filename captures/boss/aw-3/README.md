@@ -401,6 +401,10 @@ Hz), for comparing the modes. *Down at 5:00 had not finished returning in the ta
 
 ### For NAM-X
 
+The Wah's Up, Down and Sharp types (`src/dsp/Aw3Wah.h`, branch `dsp/wah-aw3`); since 2026-11-03
+the only wah in NAM-X (its own envelope wah and pedal mode are gone). The user, 2026-11-03:
+"despite not being 100 % accurate, all effects sound very good".
+
 One engine covers the three modes: Up's detector and control law; Down = the control
 reversed, from Manual's rest down to ~400 Hz; Sharp = Up's control with its own,
 frequency-independent filter shape. Up's model (above) is still provisional; Sharp's

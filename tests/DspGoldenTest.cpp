@@ -225,27 +225,12 @@ static bool write_ir(const QString& path, double decay_samples, double frequency
 }
 
 // Effect configurations rendered by the cases below.
-static unique_ptr<NoiseGateProcessor> make_gate() {
-    auto fx = make_unique<NoiseGateProcessor>();
-    fx->set_threshold(-40.0f);
-    return fx;
-}
-
-// The NS-2 type: opening near the top of its range so the test signal's quiet parts close
-// it, Decay about 3:00.
+// The NS-2: opening near the top of its range so the test signal's quiet parts close it,
+// Decay about 3:00.
 static unique_ptr<NoiseGateProcessor> make_gate_ns2() {
     auto fx = make_unique<NoiseGateProcessor>();
-    fx->set_type(NoiseGateProcessor::NS2);
     fx->set_threshold(-40.0f);
     fx->set_release(220.0f);
-    return fx;
-}
-
-static unique_ptr<CompressorProcessor> make_compressor() {
-    auto fx = make_unique<CompressorProcessor>();
-    fx->set_threshold(-24.0f);
-    fx->set_ratio(4.0f);
-    fx->set_makeup(6.0f);
     return fx;
 }
 
@@ -256,15 +241,8 @@ static unique_ptr<CompressorProcessor> make_compressor_cs3(int type) {
     fx->set_type(type);
     fx->set_threshold(-38.0f);
     fx->set_release(62.0f);
-    fx->set_cs3_tone_pct(70.0f);
+    fx->set_tone_pct(70.0f);
     fx->set_makeup(10.0f);
-    return fx;
-}
-
-static unique_ptr<DynamicWahProcessor> make_wah_pedal() {
-    auto fx = make_unique<DynamicWahProcessor>();
-    fx->set_pedal_mode(true);
-    fx->set_position_pct(70.0f);
     return fx;
 }
 
@@ -274,43 +252,22 @@ static unique_ptr<DynamicWahProcessor> make_wah_aw3(int type) {
     fx->set_type(type);
     fx->set_sensitivity_pct(80.0f);
     fx->set_position_pct(50.0f);
-    fx->set_aw3_decay_pct(40.0f);
+    fx->set_decay_pct(40.0f);
     return fx;
 }
 
-static unique_ptr<FlangerProcessor> make_flanger() {
-    auto fx = make_unique<FlangerProcessor>();
-    fx->set_feedback_pct(60.0f);
-    return fx;
-}
-
-static unique_ptr<FlangerProcessor> make_flanger_stereo() {
-    auto fx = make_unique<FlangerProcessor>();
-    fx->set_stereo_mode(true);
-    return fx;
-}
-
-// The BF-3 types: Standard at its defaults with Res up; Ultra in stereo with Manual long,
-// Depth and Res high and a fast Rate (the smoothing at work); the test signal reaches the clip.
-static unique_ptr<FlangerProcessor> make_flanger_bf3(int type, bool stereo) {
+// The BF-3 types: Standard at its defaults with Res up; Ultra with Manual long, Depth and Res
+// high and a fast Rate (the smoothing at work); the test signal reaches the clip.
+static unique_ptr<FlangerProcessor> make_flanger_bf3(int type, bool fast) {
     auto fx = make_unique<FlangerProcessor>();
     fx->set_type(type);
-    fx->set_stereo_mode(stereo);
     fx->set_feedback_pct(80.0f);
-    if (stereo) {
+    if (fast) {
         fx->set_rate_hz(2.0f);
         fx->set_depth_pct(90.0f);
         fx->set_range_pct(80.0f);
         fx->set_feedback_pct(95.0f);
     }
-    return fx;
-}
-
-static unique_ptr<PhaserProcessor> make_phaser_feedback() {
-    auto fx = make_unique<PhaserProcessor>();
-    fx->set_rate_hz(1.0f);
-    fx->set_depth_pct(80.0f);
-    fx->set_feedback_pct(70.0f);
     return fx;
 }
 
@@ -356,24 +313,14 @@ static unique_ptr<DriveProcessor> make_drive() {
     return fx;
 }
 
-static unique_ptr<EQProcessor> make_eq() {
-    auto fx = make_unique<EQProcessor>();
-    fx->set_low_gain(4.0);
-    fx->set_mid_gain(-3.0);
-    fx->set_treble_gain(2.0);
-    return fx;
-}
-
-// The GE-7 type: a mixed setting (boosts, cuts, the top shelf up, Level up) and a low cut,
-// which stays on in GE-7.
+// The GE-7: a mixed setting (boosts, cuts, the top shelf up, Level up) and the Low Cut.
 static unique_ptr<EQProcessor> make_eq_ge7() {
     auto fx = make_unique<EQProcessor>();
-    fx->set_type(EQProcessor::GE7);
     const std::array<double, 8> sliders{-5.0, 10.0, 0.0, -10.0, 5.0, 15.0, -15.0, 5.0};
     for (size_t i = 0; i < sliders.size(); ++i) {
-        fx->set_ge7_slider(i, sliders[i]);
+        fx->set_slider(i, sliders[i]);
     }
-    fx->set_freq(EQProcessor::Band::LOW_CUT, 80.0);
+    fx->set_cut(EQProcessor::Cut::LOW, 80.0);
     return fx;
 }
 
@@ -381,58 +328,23 @@ static unique_ptr<EQProcessor> make_eq_ge7() {
 // with both filters part-way down, deeper and faster; the test signal reaches both clips.
 static unique_ptr<ChorusProcessor> make_chorus_ce5(bool stereo) {
     auto fx = make_unique<ChorusProcessor>();
-    fx->set_type(ChorusProcessor::CE5);
     fx->set_stereo_mode(stereo);
     fx->set_mix_pct(100.0f);
     if (stereo) {
         fx->set_rate_hz(2.0f);
         fx->set_depth_pct(80.0f);
-        fx->set_ce5_low_pct(50.0f);
-        fx->set_ce5_high_pct(40.0f);
+        fx->set_low_pct(50.0f);
+        fx->set_high_pct(40.0f);
     }
-    return fx;
-}
-
-static unique_ptr<TremoloProcessor> make_tremolo_stereo() {
-    auto fx = make_unique<TremoloProcessor>();
-    fx->set_stereo_mode(true);
     return fx;
 }
 
 static unique_ptr<TremoloProcessor> make_tremolo_tr2(bool stereo) {
     auto fx = make_unique<TremoloProcessor>();
-    fx->set_type(TremoloProcessor::TR2);
     fx->set_rate_hz(7.0f);
     fx->set_depth_pct(85.0f);
     fx->set_wave_pct(70.0f);
     fx->set_stereo_mode(stereo);
-    return fx;
-}
-
-static unique_ptr<DelayProcessor> make_delay() {
-    auto fx = make_unique<DelayProcessor>();
-    fx->set_time(180.0f);
-    fx->set_right_time(180.0f);
-    fx->set_feedback_pct(55.0f);
-    fx->set_mix_pct(40.0f);
-    return fx;
-}
-
-static unique_ptr<DelayProcessor> make_delay_stereo_mod_sat() {
-    auto fx = make_unique<DelayProcessor>();
-    fx->set_stereo_mode(true);
-    fx->set_time(240.0f);
-    fx->set_right_time(240.0f);
-    fx->set_modulation(50.0f);
-    fx->set_saturation(50.0f);
-    fx->set_cross_feed(30.0f);
-    return fx;
-}
-
-static unique_ptr<DelayProcessor> make_delay_shimmer() {
-    auto fx = make_unique<DelayProcessor>();
-    fx->set_stereo_mode(true);
-    fx->set_shimmer_pct(60.0f);
     return fx;
 }
 
@@ -503,13 +415,6 @@ static unique_ptr<TransposeProcessor> make_transpose_up() {
 static unique_ptr<VolumeProcessor> make_volume() {
     auto fx = make_unique<VolumeProcessor>();
     fx->set_position_pct(40.0f);
-    return fx;
-}
-
-static unique_ptr<ChorusProcessor> make_chorus(int mode) {
-    auto fx = make_unique<ChorusProcessor>();
-    fx->set_mode(mode);
-    fx->set_stereo_mode(true);
     return fx;
 }
 
@@ -606,19 +511,13 @@ void DspGoldenTest::initTestCase() {
         }
     };
 
-    both("gate", &make_gate);
     both("gate-ns2", &make_gate_ns2);
-    both("compressor", &make_compressor);
     both("compressor-cs3", [] {
         return make_compressor_cs3(CompressorProcessor::CS3);
     });
     both("compressor-cs3-refit", [] {
         return make_compressor_cs3(CompressorProcessor::CS3_REFIT);
     });
-    both("wah", [] {
-        return make_unique<DynamicWahProcessor>();
-    });
-    both("wah-pedal", &make_wah_pedal);
     both("wah-aw3-up", [] {
         return make_wah_aw3(DynamicWahProcessor::AW3_UP);
     });
@@ -628,21 +527,15 @@ void DspGoldenTest::initTestCase() {
     both("wah-aw3-sharp", [] {
         return make_wah_aw3(DynamicWahProcessor::AW3_SHARP);
     });
-    both("flanger", &make_flanger);
-    both("flanger-stereo", &make_flanger_stereo);
     both("flanger-bf3-standard", [] {
         return make_flanger_bf3(FlangerProcessor::BF3_STANDARD, false);
     });
-    both("flanger-bf3-ultra-stereo", [] {
+    both("flanger-bf3-ultra-fast", [] {
         return make_flanger_bf3(FlangerProcessor::BF3_ULTRA, true);
     });
     both("flanger-bf3-standard-refit", [] {
         return make_flanger_bf3(FlangerProcessor::BF3_STANDARD_REFIT, false);
     });
-    both("phaser", [] {
-        return make_unique<PhaserProcessor>();
-    });
-    both("phaser-feedback", &make_phaser_feedback);
     both("phaser-ph3-8-res", [] {
         return make_phaser_ph3(PhaserProcessor::PH3_8_STAGE, false);
     });
@@ -662,37 +555,20 @@ void DspGoldenTest::initTestCase() {
         return make_rotary(true, false);
     });
     both("drive", &make_drive);
-    both("eq", &make_eq);
     both("eq-ge7", &make_eq_ge7);
-    for (int mode = std::to_underlying(ChorusProcessor::Mode::NORMAL);
-         mode <= std::to_underlying(ChorusProcessor::Mode::SPATIAL); ++mode) {
-        both("chorus-" + std::to_string(mode), [mode] {
-            return make_chorus(mode);
-        });
-    }
-    both("chorus-mono-mode", [] {
-        return make_unique<ChorusProcessor>();
-    });
     both("chorus-ce5", [] {
         return make_chorus_ce5(false);
     });
     both("chorus-ce5-stereo-filters", [] {
         return make_chorus_ce5(true);
     });
-    both("tremolo", [] {
-        return make_unique<TremoloProcessor>();
-    });
-    both("tremolo-stereo", &make_tremolo_stereo);
     both("tremolo-tr2", [] {
         return make_tremolo_tr2(false);
     });
     both("tremolo-tr2-stereo", [] {
         return make_tremolo_tr2(true);
     });
-    both("delay", &make_delay);
-    both("delay-stereo-mod-sat", &make_delay_stereo_mod_sat);
-    both("delay-shimmer", &make_delay_shimmer);
-    for (int type = DelayProcessor::DD8_STANDARD; type < DelayProcessor::TYPE_COUNT; ++type) {
+    for (int type = DelayProcessor::FIRST_TYPE; type <= DelayProcessor::LAST_TYPE; ++type) {
         both("delay-dd8-" + std::to_string(type), [type] {
             return make_delay_dd8(type, false);
         });
@@ -799,17 +675,27 @@ void DspGoldenTest::tuner_detects_pitch() {
 // output, not a cold or stale right channel.
 void DspGoldenTest::mono_to_stereo_edge() {
     const std::map<string, std::function<unique_ptr<EffectBase>()>> makers = {
-        {"gate", make_gate},
         {"gate-ns2", make_gate_ns2},
-        {"compressor", make_compressor},
-        {"wah", make_wah_pedal},
-        {"flanger", make_flanger},
-        {"phaser", make_phaser_feedback},
-        {"eq", make_eq},
+        {"compressor",
+         [] {
+             return make_compressor_cs3(CompressorProcessor::CS3);
+         }},
+        {"wah",
+         [] {
+             return make_wah_aw3(DynamicWahProcessor::AW3_UP);
+         }},
+        {"flanger",
+         [] {
+             return make_flanger_bf3(FlangerProcessor::BF3_STANDARD, false);
+         }},
+        {"phaser",
+         [] {
+             return make_phaser_ph3(PhaserProcessor::PH3_8_STAGE, false);
+         }},
         {"eq-ge7", make_eq_ge7},
         {"chorus",
          [] {
-             return make_chorus(0);
+             return make_chorus_ce5(false);
          }},
     };
     constexpr size_t FRAMES = 128;

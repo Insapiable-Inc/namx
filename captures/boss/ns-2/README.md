@@ -189,11 +189,12 @@ positions, fitted empirically.
 
 ## For NAM-X
 
-The Gate's **NS-2** type (`src/dsp/Ns2Gate.h`, branch `dsp/gate-ns2`): the model above on
-a peak follower of the input (instant rise, 50 ms fall: a low E's ripple ~2 dB). Threshold
-is where it opens, in dBFS (the pedal's −74.1 to −32.0, clamped), Release is Decay (the fast
-level's τ, 25–460 ms, clamped), Attack dimmed (it opens at once). Rendering the pedal's own
+The Gate's **NS-2** type (`src/dsp/Ns2Gate.h`, branch `dsp/gate-ns2`; since 2026-11-03 the
+only noise gate in NAM-X): the model above on a peak follower of the input (instant rise, 50 ms
+fall: a low E's ripple ~2 dB). Threshold is where it opens, in dBFS (the pedal's −74.1 to
+−32.0, the knob's span), Release is Decay (the fast level's τ, 25–460 ms, the knob's span), no
+Attack (it opens at once). Rendering the pedal's own
 test signals through the C++ gives the pedal's gain envelopes within a median 1.8 dB rms,
 like the model. Not modelled: the distortion at full level, the 20 kHz roll-off, Send/Return
-(gating after the amp from the guitar's signal — a placement feature), Mute. Not approved by
-ear yet.
+(gating after the amp from the guitar's signal — a placement feature), Mute. The user,
+2026-11-03: "despite not being 100 % accurate, all effects sound very good".

@@ -178,8 +178,8 @@ private:
     void set_tuner_reference(int hz);
     void set_tuner_show_hz(bool on);
     void set_transpose_continuous(bool on);
-    KnobWidget* make_eq_freq_knob(const QString& key, const QString& label, double lo, double hi,
-                                  double def, EQProcessor::Band b, double off_at);
+    KnobWidget* make_eq_cut_knob(const QString& key, const QString& label, double lo, double hi,
+                                 double def, EQProcessor::Cut c, double off_at);
     QWidget* make_delay_pct_knob(const QString& key, const QString& label, double lo, double hi,
                                  double def, std::function<void(double)> f, const QString& tip);
     KnobWidget* make_ir_level_knob(int slot);
@@ -325,56 +325,41 @@ private:
     KnobWidget* knob_output_gain = nullptr;
 
     ToggleSwitch* sw_eq_enable = nullptr;
-    KnobWidget* knob_low = nullptr;
-    KnobWidget* knob_mid = nullptr;
-    KnobWidget* knob_treble = nullptr;
-    KnobWidget* knob_eq_type = nullptr;
-    vector<KnobWidget*> eq_parametric_knobs; // the four bands and their frequencies
-    vector<KnobWidget*> eq_ge7_knobs; // the GE-7's seven sliders and Level
 
     ToggleSwitch* sw_tuner_enable = nullptr;
     ToggleSwitch* sw_tuner_mute = nullptr;
 
     ToggleSwitch* sw_gate_enable = nullptr;
     KnobWidget* knob_gate_thresh = nullptr;
-    KnobWidget* knob_gate_attack = nullptr;
     KnobWidget* knob_gate_release = nullptr;
-    KnobWidget* knob_gate_type = nullptr;
 
     ToggleSwitch* sw_comp_enable = nullptr;
     KnobWidget* knob_comp_thresh = nullptr;
-    KnobWidget* knob_comp_ratio = nullptr;
-    KnobWidget* knob_comp_attack = nullptr;
     KnobWidget* knob_comp_release = nullptr;
     KnobWidget* knob_comp_makeup = nullptr;
     KnobWidget* knob_comp_type = nullptr;
-    KnobWidget* knob_comp_cs3_tone = nullptr; // CS-3 type only
+    KnobWidget* knob_comp_cs3_tone = nullptr;
 
     ToggleSwitch* sw_wah_enable = nullptr;
     KnobWidget* knob_wah_sens = nullptr;
-    KnobWidget* knob_wah_res = nullptr;
     KnobWidget* knob_wah_mix = nullptr;
     KnobWidget* knob_wah_pos = nullptr;
     KnobWidget* knob_wah_type = nullptr;
-    KnobWidget* knob_wah_aw3_decay = nullptr; // AW-3 types only
+    KnobWidget* knob_wah_aw3_decay = nullptr;
 
     ToggleSwitch* sw_flanger_enable = nullptr;
-    ToggleSwitch* sw_flanger_stereo = nullptr;
     KnobWidget* knob_fl_rate = nullptr;
     KnobWidget* knob_fl_depth = nullptr;
     KnobWidget* knob_fl_feedback = nullptr;
-    KnobWidget* knob_fl_mix = nullptr;
     KnobWidget* knob_fl_range = nullptr;
     KnobWidget* knob_fl_type = nullptr;
 
     ToggleSwitch* sw_phaser_enable = nullptr;
     ToggleSwitch* sw_phaser_stereo = nullptr;
-    ToggleSwitch* sw_wah_manual = nullptr; // Mode: Auto / Manual
     ToggleSwitch* sw_wah_reverse = nullptr;
     KnobWidget* knob_ph_rate = nullptr;
     KnobWidget* knob_ph_depth = nullptr;
     KnobWidget* knob_ph_feedback = nullptr;
-    KnobWidget* knob_ph_mix = nullptr;
     KnobWidget* knob_ph_type = nullptr;
 
     ToggleSwitch* sw_chorus_enable = nullptr;
@@ -385,16 +370,14 @@ private:
     KnobWidget* knob_ch_rate = nullptr;
     KnobWidget* knob_ch_depth = nullptr;
     KnobWidget* knob_ch_mix = nullptr;
-    KnobWidget* knob_ch_type = nullptr;
-    KnobWidget* knob_ch_ce5_low = nullptr; // CE-5 type only
-    KnobWidget* knob_ch_ce5_high = nullptr; // CE-5 type only
+    KnobWidget* knob_ch_ce5_low = nullptr;
+    KnobWidget* knob_ch_ce5_high = nullptr;
 
     ToggleSwitch* sw_tremolo_enable = nullptr;
     ToggleSwitch* sw_tremolo_stereo = nullptr;
     KnobWidget* knob_tr_rate = nullptr;
     KnobWidget* knob_tr_depth = nullptr;
     KnobWidget* knob_tr_wave = nullptr;
-    KnobWidget* knob_tr_type = nullptr;
 
     ToggleSwitch* sw_delay_enable = nullptr;
     ToggleSwitch* sw_delay_stereo = nullptr;
@@ -403,8 +386,6 @@ private:
     KnobWidget* knob_del_feedback = nullptr;
     KnobWidget* knob_del_mix = nullptr;
     KnobWidget* knob_del_type = nullptr;
-    QWidget* knob_del_saturation = nullptr; // Digital type only
-    QWidget* knob_del_shimmer = nullptr; // Digital type only
 
     ToggleSwitch* sw_reverb_enable = nullptr;
     KnobWidget* knob_rev_room = nullptr;

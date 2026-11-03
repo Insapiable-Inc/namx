@@ -14,42 +14,27 @@ constexpr double GAIN_MIN = -20.0;
 constexpr double GAIN_MAX = 20.0;
 constexpr double GAIN_DEFAULT = 0.0;
 
-// EQ bands
-constexpr double EQ_BAND_MIN = -12.0;
-constexpr double EQ_BAND_MAX = 12.0;
-constexpr double EQ_BAND_DEFAULT = 0.0;
-
-// Noise Gate
-// Threshold reaches down to -100 dB so the knob's minimum is effectively
-// "gate never closes"; -70 dB suits typical interface noise floors.
-constexpr double GATE_THRESH_MIN = -100.0;
-constexpr double GATE_THRESH_MAX = -20.0;
+// Noise Gate: the NS-2's spans (Ns2Gate.h) — Threshold 7:00 … 5:00 as where it opens
+// (ns2::OPENS_LOW_DBFS / _HIGH_DBFS), Decay 7:00 … 5:00 (ns2::DECAY_MS). -70 dB suits typical
+// interface noise floors.
+constexpr double GATE_THRESH_MIN = -74.11;
+constexpr double GATE_THRESH_MAX = -32.04;
 constexpr double GATE_THRESH_DEFAULT = -70.0;
 
-// Fast attack so pick transients aren't clipped while the gate opens.
-constexpr double GATE_ATTACK_MIN = 0.1;
-constexpr double GATE_ATTACK_MAX = 50.0;
-constexpr double GATE_ATTACK_DEFAULT = 1.0;
-
-constexpr double GATE_RELEASE_MIN = 10.0;
-constexpr double GATE_RELEASE_MAX = 1000.0;
+constexpr double GATE_RELEASE_MIN = 24.6;
+constexpr double GATE_RELEASE_MAX = 460.3;
 constexpr double GATE_RELEASE_DEFAULT = 100.0;
 
 // Compressor
-constexpr double COMP_THRESH_MIN = -60.0;
-constexpr double COMP_THRESH_MAX = 0.0;
-constexpr double COMP_THRESH_DEFAULT = -20.0;
+// The CS-3's spans (Cs3Compressor.h): Sustain 5:00 … 7:00 as the input level that reaches the
+// ceiling (REFERENCE_DBFS + THRESHOLD_LOW_DB / _HIGH_DB), Attack 5:00 … 7:00 as the gain's
+// recovery (RECOVERY_MS). The default Threshold is Sustain 7:00, as the old −20 dB clamped to.
+constexpr double COMP_THRESH_MIN = -52.83;
+constexpr double COMP_THRESH_MAX = -20.26;
+constexpr double COMP_THRESH_DEFAULT = -20.26;
 
-constexpr double COMP_RATIO_MIN = 1.0;
-constexpr double COMP_RATIO_MAX = 20.0;
-constexpr double COMP_RATIO_DEFAULT = 4.0;
-
-constexpr double COMP_ATTACK_MIN = 0.1;
-constexpr double COMP_ATTACK_MAX = 100.0;
-constexpr double COMP_ATTACK_DEFAULT = 10.0;
-
-constexpr double COMP_RELEASE_MIN = 10.0;
-constexpr double COMP_RELEASE_MAX = 1000.0;
+constexpr double COMP_RELEASE_MIN = 44.0;
+constexpr double COMP_RELEASE_MAX = 458.0;
 constexpr double COMP_RELEASE_DEFAULT = 100.0;
 
 constexpr double COMP_MAKEUP_MIN = 0.0;
@@ -57,8 +42,8 @@ constexpr double COMP_MAKEUP_MAX = 24.0;
 constexpr double COMP_MAKEUP_DEFAULT = 0.0;
 
 // Chorus
-constexpr double CHORUS_RATE_MIN = 0.1;
-constexpr double CHORUS_RATE_MAX = 5.0;
+constexpr double CHORUS_RATE_MIN = 0.25; // the CE-5's Rate at 7:00 and 5:00 (ce5::RATE_HZ)
+constexpr double CHORUS_RATE_MAX = 5.934;
 constexpr double CHORUS_RATE_DEFAULT = 1.0;
 
 constexpr double CHORUS_DEPTH_MIN = 0.0;
@@ -71,21 +56,17 @@ constexpr double CHORUS_MIX_DEFAULT = 50.0;
 
 // Flanger
 // Flanging is a slow sweep; beyond ~2 Hz it turns into warbly vibrato.
-constexpr double FLANGER_RATE_MIN = 0.05;
-constexpr double FLANGER_RATE_MAX = 2.0;
+constexpr double FLANGER_RATE_MIN = 0.0553; // the BF-3's Rate at 7:00 and 5:00 (bf3::RATE_HZ)
+constexpr double FLANGER_RATE_MAX = 10.0;
 constexpr double FLANGER_RATE_DEFAULT = 0.3;
 
 constexpr double FLANGER_DEPTH_MIN = 0.0;
 constexpr double FLANGER_DEPTH_MAX = 100.0;
 constexpr double FLANGER_DEPTH_DEFAULT = 50.0;
 
-constexpr double FLANGER_FEEDBACK_MIN = -99.0;
+constexpr double FLANGER_FEEDBACK_MIN = 0.0; // the BF-3's Res
 constexpr double FLANGER_FEEDBACK_MAX = 99.0;
 constexpr double FLANGER_FEEDBACK_DEFAULT = 0.0;
-
-constexpr double FLANGER_MIX_MIN = 0.0;
-constexpr double FLANGER_MIX_MAX = 100.0;
-constexpr double FLANGER_MIX_DEFAULT = 50.0;
 
 // Phaser
 // Up to 10 Hz for fast Phase 90 / Uni-Vibe "chop" settings (~7–8 Hz).
@@ -99,12 +80,8 @@ constexpr double PHASER_DEPTH_MAX = 100.0;
 constexpr double PHASER_DEPTH_DEFAULT = 50.0;
 
 constexpr double PHASER_FEEDBACK_MIN = 0.0;
-constexpr double PHASER_FEEDBACK_MAX = 90.0; // the Phase 90 model runs away from ~98 %
+constexpr double PHASER_FEEDBACK_MAX = 90.0; // the PH-3's Res fully clockwise
 constexpr double PHASER_FEEDBACK_DEFAULT = 0.0;
-
-constexpr double PHASER_MIX_MIN = 0.0;
-constexpr double PHASER_MIX_MAX = 100.0;
-constexpr double PHASER_MIX_DEFAULT = 50.0;
 
 // Tremolo
 constexpr double TREMOLO_RATE_MIN = 0.5;
@@ -159,10 +136,6 @@ constexpr double WAH_SENS_MIN = 0.0;
 constexpr double WAH_SENS_MAX = 100.0;
 constexpr double WAH_SENS_DEFAULT = 70.0;
 
-constexpr double WAH_RES_MIN = 0.0;
-constexpr double WAH_RES_MAX = 100.0;
-constexpr double WAH_RES_DEFAULT = 60.0;
-
 constexpr double WAH_MIX_MIN = 0.0;
 constexpr double WAH_MIX_MAX = 100.0;
 constexpr double WAH_MIX_DEFAULT = 100.0;
@@ -200,13 +173,7 @@ constexpr double VOLUME_MID_MIN = -40.0;
 constexpr double VOLUME_MID_MAX = 0.0;
 constexpr double VOLUME_MID_DEFAULT = -12.0;
 
-// Phase 17: EQ frequencies + cuts
-constexpr double EQ_BASS_FREQ_MIN = 40.0, EQ_BASS_FREQ_MAX = 500.0, EQ_BASS_FREQ_DEFAULT = 250.0;
-constexpr double EQ_MID_FREQ_MIN = 200.0, EQ_MID_FREQ_MAX = 2500.0, EQ_MID_FREQ_DEFAULT = 1000.0;
-constexpr double EQ_HI_MID_FREQ_MIN = 800.0, EQ_HI_MID_FREQ_MAX = 8000.0,
-                 EQ_HI_MID_FREQ_DEFAULT = 3000.0;
-constexpr double EQ_TREBLE_FREQ_MIN = 1500.0, EQ_TREBLE_FREQ_MAX = 12000.0,
-                 EQ_TREBLE_FREQ_DEFAULT = 4000.0;
+// Phase 17: the cuts (EQ; Delay and Reverb widen them below)
 constexpr double LOW_CUT_MIN = 20.0, LOW_CUT_MAX = 500.0, LOW_CUT_DEFAULT = 20.0; // 20 = off
 constexpr double HIGH_CUT_MIN = 2000.0, HIGH_CUT_MAX = 20000.0,
                  HIGH_CUT_DEFAULT = 20000.0; // 20k = off
@@ -216,8 +183,6 @@ constexpr double DELAY_CROSS_MIN = 0.0, DELAY_CROSS_MAX = 100.0,
                  DELAY_CROSS_DEFAULT = 0.0; // 0 = two independent lines, 100 = ping-pong
 constexpr double DELAY_LOW_CUT_MAX = 1000.0;
 constexpr double DELAY_HIGH_CUT_MIN = 1000.0;
-constexpr double DELAY_SAT_MIN = 0.0, DELAY_SAT_MAX = 100.0, DELAY_SAT_DEFAULT = 0.0;
-constexpr double DELAY_MOD_MIN = 0.0, DELAY_MOD_MAX = 100.0, DELAY_MOD_DEFAULT = 0.0;
 
 // Phase 17: Reverb
 // The knob goes to 250 ms; a synced note value may reach REVERB_PRE_DELAY_SYNC_MAX (2 s:

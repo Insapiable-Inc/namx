@@ -137,9 +137,11 @@ the pedal's own hiss, and loud enough that `capture.py` needed a take-level quie
 
 ## For NAM-X
 
-The EQ's GE-7 type (`src/dsp/Ge7Eq.h`, branch `dsp/eq-ge7`): Type Parametric | GE-7 on the
-Equalizer card, the seven sliders and Level in its detail rows (▾) on the pedal's printed
-scale, −15…+15, each mapped to the fitted wiper between the marks (Level to its measured dB).
+The EQ's GE-7 type (`src/dsp/Ge7Eq.h`, branch `dsp/eq-ge7`); since 2026-11-03 the only
+equalizer in NAM-X (the parametric EQ and the Type knob are gone): the 100–800 Hz sliders in
+the Equalizer card's main row, 1.6k–6.4k and Level in its first detail row (▾), on the
+pedal's printed scale, −15…+15, each mapped to the fitted wiper between the marks (Level to
+its measured dB).
 The circuit above is solved per sample: each branch is a zero-delay-feedback filter (a
 state-variable band-pass, the shelf a one-pole), so the shared loop through the op-amp
 closes in closed form and the bands interact as in the pedal. Against the fitted circuit:
@@ -147,4 +149,5 @@ within 0.01 dB flat or one band up, 0.25 dB with every band up or down, 0.4 dB b
 with mixed settings, up to ~1.4 dB at 8–12 kHz (the digital filters' skirts near Nyquist;
 2× oversampling would cut it about fourfold). Then Level and a rounded clip at +1.8 dB over
 the guitar's peak (re an assumed −6 dBFS post-amp peak) after each stage. Low Cut and High
-Cut stay active. A new type to A/B; the parametric EQ is unchanged.
+Cut follow it (the second detail row). The user, 2026-11-03: "despite not being 100 %
+accurate, all effects sound very good".

@@ -117,19 +117,21 @@ captures constrain the next attack/recapture work; more CS-3 captures are not ne
 The original-jump numbers below describe the earlier calibration, not a general
 prediction guarantee. Production DSP is unchanged.
 
-The Compressor's **CS-3** type (`src/dsp/Cs3Compressor.h`, branch `dsp/compressor-cs3`): a
-peak detector on |x| into a hard-knee ceiling (~85:1, the knee fitted at 0.02 dB), Tone after
-the gain. The knobs keep their units: Threshold is Sustain as the input level that reaches
-the ceiling (−52.8 to −20.3 dBFS, the pedal's span, re an assumed −6 dBFS guitar peak),
-Release is the Attack knob as the gain's 63 % recovery (44–458 ms; the clamp-down follows
-from the same position), Level is the output on top of the pedal at full Level, Tone (▾) the
-pedal's Tone (50 % = 12:00); Ratio and Attack are dimmed.
+The Compressor's **CS-3** type (`src/dsp/Cs3Compressor.h`, branch `dsp/compressor-cs3`;
+since 2026-11-03 the only compressor in NAM-X): a peak detector on |x| into a hard-knee
+ceiling (~85:1, the knee fitted at 0.02 dB), Tone after the gain. The knobs keep their units:
+Threshold is Sustain as the input level that reaches the ceiling (−52.8 to −20.3 dBFS, the
+pedal's span and the knob's, re an assumed −6 dBFS guitar peak), Release is the Attack knob as
+the gain's 63 % recovery (44–458 ms, the knob's span too; the clamp-down follows from the same
+position), Level is the output on top of the pedal at full Level, Tone the pedal's Tone (50 % =
+12:00).
 
 Rendered and measured like the pedal: the jumps' gain envelopes within 0.27–0.34 dB rms
 (recovery within 6 ms, clamp-down within 2 ms — the detector's time constants are
 calibrated so); the static curve within 0.5 dB at Sustain 7:00–12:00, up to 1.2 dB high
 around the knee at 3:00–5:00; Tone within 0.4 dB with its 1 kHz level shift; picked notes
-hold level like the pedal's, their pick spike 1–1.5 dB smaller. Not approved by ear yet.
+hold level like the pedal's, their pick spike 1–1.5 dB smaller. The user, 2026-11-03:
+"despite not being 100 % accurate, all effects sound very good".
 
 **CS-3 (refit)** (2026-10-30, the Compressor's type 2, beside CS-3 for an A/B): the release
 from `tools/research/CS3_CROSSED_VALIDATION.html` (on `pedals/all`). New captures with two

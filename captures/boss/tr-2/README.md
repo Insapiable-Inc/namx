@@ -260,9 +260,9 @@ Written by `fit_tr2.py` into each session's `fit/` (links: supply session):
 
 ## Implementing it
 
-**In NAM-X:** the Tremolo's **Type: TR-2** (`src/dsp/Tr2Tremolo.h`, used by
-`TremoloProcessor`; preset keys `tremolo/type` = 1 and `tremolo/wave`), voiced by the
-**supply session's fit** — frozen since 2026-10-26 (branch `dsp/tremolo-tr2`). Depth and
+**In NAM-X:** the Tremolo is the TR-2 (`src/dsp/Tr2Tremolo.h`, used by `TremoloProcessor`;
+preset key `tremolo/wave`; the sine tremolo and its Type knob were removed on 2026-11-03),
+voiced by the **supply session's fit** — frozen since 2026-10-26 (branch `dsp/tremolo-tr2`). Depth and
 Wave are the pedal's knobs as 0–100 % of their rotation (7:00–5:00) through the maps
 above; Rate stays in Hz (the TR-2 spans 1.09–13.6 Hz of the Tremolo's 0.5–15). So Depth
 0 % keeps the pedal's small ripple, as the real one does. Stereo is the Tremolo's usual
