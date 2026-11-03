@@ -198,14 +198,10 @@ int run(int argc, char** argv) {
     OutputLimiter limiter;
     TransposeProcessor transpose;
     transpose.set_semitones(-2.0f); // a drop tuning: the shifter's real cost
-    // Worst case the UI can reach for the effects that skip idle work: all six EQ bands
-    // engaged (flat bands are skipped).
-    for (const EQProcessor::Band b : {EQProcessor::Band::BASS, EQProcessor::Band::MIDDLE,
-                                      EQProcessor::Band::HIGH_MID, EQProcessor::Band::TREBLE}) {
-        eq.set_gain(b, 3.0);
-    }
-    eq.set_freq(EQProcessor::Band::LOW_CUT, 80.0);
-    eq.set_freq(EQProcessor::Band::HIGH_CUT, 8000.0);
+    // Worst case the UI can reach for the effects that skip idle work: both EQ cuts engaged
+    // (open cuts are skipped).
+    eq.set_cut(EQProcessor::Cut::LOW, 80.0);
+    eq.set_cut(EQProcessor::Cut::HIGH, 8000.0);
 
     // Same defaults as AudioEngine's constructor.
     chorus.set_stereo_mode(true);

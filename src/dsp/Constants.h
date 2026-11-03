@@ -14,11 +14,6 @@ constexpr double GAIN_MIN = -20.0;
 constexpr double GAIN_MAX = 20.0;
 constexpr double GAIN_DEFAULT = 0.0;
 
-// EQ bands
-constexpr double EQ_BAND_MIN = -12.0;
-constexpr double EQ_BAND_MAX = 12.0;
-constexpr double EQ_BAND_DEFAULT = 0.0;
-
 // Noise Gate: the NS-2's spans (Ns2Gate.h) — Threshold 7:00 … 5:00 as where it opens
 // (ns2::OPENS_LOW_DBFS / _HIGH_DBFS), Decay 7:00 … 5:00 (ns2::DECAY_MS). -70 dB suits typical
 // interface noise floors.
@@ -186,13 +181,7 @@ constexpr double VOLUME_MID_MIN = -40.0;
 constexpr double VOLUME_MID_MAX = 0.0;
 constexpr double VOLUME_MID_DEFAULT = -12.0;
 
-// Phase 17: EQ frequencies + cuts
-constexpr double EQ_BASS_FREQ_MIN = 40.0, EQ_BASS_FREQ_MAX = 500.0, EQ_BASS_FREQ_DEFAULT = 250.0;
-constexpr double EQ_MID_FREQ_MIN = 200.0, EQ_MID_FREQ_MAX = 2500.0, EQ_MID_FREQ_DEFAULT = 1000.0;
-constexpr double EQ_HI_MID_FREQ_MIN = 800.0, EQ_HI_MID_FREQ_MAX = 8000.0,
-                 EQ_HI_MID_FREQ_DEFAULT = 3000.0;
-constexpr double EQ_TREBLE_FREQ_MIN = 1500.0, EQ_TREBLE_FREQ_MAX = 12000.0,
-                 EQ_TREBLE_FREQ_DEFAULT = 4000.0;
+// Phase 17: the cuts (EQ; Delay and Reverb widen them below)
 constexpr double LOW_CUT_MIN = 20.0, LOW_CUT_MAX = 500.0, LOW_CUT_DEFAULT = 20.0; // 20 = off
 constexpr double HIGH_CUT_MIN = 2000.0, HIGH_CUT_MAX = 20000.0,
                  HIGH_CUT_DEFAULT = 20000.0; // 20k = off
