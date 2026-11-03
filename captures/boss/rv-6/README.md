@@ -316,13 +316,14 @@ the wet's energy held constant. That is what the RV-6 types do (next section).
 
 ## In NAM-X
 
-All six modes are Reverb types (branch `dsp/reverb-rv6`, 2026-10-31; **not yet judged by
-ear**): Type = Plate | Hall | Room | RV-6 Modulate | RV-6 Spring | RV-6 Plate | RV-6 Hall |
-RV-6 Room | RV-6 Shimmer (preset key `reverb/type`, 3–8; the classic three keep their
-values and sound — their golden signatures are untouched). In an RV-6 type the knobs take
-the pedal's names and clock positions: **Mix = Level, Decay = Time, Damping = Tone**
-(0–100 % = 7:00–5:00; no new preset keys); Width, Pre-delay and its Sync, the cuts and
-Shimmer are dimmed. The engine is [`src/dsp/Rv6Reverb.h`](../../../src/dsp/Rv6Reverb.h):
+All six modes are Reverb types (branch `dsp/reverb-rv6`, 2026-10-31): Type = Modulate | Spring
+| Plate | Hall | Room | Shimmer (preset key `reverb/type`, 3–8). Since 2026-11-03 they are the
+only reverb in NAM-X: the classic Plate, Hall and Room (types 0–2, which an old preset's
+type now loads as the RV-6's Plate, Hall and Room) are gone, with their Width, Pre-delay and
+its Sync, the cuts and Shimmer. The user, 2026-11-03: "despite not being 100 % accurate, all
+effects sound very good". The knobs take the pedal's names and clock positions: **Mix =
+Level, Decay = Time, Damping = Tone** (0–100 % = 7:00–5:00; no new preset keys). The engine
+is [`src/dsp/Rv6Reverb.h`](../../../src/dsp/Rv6Reverb.h):
 
 - **The frame** (every mode): the dry untouched; the wet × Level² × the mode's gain; Tone
   (but in Shimmer, where it sets the octave) a low shelf, a peak and a high shelf whose gains are interpolated between the five measured

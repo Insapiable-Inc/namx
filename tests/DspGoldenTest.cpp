@@ -449,33 +449,6 @@ static unique_ptr<DelayProcessor> make_delay_dd8(int type, bool stereo) {
     return fx;
 }
 
-static unique_ptr<ReverbProcessor> make_reverb() {
-    auto fx = make_unique<ReverbProcessor>();
-    fx->set_pre_delay(30.0f);
-    return fx;
-}
-
-static unique_ptr<ReverbProcessor> make_reverb_hall() {
-    auto fx = make_unique<ReverbProcessor>();
-    fx->set_type(static_cast<int>(ReverbProcessor::Type::HALL));
-    fx->set_stereo_mode(true);
-    return fx;
-}
-
-static unique_ptr<ReverbProcessor> make_reverb_room() {
-    auto fx = make_unique<ReverbProcessor>();
-    fx->set_type(static_cast<int>(ReverbProcessor::Type::ROOM));
-    fx->set_pre_delay(120.0f);
-    return fx;
-}
-
-static unique_ptr<ReverbProcessor> make_reverb_stereo_shimmer() {
-    auto fx = make_unique<ReverbProcessor>();
-    fx->set_stereo_mode(true);
-    fx->set_shimmer_pct(60.0f);
-    return fx;
-}
-
 // An RV-6 type, Stereo on (A and B), Level, Tone and Time off noon so their laws count.
 static unique_ptr<ReverbProcessor> make_reverb_rv6(ReverbProcessor::Type type) {
     auto fx = make_unique<ReverbProcessor>();
@@ -700,12 +673,7 @@ void DspGoldenTest::initTestCase() {
     both("delay-dd8-tape-stereo", [] {
         return make_delay_dd8(DelayProcessor::DD8_TAPE, true);
     });
-    both("reverb", &make_reverb);
-    both("reverb-hall", &make_reverb_hall);
-    both("reverb-room", &make_reverb_room);
-    both("reverb-stereo-shimmer", &make_reverb_stereo_shimmer);
-    for (int type = static_cast<int>(ReverbProcessor::Type::RV6_MODULATE);
-         type < ReverbProcessor::TYPE_COUNT; ++type) {
+    for (int type = ReverbProcessor::FIRST_TYPE; type <= ReverbProcessor::LAST_TYPE; ++type) {
         both("reverb-rv6-" + std::to_string(type), [type] {
             return make_reverb_rv6(static_cast<ReverbProcessor::Type>(type));
         });
