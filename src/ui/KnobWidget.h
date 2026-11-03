@@ -1,6 +1,8 @@
 #pragma once
 
 #include <functional>
+#include <span>
+#include <vector>
 
 #include <QColor>
 #include <QString>
@@ -107,6 +109,18 @@ public:
     // Requires min > 0. The wheel then steps 1 % of the travel.
     void set_log_taper(bool on);
 
+    // A measured curve, e.g. a pedal's own knob: the value at points along the travel
+    // (0 = fully counter-clockwise, 1 = fully clockwise), log-interpolated between them as
+    // set_log_taper is between the ends. The first point is (0, min), the last (1, max), travel
+    // and value rising, the values positive. Values stored in presets don't change. With a
+    // curve the wheel steps 1 % of the travel; an empty one makes the dial linear again.
+    struct TaperPoint
+    {
+        double travel;
+        double value;
+    };
+    void set_taper(std::span<const TaperPoint> points);
+
     // Set the scroll-wheel increment in value units (e.g. 0.1 for 0.1 dB).
     // Pass 0 to use the default (1% of range).
     void set_scroll_step(double step) {
@@ -139,7 +153,7 @@ private:
     bool int_display{false};
     double scroll_step{0.0};
     double snap{0.0};
-    bool log_taper{false};
+    std::vector<TaperPoint> taper; // empty = linear
     double last_emitted{0.0}; // snapped knobs emit only on a step change
     std::function<QString(double)> formatter;
 
