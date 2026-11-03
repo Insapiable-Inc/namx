@@ -1,0 +1,135 @@
+NAM-X D DSP port
+Branch: port/d-core-dsp
+
+Build (Linux, installed DMD/Phobos and C++ toolchain; vendored dependencies)
+  cmake -S d -B /tmp/namx-d-build -DCMAKE_BUILD_TYPE=Release
+  cmake --build /tmp/namx-d-build -j2
+
+This produces libnamx_d.a, libnamx_nam.so and libnamx_effects.so.
+Enable the existing platform driver adapters with -DNAMX_D_BACKENDS=ON.
+That optional target needs the existing Qt6 Core and JACK development packages
+on Linux. Windows selects the vendored ASIO SDK and WASAPI sources. No fetching,
+installation or package manager is involved.
+
+Validation
+  bash d/tests/test-all.sh
+
+The script builds the native boundaries, tests NAM directly and through D,
+compares D effects with C++ reference renders in debug and optimized builds,
+runs D unit tests and engine lifecycle/concurrency tests, then checks backend
+linking/capabilities without starting a device stream.
+
+Design and host contract
+- D value types own algorithm state; no C++ effect inheritance hierarchy.
+- prepare() allocates and requires stopped processing. reset()/process() do not
+  allocate D GC memory and are declared nothrow @nogc. Pure D modules use @safe
+  where practical. Foreign calls and publication deliberately remain @system.
+- All left/right slices must be disjoint, equal length, and valid for the call.
+  Processing methods require prepare first. Empty blocks are supported.
+- Parameters are finite block snapshots within the knob ranges in constants.d.
+  Call AudioEngine.publish() from one serialized control thread. AudioEngine
+  owns all live processor state; do not mutate it from UI callbacks.
+- Publication retains GC roots for active/retired data. One audio reader calls
+  endBlock after each acquisition scope; native resources are disposed only on
+  the control thread after completed blocks or after stopping audio.
+- Amplifier.load and cabinet.slots[n].load publish prepared replacements.
+  Failed loads leave the old object playing. Call engine.reclaim() periodically
+  from the same serialized control thread, and reclaim(true) after stopping.
+- Native-backed owners require explicit dispose after stopping callbacks.
+  There are no finalizers that might free a model on the audio thread.
+- The standalone tuner offers analyse() for a worker. AudioBackend starts and
+  joins that worker; the callback never waits for analysis.
+- AudioBackend must itself remain strongly referenced until stop() returns.
+  Foreign audio callbacks are allocation-free and operate on retained roots;
+  configuration callbacks attach foreign threads to the D runtime when needed.
+- @nogc constrains D allocation; it does not certify third-party C++ code as
+  allocation-free or guarantee a deadline on a particular device.
+
+Migration map (all src/dsp responsibilities)
+  Common.h                      D modules, slices, standard library
+  Constants.h                   dsp/constants.d typed parameter ranges
+  EffectBase.h                  explicit routing + EngineSettings snapshots
+  DelayLine.h                   dsp/core.d DelayLine
+  VolumeProcessor.*             dsp/core.d Volume
+  TremoloProcessor.*            dsp/core.d Tremolo
+  NoiseGateProcessor.*          dsp/dynamics.d NoiseGate
+  CompressorProcessor.*         dsp/dynamics.d Compressor
+  EQProcessor.*                 dsp/equalizer.d
+  DynamicWahProcessor.*         dsp/wah.d
+  ChorusProcessor.*             dsp/modulation.d Chorus
+  FlangerProcessor.*            dsp/modulation.d Flanger
+  Phase90Circuit.h              dsp/phaser.d Phase90
+  PhaserProcessor.*             dsp/phaser.d Phaser
+  DriveProcessor.*              dsp/drive.d
+  TubeScreamerClipper.h          native/effects_bridge.* (chowdsp WDF boundary)
+  StretchShifter.h              interop/effects.d + native/effects_bridge.*
+  DelayProcessor.*              dsp/delay.d
+  ReverbAlgorithms.h            dsp/tanks.d (Plate, Fdn)
+  ReverbProcessor.*             dsp/reverb.d
+  FilterBankShifter.h            dsp/transpose.d FilterBankShifter
+  TransposeProcessor.h          dsp/transpose.d Transpose
+  WavReader.*                   dsp/wav.d
+  IRLoader.*                    dsp/convolution.d (Convolver, IRLoader)
+  IRProcessor.*                 dsp/cabinet.d
+  OutputLimiter.*               dsp/limiter.d
+  Metronome.*                   dsp/metronome.d
+  TunerProcessor.*              dsp/tuner.d
+  RtSlot.h                      dsp/publication.d
+  NamProcessor.*                dsp/amplifier.d + interop/nam.d
+  ModelResampler.h              native/nam_bridge.* (vendored Lanczos)
+  Denormals.h                   dsp/denormals.d + native helper
+  AudioEngine.*                 dsp/engine.d
+  IAudioBackend.h               interop/backend.d + native/backend_bridge.*
+  JackBackend.*                 existing native implementation, C ABI adapter
+  WasapiBackend.*               existing native implementation, C ABI adapter
+  AsioBackend.*                 existing native implementation, C ABI adapter
+  Log.*                         native driver logging; D control errors/status
+
+Native boundaries are intentional: NAM/Eigen, Signalsmith, chowdsp and device
+drivers remain C++. This is a D DSP/engine implementation with those adapters,
+not a pure-D rewrite of Windows COM, the ASIO SDK or the third-party libraries.
+The existing C++ application/UI remains unchanged and is not wired to this D
+engine. There is no D GUI in this phase.
+
+Behavior and numerical differences
+- DSP coefficients, tunings, stable effect IDs, default routing, dynamics
+  curves, metronome sounds, loudness normalization and limiter ceiling follow
+  the C++ implementation.
+- Explicit routing derives stereo output from the left mono input; callers do
+  not have to initialize the right input in mono mode.
+- reset/prepare mark channels synchronized. Expanded-stereo processing keeps
+  right-channel state current, avoiding the original base class's stale
+  right_fed flag when moving from mono through expanded stereo to stereo input.
+- WAV extensible headers must contain the complete 40-byte format structure.
+- Convolution uses a native D fixed-size FFT and full complex spectra rather
+  than Eigen dot products and Signalsmith packed spectra. It retains a direct
+  64-tap head and partitioned tail, adding no processing latency.
+- The filter-bank pitch shifter uses per-band value state rather than the
+  original eight-lane C++ layout; performance needs measurement on target CPUs.
+- Tests use 2e-5 absolute sample tolerance for most effects and 5e-4 for
+  modulated delay/pitch and shimmer paths, where float phase/read positions amplify
+  cross-compiler rounding differences. These are numerical tests, not a
+  perceptual quality claim or an exhaustive parameter sweep.
+
+Validation limits
+Windows builds/device behavior and a live JACK stream have not been exercised.
+Linux backend ownership/capabilities are tested without activating hardware.
+NAM integration tests use generated Linear models; they do not certify every
+NAM architecture. Test renders cover three rates, mono/stereo transitions,
+stereo expansion, shimmer, block partitioning and feedback/tail history.
+Real-device latency, callback deadline headroom and long-duration soak tests
+remain deployment validation work.
+
+
+D implementation conventions
+- Use braces for every control-flow body and expand functions onto multiple
+  lines. Keep state declarations separate and give parameters descriptive names.
+- Parameter defaults come from dsp/constants.d. Algorithm-specific tunings stay
+  beside the algorithm, with units in names and comments explaining calibration
+  or reference-design values. Reverb delay networks use named tuning tables.
+- Keep ordinary arithmetic identities and unit conversions in the equations;
+  name design decisions rather than replacing every number with a symbol.
+- Preserve floating-point operation order during readability changes. Verify
+  against the C++ renders in debug and optimized DMD builds without relaxing
+  tolerances. Audio processing and reset paths remain allocation-free (@nogc);
+  prepare/control paths own allocation and native-resource setup.

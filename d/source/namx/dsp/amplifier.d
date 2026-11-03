@@ -1,0 +1,174 @@
+module namx.dsp.amplifier;
+
+import namx.dsp.constants : minimumSampleRateHz, maximumSampleRateHz;
+import namx.interop.nam : ModelPair, Status;
+import namx.dsp.publication : Publication;
+import std.math : pow, exp, abs;
+import std.algorithm : clamp, max;
+import core.atomic : atomicLoad, atomicStore, atomicExchange;
+
+private enum normalizationTargetDb = -18.0;
+private enum maximumNormalizationDb = 24.0;
+private enum gainGlideSeconds = 0.02f;
+private enum modelFadeSeconds = 0.015;
+private enum gainSettledTolerance = 1e-4f;
+struct AmplifierParameters
+{
+    bool enabled = true;
+    bool normalize = true;
+    float inputDb = 0;
+    float outputDb = 0;
+}
+private struct PreparedModel
+{
+    ModelPair pair;
+    float normalization = 1;
+    size_t maximum;
+
+    void dispose() {
+        pair.dispose();
+    }
+}
+final class Amplifier
+{
+    private Publication!PreparedModel models;
+    private float[] scratch;
+    private double rate = 0;
+    private float inputGain = 1;
+    private float outputGain = 1;
+    private PreparedModel* previous;
+    private bool rightFed = true;
+    private shared bool fadePending = false;
+    private size_t fadeRemaining = 0;
+    private size_t fadeTotal = 1;
+    private string path;
+    this() {
+        models = new Publication!PreparedModel;
+    }
+    // Processing must be stopped while changing rate/capacity.
+    void prepare(double sr, size_t maximum) {
+        assert(sr >= minimumSampleRateHz && sr <= maximumSampleRateHz && maximum > 0 &&
+               maximum <= int.max);
+        rate = sr;
+        scratch = new float[maximum];
+        if (path.length) {
+            char[512] error;
+            if (load(path, error[]) != Status.ok) {
+                unload();
+            }
+        }
+    }
+
+    Status load(string filename, char[] error) {
+        assert(rate > 0 && scratch.length);
+        auto next = new PreparedModel;
+        auto status = next.pair.load(filename, rate, cast(int) scratch.length, error);
+        if (status != Status.ok) {
+            return status;
+        }
+        scope(failure) {
+            next.dispose();
+        }
+        next.maximum = scratch.length;
+        double modelRate;
+        double loudness;
+        bool hasLoudness;
+        next.pair.metadata(modelRate, loudness, hasLoudness);
+        if (hasLoudness) {
+            next.normalization =
+                cast(float) pow(10.0, clamp(normalizationTargetDb - loudness,
+                                            -maximumNormalizationDb, maximumNormalizationDb) /
+                                          20);
+        }
+        atomicStore(fadePending, true);
+        models.publish(next);
+        path = filename;
+        return Status.ok;
+    }
+
+    void unload() {
+        atomicStore(fadePending, true);
+        models.publish(null);
+        path = null;
+    }
+
+    void reclaim(bool stopped = false) {
+        models.reclaim(stopped);
+    }
+
+    void dispose() {
+        models.dispose();
+    }
+
+    void reset() nothrow @nogc {
+    } // NAM Reset allocates; reorder does not call it.
+    double latencyMs() nothrow @nogc {
+        auto model = models.acquire();
+        return model && rate > 0 ? model.pair.latencySamples() / rate * 1000 : 0;
+    }
+
+    private void glide(float[] left, float[] right, bool stereo, ref float gain,
+        float target) nothrow @nogc {
+        const glideCoefficient = 1 - exp(-1.0f / (gainGlideSeconds * cast(float) rate));
+        foreach (i, ref x; left) {
+            if (gain != target) {
+                gain += (target - gain) * glideCoefficient;
+            }
+            x *= gain;
+            if (stereo) {
+                right[i] *= gain;
+            }
+        }
+        if (abs(gain - target) < gainSettledTolerance * target) {
+            gain = target;
+        }
+    }
+
+    void process(float[] left, float[] right, bool stereo, AmplifierParameters parameters) nothrow
+        @nogc {
+        scope(exit) {
+            models.endBlock();
+        }
+        assert(left.length == right.length);
+        if (!parameters.enabled) {
+            return;
+        }
+        auto model = models.acquire();
+        if (stereo && !rightFed) {
+            atomicStore(fadePending, true);
+        }
+        rightFed = stereo;
+        if (model && left.length <= model.maximum && left.length <= scratch.length) {
+            glide(left, right, stereo, inputGain, pow(10.0f, parameters.inputDb / 20));
+            if (model.pair.process(left, scratch[0 .. left.length]) == Status.ok) {
+                left[] = scratch[0 .. left.length];
+            }
+            if (stereo && model.pair.process(right, scratch[0 .. right.length], true) == Status.ok) {
+                right[] = scratch[0 .. right.length];
+            }
+            const target = (parameters.normalize ? model.normalization : 1) *
+                           pow(10.0f, parameters.outputDb / 20);
+            if (model != previous) {
+                previous = model;
+                outputGain = target;
+            }
+            glide(left, right, stereo, outputGain, target);
+        }
+        if (!stereo) {
+            right[] = left[];
+        }
+        if (atomicExchange(&fadePending, false)) {
+            fadeTotal = max(size_t(1), cast(size_t)(rate * modelFadeSeconds));
+            fadeRemaining = fadeTotal;
+        }
+        foreach (i; 0 .. left.length) {
+            if (!fadeRemaining) {
+                break;
+            }
+            const gain = 1 - cast(float) fadeRemaining / cast(float) fadeTotal;
+            left[i] *= gain;
+            right[i] *= gain;
+            --fadeRemaining;
+        }
+    }
+}
