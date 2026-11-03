@@ -80,12 +80,8 @@ constexpr double PHASER_DEPTH_MAX = 100.0;
 constexpr double PHASER_DEPTH_DEFAULT = 50.0;
 
 constexpr double PHASER_FEEDBACK_MIN = 0.0;
-constexpr double PHASER_FEEDBACK_MAX = 90.0; // the Phase 90 model runs away from ~98 %
+constexpr double PHASER_FEEDBACK_MAX = 90.0; // the PH-3's Res fully clockwise
 constexpr double PHASER_FEEDBACK_DEFAULT = 0.0;
-
-constexpr double PHASER_MIX_MIN = 0.0;
-constexpr double PHASER_MIX_MAX = 100.0;
-constexpr double PHASER_MIX_DEFAULT = 50.0;
 
 // Tremolo
 constexpr double TREMOLO_RATE_MIN = 0.5;

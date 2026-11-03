@@ -278,14 +278,6 @@ static unique_ptr<FlangerProcessor> make_flanger_bf3(int type, bool fast) {
     return fx;
 }
 
-static unique_ptr<PhaserProcessor> make_phaser_feedback() {
-    auto fx = make_unique<PhaserProcessor>();
-    fx->set_rate_hz(1.0f);
-    fx->set_depth_pct(80.0f);
-    fx->set_feedback_pct(70.0f);
-    return fx;
-}
-
 // The PH-3 types, one per code path: 8 Stage with Res (the loop through the parked
 // section), 12 Stage (the twin passes), Rise in stereo (the ladder, half a spacing apart),
 // Step at a fast Rate (several holds in the signal).
@@ -544,10 +536,6 @@ void DspGoldenTest::initTestCase() {
     both("flanger-bf3-standard-refit", [] {
         return make_flanger_bf3(FlangerProcessor::BF3_STANDARD_REFIT, false);
     });
-    both("phaser", [] {
-        return make_unique<PhaserProcessor>();
-    });
-    both("phaser-feedback", &make_phaser_feedback);
     both("phaser-ph3-8-res", [] {
         return make_phaser_ph3(PhaserProcessor::PH3_8_STAGE, false);
     });
@@ -691,7 +679,10 @@ void DspGoldenTest::mono_to_stereo_edge() {
          [] {
              return make_flanger_bf3(FlangerProcessor::BF3_STANDARD, false);
          }},
-        {"phaser", make_phaser_feedback},
+        {"phaser",
+         [] {
+             return make_phaser_ph3(PhaserProcessor::PH3_8_STAGE, false);
+         }},
         {"eq-ge7", make_eq_ge7},
         {"chorus",
          [] {
