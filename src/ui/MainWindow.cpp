@@ -714,8 +714,6 @@ void MainWindow::update_inactive_controls() {
     set_inactive(right_note, right_note, mono_delay, why_mono);
 
     const long phaser_type = std::lround(knob_ph_type->value());
-    set_inactive(knob_ph_mix, knob_ph_mix, phaser_type != PhaserProcessor::PHASE_90,
-                 "the PH-3 types have no mix: the pedal's dry/wet balance is fixed");
     set_inactive(knob_ph_depth, knob_ph_depth,
                  phaser_type == PhaserProcessor::PH3_RISE ||
                      phaser_type == PhaserProcessor::PH3_FALL,
@@ -1183,7 +1181,7 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_flanger()] = col;
     }
 
-    // Phaser
+    // Phaser: the Boss PH-3 (Ph3Phaser.h)
     {
         using namespace NAMConstants;
         knob_ph_rate =
@@ -1192,8 +1190,6 @@ void MainWindow::setup_ui() {
             new KnobWidget("Depth", PHASER_DEPTH_MIN, PHASER_DEPTH_MAX, PHASER_DEPTH_DEFAULT, "%");
         knob_ph_feedback = new KnobWidget("Feedback", PHASER_FEEDBACK_MIN, PHASER_FEEDBACK_MAX,
                                           PHASER_FEEDBACK_DEFAULT, "%");
-        knob_ph_mix =
-            new KnobWidget("Mix", PHASER_MIX_MIN, PHASER_MIX_MAX, PHASER_MIX_DEFAULT, "%");
         knob_ph_rate->set_scroll_step(0.1);
         knob_ph_rate->set_value_formatter([](double v) {
             if (v <= 0.0) {
@@ -1205,50 +1201,49 @@ void MainWindow::setup_ui() {
                                  "is, a fixed filter (the PH-3's Rate at 7:00)");
         knob_ph_depth->set_scroll_step(1.0);
         knob_ph_feedback->set_scroll_step(1.0);
-        knob_ph_mix->set_scroll_step(1.0);
+        knob_ph_depth->setToolTip("The PH-3's Depth: how far the sweep goes (Rise and Fall sweep "
+                                  "endlessly and don't use it)");
+        knob_ph_feedback->setToolTip("The PH-3's Res: how much is fed back, from none to a "
+                                     "sharp, vocal sweep. 90 % is the pedal fully clockwise");
 
-        QWidget* col = make_effect_row("Phaser", sw_phaser_enable,
-                                       {knob_ph_mix, knob_ph_rate, knob_ph_depth, knob_ph_feedback},
-                                       &sw_phaser_stereo);
+        QWidget* col =
+            make_effect_row("Phaser", sw_phaser_enable,
+                            {knob_ph_rate, knob_ph_depth, knob_ph_feedback}, &sw_phaser_stereo);
         add_tempo_sync(col, knob_ph_rate, "Rate", false, 4 /* 1/2 */, PHASER_RATE_MIN,
                        PHASER_RATE_MAX, [this](double v) {
                            engine->get_phaser().set_rate_hz(static_cast<float>(v));
                        });
         knob_ph_type =
             late_knob("phaser", "type",
-                      new KnobWidget("Type", 0.0, PhaserProcessor::TYPE_COUNT - 1.0, 0.0, ""),
+                      new KnobWidget("Type", PhaserProcessor::FIRST_TYPE,
+                                     PhaserProcessor::LAST_TYPE, PhaserProcessor::PH3_4_STAGE, ""),
                       [this](double v) {
                           engine->get_phaser().set_type(static_cast<int>(std::lround(v)));
                       });
         knob_ph_type->set_snap(1.0);
         knob_ph_type->set_scroll_step(1.0);
-        knob_ph_type->set_name_visible(false); // "Type: Phase 90", like the Flanger's
+        knob_ph_type->set_name_visible(false); // "Type: 4 Stage", like the Flanger's
         knob_ph_type->set_value_formatter([](double v) {
             switch (std::lround(v)) {
-                case PhaserProcessor::PH3_4_STAGE:
-                    return QString("Type: PH-3 4 Stage");
                 case PhaserProcessor::PH3_8_STAGE:
-                    return QString("Type: PH-3 8 Stage");
+                    return QString("Type: 8 Stage");
                 case PhaserProcessor::PH3_10_STAGE:
-                    return QString("Type: PH-3 10 Stage");
+                    return QString("Type: 10 Stage");
                 case PhaserProcessor::PH3_12_STAGE:
-                    return QString("Type: PH-3 12 Stage");
+                    return QString("Type: 12 Stage");
                 case PhaserProcessor::PH3_RISE:
-                    return QString("Type: PH-3 Rise");
+                    return QString("Type: Rise");
                 case PhaserProcessor::PH3_FALL:
-                    return QString("Type: PH-3 Fall");
+                    return QString("Type: Fall");
                 case PhaserProcessor::PH3_STEP:
-                    return QString("Type: PH-3 Step");
+                    return QString("Type: Step");
                 default:
-                    return QString("Type: Phase 90");
+                    return QString("Type: 4 Stage");
             }
         });
         knob_ph_type->setToolTip(
-            "Phase 90: NAM-X's MXR Phase 90 · PH-3: a model of a Boss PH-3 Phase Shifter's "
-            "seven modes, measured from the real pedal (Rise / Fall: an endless sweep up or "
-            "down; Step: the sweep in steps). In the PH-3 types Depth is the pedal's Depth "
-            "(Rise and Fall don't use it), Feedback its Res (90 % = fully clockwise); Mix does "
-            "nothing (the pedal's mix is fixed)");
+            "A model of a Boss PH-3 Phase Shifter's seven modes, measured from the real pedal "
+            "(Rise / Fall: an endless sweep up or down; Step: the sweep in steps)");
         connect(knob_ph_type, &KnobWidget::value_changed, this,
                 &MainWindow::update_inactive_controls);
         append_to_row(col, knob_ph_type);
@@ -3028,9 +3023,6 @@ void MainWindow::register_parameters() {
     });
     knob_param("phaser", "feedback", knob_ph_feedback, [e](double v) {
         e->get_phaser().set_feedback_pct(static_cast<float>(v));
-    });
-    knob_param("phaser", "mix", knob_ph_mix, [e](double v) {
-        e->get_phaser().set_mix_pct(static_cast<float>(v));
     });
 
     toggle_param("drive", "enabled", sw_drive_enable, [e](bool b) {

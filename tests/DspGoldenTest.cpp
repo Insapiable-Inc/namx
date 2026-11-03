@@ -256,14 +256,6 @@ static unique_ptr<FlangerProcessor> make_flanger_stereo() {
     return fx;
 }
 
-static unique_ptr<PhaserProcessor> make_phaser_feedback() {
-    auto fx = make_unique<PhaserProcessor>();
-    fx->set_rate_hz(1.0f);
-    fx->set_depth_pct(80.0f);
-    fx->set_feedback_pct(70.0f);
-    return fx;
-}
-
 // The PH-3 types, one per code path: 8 Stage with Res (the loop through the parked
 // section), 12 Stage (the twin passes), Rise in stereo (the ladder, half a spacing apart),
 // Step at a fast Rate (several holds in the signal).
@@ -482,10 +474,6 @@ void DspGoldenTest::initTestCase() {
     both("wah-pedal", &make_wah_pedal);
     both("flanger", &make_flanger);
     both("flanger-stereo", &make_flanger_stereo);
-    both("phaser", [] {
-        return make_unique<PhaserProcessor>();
-    });
-    both("phaser-feedback", &make_phaser_feedback);
     both("phaser-ph3-8-res", [] {
         return make_phaser_ph3(PhaserProcessor::PH3_8_STAGE, false);
     });
@@ -604,7 +592,10 @@ void DspGoldenTest::mono_to_stereo_edge() {
         {"compressor", make_compressor},
         {"wah", make_wah_pedal},
         {"flanger", make_flanger},
-        {"phaser", make_phaser_feedback},
+        {"phaser",
+         [] {
+             return make_phaser_ph3(PhaserProcessor::PH3_8_STAGE, false);
+         }},
         {"eq", make_eq},
         {"chorus",
          [] {
