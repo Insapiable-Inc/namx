@@ -217,9 +217,11 @@ Depth-dependent fraction, see *The LFO*).
 
 ## For NAM-X
 
-Done 2026-10-27 (branch `dsp/chorus-ce5`): the Chorus has a Type knob, Chorus | CE-5
-(`src/dsp/Ce5Chorus.h`), with Low and High in its ▾ row. Mix is E.Level, Depth the pedal's
-knob, Rate stays in Hz; Stereo gives the pedal's two outputs (chorus left, dry right).
+Done 2026-10-27 (branch `dsp/chorus-ce5`): the Chorus's CE-5 type (`src/dsp/Ce5Chorus.h`),
+with Low and High in its ▾ row; since 2026-11-03 the only chorus in NAM-X. Mix is E.Level,
+Depth the pedal's knob, Rate in Hz on the pedal's own curve (0.25 Hz at 7:00 … 5.93 Hz at
+5:00, the table under Rate, log-interpolated); Stereo gives the pedal's two outputs (chorus
+left, dry right).
 
 Fits behind it: the mono output's tone in 7 biquads (within 0.7 dB to 16 kHz); **Low is a
 single resonant low shelf at Q 1.12 at every position** (103 Hz / −6 dB at 3:00 to
@@ -233,4 +235,5 @@ curve), the wet 5.42 ms after the dry (pedal 5.43; the tone chain's own 0.07 ms 
 off), the tone within 1.5 dB (1–3 dB darker above 10 kHz). Choices beyond the data: the
 clips are calibrated to a guitar peak of −6 dBFS after the amp model (as the DD-8's);
 the dry isn't delayed by the pedal's 0.98 ms converter latency (only the spacing
-matters); one tone (the mono output's) in both modes. Not approved by ear yet.
+matters); one tone (the mono output's) in both modes. The user, 2026-11-03: "despite not
+being 100 % accurate, all effects sound very good".

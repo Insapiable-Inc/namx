@@ -286,14 +286,13 @@ static unique_ptr<EQProcessor> make_eq() {
 // with both filters part-way down, deeper and faster; the test signal reaches both clips.
 static unique_ptr<ChorusProcessor> make_chorus_ce5(bool stereo) {
     auto fx = make_unique<ChorusProcessor>();
-    fx->set_type(ChorusProcessor::CE5);
     fx->set_stereo_mode(stereo);
     fx->set_mix_pct(100.0f);
     if (stereo) {
         fx->set_rate_hz(2.0f);
         fx->set_depth_pct(80.0f);
-        fx->set_ce5_low_pct(50.0f);
-        fx->set_ce5_high_pct(40.0f);
+        fx->set_low_pct(50.0f);
+        fx->set_high_pct(40.0f);
     }
     return fx;
 }
@@ -374,13 +373,6 @@ static unique_ptr<TransposeProcessor> make_transpose_up() {
 static unique_ptr<VolumeProcessor> make_volume() {
     auto fx = make_unique<VolumeProcessor>();
     fx->set_position_pct(40.0f);
-    return fx;
-}
-
-static unique_ptr<ChorusProcessor> make_chorus(int mode) {
-    auto fx = make_unique<ChorusProcessor>();
-    fx->set_mode(mode);
-    fx->set_stereo_mode(true);
     return fx;
 }
 
@@ -491,15 +483,6 @@ void DspGoldenTest::initTestCase() {
     both("phaser-feedback", &make_phaser_feedback);
     both("drive", &make_drive);
     both("eq", &make_eq);
-    for (int mode = std::to_underlying(ChorusProcessor::Mode::NORMAL);
-         mode <= std::to_underlying(ChorusProcessor::Mode::SPATIAL); ++mode) {
-        both("chorus-" + std::to_string(mode), [mode] {
-            return make_chorus(mode);
-        });
-    }
-    both("chorus-mono-mode", [] {
-        return make_unique<ChorusProcessor>();
-    });
     both("chorus-ce5", [] {
         return make_chorus_ce5(false);
     });
@@ -605,7 +588,7 @@ void DspGoldenTest::mono_to_stereo_edge() {
         {"eq", make_eq},
         {"chorus",
          [] {
-             return make_chorus(0);
+             return make_chorus_ce5(false);
          }},
     };
     constexpr size_t FRAMES = 128;
