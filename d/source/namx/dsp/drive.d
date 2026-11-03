@@ -13,8 +13,8 @@ struct DriveParameters
 {
     bool enabled = false;
     float drivePercent = cast(float) ranges.drive.initial;
-    float tonePercent = cast(float) ranges.drive_tone.initial;
-    float levelDb = cast(float) ranges.drive_level.initial;
+    float tonePercent = cast(float) ranges.driveTone.initial;
+    float levelDb = cast(float) ranges.driveLevel.initial;
 }
 
 struct Drive

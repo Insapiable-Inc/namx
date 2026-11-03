@@ -1,9 +1,8 @@
 module namx.dsp.core;
 
-import namx.dsp.constants : minimumSampleRateHz, maximumSampleRateHz;
 import ranges = namx.dsp.constants;
 import std.algorithm : clamp;
-import std.math : exp, sin, PI, pow, isFinite;
+import std.math : exp, pow, isFinite;
 
 private enum volumeGlideSeconds = 0.010f;
 private enum heelAttenuationDb = -60.0f;
@@ -11,12 +10,44 @@ private enum silenceFadeTravel =
     0.02f; // Last 2% of pedal travel reaches true silence.
 // Standalone DSP. State belongs to the audio thread; parameters are block snapshots.
 
-// Explicit channel semantics; mono output is mirrored to the right slice.
+/// How a block reaches an effect (the C++ EffectBase::process dispatch):
+/// `mono` — mono in, mono out, mirrored to the right slice;
+/// `stereo` — a stereo input, the effect run per channel;
+/// `expand` — mono in, stereo out (the effect's Stereo switch); an effect without a
+/// stereo output treats it as `mono`.
 enum Routing
 {
     mono,
     stereo,
-    autoPan
+    expand
+}
+
+/// Whether an effect's right-channel state is current (EffectBase::right_fed). Mono blocks
+/// advance only the left state; the first stereo block after them has the effect copy the
+/// left state over first. Expanded blocks leave the flag alone, as in the C++ engine.
+struct RightChannel
+{
+    private bool fed = true;
+
+    /// Call once per block; true when the right state must take the left's before the block.
+    bool needsSync(Routing routing) @safe nothrow @nogc {
+        final switch (routing) {
+            case Routing.mono:
+                fed = false;
+                return false;
+            case Routing.stereo:
+                const stale = !fed;
+                fed = true;
+                return stale;
+            case Routing.expand:
+                return false;
+        }
+    }
+
+    /// Both channels start over together (a reset, a reorder).
+    void reset() @safe nothrow @nogc {
+        fed = true;
+    }
 }
 
 // Caller-owned storage makes lifetime and allocation policy explicit.
@@ -74,8 +105,8 @@ struct DelayLine
 struct VolumeParameters
 {
     bool enabled = false;
-    float position = cast(float) ranges.volume_pos.initial;
-    float midpointDb = cast(float) ranges.volume_mid.initial;
+    float position = cast(float) ranges.volumePosition.initial;
+    float midpointDb = cast(float) ranges.volumeMidpoint.initial;
 
     float targetGain() const @safe nothrow @nogc {
         assert(isFinite(position) && isFinite(midpointDb));
@@ -123,65 +154,6 @@ struct Volume
     }
 }
 
-struct TremoloParameters
-{
-    bool enabled = false;
-    float rateHz = cast(float) ranges.tremolo_rate.initial;
-    float depthPercent = cast(float) ranges.tremolo_depth.initial;
-}
-
-struct Tremolo
-{
-    private float phase = 0;
-    private float sampleRate = 0;
-
-    void prepare(double rate) @safe nothrow @nogc {
-        assert(isFinite(rate) && rate > 0);
-        sampleRate = cast(float) rate;
-        reset();
-    }
-
-    void reset() @safe nothrow @nogc {
-        phase = 0;
-    }
-
-    void process(float[] left, float[] right, Routing routing, TremoloParameters parameters)
-        @safe nothrow @nogc {
-        assert(left.length == right.length && sampleRate > 0);
-        if (!parameters.enabled) {
-            return;
-        }
-        assert(isFinite(parameters.rateHz) && parameters.rateHz >= 0 &&
-               parameters.rateHz < sampleRate);
-        assert(isFinite(parameters.depthPercent));
-        const step = parameters.rateHz / sampleRate;
-        const depth = clamp(parameters.depthPercent, 0.0f, 100.0f) / 100;
-        foreach (i, ref sample; left) {
-            const lfo = sin(2.0f * cast(float) PI * phase);
-            const gain = 1 - depth * (1 - lfo) * 0.5f;
-            const dry = sample;
-            sample *= gain;
-            final switch (routing) {
-                case Routing.mono:
-                    right[i] = sample;
-                    break;
-                case Routing.stereo:
-                    right[i] *= gain;
-                    break;
-                case Routing.autoPan:
-                    right[i] =
-                        dry *
-                        (1 - depth * (1 - sin(2.0f * cast(float) PI * (phase + 0.5f))) * 0.5f);
-                    break;
-            }
-            phase += step;
-            if (phase >= 1) {
-                phase -= 1;
-            }
-        }
-    }
-}
-
 unittest {
     float[4] storage;
     auto line = DelayLine(storage[]);
@@ -212,25 +184,13 @@ unittest {
 }
 
 unittest {
-    import std.math : isClose;
-    Tremolo a;
-    Tremolo b;
-    a.prepare(48000);
-    b.prepare(48000);
-    TremoloParameters parameters;
-    parameters.enabled = true;
-    float[512] l = 1;
-    float[512] r = 0;
-    float[512] split = 1;
-    float[512] other = 0;
-    a.process(l[], r[], Routing.autoPan, parameters);
-    b.process(split[0 .. 137], other[0 .. 137], Routing.autoPan, parameters);
-    b.process(split[137 .. $], other[137 .. $], Routing.autoPan, parameters);
-    assert(l == split && r == other);
-    foreach (i; 0 .. l.length) {
-        assert(isClose(l[i] + r[i], 1.5f));
-    }
-    parameters.enabled = false;
-    a.process(l[], r[], Routing.mono, parameters);
-    assert(l == split && r == other);
+    RightChannel right;
+    assert(!right.needsSync(Routing.stereo));
+    assert(!right.needsSync(Routing.mono));
+    assert(!right.needsSync(Routing.expand));
+    assert(right.needsSync(Routing.stereo));
+    assert(!right.needsSync(Routing.stereo));
+    right.needsSync(Routing.mono);
+    right.reset();
+    assert(!right.needsSync(Routing.stereo));
 }
