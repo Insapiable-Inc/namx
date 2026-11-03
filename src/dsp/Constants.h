@@ -57,8 +57,8 @@ constexpr double COMP_MAKEUP_MAX = 24.0;
 constexpr double COMP_MAKEUP_DEFAULT = 0.0;
 
 // Chorus
-constexpr double CHORUS_RATE_MIN = 0.1;
-constexpr double CHORUS_RATE_MAX = 5.0;
+constexpr double CHORUS_RATE_MIN = 0.25; // the CE-5's Rate at 7:00 and 5:00 (ce5::RATE_HZ)
+constexpr double CHORUS_RATE_MAX = 5.934;
 constexpr double CHORUS_RATE_DEFAULT = 1.0;
 
 constexpr double CHORUS_DEPTH_MIN = 0.0;

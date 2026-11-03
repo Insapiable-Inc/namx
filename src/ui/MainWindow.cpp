@@ -331,9 +331,8 @@ MainWindow::MainWindow(QWidget* parent)
     connect(preset_state_timer, &QTimer::timeout, this, &MainWindow::update_preset_state);
 
     // Knob tapers (Phase 9): times, rates and frequencies on log dials.
-    for (KnobWidget* k :
-         {knob_gate_attack, knob_gate_release, knob_comp_attack, knob_comp_release, knob_ph_rate,
-          knob_ch_rate, knob_tr_rate, knob_del_time, knob_del_right_time}) {
+    for (KnobWidget* k : {knob_gate_attack, knob_gate_release, knob_comp_attack, knob_comp_release,
+                          knob_ph_rate, knob_tr_rate, knob_del_time, knob_del_right_time}) {
         k->set_log_taper(true);
     }
 
@@ -661,12 +660,6 @@ QWidget* MainWindow::make_effect_row(const QString& title, ToggleSwitch*& toggle
 //                     : QString("B %1").arg(b);
 // }
 
-// GUIDELINE EXCEPTION (commented-out code): used by the disabled Chorus Mode knob.
-// static QString format_chorus_mode(double v) {
-//     static const char* names[] = {"Normal", "Tri", "Vintage", "Spatial"};
-//     return QString(names[std::clamp(static_cast<int>(std::lround(v)), 0, 3)]);
-// }
-
 // Whole steps as "+3 st"; Transpose's continuous mode adds a decimal ("+3.4 st").
 static QString format_semitones(double v) {
     const double tenths = std::round(v * 10.0) / 10.0;
@@ -898,28 +891,16 @@ void MainWindow::describe_controls() {
     new_name |= describe(knob_ph_mix, "Mix",
                          "The phased sound against your dry signal; 50 % gives the deepest swirl");
 
-    // Chorus | CE-5
-    const bool ce5 = std::lround(knob_ch_type->value()) == ChorusProcessor::CE5;
-    if (ce5) {
-        new_name |=
-            describe(knob_ch_mix, "E.Level",
-                     "The CE-5's E.Level: how loud the chorus is beside your dry signal. The dry "
-                     "always stays at full level, and the chorus never quite mutes");
-        new_name |= describe(knob_ch_rate, "Rate", "The CE-5's Rate: how fast the chorus moves");
-        new_name |=
-            describe(knob_ch_depth, "Depth",
-                     "The CE-5's Depth: how deep the pitch wobble is; at 0 there's barely any "
-                     "movement");
-    } else {
-        new_name |= describe(knob_ch_mix, "Mix", "The chorus against your dry signal");
-        new_name |=
-            describe(knob_ch_rate, "Rate",
-                     "How fast the pitch wobbles: slow is a lush shimmer, fast a vibrato-like "
-                     "warble. Sync locks it to the tempo");
-        new_name |= describe(knob_ch_depth, "Depth",
-                             "How much the pitch wobbles: more = a wider, deeper "
-                             "chorus");
-    }
+    // Chorus (CE-5)
+    new_name |= describe(knob_ch_mix, "E.Level",
+                         "The CE-5's E.Level: how loud the chorus is beside your dry signal. The "
+                         "dry always stays at full level, and the chorus never quite mutes");
+    new_name |= describe(knob_ch_rate, "Rate",
+                         "The CE-5's Rate: how fast the chorus moves; the knob turns like the "
+                         "pedal's (0.25 Hz at 7:00, 5.9 Hz at 5:00). Sync locks it to the tempo");
+    new_name |= describe(knob_ch_depth, "Depth",
+                         "The CE-5's Depth: how deep the pitch wobble is; at 0 there's barely any "
+                         "movement");
     new_name |=
         describe(knob_ch_ce5_low, "Low",
                  "The CE-5's Low filter (the outer knob): fully clockwise is open; turning it "
@@ -1015,10 +996,6 @@ void MainWindow::update_inactive_controls() {
     const QString why_dd8 = "the DD-8 types have the pedal's own saturation and no shimmer";
     set_inactive(knob_del_saturation, knob_del_saturation, dd8, why_dd8);
     set_inactive(knob_del_shimmer, knob_del_shimmer, dd8, why_dd8);
-    const bool ce5 = std::lround(knob_ch_type->value()) == ChorusProcessor::CE5;
-    const QString why_ce5 = "the CE-5 type's filter knobs (the Chorus type has none)";
-    set_inactive(knob_ch_ce5_low, knob_ch_ce5_low, !ce5, why_ce5);
-    set_inactive(knob_ch_ce5_high, knob_ch_ce5_high, !ce5, why_ce5);
     const bool cs3 = std::lround(knob_comp_type->value()) != CompressorProcessor::COMPRESSOR;
     const QString why_cs3 = "the CS-3 has a fixed ratio and one Attack knob (here Release)";
     set_inactive(knob_comp_ratio, knob_comp_ratio, cs3, why_cs3);
@@ -1852,7 +1829,7 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_phaser()] = col;
     }
 
-    // Chorus
+    // Chorus: the Boss CE-5 (Ce5Chorus.h)
     {
         using namespace NAMConstants;
         knob_ch_rate =
@@ -1861,62 +1838,41 @@ void MainWindow::setup_ui() {
             new KnobWidget("Depth", CHORUS_DEPTH_MIN, CHORUS_DEPTH_MAX, CHORUS_DEPTH_DEFAULT, "%");
         knob_ch_mix =
             new KnobWidget("Mix", CHORUS_MIX_MIN, CHORUS_MIX_MAX, CHORUS_MIX_DEFAULT, "%");
-        knob_ch_rate->set_scroll_step(0.1);
+        // Rate turns like the CE-5's: 0.25 Hz at 7:00, 0.86 Hz at 12:00, 5.9 Hz at 5:00.
+        std::array<KnobWidget::TaperPoint, ce5::RATE_HZ.size()> rate_curve{};
+        for (size_t i = 0; i < rate_curve.size(); ++i) {
+            rate_curve[i] = {ce5::KNOB_AT[i], ce5::RATE_HZ[i]};
+        }
+        knob_ch_rate->set_taper(rate_curve);
+        knob_ch_rate->set_value_formatter([](double hz) {
+            return QString("%1 Hz").arg(hz, 0, 'f', hz < 1.0 ? 2 : 1);
+        });
         knob_ch_depth->set_scroll_step(1.0);
         knob_ch_mix->set_scroll_step(1.0);
 
-        knob_ch_type =
-            late_knob("chorus", "type",
-                      new KnobWidget("Type", 0.0, ChorusProcessor::TYPE_COUNT - 1.0, 0.0, ""),
-                      [this](double v) {
-                          engine->get_chorus().set_type(static_cast<int>(std::lround(v)));
-                      });
-        knob_ch_type->set_snap(1.0);
-        knob_ch_type->set_scroll_step(1.0);
-        knob_ch_type->set_value_formatter([](double v) {
-            return std::lround(v) == ChorusProcessor::CE5 ? QString("CE-5") : QString("Chorus");
-        });
-        knob_ch_type->setToolTip(
-            "Chorus: NAM-X's chorus · CE-5: a model of a Boss CE-5 Chorus Ensemble, measured "
-            "from the real pedal. In CE-5, Mix is the pedal's E.Level (the dry stays, and the "
-            "chorus never fully mutes), Depth its knob, Low and High (▾) its filter knobs; "
-            "Stereo gives its two outputs, the chorus left and the dry right");
-        connect(knob_ch_type, &KnobWidget::value_changed, this,
-                &MainWindow::update_inactive_controls);
-        QWidget* col = make_effect_row("Chorus", sw_chorus_enable,
-                                       {knob_ch_mix, knob_ch_rate, knob_ch_depth, knob_ch_type},
-                                       &sw_chorus_stereo);
+        QWidget* col =
+            make_effect_row("Chorus", sw_chorus_enable, {knob_ch_mix, knob_ch_rate, knob_ch_depth},
+                            &sw_chorus_stereo);
         add_tempo_sync(col, knob_ch_rate, "Rate", false, 2 /* 1/1 */, CHORUS_RATE_MIN,
                        CHORUS_RATE_MAX, [this](double v) {
                            engine->get_chorus().set_rate_hz(static_cast<float>(v));
                        });
-        // GUIDELINE EXCEPTION (commented-out code, user's call 2026-10-01): Chorus modes are
-        // off for now; the chorus stays in its first mode, Normal (the engine default).
-        // KnobWidget* mode =
-        //     late_knob("chorus", "mode", new KnobWidget("Mode", 0, 3, 0), [this](double v) {
-        //         engine->get_chorus().set_mode(static_cast<int>(std::lround(v)));
-        //     });
-        // mode->set_snap(1.0);
-        // mode->set_value_formatter(&format_chorus_mode);
-        // mode->setToolTip("Normal · Tri (three voices) · Vintage (darker, triangle LFO) · "
-        //                  "Spatial (wider stereo)");
-        // append_to_row(col, mode);
         knob_ch_ce5_low = late_knob(
             "chorus", "ce5Low", new KnobWidget("Low", 0.0, 100.0, 100.0, "%"), [this](double v) {
-                engine->get_chorus().set_ce5_low_pct(static_cast<float>(v));
+                engine->get_chorus().set_low_pct(static_cast<float>(v));
             });
         knob_ch_ce5_low->set_scroll_step(1.0);
-        knob_ch_ce5_low->setToolTip("CE-5 type: the pedal's Low filter (the outer knob). 100 % "
-                                    "is fully clockwise, open; turning it down thins the "
-                                    "chorus sound's bass");
+        knob_ch_ce5_low->setToolTip("The CE-5's Low filter (the outer knob). 100 % is fully "
+                                    "clockwise, open; turning it down thins the chorus sound's "
+                                    "bass");
         knob_ch_ce5_high = late_knob(
             "chorus", "ce5High", new KnobWidget("High", 0.0, 100.0, 100.0, "%"), [this](double v) {
-                engine->get_chorus().set_ce5_high_pct(static_cast<float>(v));
+                engine->get_chorus().set_high_pct(static_cast<float>(v));
             });
         knob_ch_ce5_high->set_scroll_step(1.0);
-        knob_ch_ce5_high->setToolTip("CE-5 type: the pedal's High filter (the inner knob). 100 % "
-                                     "is fully clockwise, open; turning it down darkens the "
-                                     "chorus sound");
+        knob_ch_ce5_high->setToolTip("The CE-5's High filter (the inner knob). 100 % is fully "
+                                     "clockwise, open; turning it down darkens the chorus "
+                                     "sound");
         add_detail_row(col, {knob_ch_ce5_low, knob_ch_ce5_high});
         Theme::tag_card(col, "chorus");
 

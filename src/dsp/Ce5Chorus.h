@@ -57,6 +57,10 @@ constexpr std::array<float, 5> DELAY_MIN_MS{6.368f, 6.078f, 5.835f, 5.737f, 5.71
 constexpr std::array<float, 5> SWING_MS{0.033f, 0.621f, 1.44f, 2.133f, 2.422f};
 constexpr std::array<float, 5> POWER{1.0f, 1.07f, 1.17f, 1.25f, 1.27f};
 
+// Rate: the LFO at KNOB_AT (Hz). NAM-X's Rate knob follows this curve, log-interpolated in
+// between.
+constexpr std::array<float, 5> RATE_HZ{0.250f, 0.375f, 0.858f, 2.515f, 5.934f};
+
 // The swing against the LFO rate, re 0.86 Hz (log-Hz interpolation, flat outside).
 constexpr std::array<float, 5> SWING_RATE_HZ{0.25f, 0.375f, 0.86f, 2.515f, 5.93f};
 constexpr std::array<float, 5> SWING_SCALE{1.135f, 1.09f, 1.0f, 0.915f, 0.867f};
