@@ -391,7 +391,6 @@ private:
     KnobWidget* knob_tr_rate = nullptr;
     KnobWidget* knob_tr_depth = nullptr;
     KnobWidget* knob_tr_wave = nullptr;
-    KnobWidget* knob_tr_type = nullptr;
 
     ToggleSwitch* sw_delay_enable = nullptr;
     ToggleSwitch* sw_delay_stereo = nullptr;

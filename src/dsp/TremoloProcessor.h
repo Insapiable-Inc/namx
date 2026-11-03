@@ -9,22 +9,12 @@
 namespace namx
 {
 
-// Tremolo: amplitude modulation. Stereo uses a 180° LFO offset (auto-pan, like the other
-// modulation effects).
-//
-// Types (preset values — append only):
-//   SINE  a sine LFO, gain 1 − depth·(1 − sin)/2 (the original NAM-X tremolo);
-//   TR2   the Boss TR-2 model (Tr2Tremolo.h): Depth and Wave follow the pedal's knob maps
-//         (0–100 % = 7:00–5:00), and the audio gets the pedal's 70 Hz low cut.
+// Tremolo: a model of a Boss TR-2 (Tr2Tremolo.h). Depth and Wave follow the pedal's knob maps
+// (0–100 % = 7:00–5:00), Rate is in Hz, and the audio gets the pedal's 70 Hz low cut. Stereo
+// runs a second gain 180° behind the first (auto-pan, like the other modulation effects).
 class TremoloProcessor : public EffectBase
 {
 public:
-    enum Type
-    {
-        SINE = 0,
-        TR2 = 1
-    };
-
     bool supports_stereo_out() const override {
         return true;
     }
@@ -40,10 +30,7 @@ public:
     void set_depth_pct(float pct) {
         depth_pct.store(pct);
     }
-    void set_type(int t) {
-        type.store(t == TR2 ? TR2 : SINE);
-    }
-    // The TR-2's Wave knob, 0–100 % (TR2 type only): triangle → square.
+    // The TR-2's Wave knob, 0–100 %: triangle → square.
     void set_wave_pct(float pct) {
         wave_pct.store(pct);
     }
@@ -57,7 +44,7 @@ public:
 
 protected:
     void on_sample_rate_changed(double sr) override {
-        tr2_coefficients.prepare(tr2::SUPPLY, sr);
+        coefficients.prepare(tr2::SUPPLY, sr);
         reset();
     }
     void sync_right_channel() override {
@@ -69,8 +56,8 @@ protected:
     void process_block_stereo_out(float* l, float* r, size_t nframes) override;
 
 private:
-    // The TR2 type's versions of the three paths.
-    struct Tr2Block
+    // One block's settings, from the knobs.
+    struct Block
     {
         const tr2::Voicing& voicing;
         const tr2::Coefficients& k;
@@ -79,10 +66,7 @@ private:
         float depth;
         float top;
     };
-    Tr2Block tr2_block() const;
-    void tr2_mono(float* buf, size_t nframes);
-    void tr2_dual(float* l, float* r, size_t nframes);
-    void tr2_stereo_out(float* l, float* r, size_t nframes);
+    Block block_settings() const;
 
     void advance_phase(float ph_inc) {
         phase += ph_inc;
@@ -93,11 +77,10 @@ private:
 
     atomic<float> rate_hz{5.0f};
     atomic<float> depth_pct{50.0f};
-    atomic<int> type{SINE};
     atomic<float> wave_pct{50.0f};
 
     float phase{0.0f};
-    tr2::Coefficients tr2_coefficients;
+    tr2::Coefficients coefficients;
     // The right follower runs the auto-pan's offset LFO in stereo out; in dual mode both
     // channels share the left one's gain.
     tr2::Follower follower_l;

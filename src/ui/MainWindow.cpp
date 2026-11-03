@@ -912,21 +912,17 @@ void MainWindow::describe_controls() {
     show_clock(knob_ch_ce5_low, true);
     show_clock(knob_ch_ce5_high, true);
 
-    // Tremolo | TR-2
-    const bool tr2 = std::lround(knob_tr_type->value()) == TremoloProcessor::TR2;
+    // Tremolo (TR-2)
     new_name |= describe(knob_tr_rate, "Rate",
-                         QString(tr2 ? "The TR-2's Rate: how fast" : "How fast") +
-                             " the volume pulses. Sync locks it to the tempo");
-    new_name |=
-        describe(knob_tr_depth, "Depth",
-                 tr2 ? "The TR-2's Depth: how deep the pulse is; fully up it chops to near silence"
-                     : "How deep the pulse is: 0 % changes nothing, 100 % drops to silence on each "
-                       "pulse");
+                         "The TR-2's Rate: how fast the volume pulses. Sync locks it to the tempo");
+    new_name |= describe(knob_tr_depth, "Depth",
+                         "The TR-2's Depth: how deep the pulse is; fully up it chops to near "
+                         "silence");
     new_name |=
         describe(knob_tr_wave, "Wave",
                  "The TR-2's Wave: the pulse's shape, from a smooth triangle (7:00) to a hard "
                  "on/off square (5:00)");
-    show_clock(knob_tr_depth, tr2);
+    show_clock(knob_tr_depth, true);
     show_clock(knob_tr_wave, true);
 
     // Delay | DD-8
@@ -1024,9 +1020,6 @@ void MainWindow::update_inactive_controls() {
     set_inactive(sw_wah_manual->parentWidget(), sw_wah_manual, aw3, why_aw3);
     set_inactive(knob_wah_aw3_decay, knob_wah_aw3_decay, !aw3,
                  "the AW-3 types' Decay knob (the Wah type has none)");
-    set_inactive(knob_tr_wave, knob_tr_wave,
-                 std::lround(knob_tr_type->value()) != TremoloProcessor::TR2,
-                 "the Sine type has one shape; Wave is the TR-2's");
     const bool ge7 = std::lround(knob_eq_type->value()) == EQProcessor::GE7;
     for (KnobWidget* k : eq_parametric_knobs) {
         set_inactive(k, k, ge7, "the GE-7 type uses its own sliders (the second detail row)");
@@ -1915,7 +1908,7 @@ void MainWindow::setup_ui() {
         fx_cols[&rot] = col;
     }
 
-    // Tremolo
+    // Tremolo: the Boss TR-2 (Tr2Tremolo.h)
     {
         using namespace NAMConstants;
         knob_tr_rate =
@@ -1933,26 +1926,9 @@ void MainWindow::setup_ui() {
             });
         wave->set_scroll_step(1.0);
         knob_tr_wave = wave;
-        KnobWidget* tr_type = late_knob(
-            "tremolo", "type", new KnobWidget("Type", 0.0, 1.0, 0.0, ""), [this](double v) {
-                engine->get_tremolo().set_type(static_cast<int>(std::lround(v)));
-            });
-        tr_type->set_snap(1.0);
-        tr_type->set_scroll_step(1.0);
-        tr_type->set_value_formatter([](double v) {
-            // Index order is the preset value (tremolo/type): Sine, TR2.
-            static const char* const names[] = {"Sine", "TR-2"};
-            return QString(names[std::clamp(static_cast<int>(std::lround(v)), 0, 1)]);
-        });
-        tr_type->setToolTip("Sine: a smooth sine tremolo · TR-2: a model of a Boss TR-2, "
-                            "measured from the real pedal; the knobs take its names and show "
-                            "its clock positions");
-        knob_tr_type = tr_type;
-        connect(tr_type, &KnobWidget::value_changed, this, &MainWindow::update_inactive_controls);
 
-        QWidget* col =
-            make_effect_row("Tremolo", sw_tremolo_enable,
-                            {knob_tr_depth, knob_tr_rate, wave, tr_type}, &sw_tremolo_stereo);
+        QWidget* col = make_effect_row("Tremolo", sw_tremolo_enable,
+                                       {knob_tr_depth, knob_tr_rate, wave}, &sw_tremolo_stereo);
         add_tempo_sync(col, knob_tr_rate, "Rate", false, 10 /* 1/8 */, TREMOLO_RATE_MIN,
                        TREMOLO_RATE_MAX, [this](double v) {
                            engine->get_tremolo().set_rate_hz(static_cast<float>(v));
