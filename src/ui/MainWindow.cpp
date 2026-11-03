@@ -720,25 +720,6 @@ void MainWindow::update_inactive_controls() {
     set_inactive(knob_del_right_time, knob_del_right_time, mono_delay, why_mono);
     KnobWidget* right_note = sync_of(knob_del_right_time).note_knob;
     set_inactive(right_note, right_note, mono_delay, why_mono);
-
-    const bool aw3 = std::lround(knob_wah_type->value()) != DynamicWahProcessor::WAH;
-    const bool manual = sw_wah_manual->isChecked() && !aw3;
-    set_inactive(knob_wah_sens, knob_wah_sens, manual,
-                 "in Manual mode Position sweeps the wah, not your playing");
-    set_inactive(knob_wah_pos, knob_wah_pos, !manual && !aw3,
-                 "in Auto mode your playing sweeps the wah; turn Manual on to use Position");
-    set_inactive(sw_wah_reverse->parentWidget(), sw_wah_reverse, !manual && !aw3,
-                 "Reverse flips Position, which only works in Manual mode");
-    // The AW-3 types call the knobs by the pedal's names and show its clock positions.
-    knob_wah_sens->set_label(aw3 ? "Sens" : "Sensitivity");
-    knob_wah_pos->set_label(aw3 ? "Manual" : "Position");
-    knob_wah_sens->set_value_formatter(aw3 ? clock_position : std::function<QString(double)>{});
-    knob_wah_pos->set_value_formatter(aw3 ? clock_position : std::function<QString(double)>{});
-    const QString why_aw3 = "the AW-3 has a fixed resonance and no pedal mode";
-    set_inactive(knob_wah_res, knob_wah_res, aw3, why_aw3);
-    set_inactive(sw_wah_manual->parentWidget(), sw_wah_manual, aw3, why_aw3);
-    set_inactive(knob_wah_aw3_decay, knob_wah_aw3_decay, !aw3,
-                 "the AW-3 types' Decay knob (the Wah type has none)");
 }
 
 void MainWindow::setup_ui() {
@@ -1008,89 +989,65 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_comp()] = col;
     }
 
-    // Wah
+    // Wah: the Boss AW-3 (Aw3Wah.h), shown with the pedal's names and clock positions
     {
         using namespace NAMConstants;
-        knob_wah_sens =
-            new KnobWidget("Sensitivity", WAH_SENS_MIN, WAH_SENS_MAX, WAH_SENS_DEFAULT, "%");
-        knob_wah_res = new KnobWidget("Resonance", WAH_RES_MIN, WAH_RES_MAX, WAH_RES_DEFAULT, "%");
+        knob_wah_sens = new KnobWidget("Sens", WAH_SENS_MIN, WAH_SENS_MAX, WAH_SENS_DEFAULT, "%");
         knob_wah_mix = new KnobWidget("Mix", WAH_MIX_MIN, WAH_MIX_MAX, WAH_MIX_DEFAULT, "%");
         knob_wah_sens->set_scroll_step(1.0);
-        knob_wah_res->set_scroll_step(1.0);
         knob_wah_mix->set_scroll_step(1.0);
-
-        // Mode: Auto, or Manual when switched on (registered as "dynamicWah/mode").
-        sw_wah_manual = new ToggleSwitch;
-        sw_wah_manual->setCheckable(true);
-        sw_wah_manual->setToolTip("Manual: Position sweeps the wah (map an expression pedal) · "
-                                  "off = Auto: your playing sweeps it");
-        // GUIDELINE EXCEPTION (commented-out code, user's call 2026-10-01): the Mode knob
-        // this switch replaced, kept for reference.
-        // KnobWidget* mode =
-        //     late_knob("dynamicWah", "mode", new KnobWidget("Mode", 0, 1, 0), [this](double v) {
-        //         engine->get_wah().set_pedal_mode(v > 0.5);
-        //     });
-        // mode->set_snap(1.0);
-        // mode->set_value_formatter([](double v) {
-        //     return v > 0.5 ? QString("Pedal") : QString("Auto");
-        // });
-        // mode->setToolTip("Auto: the envelope sweeps the wah · Pedal: Position sweeps it (map an "
-        //                  "expression pedal)");
-        KnobWidget* pos = late_knob("dynamicWah", "position",
-                                    new KnobWidget("Position", WAH_POSITION_MIN, WAH_POSITION_MAX,
-                                                   WAH_POSITION_DEFAULT, "%"),
-                                    [this](double v) {
-                                        engine->get_wah().set_position_pct(static_cast<float>(v));
-                                    });
+        knob_wah_sens->set_value_formatter(clock_position);
+        knob_wah_sens->setToolTip("The AW-3's Sens: how far your playing moves the filter");
+        knob_wah_mix->setToolTip("Blends the dry signal back in (100 % = the pedal alone)");
+        KnobWidget* pos = late_knob(
+            "dynamicWah", "position",
+            new KnobWidget("Manual", WAH_POSITION_MIN, WAH_POSITION_MAX, WAH_POSITION_DEFAULT, "%"),
+            [this](double v) {
+                engine->get_wah().set_position_pct(static_cast<float>(v));
+            });
         pos->set_scroll_step(1.0);
+        pos->set_value_formatter(clock_position);
+        pos->setToolTip("The AW-3's Manual: where the filter rests (map an expression pedal "
+                        "here to sweep it)");
         knob_wah_pos = pos;
-        knob_wah_type =
-            late_knob("dynamicWah", "type",
-                      new KnobWidget("Type", 0.0, DynamicWahProcessor::TYPE_COUNT - 1.0, 0.0, ""),
-                      [this](double v) {
-                          engine->get_wah().set_type(static_cast<int>(std::lround(v)));
-                      });
-        knob_wah_type->set_snap(1.0);
-        knob_wah_type->set_scroll_step(1.0);
-        knob_wah_type->set_name_visible(false); // "Type: Wah", like the Chorus's
-        knob_wah_type->set_value_formatter([](double v) {
-            switch (std::lround(v)) {
-                case DynamicWahProcessor::AW3_UP:
-                    return QString("Type: AW-3 Up");
-                case DynamicWahProcessor::AW3_DOWN:
-                    return QString("Type: AW-3 Down");
-                case DynamicWahProcessor::AW3_SHARP:
-                    return QString("Type: AW-3 Sharp");
-                default:
-                    return QString("Type: Wah");
-            }
-        });
-        knob_wah_type->setToolTip(
-            "Wah: NAM-X's wah · AW-3: a model of a Boss AW-3 Dynamic Wah, measured from the "
-            "real pedal, in its Up, Down or Sharp mode. Up: playing harder opens the filter "
-            "toward 2.2 kHz · Down: it rests high and playing pulls it down to ~400 Hz · "
-            "Sharp: Up with a taller, narrower peak. In the AW-3 types Sensitivity is the "
-            "pedal's Sens, Position its Manual (where the filter rests) — renamed so, and shown as "
-            "the pedal's clock positions, 7:00 to 5:00 — and Decay (▾) how slowly it returns; "
-            "Resonance and the Manual switch do nothing");
-        connect(knob_wah_type, &KnobWidget::value_changed, this,
-                &MainWindow::update_inactive_controls);
-        QWidget* col = make_effect_row(
-            "Wah", sw_wah_enable, {knob_wah_mix, knob_wah_sens, pos, knob_wah_res, knob_wah_type});
-        sw_wah_reverse = make_reverse_switch(col, "Position");
-        put_in_sync_column(col, make_caption_switch(sw_wah_manual, "Manual"));
-        connect(sw_wah_manual, &ToggleSwitch::toggled, this, &MainWindow::update_inactive_controls);
         knob_wah_aw3_decay =
             late_knob("dynamicWah", "aw3Decay", new KnobWidget("Decay", 0.0, 100.0, 50.0, "%"),
                       [this](double v) {
-                          engine->get_wah().set_aw3_decay_pct(static_cast<float>(v));
+                          engine->get_wah().set_decay_pct(static_cast<float>(v));
                       });
         knob_wah_aw3_decay->set_scroll_step(1.0);
         knob_wah_aw3_decay->set_value_formatter(clock_position);
         knob_wah_aw3_decay->setToolTip(
-            "AW-3 types: the pedal's Decay knob — how slowly the filter returns after you "
-            "play (7:00 about 0.3 s, 5:00 about 2 s)");
-        add_detail_row(col, {knob_wah_aw3_decay});
+            "The AW-3's Decay knob — how slowly the filter returns after you play (7:00 about "
+            "0.3 s, 5:00 about 2 s)");
+        knob_wah_type = late_knob("dynamicWah", "type",
+                                  new KnobWidget("Type", DynamicWahProcessor::FIRST_TYPE,
+                                                 DynamicWahProcessor::LAST_TYPE,
+                                                 DynamicWahProcessor::AW3_UP, ""),
+                                  [this](double v) {
+                                      engine->get_wah().set_type(static_cast<int>(std::lround(v)));
+                                  });
+        knob_wah_type->set_snap(1.0);
+        knob_wah_type->set_scroll_step(1.0);
+        knob_wah_type->set_name_visible(false); // "Type: Up", like the Chorus's
+        knob_wah_type->set_value_formatter([](double v) {
+            switch (std::lround(v)) {
+                case DynamicWahProcessor::AW3_DOWN:
+                    return QString("Type: Down");
+                case DynamicWahProcessor::AW3_SHARP:
+                    return QString("Type: Sharp");
+                default:
+                    return QString("Type: Up");
+            }
+        });
+        knob_wah_type->setToolTip(
+            "A model of a Boss AW-3 Dynamic Wah, measured from the real pedal, in its Up, Down "
+            "or Sharp mode. Up: playing harder opens the filter toward 2.2 kHz · Down: it rests "
+            "high and playing pulls it down to ~400 Hz · Sharp: Up with a taller, narrower peak");
+        QWidget* col = make_effect_row("Wah", sw_wah_enable, {knob_wah_mix, knob_wah_sens, pos});
+        sw_wah_reverse = make_reverse_switch(col, "Manual");
+        append_to_row(col, knob_wah_aw3_decay);
+        append_to_row(col, knob_wah_type);
         Theme::tag_card(col, "wah");
 
         fx_cols[&engine->get_wah()] = col;
@@ -2986,16 +2943,10 @@ void MainWindow::register_parameters() {
     toggle_param("dynamicWah", "enabled", sw_wah_enable, [e](bool b) {
         e->get_wah().set_enabled(b);
     });
-    toggle_param("dynamicWah", "mode", sw_wah_manual, [e](bool b) {
-        e->get_wah().set_pedal_mode(b);
-    });
     // Reverse: read by the MIDI mapper (MidiTarget::reverse), nothing for the engine.
     toggle_param("dynamicWah", "reverse", sw_wah_reverse, [](bool) {});
     knob_param("dynamicWah", "sensitivity", knob_wah_sens, [e](double v) {
         e->get_wah().set_sensitivity_pct(static_cast<float>(v));
-    });
-    knob_param("dynamicWah", "resonance", knob_wah_res, [e](double v) {
-        e->get_wah().set_resonance_pct(static_cast<float>(v));
     });
     knob_param("dynamicWah", "mix", knob_wah_mix, [e](double v) {
         e->get_wah().set_mix_pct(static_cast<float>(v));

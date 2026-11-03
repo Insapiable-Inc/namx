@@ -153,10 +153,6 @@ constexpr double WAH_SENS_MIN = 0.0;
 constexpr double WAH_SENS_MAX = 100.0;
 constexpr double WAH_SENS_DEFAULT = 70.0;
 
-constexpr double WAH_RES_MIN = 0.0;
-constexpr double WAH_RES_MAX = 100.0;
-constexpr double WAH_RES_DEFAULT = 60.0;
-
 constexpr double WAH_MIX_MIN = 0.0;
 constexpr double WAH_MIX_MAX = 100.0;
 constexpr double WAH_MIX_DEFAULT = 100.0;

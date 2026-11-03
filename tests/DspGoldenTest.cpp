@@ -237,20 +237,13 @@ static unique_ptr<CompressorProcessor> make_compressor() {
     return fx;
 }
 
-static unique_ptr<DynamicWahProcessor> make_wah_pedal() {
-    auto fx = make_unique<DynamicWahProcessor>();
-    fx->set_pedal_mode(true);
-    fx->set_position_pct(70.0f);
-    return fx;
-}
-
 // The AW-3 types: Sens 3:00, Manual 12:00, Decay a little short of noon.
 static unique_ptr<DynamicWahProcessor> make_wah_aw3(int type) {
     auto fx = make_unique<DynamicWahProcessor>();
     fx->set_type(type);
     fx->set_sensitivity_pct(80.0f);
     fx->set_position_pct(50.0f);
-    fx->set_aw3_decay_pct(40.0f);
+    fx->set_decay_pct(40.0f);
     return fx;
 }
 
@@ -473,10 +466,6 @@ void DspGoldenTest::initTestCase() {
 
     both("gate", &make_gate);
     both("compressor", &make_compressor);
-    both("wah", [] {
-        return make_unique<DynamicWahProcessor>();
-    });
-    both("wah-pedal", &make_wah_pedal);
     both("wah-aw3-up", [] {
         return make_wah_aw3(DynamicWahProcessor::AW3_UP);
     });
@@ -596,7 +585,10 @@ void DspGoldenTest::mono_to_stereo_edge() {
     const std::map<string, std::function<unique_ptr<EffectBase>()>> makers = {
         {"gate", make_gate},
         {"compressor", make_compressor},
-        {"wah", make_wah_pedal},
+        {"wah",
+         [] {
+             return make_wah_aw3(DynamicWahProcessor::AW3_UP);
+         }},
         {"flanger", make_flanger},
         {"phaser", make_phaser_feedback},
         {"eq", make_eq},
