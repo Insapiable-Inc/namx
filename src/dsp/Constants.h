@@ -79,13 +79,9 @@ constexpr double FLANGER_DEPTH_MIN = 0.0;
 constexpr double FLANGER_DEPTH_MAX = 100.0;
 constexpr double FLANGER_DEPTH_DEFAULT = 50.0;
 
-constexpr double FLANGER_FEEDBACK_MIN = -99.0;
+constexpr double FLANGER_FEEDBACK_MIN = 0.0; // the BF-3's Res
 constexpr double FLANGER_FEEDBACK_MAX = 99.0;
 constexpr double FLANGER_FEEDBACK_DEFAULT = 0.0;
-
-constexpr double FLANGER_MIX_MIN = 0.0;
-constexpr double FLANGER_MIX_MAX = 100.0;
-constexpr double FLANGER_MIX_DEFAULT = 50.0;
 
 // Phaser
 // Up to 10 Hz for fast Phase 90 / Uni-Vibe "chop" settings (~7–8 Hz).

@@ -348,11 +348,9 @@ private:
     KnobWidget* knob_wah_pos = nullptr;
 
     ToggleSwitch* sw_flanger_enable = nullptr;
-    ToggleSwitch* sw_flanger_stereo = nullptr;
     KnobWidget* knob_fl_rate = nullptr;
     KnobWidget* knob_fl_depth = nullptr;
     KnobWidget* knob_fl_feedback = nullptr;
-    KnobWidget* knob_fl_mix = nullptr;
     KnobWidget* knob_fl_type = nullptr;
 
     ToggleSwitch* sw_phaser_enable = nullptr;
