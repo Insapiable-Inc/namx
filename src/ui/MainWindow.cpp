@@ -331,8 +331,8 @@ MainWindow::MainWindow(QWidget* parent)
     connect(preset_state_timer, &QTimer::timeout, this, &MainWindow::update_preset_state);
 
     // Knob tapers (Phase 9): times, rates and frequencies on log dials.
-    for (KnobWidget* k : {knob_gate_attack, knob_gate_release, knob_comp_attack, knob_comp_release,
-                          knob_ph_rate, knob_tr_rate, knob_del_time, knob_del_right_time}) {
+    for (KnobWidget* k : {knob_gate_attack, knob_gate_release, knob_comp_release, knob_ph_rate,
+                          knob_tr_rate, knob_del_time, knob_del_right_time}) {
         k->set_log_taper(true);
     }
 
@@ -752,47 +752,21 @@ void MainWindow::describe_controls() {
                  "How fast the gate opens when you play. Short keeps the pick's attack; longer "
                  "softens it into a fade-in");
 
-    // Compressor | CS-3
-    const bool cs3 = std::lround(knob_comp_type->value()) != CompressorProcessor::COMPRESSOR;
-    if (cs3) {
-        new_name |=
-            describe(knob_comp_thresh, "Sustain",
-                     "The CS-3's Sustain, shown as the input level that reaches the pedal's fixed "
-                     "ceiling. Lower = more sustain: quiet notes are lifted to the same level and "
-                     "a note holds longer before it fades (and the hiss comes up with it)");
-        new_name |=
-            describe(knob_comp_release, "Attack",
-                     "The CS-3's Attack, shown as how long the volume takes to come back after a "
-                     "loud pick (44–458 ms). Short lets every pick's snap through — a spanky, "
-                     "percussive sound; long evens the notes out into a smooth, squashed sustain");
-        new_name |= describe(knob_comp_makeup, "Level", "The CS-3's Level: the output volume");
-        // The Compressor type's Attack is dimmed here; "Attack" is now the pedal's.
-        new_name |= describe(knob_comp_attack, "Unused", "The Compressor type's attack time");
-    } else {
-        new_name |=
-            describe(knob_comp_thresh, "Threshold",
-                     "The level where compression starts. Lower = more of your playing is "
-                     "squeezed: more sustain, less difference between soft and hard picking");
-        new_name |=
-            describe(knob_comp_release, "Release",
-                     "How fast the volume comes back after the compressor turned it down. Short "
-                     "sounds lively and can pump; long sounds smooth and even");
-        new_name |=
-            describe(knob_comp_makeup, "Level",
-                     "Make-up gain after the compressor, to bring the squeezed signal back up");
-        new_name |=
-            describe(knob_comp_attack, "Attack",
-                     "How quickly it clamps down on a loud pick. Longer lets the pick's snap "
-                     "through before the squeeze, shorter flattens it");
-    }
-    new_name |=
-        describe(knob_comp_ratio, "Ratio",
-                 "How hard it squeezes above the threshold: 2:1 is gentle, 10:1 and up is close "
-                 "to a limiter");
-    new_name |=
-        describe(knob_comp_cs3_tone, "Tone",
-                 "The CS-3's Tone: up brightens, down darkens (a tilt around 1 kHz). 12:00 is "
-                 "neutral");
+    // Compressor (CS-3)
+    new_name |= describe(knob_comp_thresh, "Sustain",
+                         "The CS-3's Sustain, shown as the input level that reaches the pedal's "
+                         "fixed ceiling. Lower = more sustain: quiet notes are lifted to the same "
+                         "level and a note holds longer before it fades (and the hiss comes up "
+                         "with it)");
+    new_name |= describe(knob_comp_release, "Attack",
+                         "The CS-3's Attack, shown as how long the volume takes to come back "
+                         "after a loud pick (44–458 ms). Short lets every pick's snap through — a "
+                         "spanky, percussive sound; long evens the notes out into a smooth, "
+                         "squashed sustain");
+    new_name |= describe(knob_comp_makeup, "Level", "The CS-3's Level: the output volume");
+    new_name |= describe(knob_comp_cs3_tone, "Tone",
+                         "The CS-3's Tone: up brightens, down darkens (a tilt around 1 kHz). "
+                         "12:00 is neutral");
     show_clock(knob_comp_cs3_tone, true);
 
     // Wah | AW-3 Up / Down / Sharp
@@ -974,12 +948,6 @@ void MainWindow::update_inactive_controls() {
     set_inactive(knob_del_right_time, knob_del_right_time, mono_delay, why_mono);
     KnobWidget* right_note = sync_of(knob_del_right_time).note_knob;
     set_inactive(right_note, right_note, mono_delay, why_mono);
-    const bool cs3 = std::lround(knob_comp_type->value()) != CompressorProcessor::COMPRESSOR;
-    const QString why_cs3 = "the CS-3 has a fixed ratio and one Attack knob (here Release)";
-    set_inactive(knob_comp_ratio, knob_comp_ratio, cs3, why_cs3);
-    set_inactive(knob_comp_attack, knob_comp_attack, cs3, why_cs3);
-    set_inactive(knob_comp_cs3_tone, knob_comp_cs3_tone, !cs3,
-                 "the CS-3 type's Tone knob (the Compressor type has none)");
 
     const long phaser_type = std::lround(knob_ph_type->value());
     set_inactive(knob_ph_mix, knob_ph_mix, phaser_type != PhaserProcessor::PHASE_90,
@@ -1328,67 +1296,55 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_gate()] = col;
     }
 
-    // Compressor
+    // Compressor: the Boss CS-3 (Cs3Compressor.h)
     {
         using namespace NAMConstants;
         knob_comp_thresh = new KnobWidget("Threshold", COMP_THRESH_MIN, COMP_THRESH_MAX,
                                           COMP_THRESH_DEFAULT, "dB");
-        knob_comp_ratio =
-            new KnobWidget("Ratio", COMP_RATIO_MIN, COMP_RATIO_MAX, COMP_RATIO_DEFAULT, ":1");
-        knob_comp_attack =
-            new KnobWidget("Attack", COMP_ATTACK_MIN, COMP_ATTACK_MAX, COMP_ATTACK_DEFAULT, "ms");
         knob_comp_release = new KnobWidget("Release", COMP_RELEASE_MIN, COMP_RELEASE_MAX,
                                            COMP_RELEASE_DEFAULT, "ms");
         knob_comp_makeup =
             new KnobWidget("Level", COMP_MAKEUP_MIN, COMP_MAKEUP_MAX, COMP_MAKEUP_DEFAULT, "dB");
         knob_comp_thresh->set_scroll_step(1.0);
-        knob_comp_ratio->set_scroll_step(0.5);
-        knob_comp_attack->set_scroll_step(1.0);
         knob_comp_release->set_scroll_step(10.0);
         knob_comp_makeup->set_scroll_step(0.5);
+        knob_comp_thresh->setToolTip("The CS-3's Sustain, as the input level that reaches the "
+                                     "pedal's fixed ceiling: lower = more sustain");
+        knob_comp_release->setToolTip("The CS-3's Attack, as how fast the volume comes back "
+                                      "after a loud note: short keeps every pick's attack");
+        knob_comp_makeup->setToolTip("The CS-3's Level: the output volume");
 
         knob_comp_type =
             late_knob("compressor", "type",
-                      new KnobWidget("Type", 0.0, CompressorProcessor::TYPE_COUNT - 1.0, 0.0, ""),
+                      new KnobWidget("Type", CompressorProcessor::FIRST_TYPE,
+                                     CompressorProcessor::LAST_TYPE, CompressorProcessor::CS3, ""),
                       [this](double v) {
                           engine->get_comp().set_type(static_cast<int>(std::lround(v)));
                       });
         knob_comp_type->set_snap(1.0);
         knob_comp_type->set_scroll_step(1.0);
         knob_comp_type->set_value_formatter([](double v) {
-            switch (std::lround(v)) {
-                case CompressorProcessor::CS3:
-                    return QString("CS-3");
-                case CompressorProcessor::CS3_REFIT:
-                    return QString("CS-3 (refit)");
-                default:
-                    return QString("Compressor");
-            }
+            return std::lround(v) == CompressorProcessor::CS3_REFIT ? QString("CS-3 (refit)")
+                                                                    : QString("CS-3");
         });
         knob_comp_type->setToolTip(
-            "Compressor: NAM-X's compressor · CS-3: a model of a Boss CS-3 Compression "
-            "Sustainer, measured from the real pedal — a fixed output ceiling · CS-3 (refit): "
-            "the CS-3 with the 2026-10-30 release refit, to compare with CS-3. In CS-3, "
-            "Threshold is the pedal's Sustain (the input level that reaches the ceiling; lower "
-            "= more sustain), Release its Attack knob (how fast the gain comes back: short "
-            "keeps every pick's attack), Level the output, Tone (▾) its Tone; Ratio and Attack "
-            "do nothing");
-        connect(knob_comp_type, &KnobWidget::value_changed, this,
-                &MainWindow::update_inactive_controls);
+            "CS-3: a model of a Boss CS-3 Compression Sustainer, measured from the real pedal — "
+            "a fixed output ceiling · CS-3 (refit): the CS-3 with the 2026-10-30 release refit, "
+            "to compare with CS-3");
         QWidget* col = make_effect_row("Compressor", sw_comp_enable,
-                                       {knob_comp_thresh, knob_comp_ratio, knob_comp_attack,
-                                        knob_comp_release, knob_comp_makeup, knob_comp_type});
+                                       {knob_comp_thresh, knob_comp_release, knob_comp_makeup});
         gr_comp = new GainReductionMeter(20.0f, Theme::accent("comp"));
         place_across_switch_columns(col, gr_comp);
         knob_comp_cs3_tone =
             late_knob("compressor", "cs3Tone", new KnobWidget("Tone", 0.0, 100.0, 50.0, "%"),
                       [this](double v) {
-                          engine->get_comp().set_cs3_tone_pct(static_cast<float>(v));
+                          engine->get_comp().set_tone_pct(static_cast<float>(v));
                       });
         knob_comp_cs3_tone->set_scroll_step(1.0);
-        knob_comp_cs3_tone->setToolTip("CS-3 type: the pedal's Tone knob. 50 % is 12:00; up "
-                                       "brightens, down darkens (a tilt around 1 kHz)");
-        add_detail_row(col, {knob_comp_cs3_tone});
+        knob_comp_cs3_tone->setToolTip("The CS-3's Tone knob. 50 % is 12:00; up brightens, down "
+                                       "darkens (a tilt around 1 kHz)");
+        append_to_row(col, knob_comp_cs3_tone);
+        append_to_row(col, knob_comp_type);
         Theme::tag_card(col, "comp");
 
         fx_cols[&engine->get_comp()] = col;
@@ -3603,12 +3559,6 @@ void MainWindow::register_parameters() {
     });
     knob_param("compressor", "threshold", knob_comp_thresh, [e](double v) {
         e->get_comp().set_threshold(static_cast<float>(v));
-    });
-    knob_param("compressor", "ratio", knob_comp_ratio, [e](double v) {
-        e->get_comp().set_ratio(static_cast<float>(v));
-    });
-    knob_param("compressor", "attack", knob_comp_attack, [e](double v) {
-        e->get_comp().set_attack(static_cast<float>(v));
     });
     knob_param("compressor", "release", knob_comp_release, [e](double v) {
         e->get_comp().set_release(static_cast<float>(v));
