@@ -10,6 +10,10 @@
 namespace namx
 {
 
+static_assert(static_cast<float>(NAMConstants::FLANGER_RATE_MIN) == bf3::RATE_HZ.front() &&
+                  static_cast<float>(NAMConstants::FLANGER_RATE_MAX) == bf3::RATE_HZ.back(),
+              "the Rate knob spans the pedal's");
+
 void FlangerProcessor::on_sample_rate_changed(double sr) {
     const float longest_ms = std::max(BASE_MS + DEPTH_MS + 5.0f, bf3::MAX_DELAY_MS);
     const size_t length = static_cast<size_t>(longest_ms * sr / 1000.0f) + 4;

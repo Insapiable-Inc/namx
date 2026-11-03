@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -331,8 +332,8 @@ MainWindow::MainWindow(QWidget* parent)
 
     // Knob tapers (Phase 9): times, rates and frequencies on log dials.
     for (KnobWidget* k :
-         {knob_gate_attack, knob_gate_release, knob_comp_attack, knob_comp_release, knob_fl_rate,
-          knob_ph_rate, knob_ch_rate, knob_tr_rate, knob_del_time, knob_del_right_time}) {
+         {knob_gate_attack, knob_gate_release, knob_comp_attack, knob_comp_release, knob_ph_rate,
+          knob_ch_rate, knob_tr_rate, knob_del_time, knob_del_right_time}) {
         k->set_log_taper(true);
     }
 
@@ -1151,7 +1152,15 @@ void MainWindow::setup_ui() {
                                           FLANGER_FEEDBACK_DEFAULT, "%");
         knob_fl_mix =
             new KnobWidget("Mix", FLANGER_MIX_MIN, FLANGER_MIX_MAX, FLANGER_MIX_DEFAULT, "%");
-        knob_fl_rate->set_scroll_step(0.1);
+        // Rate turns like the BF-3's: 0.06 Hz at 7:00, 0.33 Hz at 12:00, 10 Hz at 5:00.
+        std::array<KnobWidget::TaperPoint, bf3::RATE_HZ.size()> rate_curve{};
+        for (size_t i = 0; i < rate_curve.size(); ++i) {
+            rate_curve[i] = {bf3::KNOB_AT[i], bf3::RATE_HZ[i]};
+        }
+        knob_fl_rate->set_taper(rate_curve);
+        knob_fl_rate->set_value_formatter([](double hz) {
+            return QString("%1 Hz").arg(hz, 0, 'f', hz < 1.0 ? 2 : 1);
+        });
         knob_fl_depth->set_scroll_step(1.0);
         knob_fl_feedback->set_scroll_step(1.0);
         knob_fl_mix->set_scroll_step(1.0);
