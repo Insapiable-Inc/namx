@@ -52,7 +52,8 @@ expected<void, QString> validate(const QJsonObject& obj, const ParamRegistry& pa
 
 // Rewrites keys older builds saved into today's (also for session state, which uses the
 // same keys): the Delay's `rightRatio` (R Time as a % of Time, until 2026-10-12) becomes
-// `rightTime` in ms and `rightSyncNote` (the note nearest that share of the Time note).
+// `rightTime` in ms and `rightSyncNote` (the note nearest that share of the Time note); the
+// Reverb's own Plate, Hall and Room (`type` 0–2, until 2026-11-03) become the RV-6's.
 QJsonObject upgrade(QJsonObject obj);
 
 // Applies all registry parameters to their widgets (the engine follows via

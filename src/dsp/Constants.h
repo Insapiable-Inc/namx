@@ -123,10 +123,6 @@ constexpr double REVERB_DAMPING_MIN = 0.0;
 constexpr double REVERB_DAMPING_MAX = 100.0;
 constexpr double REVERB_DAMPING_DEFAULT = 50.0;
 
-constexpr double REVERB_WIDTH_MIN = 0.0;
-constexpr double REVERB_WIDTH_MAX = 100.0;
-constexpr double REVERB_WIDTH_DEFAULT = 100.0;
-
 constexpr double REVERB_MIX_MIN = 0.0;
 constexpr double REVERB_MIX_MAX = 100.0;
 constexpr double REVERB_MIX_DEFAULT = 30.0;
@@ -185,13 +181,6 @@ constexpr double DELAY_LOW_CUT_MAX = 1000.0;
 constexpr double DELAY_HIGH_CUT_MIN = 1000.0;
 
 // Phase 17: Reverb
-// The knob goes to 250 ms; a synced note value may reach REVERB_PRE_DELAY_SYNC_MAX (2 s:
-// every note value from 1/32 to 1/2 at 60 BPM plays as shown).
-constexpr double REVERB_PRE_DELAY_SYNC_MAX = 2000.0;
-constexpr double REVERB_PRE_DELAY_MIN = 0.0, REVERB_PRE_DELAY_MAX = 250.0,
-                 REVERB_PRE_DELAY_DEFAULT = 0.0;
-constexpr double REVERB_LOW_CUT_MAX = 1000.0;
-constexpr double REVERB_HIGH_CUT_MIN = 1000.0;
 
 // Phase 17: modulation modes / ranges
 constexpr double FLANGER_RANGE_MIN = 0.0, FLANGER_RANGE_MAX = 100.0, FLANGER_RANGE_DEFAULT = 100.0;

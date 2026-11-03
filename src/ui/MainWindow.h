@@ -390,13 +390,8 @@ private:
     ToggleSwitch* sw_reverb_enable = nullptr;
     KnobWidget* knob_rev_room = nullptr;
     KnobWidget* knob_rev_damping = nullptr;
-    KnobWidget* knob_rev_width = nullptr;
     KnobWidget* knob_rev_mix = nullptr;
-    KnobWidget* knob_rev_pre = nullptr;
     KnobWidget* knob_rev_type = nullptr;
-    KnobWidget* knob_rev_low_cut = nullptr;
-    KnobWidget* knob_rev_high_cut = nullptr;
-    KnobWidget* knob_rev_shimmer = nullptr;
 
     ToggleSwitch* sw_transpose_enable = nullptr;
     ToggleSwitch* sw_transpose_reverse = nullptr;
