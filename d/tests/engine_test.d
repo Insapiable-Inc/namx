@@ -88,7 +88,7 @@ void everyEffectStaysFiniteAndUnderTheCeiling(AudioEngine engine) {
     }
     settings.transpose.semitones = -5;
     settings.limiterEnabled = true;
-    settings.chorusStereo = true;
+    settings.chorus.stereo = true;
     settings.phaserStereo = true;
     settings.rotaryStereo = true;
     settings.tremoloStereo = true;

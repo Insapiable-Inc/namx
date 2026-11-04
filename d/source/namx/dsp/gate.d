@@ -1,8 +1,8 @@
 module namx.dsp.gate;
 
 import namx.dsp.core : RightChannel, Routing;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
-import ranges = namx.dsp.constants;
 import std.algorithm : clamp, max, min;
 import std.math : abs, exp, exp2, log2, isFinite;
 
@@ -22,8 +22,10 @@ import std.math : abs, exp, exp2, log2, isFinite;
 struct GateParameters
 {
     bool enabled = false;
-    float thresholdDb = cast(float) ranges.gateThreshold.initial; // where it opens, dBFS
-    float releaseMs = cast(float) ranges.gateRelease.initial; // the pedal's Decay
+    /// Where it opens: the pedal's Threshold span.
+    @Knob("Threshold", opensLowDbfs, opensHighDbfs, "dBFS") float thresholdDb = -70;
+    /// The pedal's Decay: the fast level's fall.
+    @Knob("Release", decayMs[0], decayMs[$ - 1], "ms", Taper.logarithmic) float releaseMs = 100;
 }
 
 /// A hard-played guitar's peak, as for the other pedal models: an assumption — the pedal
@@ -63,8 +65,12 @@ private enum dbPerOctave = 6.0205999f; // 20·log10(2): dB from log2, cheaper th
 /// The deepest attenuation the meter shows.
 enum maximumReductionDb = 60.0f;
 
+@Id("gate")
 struct NoiseGate
 {
+    alias Parameters = GateParameters;
+    enum stereoOutput = StereoOutput.none;
+
     private struct Channel
     {
         float peak = 0; // the input's peak follower, linear

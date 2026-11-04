@@ -9,6 +9,7 @@ import namx.dsp.core;
 import namx.dsp.delay;
 import namx.dsp.denormals : enableFlushToZero;
 import namx.dsp.drive;
+import namx.dsp.effect : isEffect, sanitized;
 import namx.dsp.equalizer;
 import namx.dsp.flanger;
 import namx.dsp.gate;
@@ -28,7 +29,7 @@ import core.atomic : atomicExchange, atomicLoad, atomicOp, atomicStore, cas;
 import core.time : MonoTime;
 import std.algorithm : canFind, countUntil, max, min;
 import std.math : abs, exp, isFinite, pow;
-import std.traits : EnumMembers;
+import std.traits : EnumMembers, FieldNameTuple;
 
 /// The chain's effects in their default order, named by AudioEngine::effect_table's stable IDs
 /// (`effectIds`, what presets and sessions store): never rename one.
@@ -56,6 +57,8 @@ enum Effect
 
 enum effectCount = Effect.max + 1;
 
+static assert(isEffect!NoiseGate && isEffect!Chorus && isEffect!Delay);
+
 /// The effects' stable IDs, by `Effect`.
 static immutable string[effectCount] effectIds = [__traits(allMembers, Effect)];
 
@@ -70,7 +73,6 @@ struct EngineSettings
     bool tunerMute = true; // the Tuner silences the output while it runs
     bool limiterEnabled = false;
     bool phaserStereo = false;
-    bool chorusStereo = false;
     bool rotaryStereo = false;
     bool tremoloStereo = false;
     float inputDb = 0; // the gain stages around the chain
@@ -193,6 +195,11 @@ final class AudioEngine
         }
         auto next = new EngineSettings;
         *next = value;
+        static foreach (name; FieldNameTuple!EngineSettings) {
+            static if (is(typeof(__traits(getMember, *next, name)) == struct)) {
+                __traits(getMember, *next, name) = sanitized(__traits(getMember, *next, name));
+            }
+        }
         settings.publish(next);
     }
 
@@ -549,8 +556,8 @@ final class AudioEngine
                 eq.process(left, right, mono, parameters.eq);
                 return stereo;
             case Effect.chorus:
-                chorus.process(left, right, routing(parameters.chorusStereo), parameters.chorus);
-                return expands(parameters.chorus.enabled, parameters.chorusStereo);
+                chorus.process(left, right, routing(parameters.chorus.stereo), parameters.chorus);
+                return expands(parameters.chorus.enabled, parameters.chorus.stereo);
             case Effect.rotary:
                 rotary.process(left, right, routing(parameters.rotaryStereo), parameters.rotary);
                 return expands(parameters.rotary.enabled, parameters.rotaryStereo);

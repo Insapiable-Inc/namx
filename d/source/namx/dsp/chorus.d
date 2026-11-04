@@ -1,9 +1,9 @@
 module namx.dsp.chorus;
 
 import namx.dsp.core : DelayLine, RightChannel, Routing, dbToGain;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
 import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
-import ranges = namx.dsp.constants;
 import std.algorithm : clamp, max, min;
 import std.math : exp, log, pow, PI, isFinite;
 
@@ -23,11 +23,16 @@ import std.math : exp, log, pow, PI, isFinite;
 struct ChorusParameters
 {
     bool enabled = false;
-    float rateHz = cast(float) ranges.chorusRate.initial;
-    float depthPercent = cast(float) ranges.chorusDepth.initial;
-    float levelPercent = cast(float) ranges.chorusMix.initial; // E.Level (the Mix knob)
-    float lowPercent = 100; // the filter knobs: 100 % = fully clockwise, open
-    float highPercent = 100;
+    /// The Stereo switch: the pedal's two outputs, chorus left and dry right.
+    bool stereo = false;
+    /// The pedal's Rate at 7:00 and 5:00.
+    @Knob("Rate", 0.25, 5.934, "Hz", Taper.logarithmic) float rateHz = 1;
+    @Knob("Depth", 0, 100, "%") float depthPercent = 50;
+    /// E.Level, the wet's level (the card's Mix knob): 0 % still leaves the wet in.
+    @Knob("Level", 0, 100, "%") float levelPercent = 50;
+    /// The filter knobs on the chorus sound: 100 % = fully clockwise, open.
+    @Knob("Low", 0, 100, "%") float lowPercent = 100;
+    @Knob("High", 0, 100, "%") float highPercent = 100; /// ditto
 }
 
 /// A hard-played guitar's peak after a loudness-normalized amp model, as for the DD-8: an
@@ -171,8 +176,12 @@ private struct ToneState
     }
 }
 
+@Id("chorus")
 struct Chorus
 {
+    alias Parameters = ChorusParameters;
+    enum stereoOutput = StereoOutput.switchable;
+
     private double sampleRate = 0;
     private float lfoPhase = 0;
     private float[] leftStorage;

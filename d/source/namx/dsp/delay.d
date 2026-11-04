@@ -1,9 +1,9 @@
 module namx.dsp.delay;
 
 import namx.dsp.core : DelayLine, RightChannel, Routing, dbToGain;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
 import namx.dsp.knobs : knobMap;
-import ranges = namx.dsp.constants;
 import std.algorithm : clamp;
 import std.math : abs, exp, pow, sin, PI, isFinite;
 import std.traits : EnumMembers;
@@ -53,19 +53,34 @@ struct DelayParameters
     /// stereo input's right line runs at R Time instead of Time.
     bool stereo = true;
     DelayMode mode = DelayMode.standard;
-    float timeMs = cast(float) ranges.delayTime.initial; // the left (or only) line
-    float rightTimeMs = cast(float) ranges.delayRightTimeInitial; // R Time
-    float feedbackPercent = cast(float) ranges.delayFeedback.initial; // 0–90 % = 7:00–5:00
-    float levelPercent = cast(float) ranges.delayMix.initial; // the Mix knob: the DD-8's Level
-    float crossFeedPercent = cast(float) ranges.delayCross.initial; // 100 % = ping-pong
-    float lowCutHz = cast(float) ranges.delayLowCut.initial; // 20 Hz = off
-    float highCutHz = cast(float) ranges.delayHighCut.initial; // 20 kHz = off
+    /// The left (or only) line.
+    @Knob("Time", minimumTimeMs, maximumTimeMs, "ms", Taper.logarithmic) float timeMs = 250;
+    /// R Time: off Time by default, so stereo isn't mono.
+    @Knob("R Time", minimumTimeMs, maximumTimeMs, "ms", Taper.logarithmic)
+    float rightTimeMs = 375;
+    /// 0–90 % = the pedal's 7:00–5:00.
+    @Knob("Feedback", 0, fullFeedbackPercent, "%") float feedbackPercent = 40;
+    /// The DD-8's Level (the card's Mix knob): the dry stays at unity.
+    @Knob("Level", 0, 100, "%") float levelPercent = 30;
+    /// 0 % two independent lines, 100 % ping-pong (no knob in the app).
+    @Knob("Cross-feed", 0, 100, "%") float crossFeedPercent = 0;
+    /// In the loop: each repeat thinner (20 Hz = off) …
+    @Knob("Low Cut", 20, 1000, "Hz", Taper.logarithmic) float lowCutHz = 20;
+    /// … and darker (20 kHz = off).
+    @Knob("High Cut", 1000, 20_000, "Hz", Taper.logarithmic) float highCutHz = 20_000;
 }
+
+/// The Time knobs' span.
+private enum float minimumTimeMs = 20;
+private enum float maximumTimeMs = 3000; /// ditto
+
+/// The Feedback knob fully clockwise: the pedal's 5:00.
+private enum float fullFeedbackPercent = 90;
 
 /// A line holds the longest Time plus headroom for the voicings' modulation (Mod's ±0.62 ms
 /// at most), and a few spare samples past the interpolated read.
 private enum lineHeadroomMs = 100.0;
-private enum lineMs = ranges.delayTime.maximum + lineHeadroomMs;
+private enum lineMs = maximumTimeMs + lineHeadroomMs;
 private enum lineSpareSamples = 4;
 
 /// The read delay's glide toward a new Time (its time constant): a Time change bends the
@@ -385,8 +400,12 @@ private struct Modulation
     }
 }
 
+@Id("delay")
 struct Delay
 {
+    alias Parameters = DelayParameters;
+    enum stereoOutput = StereoOutput.switchable;
+
     private float sampleRate = 0;
     private float glideStep = 0; // the read delays' per-sample step toward Time
     private VoicingFilters[modeCount] voicingFilters; // every mode's, at this rate
@@ -498,7 +517,7 @@ struct Delay
         // Feedback 0–90 % is the pedal's knob, 7:00–5:00; Level 0–100 % its Level.
         block.feedback = knobGain(
             voicing.feedbackDb,
-            parameters.feedbackPercent / cast(float) ranges.delayFeedback.maximum);
+            parameters.feedbackPercent / fullFeedbackPercent);
         float[4] levelDb = levelTaperDb;
         levelDb[] += voicing.repeatDb;
         block.level = knobGain(levelDb, parameters.levelPercent / 100.0f);
