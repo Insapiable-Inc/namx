@@ -152,15 +152,17 @@ private enum bool hasEnabledSwitch(P) = is(typeof(P.init.enabled) == bool);
 
 private enum bool hasStereoSwitch(P) = is(typeof(P.init.stereo) == bool);
 
-/// Every knob is on a floating-point field (or array), its range is ordered (and positive on
-/// a logarithmic taper), and its default lies inside it.
+/// Every knob is on a floating-point field (or array), its range is finite and ordered (and
+/// positive on a logarithmic taper), and its default lies inside it.
 private enum bool knobsAreSound(P) = () {
+    import std.math : isFinite;
     bool sound = true;
     static foreach (name; FieldNameTuple!P) {
         static if (hasUDA!(__traits(getMember, P, name), Knob)) {{
             enum knob = getUDAs!(__traits(getMember, P, name), Knob)[0];
             alias Field = typeof(__traits(getMember, P, name));
             sound = sound && (isFloatingPoint!Field || isFloatingArray!Field) &&
+                    isFinite(knob.minimum) && isFinite(knob.maximum) &&
                     knob.minimum < knob.maximum &&
                     (knob.taper != Taper.logarithmic || knob.minimum > 0);
             static if (isFloatingPoint!Field) {
@@ -217,4 +219,30 @@ private enum bool canRun(T) = __traits(compiles, (ref T effect, float[] buffer,
     }
 
     static assert(!knobsAreSound!Unsound);
+
+    struct Unbounded
+    {
+        bool enabled;
+        @Knob("Rate", 1, float.infinity) float rateHz = 5;
+    }
+
+    static assert(!knobsAreSound!Unbounded);
+
+    enum Mode
+    {
+        first = 1,
+        second,
+    }
+
+    struct Moded
+    {
+        bool enabled;
+        Mode mode = Mode.first;
+    }
+
+    import std.exception : assertThrown;
+    Moded stored = {mode: cast(Mode) 0}; // a preset's number from before the modes moved
+    assertThrown(sanitized(stored));
+    Parameters infinite = {rateHz: float.infinity};
+    assertThrown(sanitized(infinite));
 }

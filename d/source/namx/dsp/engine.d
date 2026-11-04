@@ -43,6 +43,19 @@ static foreach (E; Effects) {
     static assert(isEffect!E, E.stringof ~ " doesn't meet the effect contract (effect.d)");
 }
 
+static assert(() {
+    string[] ids;
+    static foreach (E; Effects) {
+        foreach (id; ids) {
+            if (id == idOf!E) {
+                return false;
+            }
+        }
+        ids ~= idOf!E;
+    }
+    return true;
+}(), "Two effects share an @Id: presets couldn't tell them apart");
+
 /// An effect's name in code: its type's, in lower camel case (`NoiseGate` → `noiseGate`).
 private enum string memberName(E) = toLower(E.stringof[0]) ~ E.stringof[1 .. $];
 
@@ -435,10 +448,10 @@ final class AudioEngine
             return effect.process(left, right, stereo ? Routing.stereo : Routing.mono,
                                   parameters);
         } else {
-            const widening = widens!E(parameters);
+            const widening = parameters.enabled && widens!E(parameters);
             const routing = stereo ? Routing.stereo : widening ? Routing.expand : Routing.mono;
             effect.process(left, right, routing, parameters);
-            return stereo || (parameters.enabled && widening);
+            return stereo || widening;
         }
     }
 }

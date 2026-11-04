@@ -380,6 +380,32 @@ XParameters)`); these break it or vary for no reason:
   (167-168); bit-exact list (156) contradicts flanger_test; filter-bank figure (1.14);
   temp-dir behaviour of the tests not mentioned.
 
+## 10. Later (after an outside review, 2026-11-04)
+
+- **LFO phase in double.** Every LFO (tremolo, chorus, flanger, phaser, rotary, delay
+  modulation) accumulates its phase in float, as the C++ does: at 0.5 Hz / 48 kHz the
+  tremolo's first cycle runs ~0.1 % short. Inaudible, but free to fix once sample-exact
+  parity with the C++ is retired. The TR-2 is frozen: its fix needs your A/B.
+- **Bypass.** A disabled effect freezes its LFO and filter state and resumes from them when
+  re-enabled; toggling can click. Options: keep LFOs running while bypassed, reset on
+  re-enable, or crossfade dry/processed in the engine (one place, every effect) — the last
+  fits the single program swap (step 3).
+- **Tremolo's soft clamp** computes `exp(-sharpness)` every sample (a per-voicing
+  constant) besides its `exp`/`log`. Precompute it only if the bench says it matters, and
+  only bit-identically (frozen).
+- **`@safe` in the contract.** `canRun` requires `@nogc nothrow` but not `@safe`; every
+  effect but the Drive (native WDF calls) could meet it. Add it once the Drive's calls are
+  wrapped `@trusted`.
+- **Per-element knob identities.** A `@Knob` on an array (GE-7 sliders, cabinet slots)
+  bounds every element but gives them one label; presets and a UI need one key each — split
+  the fields, or name the elements in the UDA.
+- `@nogc nothrow` is not a full real-time guarantee (locks, native allocation, blocking
+  calls); the backend and NAM bridges are where that still needs care.
+
+Done from the same review: `widens` routing gated on `enabled` in the engine, knob bounds
+must be finite, `@Id`s checked unique at compile time, tests for unknown modes and
+infinite values in `sanitized`.
+
 ---
 
 ## Suggested order
