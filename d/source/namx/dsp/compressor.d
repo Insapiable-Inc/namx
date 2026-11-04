@@ -3,7 +3,7 @@ module namx.dsp.compressor;
 import namx.dsp.core : RightChannel, Routing;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
 import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
-import ranges = namx.dsp.constants;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max;
 import std.math : abs, exp, exp2, log, log2, isFinite;
 
@@ -36,10 +36,16 @@ struct CompressorParameters
 {
     bool enabled = false;
     CompressorMode mode = CompressorMode.cs3;
-    float thresholdDb = cast(float) ranges.compressorThreshold.initial; // Sustain, dBFS
-    float releaseMs = cast(float) ranges.compressorRelease.initial; // Attack, as the recovery
-    float makeupDb = cast(float) ranges.compressorMakeup.initial; // Level
-    float tonePercent = 50; // 0–100 % = 7:00–5:00
+    /// Sustain, as the input level that reaches the ceiling: the pedal's span.
+    @Knob("Threshold", thresholdLowDb + referenceDbfs, thresholdHighDb + referenceDbfs, "dBFS")
+    float thresholdDb = thresholdHighDb + referenceDbfs;
+    /// Attack, as the gain's recovery: the pedal's span.
+    @Knob("Release", recoveryMs[$ - 1], recoveryMs[0], "ms", Taper.logarithmic)
+    float releaseMs = 100;
+    /// Level.
+    @Knob("Level", 0, 24, "dB") float makeupDb = 0;
+    /// 0–100 % = 7:00–5:00.
+    @Knob("Tone", 0, 100, "%") float tonePercent = 50;
 }
 
 /// A hard-played guitar's peak, as for the other pedal models: an assumption — the pedal
@@ -108,8 +114,12 @@ private FilterSection[4] toneChain(float fraction) @safe pure nothrow @nogc {
     ];
 }
 
+@Id("comp")
 struct Compressor
 {
+    alias Parameters = CompressorParameters;
+    enum stereoOutput = StereoOutput.none;
+
     private struct Channel
     {
         float envelope = 0; // the peak detector, linear

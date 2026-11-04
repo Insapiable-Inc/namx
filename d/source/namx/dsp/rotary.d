@@ -2,7 +2,7 @@ module namx.dsp.rotary;
 
 import namx.dsp.core : DelayLine, RightChannel, Routing;
 import namx.dsp.filters : Biquad, BiquadFilter;
-import ranges = namx.dsp.constants;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max, min;
 import std.math : cos, exp, floor, isFinite, pow, sin, PI, SQRT1_2;
 
@@ -29,12 +29,14 @@ struct RotaryParameters
 {
     bool enabled = false;
     bool fast = false; // the rotors at tremolo speed; off: chorale
-    // The speaker against the dry signal: 100 % = the speaker only.
-    float mixPercent = cast(float) ranges.rotaryMix.initial;
-    // 0 % = the drum only, 50 % = both, 100 % = the horn only.
-    float balancePercent = cast(float) ranges.rotaryBalance.initial;
-    // The stereo microphones: 0 % = both in front, 100 % = 90° aside.
-    float widthPercent = cast(float) ranges.rotaryWidth.initial;
+    /// The Stereo switch: two microphones.
+    bool stereo = false;
+    /// The speaker against the dry signal: 100 % = the speaker only.
+    @Knob("Mix", 0, 100, "%") float mixPercent = 100;
+    /// 0 % = the drum only, 50 % = both, 100 % = the horn only.
+    @Knob("Balance", 0, 100, "%") float balancePercent = 50;
+    /// The stereo microphones: 0 % = both in front, 100 % = 90° aside.
+    @Knob("Width", 0, 100, "%") float widthPercent = 70;
 }
 
 private enum pi = cast(float) PI;
@@ -82,8 +84,12 @@ private static immutable RotorDesign drumDesign = {
     levelSwing: 0.3f,
 };
 
+@Id("rotary")
 struct Rotary
 {
+    alias Parameters = RotaryParameters;
+    enum stereoOutput = StereoOutput.switchable;
+
     @disable this(this); // the delay lines share one allocation
 
     private Input[2] inputs; // [0] the left (or mono) input's

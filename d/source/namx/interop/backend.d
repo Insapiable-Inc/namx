@@ -1,6 +1,7 @@
 module namx.interop.backend;
 
 import namx.dsp.engine : AudioEngine;
+import namx.dsp.tuner : Tuner;
 import std.string : toStringz, fromStringz;
 import std.exception : enforce;
 import core.thread : Thread, thread_attachThis, thread_detachThis;
@@ -79,7 +80,7 @@ final class AudioBackend
         atomicStore(stopWorker, false);
         tunerWorker = new Thread({
             while (!atomicLoad(stopWorker)) {
-                engine.tuner.analyse();
+                engine.effect!Tuner.analyse();
                 Thread.sleep(dur!"msecs"(100));
             }
         });

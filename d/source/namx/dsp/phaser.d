@@ -2,7 +2,7 @@ module namx.dsp.phaser;
 
 import namx.dsp.core : RightChannel, Routing, dbToGain, powf;
 import namx.dsp.knobs : clockPositions, knobMap;
-import ranges = namx.dsp.constants;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max, min;
 import std.math : abs, cos, exp, exp2, floor, isFinite, log, pow, sin, tan, PI;
 
@@ -36,9 +36,14 @@ struct PhaserParameters
 {
     bool enabled = false;
     PhaserMode mode = PhaserMode.fourStage;
-    float rateHz = cast(float) ranges.phaserRate.initial; // the LFO; 0 = Stop, the sweep frozen
-    float depthPercent = cast(float) ranges.phaserDepth.initial; // 0–100 % = 7:00–5:00
-    float resPercent = cast(float) ranges.phaserFeedback.initial; // 0–90 % = 7:00–5:00
+    /// The Stereo switch: the right LFO half a cycle behind.
+    bool stereo = false;
+    /// The LFO; 0 = Stop, the sweep frozen.
+    @Knob("Rate", 0, 10, "Hz") float rateHz = 0.4;
+    /// 0–100 % = 7:00–5:00.
+    @Knob("Depth", 0, 100, "%") float depthPercent = 50;
+    /// Res: 0–90 % = 7:00–5:00.
+    @Knob("Feedback", 0, fullResPercent, "%") float resPercent = 0;
 }
 
 /// The PH-3's mode switch. The values are the presets' (phaser/type, append only; 0 was the
@@ -530,8 +535,15 @@ private struct Voice
 private enum float sameSweep = 0;
 private enum float halfCycle = 0.5f;
 
+/// The Feedback knob fully clockwise: the pedal's Res at 5:00.
+private enum float fullResPercent = 90;
+
+@Id("phaser")
 struct Phaser
 {
+    alias Parameters = PhaserParameters;
+    enum stereoOutput = StereoOutput.switchable;
+
     private float sampleRate = 0;
     private float glide = 0; // the Res glide's per-sample step
     private PhaserMode mode = PhaserMode.fourStage; // the mode the voices are designed for …
@@ -633,7 +645,7 @@ struct Phaser
         const voiceCount = rightBuffer is null ? 1 : 2;
         const rate = max(parameters.rateHz, 0.0f);
         const sweep = Sweep(voicing, parameters.depthPercent / 100.0f, rate);
-        const res = clamp(parameters.resPercent / cast(float) ranges.phaserFeedback.maximum, 0.0f,
+        const res = clamp(parameters.resPercent / fullResPercent, 0.0f,
                           1.0f);
         const targetLoopGain = knobMap(clockPositions, resLoopGains, res) / resLoopGains[$ - 1] *
                                voicing.fullResLoopGain;

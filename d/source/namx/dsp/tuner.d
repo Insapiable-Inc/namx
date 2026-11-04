@@ -1,6 +1,7 @@
 module namx.dsp.tuner;
 
-import namx.dsp.constants : minimumSampleRateHz, maximumSampleRateHz;
+import namx.dsp.core : Routing, maximumSampleRateHz, minimumSampleRateHz;
+import namx.dsp.effect : Id, StereoOutput;
 import std.math : sqrt, abs, log2, pow, round;
 import std.algorithm : min, max, clamp;
 import core.atomic : atomicLoad, atomicStore, cas;
@@ -21,8 +22,19 @@ private enum centsPerOctave = 1200;
 
 // Fixed mailbox: producer never waits; worker owns a published snapshot until release.
 // Keep this object at a stable address. Call analyse from a worker at ~10 Hz.
+struct TunerParameters
+{
+    bool enabled = false;
+    /// Silences the output while the tuner runs.
+    bool mute = true;
+}
+
+@Id("tuner")
 final class Tuner
 {
+    alias Parameters = TunerParameters;
+    enum stereoOutput = StereoOutput.none;
+
     private float[snapshotSamples] ring = 0;
     private float[snapshotSamples] snapshot = 0;
     private float[snapshotSamples] nsdf = 0;
@@ -46,10 +58,11 @@ final class Tuner
         return atomicLoad(lastPitch);
     }
 
-    void process(float[] left, float[] right, bool stereo, bool enabled, bool mute = true) nothrow
-        @nogc {
+    void process(float[] left, float[] right, Routing routing, in TunerParameters parameters)
+        nothrow @nogc {
         assert(left.length == right.length);
-        if (!enabled) {
+        const stereo = routing == Routing.stereo;
+        if (!parameters.enabled) {
             atomicStore(lastPitch, 0.0f);
             return;
         }
@@ -64,7 +77,7 @@ final class Tuner
             snapshotRate = rate;
             atomicStore(state, 2);
         }
-        if (mute) {
+        if (parameters.mute) {
             left[] = 0;
             right[] = 0;
         } else if (!stereo) {

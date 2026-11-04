@@ -1,18 +1,24 @@
 module namx.dsp.cabinet;
 
 import namx.dsp.convolution : IRLoader;
+import namx.dsp.core : Routing;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import std.math : PI, pow, sin, cos, sqrt;
 import std.algorithm : clamp, min;
 
 struct CabinetParameters
 {
-    bool enabled = false;
-    float blendPercent = 50;
-    float lowCutHz = 20;
-    float highCutHz = 20000;
-    float[2] levelDb = 0;
-    float[2] panPercent = 0;
-    bool[2] invert = false;
+    bool enabled = true;
+    /// Slot A against slot B when both are loaded.
+    @Knob("Blend", 0, 100, "%") float blendPercent = 50;
+    /// 20 Hz = off.
+    @Knob("Low Cut", 20, 500, "Hz", Taper.logarithmic) float lowCutHz = 20;
+    /// 20 kHz = off.
+    @Knob("High Cut", 2000, 20_000, "Hz", Taper.logarithmic) float highCutHz = 20_000;
+    /// Per slot.
+    @Knob("Level", -20, 20, "dB") float[2] levelDb = 0;
+    @Knob("Pan", -100, 100, "%") float[2] panPercent = 0; /// ditto
+    bool[2] invert = false; /// ditto
 }
 private struct Cut
 {
@@ -48,8 +54,12 @@ private struct Cut
     }
 }
 
+@Id("ir")
 struct Cabinet
 {
+    alias Parameters = CabinetParameters;
+    enum stereoOutput = StereoOutput.dynamic;
+
     @disable this(this);
     IRLoader[2] slots;
     private Cut[2] high;
@@ -102,9 +112,11 @@ struct Cabinet
         haveGains = false;
     }
 
-    bool process(float[] left, float[] right, bool stereo, CabinetParameters parameters) nothrow
-        @nogc {
+    /// Returns whether the output is stereo: a stereo input, or a loaded slot panned aside.
+    bool process(float[] left, float[] right, Routing routing, in CabinetParameters parameters)
+        nothrow @nogc {
         assert(left.length == right.length && rate > 0);
+        const stereo = routing == Routing.stereo;
         bool outputStereo = stereo;
         for (size_t offset = 0; offset < left.length; offset += 2048) {
             const end = min(left.length, offset + 2048);

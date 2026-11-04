@@ -1,6 +1,6 @@
 module namx.dsp.convolution;
 
-import namx.dsp.constants : minimumSampleRateHz, maximumSampleRateHz;
+import namx.dsp.core : maximumSampleRateHz, minimumSampleRateHz;
 import namx.dsp.wav : readMono;
 import std.math : PI, sin, cos, ceil, floor, abs, sqrt, isFinite;
 import std.algorithm : min, max;

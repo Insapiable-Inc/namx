@@ -1,7 +1,7 @@
 module namx.dsp.equalizer;
 
 import namx.dsp.core : RightChannel, Routing;
-import ranges = namx.dsp.constants;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max, min;
 import std.math : abs, cos, pow, sin, tan, PI, isFinite;
 
@@ -10,7 +10,13 @@ enum bandCount = 7;
 enum sliderCount = bandCount + 1;
 
 /// The sliders' travel: the pedal's printed scale, flat at 0.
-enum sliderMarks = ranges.ParameterRange(-15.0, 15.0, 0.0);
+private enum float lowestMark = -15;
+private enum float highestMark = 15; /// ditto
+
+/// The cuts' spans; at the outer end each is off.
+private enum float lowCutOffHz = 20;
+private enum float lowestHighCutHz = 2000; /// ditto
+private enum float highCutOffHz = 20_000; /// ditto
 
 /// The Equalizer: a model of a Boss GE-7 Equalizer — its seven sliders and Level on the
 /// pedal's printed scale — then a Low Cut and a High Cut (2nd-order Butterworth, the Audio EQ
@@ -20,10 +26,11 @@ enum sliderMarks = ranges.ParameterRange(-15.0, 15.0, 0.0);
 struct EqualizerParameters
 {
     bool enabled = true; // on in a new session, as in the app
-    /// On the printed scale (sliderMarks): the bands from 100 Hz up, then Level.
-    double[sliderCount] sliders = sliderMarks.initial;
-    double lowCutHz = ranges.lowCut.initial; // 20 Hz = off
-    double highCutHz = ranges.highCut.initial; // 20 kHz = off
+    /// On the printed scale: the bands from 100 Hz up, then Level.
+    @Knob("Slider", lowestMark, highestMark) double[sliderCount] sliders = 0;
+    @Knob("Low Cut", lowCutOffHz, 500, "Hz", Taper.logarithmic) double lowCutHz = lowCutOffHz;
+    @Knob("High Cut", lowestHighCutHz, highCutOffHz, "Hz", Taper.logarithmic)
+    double highCutHz = highCutOffHz;
 }
 
 /// R: the resistor into each end of the slider pots (from the input on one side, from the
@@ -85,8 +92,8 @@ private enum double prewarpLimit = 0.49 * PI;
 private enum double butterworthQ = 0.7071;
 
 /// A cut at its knob's end is off (with the app's slack for its "Off" label).
-private enum double lowCutOffHz = ranges.lowCut.minimum + 0.5;
-private enum double highCutOffHz = ranges.highCut.maximum - 1.0;
+private enum double lowCutBypassHz = lowCutOffHz + 0.5;
+private enum double highCutBypassHz = highCutOffHz - 1.0;
 
 /// `values` at a slider's `mark`, linear between the printed marks.
 private double atMark(ref const double[9] values, double mark) @safe pure nothrow @nogc {
@@ -316,8 +323,8 @@ private struct Cut
         }
         a1 = -2 * cw / a0;
         a2 = (1 - alpha) / a0;
-        const active = kind == CutKind.low ? hz > lowCutOffHz
-                                           : hz < highCutOffHz && hz < 0.45 * sampleRate;
+        const active = kind == CutKind.low ? hz > lowCutBypassHz
+                                           : hz < highCutBypassHz && hz < 0.45 * sampleRate;
         if (active && !on) {
             history[] = CutHistory.init;
         }
@@ -336,8 +343,12 @@ private struct Cut
     }
 }
 
+@Id("eq")
 struct Equalizer
 {
+    alias Parameters = EqualizerParameters;
+    enum stereoOutput = StereoOutput.none;
+
     private double sampleRate = 0;
     private Ge7 pedal;
     private Ge7Channel[2] channels;

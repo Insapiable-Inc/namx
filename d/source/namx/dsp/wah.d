@@ -2,7 +2,7 @@ module namx.dsp.wah;
 
 import namx.dsp.core : RightChannel, Routing, dbToGain, powf;
 import namx.dsp.knobs : clockPositions, knobMap;
-import ranges = namx.dsp.constants;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max, min;
 import std.math : exp, isFinite, lround, pow, sqrt, tan, PI;
 
@@ -33,10 +33,13 @@ struct WahParameters
 {
     bool enabled = false;
     WahMode mode = WahMode.up;
-    float sensitivityPercent = cast(float) ranges.wahSensitivity.initial; // Sens
-    float manualPercent = cast(float) ranges.wahPosition.initial; // where the filter rests
-    float decayPercent = cast(float) ranges.wahDecay.initial; // 0–100 % = 7:00–5:00
-    float mixPercent = cast(float) ranges.wahMix.initial; // below 100 blends the dry signal in
+    @Knob("Sens", 0, 100, "%") float sensitivityPercent = 70;
+    /// Where the filter rests.
+    @Knob("Manual", 0, 100, "%") float manualPercent = 50;
+    /// 0–100 % = 7:00–5:00.
+    @Knob("Decay", 0, 100, "%") float decayPercent = 50;
+    /// Below 100 blends the dry signal in.
+    @Knob("Mix", 0, 100, "%") float mixPercent = 100;
 }
 
 /// The AW-3 modes NAM-X models. The values are the presets' (dynamicWah/type, append only; 0 was
@@ -355,8 +358,12 @@ private struct Channel
     }
 }
 
+@Id("wah")
 struct Wah
 {
+    alias Parameters = WahParameters;
+    enum stereoOutput = StereoOutput.none;
+
     private float sampleRate = 0;
     private int samplesPerTick = 0; // the control's 1 ms tick
     private float[2] weighting = 0; // the detector's one-pole gains

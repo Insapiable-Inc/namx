@@ -1,6 +1,7 @@
 module namx.dsp.amplifier;
 
-import namx.dsp.constants : minimumSampleRateHz, maximumSampleRateHz;
+import namx.dsp.core : Routing, maximumSampleRateHz, minimumSampleRateHz;
+import namx.dsp.effect : Id, Knob, StereoOutput;
 import namx.interop.nam : ModelPair, Status;
 import namx.dsp.publication : Publication;
 import std.math : pow, exp, abs;
@@ -16,8 +17,10 @@ struct AmplifierParameters
 {
     bool enabled = true;
     bool normalize = true;
-    float inputDb = 0;
-    float outputDb = 0;
+    /// Before the model.
+    @Knob("Input", -20, 20, "dB") float inputDb = 0;
+    /// After the model's loudness normalization.
+    @Knob("Level", -20, 20, "dB") float outputDb = 0;
 }
 private struct PreparedModel
 {
@@ -29,8 +32,12 @@ private struct PreparedModel
         pair.dispose();
     }
 }
+@Id("nam")
 final class Amplifier
 {
+    alias Parameters = AmplifierParameters;
+    enum stereoOutput = StereoOutput.none;
+
     private Publication!PreparedModel models;
     private float[] scratch;
     private double rate = 0;
@@ -124,11 +131,12 @@ final class Amplifier
         }
     }
 
-    void process(float[] left, float[] right, bool stereo, AmplifierParameters parameters) nothrow
-        @nogc {
+    void process(float[] left, float[] right, Routing routing, in AmplifierParameters parameters)
+        nothrow @nogc {
         scope(exit) {
             models.endBlock();
         }
+        const stereo = routing == Routing.stereo;
         assert(left.length == right.length);
         if (!parameters.enabled) {
             return;

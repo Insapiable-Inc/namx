@@ -1,6 +1,6 @@
 module namx.dsp.limiter;
 
-import namx.dsp.constants : minimumSampleRateHz, maximumSampleRateHz;
+import namx.dsp.core : maximumSampleRateHz, minimumSampleRateHz;
 import std.math : abs, exp, log10, isFinite;
 import std.algorithm : min, max;
 

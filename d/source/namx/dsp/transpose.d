@@ -1,7 +1,7 @@
 module namx.dsp.transpose;
 
 import namx.dsp.core : Routing;
-import ranges = namx.dsp.constants;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max, min;
 import std.complex : Complex, abs, arg, complex, conj;
 import std.math : PI, abs, atan2, cos, exp, isFinite, log10, pow, sin, sqrt;
@@ -369,12 +369,17 @@ struct TransposeParameters
 {
     bool enabled = false;
     bool continuous = false; // the shifter runs at 0 semitones too
-    float semitones = cast(float) ranges.transposeSemitones.initial;
-    float mixPercent = cast(float) ranges.transposeMix.initial; // 100 % = transposed only
+    @Knob("Semitones", -12, 12, "st") float semitones = 0;
+    /// 100 % = transposed only.
+    @Knob("Mix", 0, 100, "%") float mixPercent = 100;
 }
 
+@Id("transpose")
 struct Transpose
 {
+    alias Parameters = TransposeParameters;
+    enum stereoOutput = StereoOutput.none;
+
     @disable this(this); // the shifters own their banks
 
     private FilterBankShifter[2] shifters; // [0] the left (or mono) channel's

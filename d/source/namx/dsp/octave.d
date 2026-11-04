@@ -5,7 +5,7 @@ import namx.dsp.filters : Biquad, BiquadFilter;
 import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
 import namx.dsp.transpose : FilterBankShifter;
 import namx.dsp.yin : YinPitch;
-import ranges = namx.dsp.constants;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max, min;
 import std.math : abs, cos, exp, floor, isFinite, pow, sin, sqrt, PI;
 
@@ -41,10 +41,12 @@ import std.math : abs, cos, exp, floor, isFinite, pow, sin, sqrt, PI;
 struct OctaveParameters
 {
     bool enabled = false;
-    float directPercent = cast(float) ranges.octaveDirect.initial; // the dry; 7:00 mutes it
-    float downPercent = cast(float) ranges.octaveDown.initial; // −1 OCT
-    float upPercent = cast(float) ranges.octaveUp.initial; // +1 OCT
-    float down2Percent = cast(float) ranges.octaveDown2.initial; // −2 OCT, or Poly's Range
+    /// The dry; 7:00 mutes it.
+    @Knob("Direct", 0, 100, "%") float directPercent = 50;
+    @Knob("−1 Oct", 0, 100, "%") float downPercent = 50;
+    @Knob("+1 Oct", 0, 100, "%") float upPercent = 0;
+    /// −2 OCT, or Poly's Range.
+    @Knob("−2/Range", 0, 100, "%") float down2Percent = 0;
     OctaveMode mode = OctaveMode.vintage;
 }
 
@@ -115,8 +117,12 @@ private enum rangeSineMaximum = 0.02f;
 private static immutable float[5] rangePositions = [rangeSineMaximum, 0.2f, 0.5f, 0.8f, 1.0f];
 private static immutable float[5] rangeCeilingHz = [220.0f, 330.0f, 520.0f, 800.0f, 1100.0f];
 
+@Id("octave")
 struct Octave
 {
+    alias Parameters = OctaveParameters;
+    enum stereoOutput = StereoOutput.none;
+
     @disable this(this); // the shifters own their banks
 
     private Channel[2] channels;

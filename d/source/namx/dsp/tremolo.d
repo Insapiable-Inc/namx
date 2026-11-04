@@ -2,7 +2,7 @@ module namx.dsp.tremolo;
 
 import namx.dsp.core : RightChannel, Routing;
 import namx.dsp.knobs : knobMap;
-import ranges = namx.dsp.constants;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, min;
 import std.math : exp, log, PI, isFinite;
 
@@ -24,9 +24,13 @@ import std.math : exp, log, PI, isFinite;
 struct TremoloParameters
 {
     bool enabled = false;
-    float rateHz = cast(float) ranges.tremoloRate.initial;
-    float depthPercent = cast(float) ranges.tremoloDepth.initial; // 0–100 % = 7:00–5:00
-    float wavePercent = cast(float) ranges.tremoloWave.initial; // triangle → square
+    /// The Stereo switch: auto-pan.
+    bool stereo = false;
+    @Knob("Rate", 0.5, 15, "Hz", Taper.logarithmic) float rateHz = 5;
+    /// 0–100 % = 7:00–5:00.
+    @Knob("Depth", 0, 100, "%") float depthPercent = 50;
+    /// Triangle → square.
+    @Knob("Wave", 0, 100, "%") float wavePercent = 50;
 }
 
 private enum lowCutHz = 70.0;
@@ -96,8 +100,12 @@ private struct LowCut
     }
 }
 
+@Id("tremolo")
 struct Tremolo
 {
+    alias Parameters = TremoloParameters;
+    enum stereoOutput = StereoOutput.switchable;
+
     private float sampleRate = 0;
     private float fall = 0; // the followers' per-sample steps
     private float rise = 0;

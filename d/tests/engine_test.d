@@ -1,5 +1,7 @@
 module engine_test;
 
+import namx.dsp.amplifier : Amplifier;
+import namx.dsp.core : Routing;
 import namx.dsp.engine;
 import namx.dsp.limiter;
 import namx.dsp.metronome;
@@ -77,8 +79,8 @@ void everyEffectStaysFiniteAndUnderTheCeiling(AudioEngine engine) {
         assert(!seen[id]);
         seen[id] = true;
     }
-    foreach (ref enabled; [&settings.octave.enabled, &settings.gate.enabled,
-                           &settings.comp.enabled, &settings.wah.enabled,
+    foreach (ref enabled; [&settings.octave.enabled, &settings.noiseGate.enabled,
+                           &settings.compressor.enabled, &settings.wah.enabled,
                            &settings.flanger.enabled, &settings.phaser.enabled,
                            &settings.drive.enabled, &settings.chorus.enabled,
                            &settings.rotary.enabled, &settings.tremolo.enabled,
@@ -89,9 +91,9 @@ void everyEffectStaysFiniteAndUnderTheCeiling(AudioEngine engine) {
     settings.transpose.semitones = -5;
     settings.limiterEnabled = true;
     settings.chorus.stereo = true;
-    settings.phaserStereo = true;
-    settings.rotaryStereo = true;
-    settings.tremoloStereo = true;
+    settings.phaser.stereo = true;
+    settings.rotary.stereo = true;
+    settings.tremolo.stereo = true;
     engine.publish(settings);
     float[512] input = 0.25f, left = 0, right = 0;
     foreach (block; 0 .. 100) {
@@ -149,15 +151,15 @@ void modelsSwapUnderARunningReader(AudioEngine engine) {
                 `"sample_rate":8000}`);
     char[512] error;
     float[512] input = 0.25f, left = 0, right = 0;
-    assert(engine.amplifier.load(path, error[]) == Status.ok);
+    assert(engine.effect!Amplifier.load(path, error[]) == Status.ok);
     foreach (block; 0 .. 20) {
         engine.process(input[], left[], right[]);
     }
     foreach (x; left) {
         assert(isFinite(x));
     }
-    assert(engine.amplifier.latencyMs() > 0);
-    assert(engine.amplifier.load("/no/such/file.nam", error[]) != Status.ok);
+    assert(engine.effect!Amplifier.latencyMs() > 0);
+    assert(engine.effect!Amplifier.load("/no/such/file.nam", error[]) != Status.ok);
 
     shared bool stop = false;
     shared bool invalid = false;
@@ -174,13 +176,13 @@ void modelsSwapUnderARunningReader(AudioEngine engine) {
     });
     reader.start();
     foreach (i; 0 .. 20) {
-        assert(engine.amplifier.load(path, error[]) == Status.ok);
+        assert(engine.effect!Amplifier.load(path, error[]) == Status.ok);
         engine.reclaim(false);
     }
     atomicStore(stop, true);
     reader.join();
     assert(!atomicLoad(invalid));
-    engine.amplifier.unload();
+    engine.effect!Amplifier.unload();
     engine.reclaim(true);
 }
 
@@ -188,7 +190,7 @@ void tunerMutesAndAnalyses() {
     auto tuner = new Tuner;
     tuner.prepare(48_000);
     float[512] input = 0.25f, right = 0;
-    tuner.process(input[], right[], false, true, true);
+    tuner.process(input[], right[], Routing.mono, TunerParameters(true, true));
     foreach (x; input) {
         assert(x == 0);
     }

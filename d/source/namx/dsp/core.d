@@ -108,6 +108,10 @@ struct DelayLine
     }
 }
 
+/// The sample rates the engine runs at.
+enum minimumSampleRateHz = 8000;
+enum maximumSampleRateHz = 384_000; /// ditto
+
 /// pow on float arguments, rounded to float as the C++'s powf takes them. Phobos' pow computes
 /// in real: inlined under -O, it would take its arguments' expressions at the x87's extended
 /// precision instead, a different result for most inputs. Kept out of line, it doesn't.

@@ -51,9 +51,10 @@ Design and host contract
   where practical. Foreign calls and publication deliberately remain @system.
 - All left/right slices must be disjoint, equal length, and valid for the call.
   Processing methods require prepare first. Empty blocks are supported.
-- Parameters are finite block snapshots within the knob ranges in constants.d.
-  AudioEngine.publish() refuses nonfinite numbers, enum values outside their
-  members, LFO rates out of range and orders that aren't a permutation. Call it
+- Parameters are finite block snapshots within their @Knob ranges (effect.d).
+  AudioEngine.publish() clamps every knob into its range and refuses nonfinite
+  numbers, enum values outside their members and orders that aren't a
+  permutation. Call it
   from one serialized control thread. AudioEngine owns all live processor
   state; do not mutate it from UI callbacks.
 - Publication retains GC roots for active/retired data. One audio reader calls
@@ -74,7 +75,7 @@ Design and host contract
 
 Migration map (all src/dsp responsibilities)
   Common.h                      D modules, slices, standard library
-  Constants.h                   dsp/constants.d typed parameter ranges
+  Constants.h                   @Knob on each Parameters field (dsp/effect.d)
   EffectBase.h                  dsp/core.d Routing, RightChannel; the engine's routing
   DelayLine.h                   dsp/core.d DelayLine
   (float math as the C++ does)  dsp/core.d powf, dbToGain
@@ -203,7 +204,10 @@ work.
 D implementation conventions
 - Use braces for every control-flow body and expand functions onto multiple
   lines. Keep state declarations separate and give parameters descriptive names.
-- Parameter defaults come from dsp/constants.d. Algorithm-specific tunings stay
+- Every effect meets isEffect (dsp/effect.d) and is listed once, in engine.d's
+  Effects. Each knob's range, unit and taper is a @Knob on its Parameters
+  field, its default the field's initializer; derive the range from the fit's
+  own constants where they exist. Algorithm-specific tunings stay
   beside the algorithm in named tables, with units in names and comments that
   cite the study or the reference design they come from.
 - Keep ordinary arithmetic identities and unit conversions in the equations;
@@ -213,6 +217,9 @@ D implementation conventions
   C++ spelled it. No C++ prefixes or one-to-one mirrors of the class layout:
   model the algorithm (a voicing table, a state struct, a final switch on the
   mode).
+- Compile-time machinery (__traits, static foreach over types, mixins) lives
+  in effect.d and the engine's wiring only. Effects declare; they don't
+  reflect.
 - Processing is @safe nothrow @nogc where it can be, with contracts (in) for
   what the caller must hold; per-sample state lives in small structs.
 - Preserve floating-point operation order during readability changes. Verify

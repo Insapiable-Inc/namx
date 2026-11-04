@@ -2,7 +2,7 @@ module namx.dsp.drive;
 
 import namx.dsp.core : RightChannel, Routing, dbToGain, powf;
 import namx.interop.effects : Clipper;
-import ranges = namx.dsp.constants;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp;
 import std.math : exp, isFinite, PI;
 
@@ -14,9 +14,9 @@ import std.math : exp, isFinite, PI;
 struct DriveParameters
 {
     bool enabled = false;
-    float drivePercent = cast(float) ranges.drive.initial;
-    float tonePercent = cast(float) ranges.driveTone.initial;
-    float levelDb = cast(float) ranges.driveLevel.initial;
+    @Knob("Drive", 0, 100, "%") float drivePercent = 25;
+    @Knob("Tone", 0, 100, "%") float tonePercent = 55;
+    @Knob("Level", -20, 20, "dB") float levelDb = 6;
 }
 
 /// Tone sweeps its low-pass over one decade, from 600 Hz to 6 kHz.
@@ -26,8 +26,12 @@ private enum float toneSweepRatio = 10.0f;
 /// The output's trim: Level 0 dB matches the pedal's nominal level.
 private enum float makeupGain = 0.255f;
 
+@Id("drive")
 struct Drive
 {
+    alias Parameters = DriveParameters;
+    enum stereoOutput = StereoOutput.none;
+
     @disable this(this); // the circuits are native objects
 
     private Clipper[2] circuits; // [0] the left (or mono) channel's

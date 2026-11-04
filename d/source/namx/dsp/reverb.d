@@ -7,7 +7,7 @@ import namx.dsp.knobs : clockPositions, knobMap;
 import namx.dsp.rv6early : EarlyResponse;
 import namx.dsp.rv6tanks : Spring, Tank, TankShape, Wet;
 import namx.dsp.rv6voicings : ShimmerShape, ShimmerVoicing, SpringVoicing, TankVoicing, Voicing;
-import ranges = namx.dsp.constants;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import voicings = namx.dsp.rv6voicings;
 import std.algorithm : clamp;
 import std.math : exp, sqrt, SQRT2, isFinite;
@@ -54,10 +54,10 @@ struct ReverbParameters
 {
     bool enabled = false;
     ReverbType type = ReverbType.plate;
-    // The pedal's knobs, 0–100 % = 7:00–5:00 (the preset keys roomSize, damping and mix).
-    float timePercent = cast(float) ranges.reverbTime.initial;
-    float tonePercent = cast(float) ranges.reverbTone.initial;
-    float levelPercent = cast(float) ranges.reverbLevel.initial;
+    /// The pedal's knobs, 0–100 % = 7:00–5:00 (the preset keys roomSize, damping and mix).
+    @Knob("Time", 0, 100, "%") float timePercent = 50;
+    @Knob("Tone", 0, 100, "%") float tonePercent = 50; /// ditto
+    @Knob("Level", 0, 100, "%") float levelPercent = 30; /// ditto
 }
 
 /// The wet's level glides to the knobs' over ~20 ms.
@@ -66,8 +66,12 @@ private enum float levelGlideSeconds = 0.02f;
 /// A and B are decorrelated: a mono output sums them at equal power.
 private enum float equalPower = SQRT2 / 2;
 
+@Id("reverb")
 struct Reverb
 {
+    alias Parameters = ReverbParameters;
+    enum stereoOutput = StereoOutput.always;
+
     private float sampleRate = 0;
     private TankMode modulate;
     private SpringMode spring;

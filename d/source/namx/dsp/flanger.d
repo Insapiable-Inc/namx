@@ -3,7 +3,7 @@ module namx.dsp.flanger;
 import namx.dsp.core : DelayLine, RightChannel, Routing, dbToGain;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
 import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
-import ranges = namx.dsp.constants;
+import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp;
 import std.math : abs, exp, pow, PI, isFinite;
 
@@ -38,10 +38,13 @@ struct FlangerParameters
 {
     bool enabled = false;
     FlangerMode mode = FlangerMode.standard;
-    float rateHz = cast(float) ranges.flangerRate.initial;
-    float depthPercent = cast(float) ranges.flangerDepth.initial;
-    float resPercent = cast(float) ranges.flangerFeedback.initial; // the Feedback knob, 0–99 %
-    float manualPercent = cast(float) ranges.flangerRange.initial; // Range: 100 % = 7:00
+    /// The pedal's Rate at 7:00 and 5:00.
+    @Knob("Rate", 0.0553, 10, "Hz", Taper.logarithmic) float rateHz = 0.3;
+    @Knob("Depth", 0, 100, "%") float depthPercent = 50;
+    /// Res (the card's Feedback knob).
+    @Knob("Feedback", 0, fullResPercent, "%") float resPercent = 0;
+    /// Manual (the card's Range knob): 100 % = 7:00.
+    @Knob("Range", 0, 100, "%") float manualPercent = 100;
 }
 
 /// A hard-played guitar's peak, as for the DD-8 and CE-5: an assumption — the clip sits
@@ -136,8 +139,15 @@ private struct Lfo
     }
 }
 
+/// The Feedback knob fully clockwise: the pedal's Res at 5:00.
+private enum float fullResPercent = 99;
+
+@Id("flanger")
 struct Flanger
 {
+    alias Parameters = FlangerParameters;
+    enum stereoOutput = StereoOutput.none;
+
     private struct Channel
     {
         BiquadChainState!4 outTone;
@@ -249,7 +259,7 @@ struct Flanger
     private Block settings(in FlangerParameters parameters) const @safe nothrow @nogc {
         Block block;
         block.fs = cast(float) sampleRate;
-        const res = clamp(parameters.resPercent / cast(float) ranges.flangerFeedback.maximum,
+        const res = clamp(parameters.resPercent / fullResPercent,
                           0.0f, 1.0f);
         block.refit = mode == FlangerMode.standardRefit;
         block.target = targetSweep(parameters.manualPercent, parameters.depthPercent);

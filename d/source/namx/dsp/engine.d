@@ -4,12 +4,11 @@ import namx.dsp.amplifier;
 import namx.dsp.cabinet;
 import namx.dsp.chorus;
 import namx.dsp.compressor;
-import namx.dsp.constants : maximumSampleRateHz, minimumSampleRateHz;
-import namx.dsp.core;
+import namx.dsp.core : Routing, maximumSampleRateHz, minimumSampleRateHz;
 import namx.dsp.delay;
 import namx.dsp.denormals : enableFlushToZero;
 import namx.dsp.drive;
-import namx.dsp.effect : isEffect, sanitized;
+import namx.dsp.effect : StereoOutput, idOf, isEffect, preparesForFrames, sanitized, widens;
 import namx.dsp.equalizer;
 import namx.dsp.flanger;
 import namx.dsp.gate;
@@ -29,72 +28,50 @@ import core.atomic : atomicExchange, atomicLoad, atomicOp, atomicStore, cas;
 import core.time : MonoTime;
 import std.algorithm : canFind, countUntil, max, min;
 import std.math : abs, exp, isFinite, pow;
+import std.array : join;
+import std.ascii : toLower;
+import std.meta : AliasSeq, staticIndexOf, staticMap;
 import std.traits : EnumMembers, FieldNameTuple;
 
-/// The chain's effects in their default order, named by AudioEngine::effect_table's stable IDs
-/// (`effectIds`, what presets and sessions store): never rename one.
-enum Effect
-{
-    tuner,
-    transpose,
-    octave,
-    gate,
-    comp,
-    wah,
-    flanger,
-    phaser,
-    drive,
-    nam,
-    volume,
-    eq,
-    chorus,
-    rotary,
-    tremolo,
-    delay,
-    reverb,
-    ir,
+/// The chain's effects, in their default order: the one list everything else is generated
+/// from. Each one's `@Id` is what presets and sessions store; its name here is the code's.
+alias Effects = AliasSeq!(Tuner, Transpose, Octave, NoiseGate, Compressor, Wah, Flanger, Phaser,
+                          Drive, Amplifier, Volume, Equalizer, Chorus, Rotary, Tremolo, Delay,
+                          Reverb, Cabinet);
+
+static foreach (E; Effects) {
+    static assert(isEffect!E, E.stringof ~ " doesn't meet the effect contract (effect.d)");
 }
 
-enum effectCount = Effect.max + 1;
+/// An effect's name in code: its type's, in lower camel case (`NoiseGate` → `noiseGate`).
+private enum string memberName(E) = toLower(E.stringof[0]) ~ E.stringof[1 .. $];
 
-static assert(isEffect!NoiseGate && isEffect!Chorus && isEffect!Delay);
+/// The chain's effects by their place in `Effects` (`Effect.noiseGate`, …).
+mixin("enum Effect { " ~ [staticMap!(memberName, Effects)].join(", ") ~ " }");
+
+enum effectCount = Effects.length;
 
 /// The effects' stable IDs, by `Effect`.
-static immutable string[effectCount] effectIds = [__traits(allMembers, Effect)];
+static immutable string[effectCount] effectIds = [staticMap!(idOf, Effects)];
 
 /// One block's settings: the chain's order and every knob, published whole
-/// (`AudioEngine.publish`). The Stereo switches of the effects with a stereo output start off,
-/// but for the Delay's, which lives in DelayParameters (it also picks the right line's time for
-/// a stereo input); the Reverb's output is always stereo.
+/// (`AudioEngine.publish`). Each effect's parameters sit under its name (`chorus`,
+/// `noiseGate`, …); `of!E` reaches them by type.
 struct EngineSettings
 {
     Effect[effectCount] order = [EnumMembers!Effect];
-    bool tunerEnabled = false;
-    bool tunerMute = true; // the Tuner silences the output while it runs
     bool limiterEnabled = false;
-    bool phaserStereo = false;
-    bool rotaryStereo = false;
-    bool tremoloStereo = false;
     float inputDb = 0; // the gain stages around the chain
     float outputDb = 0;
-    TransposeParameters transpose;
-    OctaveParameters octave;
-    GateParameters gate;
-    CompressorParameters comp;
-    WahParameters wah;
-    FlangerParameters flanger;
-    PhaserParameters phaser;
-    DriveParameters drive;
-    AmplifierParameters nam;
-    VolumeParameters volume;
-    EqualizerParameters eq;
-    ChorusParameters chorus;
-    RotaryParameters rotary;
-    TremoloParameters tremolo;
-    DelayParameters delay;
-    ReverbParameters reverb;
-    CabinetParameters ir = {enabled: true};
+    static foreach (E; Effects) {
+        mixin("E.Parameters " ~ memberName!E ~ ";");
+    }
     MetronomeParameters metronome;
+
+    /// `E`'s parameters.
+    ref inout(E.Parameters) of(E)() inout return {
+        return __traits(getMember, this, memberName!E);
+    }
 }
 
 /// The audio engine: a mono input through the input gain, the chain in the published order,
@@ -105,25 +82,7 @@ struct EngineSettings
 /// stream stopped.
 final class AudioEngine
 {
-    Tuner tuner;
-    Amplifier amplifier;
-    Cabinet cabinet;
-
-    private Transpose transpose;
-    private Octave octave;
-    private NoiseGate gate;
-    private Compressor comp;
-    private Wah wah;
-    private Flanger flanger;
-    private Phaser phaser;
-    private Drive drive;
-    private Volume volume;
-    private Equalizer eq;
-    private Chorus chorus;
-    private Rotary rotary;
-    private Tremolo tremolo;
-    private Delay delay;
-    private Reverb reverb;
+    private Effects effects;
     private Metronome metronome;
     private OutputLimiter limiter;
 
@@ -170,24 +129,29 @@ final class AudioEngine
     private shared bool countingNow = false;
 
     this() {
-        tuner = new Tuner;
-        amplifier = new Amplifier;
+        static foreach (i, E; Effects) {
+            static if (is(E == class)) {
+                effects[i] = new E;
+            }
+        }
         settings = new Publication!EngineSettings;
         settings.publish(new EngineSettings);
     }
 
+    /// The chain's `E` (to load a model or an IR, or to run the tuner's analysis).
+    ref E effect(E)() return {
+        return effects[staticIndexOf!(E, Effects)];
+    }
+
     /// Hands `value` to the audio thread, from the next block on.
     ///
+    /// Every knob is clamped into its range, as the knob would hold it.
+    ///
     /// Throws: an Exception for settings no effect may see — a nonfinite number, an enum value
-    /// outside its members, an LFO rate out of range, an order that isn't a permutation.
+    /// outside its members, an order that isn't a permutation.
     void publish(EngineSettings value) {
         import std.exception : enforce;
-        import std.range : only;
         validate(value);
-        foreach (rateHz; only(value.chorus.rateHz, value.flanger.rateHz, value.phaser.rateHz,
-                              value.tremolo.rateHz)) {
-            enforce(rateHz >= 0 && rateHz < minimumSampleRateHz, "An LFO rate out of range");
-        }
         bool[effectCount] seen;
         foreach (effect; value.order) {
             enforce(!seen[effect], "The order must be a permutation of the effects");
@@ -228,23 +192,11 @@ final class AudioEngine
     in (isFinite(sampleRate) && sampleRate >= minimumSampleRateHz &&
         sampleRate <= maximumSampleRateHz && maximumFrames > 0) {
         if (rate != sampleRate) {
-            tuner.prepare(sampleRate);
-            transpose.prepare(sampleRate);
-            octave.prepare(sampleRate);
-            gate.prepare(sampleRate);
-            comp.prepare(sampleRate);
-            wah.prepare(sampleRate);
-            flanger.prepare(sampleRate);
-            phaser.prepare(sampleRate);
-            drive.prepare(sampleRate);
-            volume.prepare(sampleRate);
-            eq.prepare(sampleRate);
-            chorus.prepare(sampleRate);
-            rotary.prepare(sampleRate);
-            tremolo.prepare(sampleRate);
-            delay.prepare(sampleRate);
-            reverb.prepare(sampleRate);
-            cabinet.prepare(sampleRate);
+            static foreach (i, E; Effects) {
+                static if (!preparesForFrames!E) {
+                    effects[i].prepare(sampleRate);
+                }
+            }
             metronome.prepare(sampleRate);
             limiter.prepare(sampleRate);
             gainGlide = exp(-1.0f / (gainGlideSeconds * cast(float) sampleRate));
@@ -254,23 +206,32 @@ final class AudioEngine
             workLeft = new float[maximumFrames];
             workRight = new float[maximumFrames];
         }
-        amplifier.prepare(sampleRate, workLeft.length);
+        static foreach (i, E; Effects) {
+            static if (preparesForFrames!E) {
+                effects[i].prepare(sampleRate, workLeft.length);
+            }
+        }
     }
 
     /// Frees retired settings, models and IRs no block can still hold (all of them once the
     /// stream is `stopped`).
     void reclaim(bool stopped = false) {
         settings.reclaim(stopped);
-        amplifier.reclaim(stopped);
-        cabinet.reclaim(stopped);
+        static foreach (i, E; Effects) {
+            static if (__traits(hasMember, E, "reclaim")) {
+                effects[i].reclaim(stopped);
+            }
+        }
     }
 
     /// Frees the native resources (the model, the IR, the Drive's circuit); the engine is
     /// unusable afterwards.
     void dispose() {
-        amplifier.dispose();
-        cabinet.dispose();
-        drive.dispose();
+        static foreach (i, E; Effects) {
+            static if (__traits(hasMember, E, "dispose")) {
+                effects[i].dispose();
+            }
+        }
         settings.dispose();
     }
 
@@ -424,15 +385,16 @@ final class AudioEngine
 
     /// The meters, the metronome's position and the latencies, for the UI.
     private void report(ref const EngineSettings parameters) nothrow @nogc {
-        raise(gateReduction, gate.takeReductionDb());
-        raise(compReduction, comp.takeReductionDb());
+        raise(gateReduction, effect!NoiseGate.takeReductionDb());
+        raise(compReduction, effect!Compressor.takeReductionDb());
         raise(limiterReduction, limiter.takeReductionDb());
         atomicStore(beatNow, metronome.currentBeat);
         atomicStore(countingNow, metronome.counting);
-        atomicStore(latencies[Stage.transpose], transpose.latencyMs(parameters.transpose));
-        atomicStore(latencies[Stage.drive], drive.latencyMs(parameters.drive.enabled));
+        atomicStore(latencies[Stage.transpose],
+                    effect!Transpose.latencyMs(parameters.transpose));
+        atomicStore(latencies[Stage.drive], effect!Drive.latencyMs(parameters.drive.enabled));
         atomicStore(latencies[Stage.amplifier],
-                    parameters.nam.enabled ? amplifier.latencyMs() : 0.0);
+                    parameters.amplifier.enabled ? effect!Amplifier.latencyMs() : 0.0);
         atomicStore(latencies[Stage.limiter], limiter.latencyMs(parameters.limiterEnabled));
     }
 
@@ -446,133 +408,37 @@ final class AudioEngine
 
     private void reset(Effect effect) nothrow @nogc {
         final switch (effect) {
-            case Effect.tuner:
-                tuner.reset();
-                break;
-            case Effect.transpose:
-                transpose.reset();
-                break;
-            case Effect.octave:
-                octave.reset();
-                break;
-            case Effect.gate:
-                gate.reset();
-                break;
-            case Effect.comp:
-                comp.reset();
-                break;
-            case Effect.wah:
-                wah.reset();
-                break;
-            case Effect.flanger:
-                flanger.reset();
-                break;
-            case Effect.phaser:
-                phaser.reset();
-                break;
-            case Effect.drive:
-                drive.reset();
-                break;
-            case Effect.nam:
-                amplifier.reset();
-                break;
-            case Effect.volume:
-                volume.reset();
-                break;
-            case Effect.eq:
-                eq.reset();
-                break;
-            case Effect.chorus:
-                chorus.reset();
-                break;
-            case Effect.rotary:
-                rotary.reset();
-                break;
-            case Effect.tremolo:
-                tremolo.reset();
-                break;
-            case Effect.delay:
-                delay.reset();
-                break;
-            case Effect.reverb:
-                reverb.reset();
-                break;
-            case Effect.ir:
-                cabinet.reset();
-                break;
+            static foreach (i, E; Effects) {
+                case cast(Effect) i:
+                    effects[i].reset();
+                    return;
+            }
         }
     }
 
     /// Runs one effect on the block; returns whether the signal is stereo after it.
-    ///
-    /// The routing is EffectBase::process's: a stereo input stays stereo; a mono one comes out
-    /// in stereo from an enabled effect with a stereo output whose Stereo switch is on.
     private bool processEffect(Effect effect, float[] left, float[] right, bool stereo,
         ref const EngineSettings parameters) nothrow @nogc {
-        Routing routing(bool stereoSwitch) nothrow @nogc {
-            return stereo ? Routing.stereo : stereoSwitch ? Routing.expand : Routing.mono;
-        }
-
-        bool expands(bool enabled, bool stereoSwitch) nothrow @nogc {
-            return stereo || (enabled && stereoSwitch);
-        }
-
-        const mono = routing(false);
         final switch (effect) {
-            case Effect.tuner:
-                tuner.process(left, right, stereo, parameters.tunerEnabled, parameters.tunerMute);
-                return stereo;
-            case Effect.transpose:
-                transpose.process(left, right, mono, parameters.transpose);
-                return stereo;
-            case Effect.octave:
-                octave.process(left, right, mono, parameters.octave);
-                return stereo;
-            case Effect.gate:
-                gate.process(left, right, mono, parameters.gate);
-                return stereo;
-            case Effect.comp:
-                comp.process(left, right, mono, parameters.comp);
-                return stereo;
-            case Effect.wah:
-                wah.process(left, right, mono, parameters.wah);
-                return stereo;
-            case Effect.flanger:
-                flanger.process(left, right, mono, parameters.flanger);
-                return stereo;
-            case Effect.phaser:
-                phaser.process(left, right, routing(parameters.phaserStereo), parameters.phaser);
-                return expands(parameters.phaser.enabled, parameters.phaserStereo);
-            case Effect.drive:
-                drive.process(left, right, mono, parameters.drive);
-                return stereo;
-            case Effect.nam:
-                amplifier.process(left, right, stereo, parameters.nam);
-                return stereo;
-            case Effect.volume:
-                volume.process(left, right, mono, parameters.volume);
-                return stereo;
-            case Effect.eq:
-                eq.process(left, right, mono, parameters.eq);
-                return stereo;
-            case Effect.chorus:
-                chorus.process(left, right, routing(parameters.chorus.stereo), parameters.chorus);
-                return expands(parameters.chorus.enabled, parameters.chorus.stereo);
-            case Effect.rotary:
-                rotary.process(left, right, routing(parameters.rotaryStereo), parameters.rotary);
-                return expands(parameters.rotary.enabled, parameters.rotaryStereo);
-            case Effect.tremolo:
-                tremolo.process(left, right, routing(parameters.tremoloStereo),
-                                parameters.tremolo);
-                return expands(parameters.tremolo.enabled, parameters.tremoloStereo);
-            case Effect.delay:
-                delay.process(left, right, routing(parameters.delay.stereo), parameters.delay);
-                return expands(parameters.delay.enabled, parameters.delay.stereo);
-            case Effect.reverb:
-                reverb.process(left, right, routing(true), parameters.reverb);
-                return expands(parameters.reverb.enabled, true);
-            case Effect.ir:
-                return cabinet.process(left, right, stereo, parameters.ir);
+            static foreach (i, E; Effects) {
+                case cast(Effect) i:
+                    return run!E(effects[i], left, right, stereo, parameters.of!E);
+            }
+        }
+    }
+
+    /// EffectBase::process's routing: a stereo input stays stereo; a mono one comes out in
+    /// stereo from an enabled effect that widens it.
+    private static bool run(E)(ref E effect, float[] left, float[] right, bool stereo,
+        ref const E.Parameters parameters) nothrow @nogc {
+        static if (E.stereoOutput == StereoOutput.dynamic) {
+            return effect.process(left, right, stereo ? Routing.stereo : Routing.mono,
+                                  parameters);
+        } else {
+            const widening = widens!E(parameters);
+            const routing = stereo ? Routing.stereo : widening ? Routing.expand : Routing.mono;
+            effect.process(left, right, routing, parameters);
+            return stereo || (parameters.enabled && widening);
         }
     }
 }

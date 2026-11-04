@@ -1,6 +1,6 @@
 module namx.dsp.metronome;
 
-import namx.dsp.constants : minimumSampleRateHz, maximumSampleRateHz;
+import namx.dsp.core : maximumSampleRateHz, minimumSampleRateHz;
 import std.math : sin, cos, exp, pow, abs, PI, isFinite;
 import std.algorithm : min, max, clamp;
 
