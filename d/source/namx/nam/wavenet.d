@@ -17,12 +17,14 @@
 /// model's output, times head_scale — the weights' last value, not the config's).
 module namx.nam.wavenet;
 
-import namx.nam.activation : Activation, apply;
+import namx.nam.activation : Activation, ActivationKind, activate;
 import namx.nam.file : NamError, NamFile, number;
-import namx.nam.layers : Convolution, Dense, Weights, load, weights;
+import namx.nam.layers : Convolution, Dense, Weights, accumulateAs, applyAs, compiledWidths,
+    frameAs, load, weights;
 import namx.nam.model : Architecture, Model;
 import std.exception : enforce;
 import std.json : JSONType, JSONValue;
+import std.meta : AliasSeq;
 
 @Architecture("WaveNet")
 final class WaveNet : Model
@@ -268,7 +270,7 @@ private struct Layer
     @weights Dense layer1x1; // C → C, with bias
     Activation activation;
 
-    private float[] z; // C × frames
+    private float[] scratch; // z, for a channel count sized at run time
 
     this(size_t channels, size_t kernel, size_t dilation, Activation layerActivation) {
         conv = Convolution(channels, channels, kernel, dilation, true);
@@ -278,26 +280,61 @@ private struct Layer
     }
 
     void prepare(size_t maximumFrames) {
-        z = new float[conv.outputs * maximumFrames];
+        scratch = new float[conv.outputs];
         conv.prepare(maximumFrames);
     }
 
     /// `next` = x + W1·z + b1 and `accumulator` += z, z = act(conv(x) + mixin · condition).
     void process(const(float)[] x, const(float)[] condition, float[] accumulator, float[] next)
         @safe nothrow @nogc {
-        const c = conv.outputs;
-        auto frames = z[0 .. x.length];
-        conv.process(x, frames);
-        foreach (t; 0 .. condition.length) {
-            inputMixin.accumulate(condition[t .. t + 1], frames[t * c .. (t + 1) * c]);
+        switch (conv.outputs) {
+            static foreach (C; compiledWidths) {
+                case C:
+                    return run!C(x, condition, accumulator, next);
+            }
+            default:
+                return run!0(x, condition, accumulator, next);
         }
-        apply(activation, frames);
-        accumulator[] += frames[];
+    }
+
+    private void run(size_t C)(const(float)[] x, const(float)[] condition, float[] accumulator,
+        float[] next) @safe nothrow @nogc {
+        final switch (activation.kind) {
+            static foreach (kind; __traits(allMembers, ActivationKind)) {
+                case __traits(getMember, ActivationKind, kind):
+                    return fused!(C, __traits(getMember, ActivationKind, kind))(x, condition,
+                                                                               accumulator, next);
+            }
+        }
+    }
+
+    /// The layer one frame at a time, z kept local: `C` channels (0: sized at run time) and the
+    /// activation `A` known at compile time, so the loops unroll, vectorize and inline it.
+    private void fused(size_t C, ActivationKind A)(const(float)[] x, const(float)[] condition,
+        float[] accumulator, float[] next) @safe nothrow @nogc {
+        static if (C) {
+            enum c = C;
+            float[C] local = void;
+            float[] z = local[];
+        } else {
+            const c = conv.outputs;
+            float[] z = scratch;
+        }
+        conv.write(x);
         foreach (t; 0 .. condition.length) {
+            conv.frameAs!(C, C)(t, z);
+            inputMixin.accumulateAs!(C, 1)(condition[t .. t + 1], z);
+            foreach (ref value; z) {
+                value = activate!A(activation, value);
+            }
             auto output = next[t * c .. (t + 1) * c];
-            layer1x1.apply(frames[t * c .. (t + 1) * c], output);
-            output[] += x[t * c .. (t + 1) * c];
+            layer1x1.applyAs!(C, C)(z, output);
+            foreach (o; 0 .. c) {
+                accumulator[t * c + o] += z[o];
+                output[o] += x[t * c + o];
+            }
         }
+        conv.advance(condition.length);
     }
 }
 

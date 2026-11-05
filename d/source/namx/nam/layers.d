@@ -10,6 +10,7 @@ module namx.nam.layers;
 
 import namx.nam.file : NamError;
 import std.exception : enforce;
+import std.meta : AliasSeq;
 import std.traits : FieldNameTuple, hasUDA, isDynamicArray;
 
 /// The model's weights, front to back.
@@ -91,27 +92,139 @@ struct Dense
         }
     }
 
-    /// `y` (outputs) = W·`x` (inputs) + b.
-    void apply(const(float)[] x, float[] y) const @safe pure nothrow @nogc
-    in (x.length == inputs && y.length == outputs) {
-        y[] = 0;
-        foreach (i, value; x) {
-            y[] += columns[i * outputs .. (i + 1) * outputs] * value;
+    /// `y` (outputs) = b + W·`x` (inputs).
+    void apply(const(float)[] x, float[] y) const @safe pure nothrow @nogc {
+        byWidth!applyAs(outputs, this, x, y);
+    }
+
+    /// `y` += W·`x` (+ b).
+    void accumulate(const(float)[] x, float[] y) const @safe pure nothrow @nogc {
+        byWidth!accumulateAs(outputs, this, x, y);
+    }
+}
+
+/// `y` = b + W·`x`, `width` (the outputs) and `inputs` known at compile time (0: at run time).
+void applyAs(size_t width, size_t inputs = 0)(ref const Dense dense, const(float)[] x, float[] y)
+    @safe pure nothrow @nogc
+in (x.length == dense.inputs && y.length == dense.outputs) {
+    static if (width) {
+        auto sums = Sums!width(dense.bias);
+        sums.add!inputs(dense.columns, x);
+        y[0 .. width] = sums.total[];
+    } else {
+        if (dense.bias.length) {
+            y[] = dense.bias[];
+        } else {
+            y[] = 0;
         }
-        if (bias.length) {
-            y[] += bias[];
+        multiplyAdd(dense.columns, x, y);
+    }
+}
+
+/// `y` += W·`x` (+ b), the same way.
+void accumulateAs(size_t width, size_t inputs = 0)(ref const Dense dense, const(float)[] x,
+    float[] y)
+    @safe pure nothrow @nogc
+in (x.length == dense.inputs && y.length == dense.outputs) {
+    multiplyAdd!(width, inputs)(dense.columns, x, y);
+    if (dense.bias.length) {
+        y[] += dense.bias[];
+    }
+}
+
+/// The output widths the kernels are compiled for (the layers of the models in use: A2's 3 and 8,
+/// A1's 16, 12, 10, 8 and 6, 32, and the heads' 1); any other width runs the same code sized at
+/// run time.
+alias compiledWidths = AliasSeq!(1, 3, 6, 8, 10, 12, 16, 32);
+
+/// `run!width(arguments)` with `width` known at compile time when it is one of `compiledWidths`,
+/// else `run!0(arguments)`.
+auto byWidth(alias run, Arguments...)(size_t width, auto ref Arguments arguments) {
+    switch (width) {
+        static foreach (compiled; compiledWidths) {
+            case compiled:
+                return run!compiled(arguments);
+        }
+        default:
+            return run!0(arguments);
+    }
+}
+
+/// `y` += W·`x`, W given column by column (each input's `y.length` weights together): each
+/// input's column scaled and added in turn. With `width` (y's length) known at compile time the
+/// loops unroll and vectorize, the sums kept in registers (`Sums`); with `inputs` known too, the
+/// input loop unrolls as well.
+void multiplyAdd(size_t width = 0, size_t inputs = 0)(const(float)[] columns, const(float)[] x,
+    float[] y)
+    @safe pure nothrow @nogc
+in (columns.length == x.length * y.length) {
+    static if (width) {
+        auto sums = Sums!width(y);
+        sums.add!inputs(columns, x);
+        y[0 .. width] = sums.total[];
+    } else {
+        foreach (i, value; x) {
+            y[] += columns[i * y.length .. (i + 1) * y.length] * value;
+        }
+    }
+}
+
+/// A frame's `width` sums, kept as local partial sums: nothing can alias them, so they stay in
+/// registers, and several independent ones keep a narrow layer from waiting on its own
+/// multiply-adds (one 8-wide sum would be a single chain of dependent FMAs). `total` adds them
+/// up once, at the end. Inlined, or the sums would live in memory.
+struct Sums(size_t width)
+{
+    enum chains = width <= 8 ? 4 : width < 16 ? 2 : 1;
+    private float[width][chains] partial = 0;
+
+    /// Starting from `start` (`width` values; empty: zero).
+    pragma(inline, true)
+    this(const(float)[] start) @safe pure nothrow @nogc {
+        if (start.length) {
+            partial[0] = start[0 .. width];
         }
     }
 
-    /// `y` += W·`x` + b.
-    void accumulate(const(float)[] x, float[] y) const @safe pure nothrow @nogc
-    in (x.length == inputs && y.length == outputs) {
-        foreach (i, value; x) {
-            y[] += columns[i * outputs .. (i + 1) * outputs] * value;
+    /// += W·x, W column by column (x.length columns of `width`; `inputs` of them, when known at
+    /// compile time).
+    pragma(inline, true)
+    void add(size_t inputs = 0)(const(float)[] columns, const(float)[] x) @safe pure nothrow @nogc
+    in (!inputs || x.length == inputs) {
+        static if (inputs) {
+            static foreach (i; 0 .. inputs) {
+                addColumn!(i % chains)(columns, x, i);
+            }
+            return;
         }
-        if (bias.length) {
-            y[] += bias[];
+        size_t i = 0;
+        for (; i + chains <= x.length; i += chains) {
+            static foreach (chain; 0 .. chains) {
+                addColumn!chain(columns, x, i + chain);
+            }
         }
+        for (; i < x.length; ++i) {
+            addColumn!0(columns, x, i);
+        }
+    }
+
+    pragma(inline, true)
+    private void addColumn(size_t chain)(const(float)[] columns, const(float)[] x, size_t i)
+        @safe pure nothrow @nogc {
+        const value = x[i];
+        const column = columns[i * width .. (i + 1) * width];
+        foreach (o; 0 .. width) {
+            partial[chain][o] += column[o] * value;
+        }
+    }
+
+    pragma(inline, true)
+    float[width] total() const @safe pure nothrow @nogc {
+        float[width] sum = partial[0];
+        foreach (chain; 1 .. chains) {
+            sum[] += partial[chain][];
+        }
+        return sum;
     }
 }
 
@@ -219,22 +332,53 @@ struct Convolution
     /// `y` (outputs × frames) from `x` (inputs × frames), the history carried on.
     void process(const(float)[] x, float[] y) @safe pure nothrow @nogc
     in (x.length % inputs == 0 && y.length == x.length / inputs * outputs) {
-        const count = x.length / inputs;
+        byWidth!processAs(outputs, this, x, y);
+    }
+
+    /// The block (inputs × frames) joins the history; then `frame` each of its frames, then
+    /// `advance` past them.
+    void write(const(float)[] x) @safe pure nothrow @nogc {
         history.write(x);
-        foreach (t; 0 .. count) {
-            auto frame = y[t * outputs .. (t + 1) * outputs];
-            frame[] = 0;
-            foreach (k, tap; taps) {
-                const source = history.frame(t, dilation * (kernel - 1 - k));
-                foreach (i, value; source) {
-                    frame[] += tap[i * outputs .. (i + 1) * outputs] * value;
-                }
-            }
-            if (bias.length) {
-                frame[] += bias[];
-            }
-        }
+    }
+
+    /// ditto
+    void advance(size_t count) @safe pure nothrow @nogc {
         history.advance(count);
+    }
+
+}
+
+/// `process`, `width` (the outputs) known at compile time (0: at run time).
+void processAs(size_t width)(ref Convolution conv, const(float)[] x, float[] y)
+    @safe pure nothrow @nogc {
+    const count = x.length / conv.inputs;
+    conv.write(x);
+    foreach (t; 0 .. count) {
+        frameAs!width(conv, t, y[t * conv.outputs .. (t + 1) * conv.outputs]);
+    }
+    conv.advance(count);
+}
+
+/// `y` = the block's frame `t` (after `write`): b + Σ_k W_k · x[t − dilation·(K − 1 − k)], `width`
+/// (the outputs) and `inputs` known at compile time (0: at run time).
+void frameAs(size_t width, size_t inputs = 0)(ref const Convolution conv, size_t t, float[] y)
+    @safe pure nothrow @nogc
+in (y.length == conv.outputs) {
+    static if (width) {
+        auto sums = Sums!width(conv.bias); // every tap into the same partial sums, totalled once
+        foreach (k, tap; conv.taps) {
+            sums.add!inputs(tap, conv.history.frame(t, conv.dilation * (conv.kernel - 1 - k)));
+        }
+        y[0 .. width] = sums.total[];
+    } else {
+        if (conv.bias.length) {
+            y[] = conv.bias[];
+        } else {
+            y[] = 0;
+        }
+        foreach (k, tap; conv.taps) {
+            multiplyAdd(tap, conv.history.frame(t, conv.dilation * (conv.kernel - 1 - k)), y);
+        }
     }
 }
 
