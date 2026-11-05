@@ -67,8 +67,8 @@ Ground rules for the cleanup:
 | 1.13 | M | `engine_test.d:72-103` | "Every effect" leaves out volume, tuner, cabinet; 0.25 DC barely exercises high-passes; smuggles in an `orderFromIds` test. `:120-136` asserts nothing. |
 | 1.14 | L | `parity/*` | Filter-bank drift quoted three ways: PORTING 1.5e-4, transpose_test 1.4e-4, octave_test 2.8e-4. |
 | 1.15 | L | `bridge_test.cpp:299-345` | `CHECK` throws → temp dir leaked (no RAII). |
-| 1.16 | L | `octave.d` | `YinPitch.isVoiced()` never consulted; `detect` stays tuned to the last note after silence (mirrors the C++ — confirm intended). |
-| 1.17 | L | `delay.d:463` | Stereo off + stereo input still runs the right line with inverted modulation (Tape/Mod L≠R). Faithful to `DelayProcessor.cpp:165-167` — confirm intended. |
+| 1.16 | L | `octave.d` | ~~`YinPitch.isVoiced()` never consulted; `detect` stays tuned to the last note after silence (mirrors the C++ — confirm intended).~~ Moot: the OC-5 was dropped from the D port (user, 2026-11-05). |
+| 1.17 | L | `delay.d:463` | ~~Stereo off + stereo input still runs the right line with inverted modulation (Tape/Mod L≠R). Faithful to `DelayProcessor.cpp:165-167` — confirm intended.~~ Fixed (a bug, 2026-11-05): with Stereo off both lines wander alike; the C++ still inverts. |
 
 ## 2. Shared helpers that don't exist yet (the bulk of the duplication)
 

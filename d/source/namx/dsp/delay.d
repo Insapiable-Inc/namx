@@ -282,6 +282,7 @@ private struct Block
     float lowPassStep = 1; // the High Cut's
     float leftDelay = 1; // the lines' read delays, in samples
     float rightDelay = 1;
+    float rightSwing = -1; // the right line's share of the modulation: −1 (inverted) in stereo
     float glideStep = 1; // their per-sample step toward a new Time
 }
 
@@ -374,7 +375,7 @@ private float advance(float phase, float step) @safe pure nothrow @nogc {
 }
 
 /// The voicing's pitch wander on the read delay, in samples: a slow sine (Mod's LFO, Tape's
-/// wow) plus a fast one (Tape's flutter). A second line takes it inverted.
+/// wow) plus a fast one (Tape's flutter). A second line takes it inverted in stereo.
 private struct Modulation
 {
     float lfoPhase = 0;
@@ -468,11 +469,12 @@ struct Delay
                 }
                 break;
             case Routing.stereo:
-                // A line per channel, no cross-feed; the right line's modulation inverted.
+                // A line per channel, no cross-feed.
                 foreach (i, ref sample; left) {
                     const offset = modulation.next(block);
                     const leftPass = lines[0].next(block.leftDelay, offset, filters, block);
-                    const rightPass = lines[1].next(block.rightDelay, -offset, filters, block);
+                    const rightPass = lines[1].next(block.rightDelay, block.rightSwing * offset,
+                                                    filters, block);
                     lines[0].feed(sample + block.feedback * leftPass.back, block);
                     lines[1].feed(rightBuffer[i] + block.feedback * rightPass.back, block);
                     sample += leftPass.wet;
@@ -485,7 +487,8 @@ struct Delay
                     const x = sample;
                     const offset = modulation.next(block);
                     const leftPass = lines[0].next(block.leftDelay, offset, filters, block);
-                    const rightPass = lines[1].next(block.rightDelay, -offset, filters, block);
+                    const rightPass = lines[1].next(block.rightDelay, block.rightSwing * offset,
+                                                    filters, block);
                     lines[0].feed(x + block.feedback * leftPass.back, block);
                     lines[1].feed(x + block.feedback * rightPass.back, block);
                     sample = x + leftPass.wet;
@@ -522,10 +525,12 @@ struct Delay
         const longest = cast(float) lines[0].samples.length - 2.0f - depth;
         block.leftDelay = clamp(parameters.timeMs * rate / 1000.0f, 1.0f + depth, longest);
         // With the Stereo switch off R Time is unused (the app dims it): a stereo input runs
-        // both lines at Time.
-        block.rightDelay = routing == Routing.expand || parameters.stereo
+        // both lines at Time, modulated alike (a mono pedal per side).
+        const spread = routing == Routing.expand || parameters.stereo;
+        block.rightDelay = spread
             ? clamp(parameters.rightTimeMs * rate / 1000.0f, 1.0f + depth, longest)
             : block.leftDelay;
+        block.rightSwing = spread ? -1 : 1;
         block.glideStep = glideStep;
         return block;
     }
@@ -623,4 +628,22 @@ struct Delay
     float[480] stereoLeft = 0, stereoRight = 0;
     delay.process(stereoLeft[], stereoRight[], Routing.stereo, parameters);
     assert(stereoLeft == stereoRight && stereoLeft[240] != 0);
+}
+
+@safe unittest {
+    // With the Stereo switch off the modulated voicings treat both sides alike too: the same
+    // input on each gives the same output (the C++ inverts the right line's wander).
+    foreach (mode; [DelayMode.tape, DelayMode.mod]) {
+        Delay delay;
+        delay.prepare(48_000);
+        DelayParameters parameters = {enabled: true, mode: mode, stereo: false, timeMs: 10,
+                                      levelPercent: 100};
+        float[4800] dry = 0;
+        foreach (i; 0 .. dry.length) {
+            dry[i] = i % 97 == 0 ? 0.5f : 0;
+        }
+        float[4800] left = dry, right = dry;
+        delay.process(left[], right[], Routing.stereo, parameters);
+        assert(left == right && left != dry);
+    }
 }
