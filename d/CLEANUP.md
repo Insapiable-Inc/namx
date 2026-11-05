@@ -28,8 +28,12 @@ that can fail), 1.9–1.10 (harness.d's `exact` / `rounding`; 15 cases bit-exact
 fails on a C++ case without its D twin, duplicates rejected, stale references cleared), 1.14,
 1.15. §9: every script on `tests/lib.sh` (build-d/, never /tmp; TMPDIR too; audio servers
 unreachable), globs, executable, `dsp-bench.sh`; PORTING.txt's build and validation. §6:
-publication.d and convolution.d (dead code, messages, docs; a real FFT and half spectra — the
-cabinet 7× faster). The FFT note in §6 (twiddles, 2× work) is done.
+every DSP module — publication.d and convolution.d (dead code, messages, docs; a real FFT and
+half spectra: the cabinet 7× faster), limiter.d (`SlidingMinimum`), metronome.d (a voicing
+table, process split, read-only state), wav.d (every encoding tested), amplifier.d (rebuilds
+from memory, only when the rate or block size changes), cabinet.d (a cut coming back on starts
+clean); the restyles bit-identical where they didn't fix something. Left in §6: interop/ (the
+C++ bridges — restyle, or replace the backend with JACK called from D).
 
 Ground rules for the cleanup:
 - Parity must stay green in both builds (`bash d/tests/test-all.sh`). Helper extraction
