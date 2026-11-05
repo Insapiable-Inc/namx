@@ -384,7 +384,7 @@ struct Delay
     private Modulation modulation;
     // [0] the left (or only) line; the right one runs in stereo.
     private Line[2] lines;
-    private RightChannel!() right;
+    private RightChannel!() rightState;
 
     /// Allocates the lines for `rate` and resets.
     void prepare(double rate) @safe nothrow
@@ -408,18 +408,18 @@ struct Delay
             line.reset();
         }
         modulation = Modulation.init;
-        right.reset();
+        rightState.reset();
     }
 
-    void process(float[] left, float[] rightBuffer, Routing routing,
+    void process(float[] left, float[] right, Routing routing,
         in DelayParameters parameters) @safe nothrow @nogc
-    in (left.length == rightBuffer.length && sampleRate > 0)
+    in (left.length == right.length && sampleRate > 0)
     in (parameters.mode >= DelayMode.min && parameters.mode <= DelayMode.max)
     in (isFinite(parameters.timeMs) && isFinite(parameters.rightTimeMs)) {
         if (!parameters.enabled) {
             return;
         }
-        if (right.needsSync(routing)) {
+        if (rightState.needsSync(routing)) {
             // The right line takes the left's history (the repeats keep going) and glides
             // from there to its own delay time.
             lines[1].follow(lines[0]);
@@ -432,7 +432,7 @@ struct Delay
             modulation = Modulation.init;
             activeMode = parameters.mode;
         }
-        const block = settings(parameters, routing);
+        const block = configure(parameters, routing);
         ref filters = voicingFilters[slot(activeMode)];
 
         final switch (routing) {
@@ -442,7 +442,7 @@ struct Delay
                                                block);
                     lines[0].feed(sample + block.feedback * pass.back, block);
                     sample += pass.wet;
-                    rightBuffer[i] = sample;
+                    right[i] = sample;
                 }
                 break;
             case Routing.stereo:
@@ -453,9 +453,9 @@ struct Delay
                     const rightPass = lines[1].next(block.rightDelay, block.rightSwing * offset,
                                                     filters, block);
                     lines[0].feed(sample + block.feedback * leftPass.back, block);
-                    lines[1].feed(rightBuffer[i] + block.feedback * rightPass.back, block);
+                    lines[1].feed(right[i] + block.feedback * rightPass.back, block);
                     sample += leftPass.wet;
-                    rightBuffer[i] += rightPass.wet;
+                    right[i] += rightPass.wet;
                 }
                 break;
             case Routing.expand:
@@ -469,14 +469,14 @@ struct Delay
                     lines[0].feed(x + block.feedback * leftPass.back, block);
                     lines[1].feed(x + block.feedback * rightPass.back, block);
                     sample = x + leftPass.wet;
-                    rightBuffer[i] = x + rightPass.wet;
+                    right[i] = x + rightPass.wet;
                 }
                 break;
         }
     }
 
     /// The block's settings: the knobs through the running voicing.
-    private Block settings(in DelayParameters parameters, Routing routing) const
+    private Block configure(in DelayParameters parameters, Routing routing) const
         @safe nothrow @nogc {
         ref voicing = voicingOf(activeMode);
         const rate = sampleRate;

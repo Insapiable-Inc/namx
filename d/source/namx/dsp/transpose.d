@@ -94,7 +94,7 @@ struct FilterBankShifter
     private size_t position = 0;
     private size_t bassLatency = 0;
     private int counter = 0;
-    private double rate = 48000;
+    private double rate = 0;
     private float ratio = 1;
 
     private static double erb(double hz) @safe pure nothrow @nogc {
@@ -409,21 +409,21 @@ struct Transpose
         bool shifting; // false: the signal passes through
     }
 
-    private double rate = 0;
+    private double sampleRate = 0;
 
-    /// Designs the shifters for `sampleRate` (allocates) and resets.
-    void prepare(double sampleRate) @safe nothrow
-    in (isFinite(sampleRate) && sampleRate > 0) {
+    /// Designs the shifters for `rate` (allocates) and resets.
+    void prepare(double rate) @safe nothrow
+    in (isFinite(rate) && rate > 0) {
         foreach (ref channel; channels) {
-            channel.shifter.prepare(sampleRate);
+            channel.shifter.prepare(rate);
         }
-        rate = sampleRate;
+        sampleRate = rate;
     }
 
     /// The shifter's latency in the bass while it runs, in ms (0 while it doesn't).
     double latencyMs(in TransposeParameters parameters) const @safe nothrow @nogc {
-        return parameters.enabled && shifting(parameters) && rate > 0
-                   ? channels[0].shifter.latencySamples() / rate * 1000
+        return parameters.enabled && shifting(parameters) && sampleRate > 0
+                   ? channels[0].shifter.latencySamples() / sampleRate * 1000
                    : 0;
     }
 

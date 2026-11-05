@@ -60,26 +60,28 @@ struct Drive
         float level; // Level and the trim
     }
 
-    private float rate = 0;
+    private float sampleRate = 0;
 
-    /// Prepares the circuits for `sampleRate` and resets.
-    void prepare(double sampleRate)
-    in (isFinite(sampleRate) && sampleRate > 0) {
+    /// Prepares the circuits for `rate` and resets.
+    void prepare(double rate)
+    in (isFinite(rate) && rate > 0) {
         foreach (ref channel; channels) {
-            channel.circuit.prepare(sampleRate);
+            channel.circuit.prepare(rate);
         }
-        rate = cast(float) sampleRate;
+        sampleRate = cast(float) rate;
         reset();
     }
 
-    /// The oversampling's latency while it runs, in ms.
-    double latencyMs(bool enabled) const nothrow @nogc {
-        return enabled && rate > 0 ? ClippingStage.latencySamples / rate * 1000 : 0;
+    /// The oversampling's latency while it runs, in ms (0 while disabled).
+    double latencyMs(in DriveParameters parameters) const nothrow @nogc {
+        return parameters.enabled && sampleRate > 0
+                   ? ClippingStage.latencySamples / sampleRate * 1000
+                   : 0;
     }
 
     private Block configure(in DriveParameters parameters) const nothrow @nogc {
         const cornerHz = toneLowestHz * pow(toneSweepRatio, parameters.tonePercent / 100);
-        return Block(parameters.drivePercent / 100, stepForCorner!float(cornerHz, rate),
+        return Block(parameters.drivePercent / 100, stepForCorner!float(cornerHz, sampleRate),
                      dbToGain(parameters.levelDb) * makeupGain);
     }
 

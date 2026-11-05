@@ -396,9 +396,8 @@ final class AudioEngine
         atomicStore(countingNow, metronome.counting);
         atomicStore(latencies[Stage.transpose],
                     effect!Transpose.latencyMs(parameters.transpose));
-        atomicStore(latencies[Stage.drive], effect!Drive.latencyMs(parameters.drive.enabled));
-        atomicStore(latencies[Stage.amplifier],
-                    parameters.amplifier.enabled ? effect!Amplifier.latencyMs() : 0.0);
+        atomicStore(latencies[Stage.drive], effect!Drive.latencyMs(parameters.drive));
+        atomicStore(latencies[Stage.amplifier], effect!Amplifier.latencyMs(parameters.amplifier));
         atomicStore(latencies[Stage.limiter], limiter.latencyMs(parameters.limiterEnabled));
     }
 

@@ -190,7 +190,7 @@ struct BiquadFilter
         return step(coefficients, z1, z2, x);
     }
 
-    void clear() @safe pure nothrow @nogc {
+    void reset() @safe pure nothrow @nogc {
         z1 = 0;
         z2 = 0;
     }
@@ -268,7 +268,7 @@ struct FirstOrderSection
         return y;
     }
 
-    void clear() @safe pure nothrow @nogc {
+    void reset() @safe pure nothrow @nogc {
         x1 = 0;
         y1 = 0;
     }

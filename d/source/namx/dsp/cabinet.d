@@ -55,10 +55,10 @@ struct Cabinet
     void reset() nothrow @nogc {
         ir.reset();
         foreach (ref filter; lowCuts) {
-            filter.clear();
+            filter.reset();
         }
         foreach (ref filter; highCuts) {
-            filter.clear();
+            filter.reset();
         }
         settled = false;
         rightState.reset();
@@ -90,12 +90,12 @@ struct Cabinet
         const lowCutOn = parameters.lowCutHz > lowCutOffHz;
         const highCutOn = parameters.highCutHz < highCutOffHz;
         if (lowCutOn && !lowCutRan) {
-            lowCuts[0].clear();
-            lowCuts[1].clear();
+            lowCuts[0].reset();
+            lowCuts[1].reset();
         }
         if (highCutOn && !highCutRan) {
-            highCuts[0].clear();
-            highCuts[1].clear();
+            highCuts[0].reset();
+            highCuts[1].reset();
         }
         lowCutRan = lowCutOn;
         highCutRan = highCutOn;

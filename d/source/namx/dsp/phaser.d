@@ -253,7 +253,7 @@ private struct AllPass
         return y;
     }
 
-    void clear() @safe pure nothrow @nogc {
+    void reset() @safe pure nothrow @nogc {
         x1 = 0;
         x2 = 0;
         y1 = 0;
@@ -317,14 +317,14 @@ private struct Voice
     float held = 0; // Step: the sampled LFO
 
     /// Clears the signal; the designs stay.
-    void clear() @safe pure nothrow @nogc {
+    void reset() @safe pure nothrow @nogc {
         foreach (ref section; sections) {
-            section.clear();
+            section.reset();
         }
-        toneHighPass.clear();
-        toneShelf.clear();
+        toneHighPass.reset();
+        toneShelf.reset();
         foreach (ref filter; loopHighPasses) {
-            filter.clear();
+            filter.reset();
         }
         feedback[] = 0;
     }
@@ -463,7 +463,7 @@ struct Phaser
     void reset() @safe nothrow @nogc {
         lfoPhase = 0;
         foreach (ref voice; voices) {
-            voice.clear();
+            voice.reset();
         }
         fresh = true;
         loopGain = 0;
@@ -508,7 +508,7 @@ struct Phaser
         }
         mode = newMode;
         foreach (ref voice; voices) {
-            voice.clear();
+            voice.reset();
             voice.design(voicingOf(mode), sampleRate);
         }
         fresh = true;

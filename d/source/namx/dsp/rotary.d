@@ -129,8 +129,8 @@ struct Rotary
     }
 
     void reset() @safe nothrow @nogc {
-        inputs[0].clear();
-        inputs[1].clear();
+        inputs[0].reset();
+        inputs[1].reset();
         hornTones[] = 0;
         horn = Rotor(0, 0);
         drum = Rotor(drumStartTurns, 0);
@@ -151,7 +151,7 @@ struct Rotary
             return;
         }
         const rightBehind = rightState.needsSync(routing);
-        const block = settings(parameters);
+        const block = configure(parameters);
         final switch (routing) {
             case Routing.mono:
                 // One microphone in front.
@@ -198,7 +198,7 @@ struct Rotary
     }
 
     /// The knobs, and the rotors' glides: speeding up or slowing down, from where they are.
-    private Block settings(in RotaryParameters parameters) const @safe pure nothrow @nogc {
+    private Block configure(in RotaryParameters parameters) const @safe pure nothrow @nogc {
         Block block;
         const balance = parameters.balancePercent / 100.0f;
         block.hornGain = min(1.0f, 2.0f * balance);
@@ -293,12 +293,12 @@ private struct Input
         horn.push(high[1].process(high[0].process(x)));
     }
 
-    void clear() @safe nothrow @nogc {
+    void reset() @safe nothrow @nogc {
         foreach (ref section; low) {
-            section.clear();
+            section.reset();
         }
         foreach (ref section; high) {
-            section.clear();
+            section.reset();
         }
         horn.clear();
         drum.clear();

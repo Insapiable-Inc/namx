@@ -43,11 +43,11 @@ struct Tuner
     private shared float lastPitch = 0;
     private shared bool running = false; // the tuner was on in the last block
     private float snapshotRate = 0;
-    private float rate = 0;
+    private float sampleRate = 0;
 
-    void prepare(double sampleRate)
-    in (sampleRate >= minimumSampleRateHz && sampleRate <= maximumSampleRateHz) {
-        rate = cast(float) sampleRate;
+    void prepare(double rate)
+    in (rate >= minimumSampleRateHz && rate <= maximumSampleRateHz) {
+        sampleRate = cast(float) rate;
         reset();
     }
 
@@ -63,7 +63,7 @@ struct Tuner
 
     void process(float[] left, float[] right, Routing routing, in TunerParameters parameters)
         nothrow @nogc
-    in (left.length == right.length && rate > 0) {
+    in (left.length == right.length && sampleRate > 0) {
         if (!parameters.enabled) {
             atomicStore(running, false);
             return;
@@ -82,7 +82,7 @@ struct Tuner
             foreach (i; 0 .. ring.length) {
                 snapshot[i] = ring[(position + i) % ring.length];
             }
-            snapshotRate = rate;
+            snapshotRate = sampleRate;
             atomicStore(mailbox, Mailbox.full);
         }
         if (parameters.mute) {

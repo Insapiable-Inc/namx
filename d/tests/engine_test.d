@@ -1,6 +1,6 @@
 module engine_test;
 
-import namx.dsp.amplifier : Amplifier;
+import namx.dsp.amplifier : Amplifier, AmplifierParameters;
 import namx.dsp.core : Routing;
 import namx.dsp.engine;
 import namx.dsp.limiter;
@@ -177,7 +177,7 @@ void modelsSwapUnderARunningReader(AudioEngine engine) {
         engine.process(input[], left[], right[]);
     }
     assert(left[].all!isFinite);
-    assert(engine.effect!Amplifier.latencyMs() > 0);
+    assert(engine.effect!Amplifier.latencyMs(AmplifierParameters.init) > 0);
     assertThrown(engine.effect!Amplifier.load("/no/such/file.nam"));
 
     shared bool stop = false;
@@ -212,7 +212,7 @@ void modelsSwapUnderARunningReader(AudioEngine engine) {
         engine.process(shorter[], shorterLeft[], shorterRight[]);
     }
     assert(shorterLeft[].all!isFinite && shorterLeft[$ - 1] != 0);
-    assert(engine.effect!Amplifier.latencyMs() > 0);
+    assert(engine.effect!Amplifier.latencyMs(AmplifierParameters.init) > 0);
     engine.prepare(rate, 512);
     engine.effect!Amplifier.unload();
     engine.reclaim(true);

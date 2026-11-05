@@ -313,43 +313,6 @@ private struct Detector
     }
 }
 
-/// One channel's state. The control moves every 1 ms tick (as fitted); the filter's
-/// coefficients ramp linearly to each new value over the next tick.
-private struct Channel
-{
-    Detector detector;
-    Coefficients coefficients;
-    Coefficients steps;
-    StateVariable[2] stages; // Up and Down run the first; Sharp cascades both
-    bool primed = false; // the coefficients have been set once
-
-    /// One sample through the swept filter, then a step of the ramp.
-    float filter(float x, WahMode mode) @safe pure nothrow @nogc {
-        const wet = mode == WahMode.sharp ? sharpen(x) : resonate(x);
-        coefficients += steps;
-        return wet;
-    }
-
-    /// Up and Down: low·LP + gain·k·BP + high·HP.
-    private float resonate(float x) @safe pure nothrow @nogc {
-        const y = stages[0].process(x, coefficients.g, coefficients.k);
-        const highPass = x - coefficients.k * y.band - y.low;
-        return coefficients.low * y.low + coefficients.band * y.band +
-               coefficients.high * highPass;
-    }
-
-    /// Sharp: the numerator's quadratic on the first resonance's outputs, through the second
-    /// resonance, then its linear factor.
-    private float sharpen(float x) @safe pure nothrow @nogc {
-        const first = stages[0].process(x, coefficients.g, coefficients.k);
-        const highPass = x - coefficients.k * first.band - first.low;
-        const shaped = sharpFit.alpha * first.low + sharpFit.beta * first.band +
-                       sharpFit.gamma * highPass;
-        const second = stages[1].process(shaped, coefficients.g, coefficients.k);
-        return second.low + sharpFit.delta * second.band;
-    }
-}
-
 @Id("wah")
 struct Wah
 {
@@ -357,6 +320,43 @@ struct Wah
     enum stereoOutput = StereoOutput.none;
 
     mixin Channels;
+
+    /// One channel's state. The control moves every 1 ms tick (as fitted); the filter's
+    /// coefficients ramp linearly to each new value over the next tick.
+    private struct Channel
+    {
+        Detector detector;
+        Coefficients coefficients;
+        Coefficients steps;
+        StateVariable[2] stages; // Up and Down run the first; Sharp cascades both
+        bool primed = false; // the coefficients have been set once
+
+        /// One sample through the swept filter, then a step of the ramp.
+        float filter(float x, WahMode mode) @safe pure nothrow @nogc {
+            const wet = mode == WahMode.sharp ? sharpen(x) : resonate(x);
+            coefficients += steps;
+            return wet;
+        }
+
+        /// Up and Down: low·LP + gain·k·BP + high·HP.
+        private float resonate(float x) @safe pure nothrow @nogc {
+            const y = stages[0].process(x, coefficients.g, coefficients.k);
+            const highPass = x - coefficients.k * y.band - y.low;
+            return coefficients.low * y.low + coefficients.band * y.band +
+                   coefficients.high * highPass;
+        }
+
+        /// Sharp: the numerator's quadratic on the first resonance's outputs, through the second
+        /// resonance, then its linear factor.
+        private float sharpen(float x) @safe pure nothrow @nogc {
+            const first = stages[0].process(x, coefficients.g, coefficients.k);
+            const highPass = x - coefficients.k * first.band - first.low;
+            const shaped = sharpFit.alpha * first.low + sharpFit.beta * first.band +
+                           sharpFit.gamma * highPass;
+            const second = stages[1].process(shaped, coefficients.g, coefficients.k);
+            return second.low + sharpFit.delta * second.band;
+        }
+    }
 
     /// One block's settings, from the knobs.
     private struct Block

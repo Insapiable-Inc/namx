@@ -103,7 +103,7 @@ struct Tremolo
     // [0] the left (or mono) channel; the right follower runs the auto-pan's offset gain.
     private Follower[2] followers;
     private OnePoleHighPass[2] lowCuts;
-    private RightChannel!() right;
+    private RightChannel!() rightState;
 
     void prepare(double rate) @safe nothrow @nogc
     in (isFinite(rate) && rate > 0) {
@@ -118,17 +118,17 @@ struct Tremolo
         phase = 0;
         followers[] = Follower.init;
         lowCuts[] = OnePoleHighPass.init;
-        right.reset();
+        rightState.reset();
     }
 
-    void process(float[] left, float[] rightBuffer, Routing routing,
+    void process(float[] left, float[] right, Routing routing,
         in TremoloParameters parameters) @safe nothrow @nogc
-    in (left.length == rightBuffer.length && sampleRate > 0)
+    in (left.length == right.length && sampleRate > 0)
     in (isFinite(parameters.rateHz) && parameters.rateHz >= 0) {
         if (!parameters.enabled) {
             return;
         }
-        if (right.needsSync(routing)) {
+        if (rightState.needsSync(routing)) {
             followers[1] = followers[0];
             lowCuts[1] = lowCuts[0];
         }
@@ -143,7 +143,7 @@ struct Tremolo
                 foreach (i, ref sample; left) {
                     const g = followers[0].step(target(supply, phase, waveGain, depth), fall, rise);
                     sample = top * g * lowCuts[0].process(sample, lowCut);
-                    rightBuffer[i] = sample;
+                    right[i] = sample;
                     phase = advance(phase, step);
                 }
                 break;
@@ -154,7 +154,7 @@ struct Tremolo
                     const g = top *
                               followers[0].step(target(supply, phase, waveGain, depth), fall, rise);
                     sample = g * lowCuts[0].process(sample, lowCut);
-                    rightBuffer[i] = g * lowCuts[1].process(rightBuffer[i], lowCut);
+                    right[i] = g * lowCuts[1].process(right[i], lowCut);
                     phase = advance(phase, step);
                 }
                 followers[1] = followers[0];
@@ -167,7 +167,7 @@ struct Tremolo
                     sample = top *
                              followers[0].step(target(supply, phase, waveGain, depth), fall, rise) *
                              x;
-                    rightBuffer[i] =
+                    right[i] =
                         top *
                         followers[1].step(target(supply, offsetPhase, waveGain, depth), fall, rise) *
                         x;

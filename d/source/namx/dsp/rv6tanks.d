@@ -108,7 +108,7 @@ private enum float unitary = 0.25f;
 struct Tank
 {
     private TankShape shape;
-    private float sampleRate = 48_000;
+    private float sampleRate = 0;
     private DelayLine[lineCount] lines;
     private float[lineCount] lengthSamples = 0; // each line's delay
     private float[lineCount] passGain = 0; // each line's loss per pass at 1 kHz
@@ -161,7 +161,7 @@ struct Tank
     void reset() @safe nothrow @nogc {
         foreach (i, ref line; lines) {
             line.clear();
-            losses[i].clear();
+            losses[i].reset();
         }
         foreach (ref diffuser; diffusers) {
             diffuser.reset();
@@ -313,10 +313,10 @@ private struct LineLoss
         return midBand ? mid.process(y) : y;
     }
 
-    void clear() @safe pure nothrow @nogc {
-        low.clear();
-        high.clear();
-        mid.clear();
+    void reset() @safe pure nothrow @nogc {
+        low.reset();
+        high.reset();
+        mid.reset();
     }
 }
 
@@ -373,7 +373,7 @@ private struct Peak
         return y;
     }
 
-    void clear() @safe pure nothrow @nogc {
+    void reset() @safe pure nothrow @nogc {
         x1 = 0;
         x2 = 0;
         y1 = 0;
@@ -420,7 +420,7 @@ struct Spring
     }
 
     private SpringShape shape;
-    private float sampleRate = 48_000;
+    private float sampleRate = 0;
     private size_t stretch = 1; // K: each all-pass's delay
     private size_t index; // where this sample is in the K-sample cycle
     private DelayLine preDelayLine;

@@ -163,13 +163,14 @@ Behavior and numerical differences
 - Explicit routing derives stereo output from the left mono input; callers do
   not have to initialize the right input in mono mode.
 - RightChannel follows EffectBase's right_fed rule exactly: mono blocks leave
-  the right state stale, expanded blocks leave the flag alone, and the first
-  stereo-input block after mono ones syncs it (sync_right_channel: a copy of
-  the left state, or a clear). An effect whose expanded output runs the right
-  state keeps its own flag for that edge, as its C++ does (the phaser).
+  the right state stale and the first stereo-input block after them syncs it
+  (sync_right_channel: a copy of the left state, or a clear). What an expanded
+  block does is the effect's, as in its C++ (ExpandedBlocks): nothing (the
+  engine's rule), run the right state (the phaser), or skip it, falling behind
+  as on a mono block (the rotary, the amplifier, the cabinet).
 - WAV extensible headers must contain the complete 40-byte format structure.
-- Convolution uses a native D fixed-size FFT and full complex spectra rather
-  than Eigen dot products and Signalsmith packed spectra. It retains a direct
+- Convolution uses D's own real FFT and split half spectra rather than
+  Signalsmith's packed spectra. It retains a direct
   64-tap head and partitioned tail, adding no processing latency.
 - The filter-bank pitch shifter uses per-band value state rather than the
   original eight-lane C++ layout; performance needs measurement on target CPUs.

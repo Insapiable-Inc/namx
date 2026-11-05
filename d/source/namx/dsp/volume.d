@@ -56,9 +56,9 @@ struct Volume
     private float glide = 0; // the one-pole's step per sample
     private bool settled = false; // false after a reset: the next block starts at its target
 
-    void prepare(double sampleRate) @safe nothrow @nogc
-    in (isFinite(sampleRate) && sampleRate > 0) {
-        glide = stepForTime!float(glideSeconds, sampleRate);
+    void prepare(double rate) @safe nothrow @nogc
+    in (isFinite(rate) && rate > 0) {
+        glide = stepForTime!float(glideSeconds, rate);
         reset();
     }
 

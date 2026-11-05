@@ -59,6 +59,19 @@ rotary √½ and EQ double 0.7071, 2.6–2.7's interpolators that compute differ
 RV-6's float `Peak` (direct form I) against the chains' TDF-II, 2.10's two SVFs, 2.11's two
 resamplers.
 
+**Progress (2026-11-05, §3):** done — the right-channel bookkeeping is `RightChannel` everywhere,
+its three rules (`ExpandedBlocks`) replacing the phaser's, rotary's, amplifier's and
+convolver's own flags; every effect a struct (Publication too: no class needed for a
+constructor or a stable address); per-block settings are `configure` → `Block` in every effect
+that has them; the wah's `Channel` nested like the others'; `latencyMs(in Parameters)`
+everywhere (0 while disabled); `prepare(double rate)` and a `sampleRate` field in every
+effect; `right` the buffer and `rightState` the bookkeeping; `reset()` puts a processor (filter,
+voice, input) back to rest, `clear()` empties a container (delay line, spectra); internal
+rates start at 0 (unprepared). Parity unmoved. Left on purpose: one mode-change rule (wah,
+flanger and compressor clear different things on a new mode, as their C++ do: changing it
+moves the parity cases that switch modes); the limiter and metronome keep their own shapes
+(not chain effects).
+
 Ground rules for the cleanup:
 - Parity must stay green in both builds (`bash d/tests/test-all.sh`). Helper extraction
   must keep each call site's exact float/double expression (the x87 workarounds are

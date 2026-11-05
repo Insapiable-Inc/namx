@@ -60,7 +60,7 @@ struct Amplifier
     private NamFile file; // the model playing, parsed: rebuilt from here at another rate or size
     private bool hasFile;
     private float[] scratch; // a block's model output
-    private double rate = 0;
+    private double sampleRate = 0;
     private float inputGain = 1;
     private float outputGain = 1;
     private float glideStep = 0; // the gains' one-pole step per sample
@@ -71,16 +71,16 @@ struct Amplifier
 
     @disable this(this); // the published models are this one's to free
 
-    /// Ready for `sampleRate` and blocks of up to `maximumFrames`: the model playing is rebuilt
+    /// Ready for `rate` and blocks of up to `maximumFrames`: the model playing is rebuilt
     /// for them (from memory, not the file). Allocates; the stream must be stopped.
-    void prepare(double sampleRate, size_t maximumFrames)
-    in (isFinite(sampleRate) && sampleRate >= minimumSampleRateHz &&
-        sampleRate <= maximumSampleRateHz && maximumFrames > 0 && maximumFrames <= int.max) {
-        if (sampleRate == rate && maximumFrames == scratch.length) {
+    void prepare(double rate, size_t maximumFrames)
+    in (isFinite(rate) && rate >= minimumSampleRateHz &&
+        rate <= maximumSampleRateHz && maximumFrames > 0 && maximumFrames <= int.max) {
+        if (rate == sampleRate && maximumFrames == scratch.length) {
             return;
         }
-        rate = sampleRate;
-        glideStep = stepForTime(gainGlideSeconds, sampleRate);
+        sampleRate = rate;
+        glideStep = stepForTime(gainGlideSeconds, rate);
         scratch = new float[maximumFrames];
         if (hasFile) {
             models.publish(build(file));
@@ -92,7 +92,7 @@ struct Amplifier
     /// Throws: NamError (a malformed or unsupported model), or a file or JSON error — the model
     /// playing stays.
     void load(string filename)
-    in (rate > 0, "prepare first") {
+    in (sampleRate > 0, "prepare first") {
         auto parsed = NamFile.read(filename);
         models.publish(build(parsed));
         file = parsed;
@@ -122,10 +122,11 @@ struct Amplifier
     void reset() nothrow @nogc {
     }
 
-    /// The audio thread's (the engine's report): the model's latency (its resamplers'), in ms.
-    double latencyMs() nothrow @nogc {
-        auto model = models.acquire();
-        return model && rate > 0 ? model.left.latencySamples() / rate * 1000 : 0;
+    /// The audio thread's (the engine's report): the model's latency (its resamplers'), in ms
+    /// (0 while disabled).
+    double latencyMs(in AmplifierParameters parameters) nothrow @nogc {
+        auto model = parameters.enabled ? models.acquire() : null;
+        return model && sampleRate > 0 ? model.left.latencySamples() / sampleRate * 1000 : 0;
     }
 
     void process(float[] left, float[] right, Routing routing, in AmplifierParameters parameters)
@@ -145,7 +146,7 @@ struct Amplifier
         previous = model;
         const rightStarts = rightState.needsSync(routing);
         if (swapped || rightStarts) {
-            fadeTotal = max(size_t(1), cast(size_t)(rate * modelFadeSeconds));
+            fadeTotal = max(size_t(1), cast(size_t)(sampleRate * modelFadeSeconds));
             fadeRemaining = fadeTotal;
         }
         if (model && left.length <= model.maximum && left.length <= scratch.length) {
@@ -172,8 +173,8 @@ struct Amplifier
     /// A model built from `parsed` for this rate and block size, per channel.
     private PreparedModel* build(ref const NamFile parsed) {
         auto next = new PreparedModel;
-        next.left = playing(create(parsed), rate);
-        next.right = playing(create(parsed), rate);
+        next.left = playing(create(parsed), sampleRate);
+        next.right = playing(create(parsed), sampleRate);
         next.left.prepare(scratch.length);
         next.right.prepare(scratch.length);
         next.maximum = scratch.length;
