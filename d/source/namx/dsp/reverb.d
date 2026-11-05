@@ -574,3 +574,21 @@ version (unittest) {
     stereo.process(y, yRight, Routing.stereo, parameters);
     assert(x == y && xRight == yRight && x != xRight);
 }
+
+@safe unittest {
+    import namx.dsp.core : minimumSampleRateHz;
+    import std.algorithm : all;
+    import std.traits : EnumMembers;
+
+    // At the lowest rate the engine accepts, every mode prepares (a measured start that begins
+    // sooner than a 256-sample block in gets smaller blocks) and its output stays finite.
+    foreach (type; [EnumMembers!ReverbType]) {
+        Reverb reverb;
+        reverb.prepare(minimumSampleRateHz);
+        const ReverbParameters parameters = {enabled: true, type: type, levelPercent: 80};
+        auto left = stimulus(4000, 97);
+        auto right = left.dup;
+        reverb.process(left, right, Routing.expand, parameters);
+        assert(left.all!isFinite && right.all!isFinite);
+    }
+}

@@ -96,8 +96,12 @@ private enum float nepersPerRt60 = 6.9078f;
 /// one sample at a time; prepare() allocates, the rest doesn't.
 struct EarlyResponse
 {
-    private enum blockFrames = 256;
-    private enum bins = blockFrames + 1; // a real block's spectrum, DC to Nyquist
+    /// The partitions' size at normal rates. The output is a block late, so the kernel's first
+    /// block must be silent: at low rates, where a kernel starts sooner (in samples), the block
+    /// shrinks to fit (halved, to at least `smallestBlock`). 256 at 44.1 kHz and above.
+    private enum largestBlock = 256;
+    private enum smallestBlock = 16;
+    private size_t block = largestBlock;
 
     private RealFft fft;
     private Spectra[2] kernelSpectra; // per output: each partition's bins
@@ -143,38 +147,42 @@ struct EarlyResponse
             }
         }
         // The output is a block late: the first block of taps must be silent.
-        assert(first >= blockFrames, "an early kernel that starts in its first block");
+        block = largestBlock;
+        while (block > first && block > smallestBlock) {
+            block /= 2;
+        }
+        assert(block <= first, "an early kernel that starts in its first block");
         const length = max(taps[0].length, taps[1].length);
-        // Partition j holds taps [256 (1 + lead + j), 256 (2 + lead + j)).
-        lead = first >= 2 * blockFrames ? first / blockFrames - 1 : 0;
-        const start = blockFrames * (1 + lead);
-        parts = length > start ? (length - start + blockFrames - 1) / blockFrames : 0;
+        // Partition j holds taps [block (1 + lead + j), block (2 + lead + j)).
+        lead = first >= 2 * block ? first / block - 1 : 0;
+        const start = block * (1 + lead);
+        parts = length > start ? (length - start + block - 1) / block : 0;
         ring = max(parts + lead, 1);
 
-        fft.prepare(2 * blockFrames);
-        work = new float[2 * blockFrames];
+        fft.prepare(2 * block);
+        work = new float[2 * block];
         foreach (side, ref spectra; kernelSpectra) {
-            spectra = Spectra(parts, bins);
+            spectra = Spectra(parts, fft.bins);
             foreach (p; 0 .. parts) {
-                const from = start + blockFrames * p;
+                const from = start + block * p;
                 work[] = 0;
-                foreach (i; 0 .. blockFrames) {
+                foreach (i; 0 .. block) {
                     if (from + i < taps[side].length) {
                         work[i] = taps[side][from + i];
                     }
                 }
                 fft.forward(work, spectra[p]);
             }
-            sums[side] = Spectrum(bins);
-            outputs[side] = new float[blockFrames];
+            sums[side] = Spectrum(fft.bins);
+            outputs[side] = new float[block];
         }
-        inputSpectra = Spectra(ring, bins);
-        frame = new float[2 * blockFrames];
+        inputSpectra = Spectra(ring, fft.bins);
+        frame = new float[2 * block];
         weights = new float[parts];
         weights[] = 1;
         partSeconds = new float[parts];
         foreach (p, ref seconds; partSeconds) {
-            seconds = cast(float)(blockFrames * (lead + p) + blockFrames * 3 / 2) /
+            seconds = cast(float)(block * (lead + p) + block * 3 / 2) /
                       cast(float) sampleRate;
         }
         decayFromSeconds = kernel.decayFromMs / 1000.0f;
@@ -210,8 +218,8 @@ struct EarlyResponse
     Wet process(float x) @safe nothrow @nogc
     in (!empty) {
         const wet = Wet(outputs[0][position], outputs[1][position]);
-        frame[blockFrames + position] = x;
-        if (++position == blockFrames) {
+        frame[block + position] = x;
+        if (++position == block) {
             convolve();
             position = 0;
         }
@@ -223,7 +231,7 @@ struct EarlyResponse
     private void convolve() @safe nothrow @nogc {
         newest = newest + 1 == ring ? 0 : newest + 1;
         fft.forward(frame, inputSpectra[newest]);
-        frame[0 .. blockFrames] = frame[blockFrames .. $];
+        frame[0 .. block] = frame[block .. $];
 
         foreach (ref sum; sums) {
             sum.clear();
@@ -237,7 +245,7 @@ struct EarlyResponse
         }
         foreach (side, ref sum; sums) {
             fft.inverse(sum, work);
-            outputs[side][] = work[blockFrames .. $] * (1.0f / (2 * blockFrames)); // unscaled
+            outputs[side][] = work[block .. $] * (1.0f / (2 * block)); // the inverse is unscaled
         }
     }
 }
@@ -330,7 +338,8 @@ private float[] resampled(ref const EarlyKernel kernel, immutable(short)[] data,
     import std.math : isClose;
 
     // The partitioned convolution is the kernel's plain convolution: a kernel at the engine's
-    // rate (no resampling), no tank to subtract, Time at noon.
+    // rate (no resampling), no tank to subtract, Time at noon; starting 600 samples in (blocks
+    // of 256) and 100 in (as at a low rate: blocks of 64).
     static immutable short[700] a = () {
         short[700] taps;
         foreach (n, ref tap; taps) {
@@ -347,26 +356,28 @@ private float[] resampled(ref const EarlyKernel kernel, immutable(short)[] data,
         }
         return taps;
     }();
-    const kernel = EarlyKernel(a[], b[], 600, 0, 0, 1e-4f, 48_000, 0);
-    EarlyResponse early;
-    early.prepare(48_000, kernel, 1, null, null);
-    early.setTime(0.5f, 2, 2);
     enum frames = 2000;
     float[frames] x;
     foreach (i, ref sample; x) {
         sample = (i * 7 % 23) / 11.0f - 1.0f;
     }
-    foreach (n; 0 .. frames) {
-        const wet = early.process(x[n]);
-        double expectedA = 0;
-        double expectedB = 0;
-        foreach (i; 0 .. a.length) {
-            const delay = kernel.offsetSamples + i;
-            if (delay <= n) {
-                expectedA += 1e-4f * a[i] * x[n - delay];
-                expectedB += 1e-4f * b[i] * x[n - delay];
+    foreach (offset; [600, 100]) {
+        const kernel = EarlyKernel(a[], b[], offset, 0, 0, 1e-4f, 48_000, 0);
+        EarlyResponse early;
+        early.prepare(48_000, kernel, 1, null, null);
+        early.setTime(0.5f, 2, 2);
+        foreach (n; 0 .. frames) {
+            const wet = early.process(x[n]);
+            double expectedA = 0;
+            double expectedB = 0;
+            foreach (i; 0 .. a.length) {
+                const delay = kernel.offsetSamples + i;
+                if (delay <= n) {
+                    expectedA += 1e-4f * a[i] * x[n - delay];
+                    expectedB += 1e-4f * b[i] * x[n - delay];
+                }
             }
+            assert(isClose(wet.a, expectedA, 1e-4, 1e-5) && isClose(wet.b, expectedB, 1e-4, 1e-5));
         }
-        assert(isClose(wet.a, expectedA, 1e-4, 1e-5) && isClose(wet.b, expectedB, 1e-4, 1e-5));
     }
 }
