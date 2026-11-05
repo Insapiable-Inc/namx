@@ -62,19 +62,19 @@ private struct TurnedKnobs
 private enum modulatedReadTolerance = 5e-4f;
 
 shared static this() {
-    register("delay-dd8-standard", 2e-5f,
+    register("delay-dd8-standard", exact,
              (expected) => render(golden(DelayMode.standard), expected));
-    register("delay-dd8-standard-stereo", 2e-5f,
+    register("delay-dd8-standard-stereo", exact,
              (expected) => render(golden(DelayMode.standard, true), expected));
-    register("delay-dd8-analog", 2e-5f, (expected) => render(golden(DelayMode.analog), expected));
-    register("delay-dd8-analog-stereo", 2e-5f,
+    register("delay-dd8-analog", rounding, (expected) => render(golden(DelayMode.analog), expected));
+    register("delay-dd8-analog-stereo", rounding,
              (expected) => render(golden(DelayMode.analog, true), expected));
     register("delay-dd8-tape", modulatedReadTolerance,
              (expected) => render(golden(DelayMode.tape), expected));
     register("delay-dd8-tape-stereo", modulatedReadTolerance,
              (expected) => render(golden(DelayMode.tape, true), expected));
-    register("delay-dd8-warm", 2e-5f, (expected) => render(golden(DelayMode.warm), expected));
-    register("delay-dd8-warm-stereo", 2e-5f,
+    register("delay-dd8-warm", exact, (expected) => render(golden(DelayMode.warm), expected));
+    register("delay-dd8-warm-stereo", exact,
              (expected) => render(golden(DelayMode.warm, true), expected));
     register("delay-dd8-mod", modulatedReadTolerance,
              (expected) => render(golden(DelayMode.mod), expected));
@@ -98,7 +98,7 @@ shared static this() {
         parameters.highCutHz = 4000;
         return render(parameters, expected);
     });
-    register("delay-dd8-tails", 2e-5f, (expected) {
+    register("delay-dd8-tails", rounding, (expected) {
         auto parameters = golden(DelayMode.analog, true);
         parameters.timeMs = 120;
         parameters.rightTimeMs = 200;

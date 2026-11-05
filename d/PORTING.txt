@@ -168,8 +168,10 @@ Behavior and numerical differences
   original eight-lane C++ layout; performance needs measurement on target CPUs.
 
 Tolerances
-Most cases match the C++ to 2e-5 or better, many bit for bit (the NS-2, the
-GE-7, the Volume, the BF-3's Standard, the DD-8's Standard and Warm). The wider
+Most cases match the C++ to 2e-5 or better (harness.d's `rounding`), and 15 bit
+for bit (`exact`, in both builds: the NS-2, the GE-7, the Volume, the BF-3's
+Standard at its default Rate, the DD-8's Standard and Warm, the TS's pushed case,
+the Transpose at unison). The wider
 ones are set per case, each with its reason beside its register() call, and
 trace to one cause: Phobos' float exp, exp2, log, pow, sin, cos, tan and atan2
 round some results differently in the last bit from glibc's expf, sinf and the

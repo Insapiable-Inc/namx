@@ -49,17 +49,17 @@ private struct Switching
 }
 
 shared static this() {
-    register("octave-vintage", 2e-5f, (expected) {
+    register("octave-vintage", rounding, (expected) {
         Octave octave;
         return largestError(octave, vintage, expected, false, true);
     });
-    register("octave-vintage-full", 2e-5f, (expected) {
+    register("octave-vintage-full", rounding, (expected) {
         Octave octave;
         return largestError(octave, vintageFull, expected);
     });
-    // Pitch shifting: the +1 shifter (transpose.d's FilterBankShifter) drifts from the C++ one
-    // by a few 1e-4 over a render (its phasors integrate Phobos's and glibc's last-bit
-    // differences); alone it reaches 2.8e-4, scaled here by +1 OCT's level.
+    // Pitch shifting: the shifters (transpose.d's FilterBankShifter) drift from the C++ ones
+    // over a render (their phasors integrate Phobos's and glibc's last-bit differences): 1.5e-4
+    // here, as in the Transpose's cases.
     register("octave-poly", 5e-4f, (expected) {
         Octave octave;
         return largestError(octave, poly, expected, false, true);
@@ -68,11 +68,11 @@ shared static this() {
         Octave octave;
         return largestError(octave, polySine, expected, false, true);
     });
-    register("octave-poly-expand", 2e-5f, (expected) {
+    register("octave-poly-expand", rounding, (expected) {
         Octave octave;
         return largestError(octave, polyExpand, expected, true);
     });
-    register("octave-switching", 2e-5f, (expected) {
+    register("octave-switching", rounding, (expected) {
         Switching switching;
         return largestError(switching, OctaveParameters.init, expected, false, true);
     });

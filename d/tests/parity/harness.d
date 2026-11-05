@@ -11,12 +11,18 @@ import std.math : abs, isFinite;
 /// constructor:
 ///
 ///     shared static this() {
-///         register("tremolo-tr2", 2e-5f, (expected) {
+///         register("tremolo-tr2", rounding, (expected) {
 ///             Tremolo tremolo;
 ///             TremoloParameters parameters = {enabled: true, rateHz: 7};
 ///             return largestError(tremolo, parameters, expected);
 ///         });
 ///     }
+
+/// Tolerances, on the largest sample difference relative to full scale. A case that needs more
+/// names its own, with the reason (most often a Phobos function's last bit, which glibc
+/// rounds the other way, grown by feedback).
+enum float exact = 0; /// bit for bit, in both builds
+enum float rounding = 2e-5f; /// last-bit differences that don't grow (a reordered sum)
 
 static immutable double[3] rates = [44_100.0, 48_000.0, 96_000.0];
 enum blocks = 128;

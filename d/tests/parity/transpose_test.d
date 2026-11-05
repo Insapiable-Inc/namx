@@ -5,7 +5,7 @@ import parity.harness;
 
 // At unison the filter bank is bit-exact (its rotations step by cos 0 and sin 0); shifted, the
 // steps' last bits differ between Phobos' cos and sin and glibc's, and the partial tracking
-// carries that over a render (1.4e-4), as in the OC-5's Poly mode.
+// carries that over a render (1.5e-4), as in the OC-5's Poly mode.
 private enum shifterTolerance = 5e-4f;
 
 private enum TransposeParameters down = {enabled: true, semitones: -5};
@@ -21,7 +21,7 @@ shared static this() {
         Transpose transpose;
         return largestError(transpose, up, expected, false, true);
     });
-    register("transpose-continuous", shifterTolerance, (expected) {
+    register("transpose-continuous", exact, (expected) {
         Transpose transpose;
         return largestError(transpose, unison, expected);
     });

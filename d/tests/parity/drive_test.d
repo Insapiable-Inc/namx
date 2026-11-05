@@ -9,14 +9,14 @@ private enum DriveParameters pushed = {
 };
 
 shared static this() {
-    register("drive-ts", 2e-5f, (expected) {
+    register("drive-ts", rounding, (expected) {
         Drive drive;
         scope (exit) {
             drive.dispose();
         }
         return largestError(drive, defaults, expected);
     });
-    register("drive-ts-pushed", 2e-5f, (expected) {
+    register("drive-ts-pushed", exact, (expected) {
         Drive drive;
         scope (exit) {
             drive.dispose();

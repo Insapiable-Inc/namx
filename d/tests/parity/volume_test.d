@@ -30,11 +30,11 @@ private struct Sweep
 }
 
 shared static this() {
-    register("volume-63", 2e-5f, (expected) {
+    register("volume-63", exact, (expected) {
         Volume volume;
         return largestError(volume, fixed, expected);
     });
-    register("volume-sweep", 2e-5f, (expected) {
+    register("volume-sweep", exact, (expected) {
         Sweep sweep;
         return largestError(sweep, VolumeParameters.init, expected);
     });

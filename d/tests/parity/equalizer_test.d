@@ -16,15 +16,15 @@ private enum EqualizerParameters mixed = {
 private enum EqualizerParameters allUp = {sliders: [15, 15, 15, 15, 15, 15, 15, 15]};
 
 shared static this() {
-    register("equalizer-ge7", 2e-5f, (expected) {
+    register("equalizer-ge7", exact, (expected) {
         Equalizer eq;
         return largestError(eq, mixed, expected);
     });
-    register("equalizer-ge7-expand", 2e-5f, (expected) {
+    register("equalizer-ge7-expand", exact, (expected) {
         Equalizer eq;
         return largestError(eq, mixed, expected, true);
     });
-    register("equalizer-ge7-all-up", 2e-5f, (expected) {
+    register("equalizer-ge7-all-up", exact, (expected) {
         Equalizer eq;
         return largestError(eq, allUp, expected, false, true);
     });
