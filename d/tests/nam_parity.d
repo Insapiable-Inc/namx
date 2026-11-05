@@ -2,6 +2,8 @@
 ///
 ///     nam_parity                  the core's example models
 ///     nam_parity file.nam …       those files
+///     --rate R                    only at engine rate R (default: each model's own rate, then
+///                                 44.1 kHz, which runs the resamplers on both sides)
 ///
 /// Each model renders a deterministic guitar-like signal (plucked harmonic notes at several
 /// levels, chords, silence) in blocks of uneven sizes, both ways, at the model's own rate. The
@@ -13,6 +15,9 @@ module nam_parity;
 import namx.interop.nam : ModelPair, Status;
 import namx.nam.file : NamError;
 import namx.nam.model : Model, read;
+import namx.nam.resampler : playing;
+import std.format : format;
+import std.getopt : getopt;
 import std.algorithm : max, min;
 import std.math : PI, abs, exp, isFinite, sin;
 import std.path : baseName, buildPath, dirName;
@@ -30,6 +35,8 @@ static immutable size_t[] blockSizes = [64, 512, 7, 300, 128, 1, 511, 256, 33];
 enum maximumFrames = 512;
 
 int main(string[] arguments) {
+    double onlyRate = 0;
+    getopt(arguments, "rate", &onlyRate);
     auto paths = arguments[1 .. $];
     if (paths.length == 0) {
         const examples = buildPath(dirName(__FILE_FULL_PATH__), "..", "..", "external",
@@ -42,12 +49,16 @@ int main(string[] arguments) {
     }
     size_t failures = 0;
     size_t skipped = 0;
+    size_t runs = 0;
     foreach (path; paths) {
-        const verdict = compare(path);
-        failures += verdict == Verdict.failed;
-        skipped += verdict == Verdict.skipped;
+        foreach (rate; onlyRate > 0 ? [onlyRate] : [0.0, 44_100.0]) {
+            const verdict = compare(path, rate);
+            failures += verdict == Verdict.failed;
+            skipped += verdict == Verdict.skipped;
+            ++runs;
+        }
     }
-    writefln("%d model(s), %d failed, %d skipped", paths.length, failures, skipped);
+    writefln("%d run(s), %d failed, %d skipped", runs, failures, skipped);
     return failures > 0;
 }
 
@@ -58,20 +69,25 @@ enum Verdict
     skipped,
 }
 
-Verdict compare(string path) {
-    const name = baseName(path);
+/// One model at the engine rate `rate` (0: its own).
+Verdict compare(string path, double rate) {
     Model model;
     try {
         model = read(path);
     } catch (NamError error) {
-        writefln("%-56s skipped: %s", name[0 .. min($, 56)], error.msg);
+        writefln("%-56s skipped: %s", baseName(path)[0 .. min($, 56)], error.msg);
         return Verdict.skipped;
     }
+    if (rate == 0) {
+        rate = model.sampleRate;
+    }
+    const name = format("%s @%g", baseName(path)[0 .. min($, 48)], rate);
+    model = playing(model, rate);
     model.prepare(maximumFrames);
 
     ModelPair reference;
     char[512] error = 0;
-    if (reference.load(path, model.sampleRate, maximumFrames, error[]) != Status.ok) {
+    if (reference.load(path, rate, maximumFrames, error[]) != Status.ok) {
         writefln("%-56s the C++ core refused it: %s", name[0 .. min($, 56)], error.ptr);
         return Verdict.failed;
     }
@@ -79,7 +95,7 @@ Verdict compare(string path) {
         reference.dispose();
     }
 
-    const signal = stimulus(model.sampleRate);
+    const signal = stimulus(rate);
     auto ours = new float[signal.length];
     auto theirs = new float[signal.length];
     auto scratch = new float[maximumFrames];

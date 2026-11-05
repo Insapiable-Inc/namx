@@ -2,8 +2,10 @@ module namx.dsp.amplifier;
 
 import namx.dsp.core : Routing, dbToGain, maximumSampleRateHz, minimumSampleRateHz, stepForTime;
 import namx.dsp.effect : Id, Knob, StereoOutput;
-import namx.interop.nam : ModelPair, Status;
 import namx.dsp.publication : Publication;
+import namx.nam.file : NamFile;
+import namx.nam.model : Model, create;
+import namx.nam.resampler : playing;
 import std.math : abs, pow;
 import std.algorithm : clamp, max;
 
@@ -21,15 +23,14 @@ struct AmplifierParameters
     /// After the model's loudness normalization.
     @Knob("Level", -20, 20, "dB") float outputDb = 0;
 }
+/// A model ready to play: an instance per channel (each keeps its own state), at the engine's
+/// rate, prepared for its largest block.
 private struct PreparedModel
 {
-    ModelPair pair;
-    float normalization = 1;
+    Model left;
+    Model right;
+    float normalization = 1; // to the loudness target
     size_t maximum;
-
-    void dispose() {
-        pair.dispose();
-    }
 }
 @Id("nam")
 final class Amplifier
@@ -59,37 +60,35 @@ final class Amplifier
         glideStep = stepForTime(gainGlideSeconds, sr);
         scratch = new float[maximum];
         if (path.length) {
-            char[512] error;
-            if (load(path, error[]) != Status.ok) {
+            try {
+                load(path);
+            } catch (Exception) {
                 unload();
             }
         }
     }
 
-    Status load(string filename, char[] error) {
+    /// Loads `filename`'s model and publishes it; the one playing goes on until the next block.
+    ///
+    /// Throws: NamError (a malformed or unsupported model), or a file or JSON error — the model
+    /// playing stays.
+    void load(string filename) {
         assert(rate > 0 && scratch.length);
+        const file = NamFile.read(filename);
         auto next = new PreparedModel;
-        auto status = next.pair.load(filename, rate, cast(int) scratch.length, error);
-        if (status != Status.ok) {
-            return status;
-        }
-        scope(failure) {
-            next.dispose();
-        }
+        next.left = playing(create(file), rate);
+        next.right = playing(create(file), rate);
+        next.left.prepare(scratch.length);
+        next.right.prepare(scratch.length);
         next.maximum = scratch.length;
-        double modelRate;
-        double loudness;
-        bool hasLoudness;
-        next.pair.metadata(modelRate, loudness, hasLoudness);
-        if (hasLoudness) {
+        if (next.left.hasLoudness) {
             next.normalization =
-                cast(float) pow(10.0, clamp(normalizationTargetDb - loudness,
+                cast(float) pow(10.0, clamp(normalizationTargetDb - next.left.loudnessDb,
                                             -maximumNormalizationDb, maximumNormalizationDb) /
                                           20);
         }
         models.publish(next);
         path = filename;
-        return Status.ok;
     }
 
     void unload() {
@@ -109,7 +108,7 @@ final class Amplifier
     } // NAM Reset allocates; reorder does not call it.
     double latencyMs() nothrow @nogc {
         auto model = models.acquire();
-        return model && rate > 0 ? model.pair.latencySamples() / rate * 1000 : 0;
+        return model && rate > 0 ? model.left.latencySamples() / rate * 1000 : 0;
     }
 
     private void glide(float[] left, float[] right, bool stereo, ref float gain,
@@ -150,10 +149,10 @@ final class Amplifier
         rightFed = stereo;
         if (model && left.length <= model.maximum && left.length <= scratch.length) {
             glide(left, right, stereo, inputGain, dbToGain(parameters.inputDb));
-            if (model.pair.process(left, scratch[0 .. left.length]) == Status.ok) {
-                left[] = scratch[0 .. left.length];
-            }
-            if (stereo && model.pair.process(right, scratch[0 .. right.length], true) == Status.ok) {
+            model.left.process(left, scratch[0 .. left.length]);
+            left[] = scratch[0 .. left.length];
+            if (stereo) {
+                model.right.process(right, scratch[0 .. right.length]);
                 right[] = scratch[0 .. right.length];
             }
             const target = (parameters.normalize ? model.normalization : 1) *

@@ -13,7 +13,8 @@ bash d/tests/test-dsp.sh
 
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
-sources=(d/source/namx/dsp/*.d d/source/namx/interop/nam.d d/source/namx/interop/effects.d)
+sources=(d/source/namx/dsp/*.d d/source/namx/nam/*.d d/source/namx/interop/nam.d
+    d/source/namx/interop/effects.d)
 links=(-L-L"$build_dir" -L-lnamx_nam -L-lnamx_effects -L-rpath="$build_dir")
 for mode in debug optimized; do
     flags=()

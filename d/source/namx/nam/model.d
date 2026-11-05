@@ -50,6 +50,11 @@ abstract class Model
     /// How much silence brings the state to rest.
     abstract size_t prewarmSamples() const;
 
+    /// How late the output is, in samples at the rate it is fed (a resampled model's resamplers).
+    size_t latencySamples() const @safe nothrow @nogc {
+        return 0;
+    }
+
     /// Sizes the state for blocks of `frames` and clears it.
     protected abstract void allocate(size_t frames);
 }
@@ -58,12 +63,13 @@ abstract class Model
 ///
 /// Throws: NamError (a malformed or unsupported file), or a JSON or file error.
 Model read(string path) {
-    return create(NamFile.read(path));
+    const file = NamFile.read(path);
+    return create(file);
 }
 
 /// The model a parsed file describes, its metadata applied. An architecture is anything marked
 /// `@Architecture` with a `static Model create(ref const NamFile)`.
-Model create(NamFile file) {
+Model create(ref const NamFile file) {
     switch (file.architecture) {
         static foreach (A; Architectures) {
             case getUDAs!(A, Architecture)[0].name:
@@ -82,8 +88,9 @@ private Model withMetadata(Model model, ref const NamFile file) @safe pure nothr
 }
 
 /// Every architecture `create` reads.
+import namx.nam.linear : Linear;
 import namx.nam.wavenet : WaveNet;
-alias Architectures = AliasSeq!(WaveNet, Container);
+alias Architectures = AliasSeq!(WaveNet, Linear, Container);
 
 /// A slimmable container: complete models, each up to a size (`max_value`), the host picking one
 /// by its CPU budget. Without such a control the largest plays, as in the C++ core; the others
@@ -102,6 +109,7 @@ struct Container
         }
         const model = submodels[largest]["model"];
         enforce!NamError(model.type == JSONType.object, "A submodel is a model");
-        return .create(NamFile.parse(model)); // the container's metadata then replaces its own
+        const submodel = NamFile.parse(model);
+        return .create(submodel); // the container's metadata then replaces its own
     }
 }

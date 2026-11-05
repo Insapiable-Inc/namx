@@ -8,7 +8,6 @@ import namx.dsp.metronome;
 import namx.dsp.publication;
 import namx.dsp.tuner;
 import namx.dsp.wav;
-import namx.interop.nam : Status;
 import core.atomic : atomicLoad, atomicStore;
 import core.thread : Thread;
 import std.exception : assertThrown;
@@ -149,9 +148,8 @@ void modelsSwapUnderARunningReader(AudioEngine engine) {
     write(path, `{"version":"0.5.4","architecture":"Linear",` ~
                 `"config":{"receptive_field":1,"bias":false},"weights":[1.0],` ~
                 `"sample_rate":8000}`);
-    char[512] error;
     float[512] input = 0.25f, left = 0, right = 0;
-    assert(engine.effect!Amplifier.load(path, error[]) == Status.ok);
+    engine.effect!Amplifier.load(path);
     foreach (block; 0 .. 20) {
         engine.process(input[], left[], right[]);
     }
@@ -159,7 +157,7 @@ void modelsSwapUnderARunningReader(AudioEngine engine) {
         assert(isFinite(x));
     }
     assert(engine.effect!Amplifier.latencyMs() > 0);
-    assert(engine.effect!Amplifier.load("/no/such/file.nam", error[]) != Status.ok);
+    assertThrown(engine.effect!Amplifier.load("/no/such/file.nam"));
 
     shared bool stop = false;
     shared bool invalid = false;
@@ -176,7 +174,7 @@ void modelsSwapUnderARunningReader(AudioEngine engine) {
     });
     reader.start();
     foreach (i; 0 .. 20) {
-        assert(engine.effect!Amplifier.load(path, error[]) == Status.ok);
+        engine.effect!Amplifier.load(path);
         engine.reclaim(false);
     }
     atomicStore(stop, true);
