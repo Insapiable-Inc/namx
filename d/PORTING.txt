@@ -76,11 +76,14 @@ Design and host contract
   from the same serialized control thread, and reclaim(true) after stopping.
 - Native-backed owners require explicit dispose after stopping callbacks.
   There are no finalizers that might free a model on the audio thread.
-- The standalone tuner offers analyse() for a worker. AudioBackend starts and
-  joins that worker; the callback never waits for analysis.
-- AudioBackend must itself remain strongly referenced until stop() returns.
-  Foreign audio callbacks are allocation-free and operate on retained roots;
-  configuration callbacks attach foreign threads to the D runtime when needed.
+- The tuner offers analyse() for a worker the host runs (~10 Hz); the audio
+  thread never waits for analysis.
+- JackBackend (audio/jack.d) must stay referenced until stop() returns. Its
+  process callback is allocation-free and runs on JACK's thread unattached to
+  the D runtime (a collection never stops it); the rate and period callbacks
+  attach their thread while they prepare the engine. They prepare it on JACK's
+  thread: a control thread loading a model or an IR at that moment races them,
+  as in the C++ (AudioEngine::on_buffer_size_changed).
 - @nogc constrains D allocation; it does not certify third-party C++ code as
   allocation-free or guarantee a deadline on a particular device.
 
@@ -132,23 +135,22 @@ Migration map (all src/dsp responsibilities)
                                   model.d; the C++ core (native/nam_bridge.*, interop/nam.d)
                                   is now only the parity reference (tests/nam_parity.d)
   ModelResampler.h              nam/resampler.d (AudioDSPTools' Lanczos container, ported)
-  Denormals.h                   dsp/denormals.d + native helper
+  Denormals.h                   dsp/denormals.d (MXCSR, in inline assembly)
   AudioEngine.*                 dsp/engine.d
-  IAudioBackend.h               interop/backend.d + native/backend_bridge.*
-  JackBackend.*                 existing native implementation, C ABI adapter
-  WasapiBackend.*               existing native implementation, C ABI adapter
-  AsioBackend.*                 existing native implementation, C ABI adapter
-  Log.*                         native driver logging; D control errors/status
+  IAudioBackend.h, JackBackend.*  audio/jack.d (JackBackend) on audio/libjack.d (libjack's
+                                  C API: jackd's library or PipeWire's)
+  WasapiBackend.*, AsioBackend.*  not ported: the D port is Linux only
+  Log.*                         not ported: failures are return values and messages
 
 The pedal models' studies (captures/<maker>/<pedal>/README.md) are the
 reference for what each fitted number means; the D modules cite them, as the
 C++ headers do.
 
-Native boundaries are intentional: NAM/Eigen, chowdsp and device drivers remain
-C++. This is a D DSP/engine implementation with those adapters, not a pure-D
-rewrite of Windows COM, the ASIO SDK or the third-party libraries. The existing
-C++ application/UI remains unchanged and is not wired to this D engine. There is
-no D GUI in this phase.
+The D port is Linux only and all D but the Drive's clipping circuit
+(chowdsp's wave digital filter, through native/effects_bridge.*) and, for the
+tests, the C++ NAM core as the parity reference. Audio goes through libjack's C
+API. The C++ application/UI is unchanged and isn't wired to this D engine; there
+is no D GUI yet.
 
 Behavior and numerical differences
 - DSP coefficients, fits, tunings, stable effect IDs, default routing, dynamics
@@ -225,8 +227,8 @@ Speed (LDC -O3 -mcpu=native; tests/dsp_bench.d against bench/NamxBench.cpp):
   over static arrays of eight came out slower under LDC).
 
 Validation limits
-Windows builds/device behavior and a live JACK stream have not been exercised.
-Linux backend ownership/capabilities are tested without activating hardware.
+A live JACK stream hasn't been exercised by the tests: they never reach an audio
+server (lib.sh), so backend_test.d checks the failure path only.
 NAM: tests/nam_parity.d compares the D models with the C++ core (example models in CI, any
 library by hand; NAM.md). The engine tests load a generated Linear model; they do not certify every
 NAM architecture. The parity stimulus covers three rates, mono/stereo

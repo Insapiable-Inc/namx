@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Everything the D port is checked against: the native bridges (ctest), the DSP's parity with
 # the C++ effects and its unit tests (test-dsp.sh), the engine, NAM through D (unit tests, and
-# parity with the C++ core on its example models), and the adapters (no device stream is
-# started). Every D build runs unoptimized and with -O -inline.
+# parity with the C++ core on its example models), and the JACK backend (no server is
+# reached). Every D build runs unoptimized and with -O -inline.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
-cmake -S d -B "$build_dir" -DNAMX_D_BACKENDS=ON -DCMAKE_BUILD_TYPE=Release > /dev/null
+cmake -S d -B "$build_dir" -DCMAKE_BUILD_TYPE=Release > /dev/null
 cmake --build "$build_dir" -j"$(nproc)" > /dev/null
 ctest --test-dir "$build_dir" --output-on-failure
 bash d/tests/test-dsp.sh
@@ -32,6 +32,6 @@ dmd -de -Id/source -of="$scratch/interop" d/tests/interop_test.d d/source/namx/i
 echo "== Interop"
 "$scratch/interop"
 dmd -de -Id/source -Jd/data -of="$scratch/backend" d/tests/backend_test.d "${sources[@]}" \
-    d/source/namx/interop/backend.d "${links[@]}" -L-lnamx_backend
-echo "== Backend adapters"
+    d/source/namx/audio/*.d "${links[@]}" -L-ljack
+echo "== JACK backend"
 "$scratch/backend"

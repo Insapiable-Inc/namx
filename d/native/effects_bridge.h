@@ -13,7 +13,6 @@ void namx_clipper_destroy(void*) NAMX_NOEXCEPT;
 void namx_clipper_reset(void*) NAMX_NOEXCEPT;
 void namx_clipper_drive(void*, float drive) NAMX_NOEXCEPT;
 float namx_clipper_process(void*, float input) NAMX_NOEXCEPT;
-void namx_enable_flush_to_zero(void) NAMX_NOEXCEPT;
 #ifdef __cplusplus
 }
 #endif

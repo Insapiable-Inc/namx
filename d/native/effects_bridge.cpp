@@ -30,7 +30,3 @@ float namx_clipper_process(void* p, float input) noexcept {
     return static_cast<namx::TubeScreamerClipper*>(p)->process(input);
 }
 }
-#include "../../src/dsp/Denormals.h"
-extern "C" void namx_enable_flush_to_zero() noexcept {
-    namx::enable_flush_to_zero();
-}
