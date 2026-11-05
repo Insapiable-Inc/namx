@@ -66,7 +66,7 @@ Design and host contract
 - Publication retains GC roots for active/retired data. One audio reader calls
   endBlock after each acquisition scope; native resources are disposed only on
   the control thread after completed blocks or after stopping audio.
-- Amplifier.load and cabinet.slots[n].load publish prepared replacements.
+- Amplifier.load and cabinet.ir.load publish prepared replacements.
   Failed loads leave the old object playing. Call engine.reclaim() periodically
   from the same serialized control thread, and reclaim(true) after stopping.
 - Native-backed owners require explicit dispose after stopping callbacks.
@@ -121,8 +121,11 @@ Migration map (all src/dsp responsibilities)
   Metronome.*                   dsp/metronome.d
   TunerProcessor.*              dsp/tuner.d
   RtSlot.h                      dsp/publication.d
-  NamProcessor.*                dsp/amplifier.d + interop/nam.d
-  ModelResampler.h              native/nam_bridge.* (vendored Lanczos)
+  NamProcessor.*                dsp/amplifier.d, playing the D models (namx.nam; see NAM.md)
+  NAM core (C++, Eigen)         nam/ — file.d, layers.d, activation.d, wavenet.d, linear.d,
+                                  model.d; the C++ core (native/nam_bridge.*, interop/nam.d)
+                                  is now only the parity reference (tests/nam_parity.d)
+  ModelResampler.h              nam/resampler.d (AudioDSPTools' Lanczos container, ported)
   Denormals.h                   dsp/denormals.d + native helper
   AudioEngine.*                 dsp/engine.d
   IAudioBackend.h               interop/backend.d + native/backend_bridge.*
@@ -195,13 +198,18 @@ DMD (2.113) behaviours to keep in mind; each one moved a result from the C++'s:
   their float roundings: `1.0f / 3.222556f` in an enum comes out an ulp off.
   Fitted scalars live in static immutable structs and arrays (not folded); the
   values derived from them are computed at run time.
+- With -O -inline, DMD 2.113 crashed (illegal instruction, the compiler itself) on a double
+  converted straight to size_t inside an inlined loop (nam/resampler.d). Convert through long:
+  cast(size_t) cast(long) x.
+- `new float[n]` is NaN-filled, not zeroed: zero it (`a[] = 0`) before accumulating into it.
 - Arithmetic mixing a size_t with a float may run at the x87's extended
   precision: round to float first where it matters, with a comment.
 
 Validation limits
 Windows builds/device behavior and a live JACK stream have not been exercised.
 Linux backend ownership/capabilities are tested without activating hardware.
-NAM integration tests use generated Linear models; they do not certify every
+NAM: tests/nam_parity.d compares the D models with the C++ core (example models in CI, any
+library by hand; NAM.md). The engine tests load a generated Linear model; they do not certify every
 NAM architecture. The parity stimulus covers three rates, mono/stereo
 transitions, stereo expansion, block partitioning, level changes and
 feedback/tail history, not every knob position. Real-device latency, callback
