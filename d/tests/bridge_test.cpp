@@ -15,14 +15,32 @@
         if (!(x)) \
             throw std::runtime_error(#x); \
     } while (0)
-int main() {
-    // A new directory of its own: the test removes nothing it didn't make.
-    const auto directory =
+
+namespace {
+
+// A new directory of the test's own (it removes nothing it didn't make), removed however the
+// test ends: main catches every failure, so the stack unwinds to here.
+struct TemporaryDirectory
+{
+    std::filesystem::path path =
         std::filesystem::temp_directory_path() /
         ("namx-bridge-test-" +
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    CHECK(std::filesystem::create_directory(directory));
-    const auto path = directory / "linear.nam";
+
+    TemporaryDirectory() {
+        CHECK(std::filesystem::create_directory(path));
+    }
+    ~TemporaryDirectory() {
+        std::error_code ignored;
+        std::filesystem::remove_all(path, ignored);
+    }
+    TemporaryDirectory(const TemporaryDirectory&) = delete;
+    TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
+};
+
+void run() {
+    const TemporaryDirectory directory;
+    const auto path = directory.path / "linear.nam";
     std::ofstream(path)
         << R"({"version":"0.5.4","architecture":"Linear","config":{"receptive_field":2,"bias":false},"weights":[0.25,0.75],"sample_rate":48000})";
     namx_model *l = nullptr, *r = nullptr;
@@ -54,7 +72,19 @@ int main() {
     CHECK(namx_model_process(l, nullptr, nullptr, 0) == 0);
     namx_model_destroy(l);
     namx_model_destroy(r);
-    std::filesystem::remove_all(directory);
+    std::filesystem::remove(path);
     CHECK(namx_model_load_pair(path.c_str(), &l, &r, error, sizeof error) != 0);
     CHECK(!l && !r && error[0]);
+}
+
+} // namespace
+
+int main() {
+    try {
+        run();
+    } catch (const std::exception& failure) {
+        std::cerr << "FAILED: " << failure.what() << '\n';
+        return 1;
+    }
+    return 0;
 }
