@@ -30,3 +30,19 @@ dmd -de -Id/source -of="$test_dir/interop" d/tests/interop_test.d d/source/namx/
 dmd -de -Id/source -Jd/data -of="$test_dir/backend" d/tests/backend_test.d "${sources[@]}" \
     d/source/namx/interop/backend.d "${links[@]}" -L-lnamx_backend
 "$test_dir/backend"
+
+# The D NAM port: its unit tests, and parity with the C++ core on the core's example models.
+nam_sources=(d/source/namx/nam/*.d)
+for mode in debug optimized; do
+    flags=()
+    if [[ "$mode" == optimized ]]; then
+        flags=(-O -inline)
+    fi
+    dmd -de "${flags[@]}" -unittest -main -Id/source -of="$test_dir/nam-units" "${nam_sources[@]}"
+    echo "== NAM unit tests, $mode"
+    "$test_dir/nam-units"
+    dmd -de "${flags[@]}" -Id/source -of="$test_dir/nam-parity" d/tests/nam_parity.d \
+        "${nam_sources[@]}" d/source/namx/interop/nam.d "${links[@]}"
+    echo "== NAM parity, $mode"
+    "$test_dir/nam-parity"
+done
