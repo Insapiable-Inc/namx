@@ -21,6 +21,16 @@ std.numeric.Fft can't serve: its size check builds an assert message with text()
 two SVFs and the EQ's double-precision biquad (they differ in arithmetic: merging them moves
 parity), the tremolo's internals (frozen).
 
+**Progress (2026-11-05):** done — all of §1 but 1.16 and 1.17 (faithful to the C++: they need
+the user's word): 1.2 (the RV-6's blocks shrink at low rates), 1.3 (the Transpose's shifters
+start over), 1.5 (Publication's contract, written and checked), 1.6–1.8 and 1.13 (engine tests
+that can fail), 1.9–1.10 (harness.d's `exact` / `rounding`; 15 cases bit-exact), 1.11–1.12 (parity
+fails on a C++ case without its D twin, duplicates rejected, stale references cleared), 1.14,
+1.15. §9: every script on `tests/lib.sh` (build-d/, never /tmp; TMPDIR too; audio servers
+unreachable), globs, executable, `dsp-bench.sh`; PORTING.txt's build and validation. §6:
+publication.d and convolution.d (dead code, messages, docs; a real FFT and half spectra — the
+cabinet 7× faster). The FFT note in §6 (twiddles, 2× work) is done.
+
 Ground rules for the cleanup:
 - Parity must stay green in both builds (`bash d/tests/test-all.sh`). Helper extraction
   must keep each call site's exact float/double expression (the x87 workarounds are
