@@ -32,9 +32,13 @@ struct NamFile
 
     /// Reads `path` (at most `maximumBytes`).
     static NamFile read(string path, size_t maximumBytes = 256 * 1024 * 1024) {
-        import std.file : getSize, readText;
-        enforce!NamError(getSize(path) <= maximumBytes, "Model exceeds 256 MiB");
-        return parse(parseJSON(readText(path)));
+        import std.file : read;
+        import std.utf : validate;
+
+        auto text = cast(string) read(path, maximumBytes + 1); // read once, not sized first
+        enforce!NamError(text.length <= maximumBytes, "Model exceeds 256 MiB");
+        validate(text);
+        return parse(parseJSON(text));
     }
 
     /// A file's (or a submodel's) JSON.

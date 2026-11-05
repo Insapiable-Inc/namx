@@ -11,7 +11,7 @@ import core.thread : Thread;
 import std.algorithm : all, canFind, max;
 import std.conv : text;
 import std.exception : assertThrown;
-import std.file : mkdir, rmdirRecurse, tempDir, write;
+import std.file : mkdir, remove, rmdirRecurse, tempDir, write;
 import std.math : PI, abs, isFinite, round, sin;
 import std.path : buildPath;
 import std.process : thisProcessID;
@@ -201,6 +201,19 @@ void modelsSwapUnderARunningReader(AudioEngine engine) {
     atomicStore(stop, true);
     reader.join();
     assert(!atomicLoad(invalid));
+
+    // At another rate and block size the model is rebuilt from memory: the file can be gone.
+    remove(path);
+    engine.prepare(44_100, 256);
+    float[256] shorter = 0.25f;
+    float[256] shorterLeft = 0;
+    float[256] shorterRight = 0;
+    foreach (block; 0 .. 20) {
+        engine.process(shorter[], shorterLeft[], shorterRight[]);
+    }
+    assert(shorterLeft[].all!isFinite && shorterLeft[$ - 1] != 0);
+    assert(engine.effect!Amplifier.latencyMs() > 0);
+    engine.prepare(rate, 512);
     engine.effect!Amplifier.unload();
     engine.reclaim(true);
 }
