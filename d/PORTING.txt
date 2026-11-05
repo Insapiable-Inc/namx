@@ -9,6 +9,12 @@ This produces libnamx_d.a and libnamx_nam.so (the C++ NAM core, the tests' parit
 reference). The D code needs only libjack (jackd's or PipeWire's) for audio. No
 fetching, installation or package manager is involved.
 
+Play (the D engine through JACK, from a terminal: d/app/namx_d.d)
+  d/app/build.sh                    build-d/namx-d, with LDC for this CPU
+  build-d/namx-d --model F.nam --ir F.wav [--input PORT] [--output L,R]
+                                    the sound card's ports by default; levels, load
+                                    and xruns once a second; Ctrl+C stops
+
 Validation (the scripts share d/tests/lib.sh: the build in build-d/ at the repository root,
 or NAMX_D_BUILD; each run's binaries and temporary files in a directory there, removed after)
   d/tests/test-all.sh               everything below
@@ -18,10 +24,10 @@ or NAMX_D_BUILD; each run's binaries and temporary files in a directory there, r
   d/tests/dsp-bench.sh [options]    the D effects' speed per stage (LDC), beside namx-bench's
   d/tests/nam-bench.sh [files]      the D NAM models' speed against the C++ core's (LDC)
 
-test-all.sh builds the native boundaries, tests NAM directly and through D,
-runs test-dsp.sh, the engine's lifecycle/concurrency tests in debug and
-optimized builds, and checks backend linking/capabilities without starting a
-device stream.
+test-all.sh builds the C++ NAM core, tests NAM directly and through D, runs
+test-dsp.sh, the engine's lifecycle/concurrency tests in debug and optimized
+builds, and the JACK backend and namx-d without a server (they must fail, and
+say why).
 
 Parity with the C++ effects (d/tests/parity)
 - One pair of files per effect: <effect>.cpp registers C++ cases by name

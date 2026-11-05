@@ -8,6 +8,7 @@ import namx.audio.libjack;
 import namx.dsp.core : maximumSampleRateHz, minimumSampleRateHz;
 import namx.dsp.engine : AudioEngine;
 import core.atomic : atomicExchange, atomicLoad, atomicOp, atomicStore;
+import core.stdc.config : c_ulong;
 import core.thread : Thread, thread_attachThis, thread_detachThis;
 import std.algorithm : filter, startsWith;
 import std.array : array;
@@ -135,15 +136,16 @@ final class JackBackend
         return captured.max == 0 && played.max == 0 ? -1 : captured.max + played.max;
     }
 
-    /// Other clients' audio ports the input can take from (the sound cards' captures among
-    /// them), as JACK lists them.
-    string[] sources() {
-        return others(JackPortFlags.isOutput);
+    /// Other clients' audio ports the input can take from, as JACK lists them: the sound
+    /// cards' captures among them, or only those (`physical`).
+    string[] sources(bool physical = false) {
+        return others(JackPortFlags.isOutput | (physical ? JackPortFlags.isPhysical : 0));
     }
 
-    /// Other clients' audio ports the outputs can feed (the sound cards' playbacks among them).
-    string[] destinations() {
-        return others(JackPortFlags.isInput);
+    /// Other clients' audio ports the outputs can feed: the sound cards' playbacks among them,
+    /// or only those (`physical`).
+    string[] destinations(bool physical = false) {
+        return others(JackPortFlags.isInput | (physical ? JackPortFlags.isPhysical : 0));
     }
 
     /// The ports `port` is connected to.
@@ -186,7 +188,7 @@ final class JackBackend
     }
 
     /// The audio ports with `flags` that aren't this client's.
-    private string[] others(JackPortFlags flags) {
+    private string[] others(c_ulong flags) {
         if (client is null) {
             return null;
         }

@@ -34,3 +34,11 @@ dmd -de -Id/source -Jd/data -of="$scratch/backend" d/tests/backend_test.d "${sou
     d/source/namx/audio/*.d -L-ljack
 echo "== JACK backend"
 "$scratch/backend"
+dmd -de -Id/source -Jd/data -of="$scratch/namx-d" d/app/namx_d.d "${sources[@]}" \
+    d/source/namx/audio/*.d -L-ljack
+echo "== namx-d (no server: it must say so and fail)"
+"$scratch/namx-d" --help > /dev/null
+if "$scratch/namx-d" 2> "$scratch/namx-d.log"; then
+    echo "namx-d ran without a JACK server" && exit 1
+fi
+grep -q "No JACK server is running" "$scratch/namx-d.log"
