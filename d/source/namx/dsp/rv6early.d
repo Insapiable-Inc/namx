@@ -2,11 +2,10 @@ module namx.dsp.rv6early;
 
 import namx.dsp.core : dbToGain;
 import namx.dsp.data : load;
-import namx.dsp.fft : Fft;
+import namx.dsp.fft : RealFft, Spectra, Spectrum;
 import namx.dsp.knobs : clockPositions, knobMap;
 import namx.dsp.rv6tanks : Wet;
 import std.algorithm : countUntil, max, min;
-import std.complex : Complex, conj;
 import std.math : abs, ceil, cos, exp, floor, sin, PI, isFinite;
 
 /// A measured early response: the Boss RV-6's wet over its first few hundred milliseconds
@@ -100,11 +99,11 @@ struct EarlyResponse
     private enum blockFrames = 256;
     private enum bins = blockFrames + 1; // a real block's spectrum, DC to Nyquist
 
-    private Fft fft;
+    private RealFft fft;
     private Spectra[2] kernelSpectra; // per output: each partition's bins
     private Spectra inputSpectra; // the last `ring` input blocks' bins, the newest at `newest`
-    private Spectra[2] sums; // per output: the next block's bins
-    private Complex!float[] work; // a transform's frame
+    private Spectrum[2] sums; // per output: the next block's bins
+    private float[] work; // a transform's frame
     private float[] frame; // the last two input blocks
     private float[][2] outputs; // per output: the block being played
     private float[] weights; // per partition: Time's
@@ -153,24 +152,23 @@ struct EarlyResponse
         ring = max(parts + lead, 1);
 
         fft.prepare(2 * blockFrames);
-        work = new Complex!float[2 * blockFrames];
+        work = new float[2 * blockFrames];
         foreach (side, ref spectra; kernelSpectra) {
-            spectra = Spectra(parts * bins);
+            spectra = Spectra(parts, bins);
             foreach (p; 0 .. parts) {
                 const from = start + blockFrames * p;
-                work[] = Complex!float(0, 0);
+                work[] = 0;
                 foreach (i; 0 .. blockFrames) {
                     if (from + i < taps[side].length) {
-                        work[i] = Complex!float(taps[side][from + i], 0);
+                        work[i] = taps[side][from + i];
                     }
                 }
-                fft.transform(work, false);
-                spectra.store(p, work[0 .. bins]);
+                fft.forward(work, spectra[p]);
             }
-            sums[side] = Spectra(bins);
+            sums[side] = Spectrum(bins);
             outputs[side] = new float[blockFrames];
         }
-        inputSpectra = Spectra(ring * bins);
+        inputSpectra = Spectra(ring, bins);
         frame = new float[2 * blockFrames];
         weights = new float[parts];
         weights[] = 1;
@@ -224,11 +222,7 @@ struct EarlyResponse
     /// summed per output; the inverse transforms' second halves are the next block.
     private void convolve() @safe nothrow @nogc {
         newest = newest + 1 == ring ? 0 : newest + 1;
-        foreach (i, ref value; work) {
-            value = Complex!float(frame[i], 0);
-        }
-        fft.transform(work, false);
-        inputSpectra.store(newest, work[0 .. bins]);
+        fft.forward(frame, inputSpectra[newest]);
         frame[0 .. blockFrames] = frame[blockFrames .. $];
 
         foreach (ref sum; sums) {
@@ -236,57 +230,14 @@ struct EarlyResponse
         }
         size_t index = (newest + ring - lead % ring) % ring;
         foreach (p; 0 .. parts) {
-            // Every bin's complex product, weighted: whole arrays at a time (vectorized).
-            const weight = weights[p];
-            const xRe = inputSpectra.re[index * bins .. (index + 1) * bins];
-            const xIm = inputSpectra.im[index * bins .. (index + 1) * bins];
             foreach (side, ref sum; sums) {
-                const hRe = kernelSpectra[side].re[p * bins .. (p + 1) * bins];
-                const hIm = kernelSpectra[side].im[p * bins .. (p + 1) * bins];
-                sum.re[] += weight * (xRe[] * hRe[] - xIm[] * hIm[]);
-                sum.im[] += weight * (xRe[] * hIm[] + xIm[] * hRe[]);
+                sum.addProduct(inputSpectra[index], kernelSpectra[side][p], weights[p]);
             }
             index = index == 0 ? ring - 1 : index - 1;
         }
         foreach (side, ref sum; sums) {
-            // The other half of a real block's spectrum mirrors this one.
-            foreach (k; 0 .. bins) {
-                work[k] = Complex!float(sum.re[k], sum.im[k]);
-            }
-            foreach (k; 1 .. blockFrames) {
-                work[2 * blockFrames - k] = conj(work[k]);
-            }
-            fft.transform(work, true);
-            foreach (i, ref sample; outputs[side]) {
-                sample = work[blockFrames + i].re * (1.0f / (2 * blockFrames));
-            }
-        }
-    }
-}
-
-/// Spectra as separate real and imaginary parts, so that whole-array operations do the products:
-/// `bins`-long runs, one per block.
-private struct Spectra
-{
-    float[] re;
-    float[] im;
-
-    this(size_t length) @safe pure nothrow {
-        re = new float[length];
-        im = new float[length];
-        clear();
-    }
-
-    void clear() @safe pure nothrow @nogc {
-        re[] = 0;
-        im[] = 0;
-    }
-
-    /// `bins` as run number `run`.
-    void store(size_t run, const(Complex!float)[] bins) @safe pure nothrow @nogc {
-        foreach (k, bin; bins) {
-            re[run * bins.length + k] = bin.re;
-            im[run * bins.length + k] = bin.im;
+            fft.inverse(sum, work);
+            outputs[side][] = work[blockFrames .. $] * (1.0f / (2 * blockFrames)); // unscaled
         }
     }
 }

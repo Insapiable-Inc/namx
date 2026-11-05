@@ -205,6 +205,17 @@ DMD (2.113) behaviours to keep in mind; each one moved a result from the C++'s:
 - Arithmetic mixing a size_t with a float may run at the x87's extended
   precision: round to float first where it matters, with a comment.
 
+Speed (LDC -O3 -mcpu=native; tests/dsp_bench.d against bench/NamxBench.cpp):
+- -release keeps @safe code's bounds checks (only -boundscheck=off drops them).
+  An indexed loop over slices in a hot path then checks every element and
+  doesn't vectorize: the cabinet's spectral products ran 7x slower that way.
+  Write hot loops as whole-array operations (a[] += b[] * c[]: one length
+  check), or over static arrays and slices of a compile-time length.
+- Phobos' exp, log2 and pow (float) take 3x, 3.6x and 14x glibc's time: the
+  per-sample dynamics and modulation effects are 2.7-4x the C++'s for it.
+- Benchmark against the C++ built as the app builds it (-march=native): the
+  NAM bridge's core was once built without it, and flattered the D port.
+
 Validation limits
 Windows builds/device behavior and a live JACK stream have not been exercised.
 Linux backend ownership/capabilities are tested without activating hardware.
