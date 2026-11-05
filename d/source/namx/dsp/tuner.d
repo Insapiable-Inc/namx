@@ -2,26 +2,10 @@ module namx.dsp.tuner;
 
 import namx.dsp.core : Routing, maximumSampleRateHz, minimumSampleRateHz;
 import namx.dsp.effect : Id, StereoOutput;
-import std.math : sqrt, abs, log2, pow, round;
-import std.algorithm : min, max, clamp;
 import core.atomic : atomicLoad, atomicStore, cas;
+import std.algorithm : clamp, max, min;
+import std.math : abs, sqrt;
 
-private enum analysisWindowSamples = 1024;
-private enum snapshotSamples = 4096;
-private enum minimumPitchHz = 50.0f;
-private enum maximumPitchHz = 1400.0f;
-private enum silenceRms = 5e-4;
-private enum maximumKeyPeaks = 64;
-private enum minimumCorrelation = 0.4f;
-private enum keyPeakRatio =
-    0.8f; // Prefer the first strong lobe over period multiples.
-private enum concertA4Hz = 440.0f;
-private enum concertA4Midi = 69;
-private enum semitonesPerOctave = 12;
-private enum centsPerOctave = 1200;
-
-// Fixed mailbox: producer never waits; worker owns a published snapshot until release.
-// Keep this object at a stable address. Call analyse from a worker at ~10 Hz.
 struct TunerParameters
 {
     bool enabled = false;
@@ -29,23 +13,39 @@ struct TunerParameters
     bool mute = true;
 }
 
+/// The Tuner: the audio thread keeps the last `snapshotSamples` of the input; a worker
+/// (`analyse`, ~10 Hz) takes a copy and finds its pitch (McLeod's normalized square
+/// difference, the first strong lobe). The copy passes through a mailbox, so the audio thread
+/// never waits: it hands over a new snapshot only when the worker has taken the last one.
+/// Keep the object at a stable address (the worker holds it).
 @Id("tuner")
 final class Tuner
 {
     alias Parameters = TunerParameters;
     enum stereoOutput = StereoOutput.none;
 
+    /// Where the snapshot is between the two threads.
+    private enum Mailbox : int
+    {
+        empty, // the audio thread may fill it
+        filling,
+        full, // the worker may take it
+        analysing,
+    }
+
     private float[snapshotSamples] ring = 0;
     private float[snapshotSamples] snapshot = 0;
     private float[snapshotSamples] nsdf = 0;
     private size_t position = 0;
-    private shared int state = 0; // 0 empty, 1 writer, 2 ready, 3 reader
+    private shared Mailbox mailbox = Mailbox.empty;
     private shared float lastPitch = 0;
-    private float snapshotRate = 44100;
-    private float rate = 44100;
+    private shared bool running = false; // the tuner was on in the last block
+    private float snapshotRate = 0;
+    private float rate = 0;
 
-    void prepare(double sr) {
-        rate = cast(float) sr;
+    void prepare(double sampleRate)
+    in (sampleRate >= minimumSampleRateHz && sampleRate <= maximumSampleRateHz) {
+        rate = cast(float) sampleRate;
         reset();
     }
 
@@ -54,28 +54,34 @@ final class Tuner
         position = 0;
     }
 
+    /// The last pitch found, in Hz (0: none, or the tuner is off).
     float pitch() const nothrow @nogc {
-        return atomicLoad(lastPitch);
+        return atomicLoad(running) ? atomicLoad(lastPitch) : 0;
     }
 
     void process(float[] left, float[] right, Routing routing, in TunerParameters parameters)
-        nothrow @nogc {
-        assert(left.length == right.length);
-        const stereo = routing == Routing.stereo;
+        nothrow @nogc
+    in (left.length == right.length && rate > 0) {
         if (!parameters.enabled) {
-            atomicStore(lastPitch, 0.0f);
+            atomicStore(running, false);
             return;
         }
+        if (!atomicLoad(running)) {
+            reset(); // what it heard before it was off is stale
+            atomicStore(lastPitch, 0.0f);
+            atomicStore(running, true);
+        }
+        const stereo = routing == Routing.stereo;
         foreach (i; 0 .. left.length) {
             ring[position] = stereo ? 0.5f * (left[i] + right[i]) : left[i];
             position = (position + 1) % ring.length;
         }
-        if (cas(&state, 0, 1)) {
+        if (cas(&mailbox, Mailbox.empty, Mailbox.filling)) {
             foreach (i; 0 .. ring.length) {
                 snapshot[i] = ring[(position + i) % ring.length];
             }
             snapshotRate = rate;
-            atomicStore(state, 2);
+            atomicStore(mailbox, Mailbox.full);
         }
         if (parameters.mute) {
             left[] = 0;
@@ -85,20 +91,40 @@ final class Tuner
         }
     }
 
-    bool analyse() {
-        if (!cas(&state, 2, 3)) {
+    /// The worker's step: finds the pitch of a waiting snapshot. Returns whether there was one.
+    bool analyse() nothrow @nogc {
+        if (!cas(&mailbox, Mailbox.full, Mailbox.analysing)) {
             return false;
         }
-        scope(exit) {
-            atomicStore(state, 0);
+        scope (exit) {
+            atomicStore(mailbox, Mailbox.empty);
         }
         atomicStore(lastPitch, detect(snapshot[], snapshotRate, nsdf[]));
         return true;
     }
 }
-// McLeod normalized square difference with first strong positive-lobe selection.
-float detect(const(float)[] samples, float rate, float[] nsdf) @safe nothrow @nogc {
-    assert(samples.length == snapshotSamples && nsdf.length >= snapshotSamples);
+
+/// The snapshot, and the window the lags are compared over.
+private enum snapshotSamples = 4096;
+private enum windowSamples = 1024;
+
+/// The notes looked for.
+private enum lowestHz = 50.0f;
+private enum highestHz = 1400.0f; /// ditto
+
+/// Under this RMS the snapshot is silence.
+private enum silenceRms = 5e-4;
+
+/// A lobe counts if it reaches this correlation; the first lobe within keyPeakRatio of the
+/// strongest is the period (not one of its multiples).
+private enum minimumCorrelation = 0.4f;
+private enum keyPeakRatio = 0.8f; /// ditto
+private enum maximumLobes = 64;
+
+/// The pitch of `samples` (snapshotSamples long) at `sampleRate`, in Hz; 0 if none. `nsdf` is
+/// scratch of the same length.
+float detect(const(float)[] samples, float sampleRate, float[] nsdf) @safe nothrow @nogc
+in (samples.length == snapshotSamples && nsdf.length >= snapshotSamples) {
     double energy = 0;
     foreach (sample; samples) {
         energy += sample * sample;
@@ -106,105 +132,100 @@ float detect(const(float)[] samples, float rate, float[] nsdf) @safe nothrow @no
     if (sqrt(energy / samples.length) < silenceRms) {
         return 0;
     }
-    const minLag = max(size_t(2), cast(size_t)(rate / maximumPitchHz));
-    const maxLag =
-        min(cast(size_t)(rate / minimumPitchHz), samples.length - analysisWindowSamples - 1);
-    if (maxLag <= minLag) {
+    const shortestLag = max(size_t(2), cast(size_t)(sampleRate / highestHz));
+    const longestLag =
+        min(cast(size_t)(sampleRate / lowestHz), samples.length - windowSamples - 1);
+    if (longestLag <= shortestLag) {
         return 0;
     }
-
-    double r0 = 0;
-    foreach (i; 0 .. analysisWindowSamples) {
-        r0 += samples[i] * samples[i];
+    normalizedDifference(samples, nsdf[0 .. longestLag + 2]);
+    const lag = keyLag(nsdf, shortestLag, longestLag);
+    if (lag == 0) {
+        return 0;
     }
-    nsdf[] = 0;
+    // A parabola through the lobe's top and its neighbours places it between samples.
+    const before = nsdf[lag - 1];
+    const after = nsdf[lag + 1];
+    const curvature = 2 * (2 * nsdf[lag] - before - after);
+    const offset = abs(curvature) > 1e-6f ? clamp((after - before) / curvature, -1.0f, 1.0f) : 0;
+    return sampleRate / (cast(float) lag + offset);
+}
+
+/// McLeod's normalized square difference of the window against itself at each lag of `nsdf`
+/// (1 at lag 0, near 1 at the period).
+private void normalizedDifference(const(float)[] samples, float[] nsdf) @safe nothrow @nogc {
+    double windowEnergy = 0;
+    foreach (sample; samples[0 .. windowSamples]) {
+        windowEnergy += sample * sample;
+    }
     nsdf[0] = 1;
-    foreach (lag; 1 .. maxLag + 2) {
-        double r = 0;
-        double mk = 0;
-        foreach (i; 0 .. analysisWindowSamples) {
-            r += samples[i] * samples[i + lag];
-            mk += samples[i + lag] * samples[i + lag];
+    foreach (lag; 1 .. nsdf.length) {
+        double correlation = 0;
+        double laggedEnergy = 0;
+        foreach (i; 0 .. windowSamples) {
+            correlation += samples[i] * samples[i + lag];
+            laggedEnergy += samples[i + lag] * samples[i + lag];
         }
-        nsdf[lag] = r0 + mk > 1e-12 ? cast(float)(2 * r / (r0 + mk)) : 0;
+        const energy = windowEnergy + laggedEnergy;
+        nsdf[lag] = energy > 1e-12 ? cast(float)(2 * correlation / energy) : 0;
     }
+}
 
-    size_t lag = 1;
-    while (lag <= maxLag && nsdf[lag] > 0) {
-        ++lag;
-    }
-    struct Peak
+/// The period's lag: the positive lobes after the first zero crossing, the first one within
+/// keyPeakRatio of the strongest (0: none strong enough).
+private size_t keyLag(const(float)[] nsdf, size_t shortestLag, size_t longestLag)
+    @safe nothrow @nogc {
+    struct Lobe
     {
         size_t lag;
         float value = 0;
     }
 
-    Peak[maximumKeyPeaks] peaks;
+    Lobe[maximumLobes] lobes;
     size_t count = 0;
-    float best = -1;
-    while (lag <= maxLag && count < peaks.length) {
-        while (lag <= maxLag && nsdf[lag] <= 0) {
+    float strongest = -1;
+    size_t lag = 1;
+    while (lag <= longestLag && nsdf[lag] > 0) {
+        ++lag;
+    }
+    while (lag <= longestLag && count < lobes.length) {
+        while (lag <= longestLag && nsdf[lag] <= 0) {
             ++lag;
         }
-        if (lag > maxLag) {
+        if (lag > longestLag) {
             break;
         }
-        Peak peak = Peak(lag, nsdf[lag]);
-        while (lag <= maxLag && nsdf[lag] > 0) {
-            if (nsdf[lag] > peak.value) {
-                peak = Peak(lag, nsdf[lag]);
+        Lobe lobe = Lobe(lag, nsdf[lag]);
+        while (lag <= longestLag && nsdf[lag] > 0) {
+            if (nsdf[lag] > lobe.value) {
+                lobe = Lobe(lag, nsdf[lag]);
             }
             ++lag;
         }
-        if (peak.lag < minLag) {
-            continue;
+        if (lobe.lag >= shortestLag) {
+            lobes[count++] = lobe;
+            strongest = max(strongest, lobe.value);
         }
-        peaks[count++] = peak;
-        best = max(best, peak.value);
     }
-    if (!count || best < minimumCorrelation) {
+    if (strongest < minimumCorrelation) {
         return 0;
     }
-    foreach (peak; peaks[0 .. count]) {
-        if (peak.value >= keyPeakRatio * best) {
-            const y0 = nsdf[peak.lag - 1];
-            const y2 = nsdf[peak.lag + 1];
-            const denominator = 2 * (2 * peak.value - y0 - y2);
-            const delta =
-                abs(denominator) > 1e-6f ? clamp((y2 - y0) / denominator, -1.0f, 1.0f) : 0;
-            return rate / (cast(float) peak.lag + delta);
+    foreach (lobe; lobes[0 .. count]) {
+        if (lobe.value >= keyPeakRatio * strongest) {
+            return lobe.lag;
         }
     }
     return 0;
 }
-int frequencyToMidi(float frequency, float reference = concertA4Hz) @safe nothrow @nogc {
-    return frequency <= 0
-               ? -1
-               : cast(int) round(concertA4Midi + semitonesPerOctave * log2(frequency / reference));
-}
-string midiName(int note) {
-    import std.conv : to;
-    if (note < 0 || note > 127) {
-        return "--";
-    }
-    enum names = [ "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" ];
-    return names[note % 12] ~to!string(note / 12 - 1);
-}
-float centsOffset(float frequency, float reference = concertA4Hz) @safe nothrow @nogc {
-    if (frequency <= 0) {
-        return 0;
-    }
-    const note = frequencyToMidi(frequency, reference);
-    const target = reference * pow(2.0f, cast(float)(note - concertA4Midi) / semitonesPerOctave);
-    return clamp(centsPerOctave * log2(frequency / target), -50.0f, 50.0f);
-}
-unittest {
+
+@safe unittest {
     import std.math : PI, sin;
     float[snapshotSamples] samples;
     float[snapshotSamples] scratch;
     foreach (i, ref x; samples) {
-        x = cast(float) sin(2 * PI * 110 * i / 48000);
+        x = cast(float) sin(2 * PI * 110 * i / 48_000);
     }
-    assert(abs(detect(samples[], 48000, scratch[]) - 110) < 0.1);
-    assert(frequencyToMidi(440) == 69 && midiName(69) == "A4");
+    assert(abs(detect(samples[], 48_000, scratch[]) - 110) < 0.1);
+    samples[] = 0;
+    assert(detect(samples[], 48_000, scratch[]) == 0);
 }

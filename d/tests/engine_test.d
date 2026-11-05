@@ -67,8 +67,8 @@ void unpreparedEngineIsSilent(AudioEngine engine) {
     engine.prepare(48_000, 512);
     engine.process(input[], left[], right[]);
     assert(left == input && right == input);
-    assert(engine.takeInputPeak() == 0.25f);
-    assert(engine.takeInputPeak() == 0);
+    assert(engine.meters.input.take() == 0.25f);
+    assert(engine.meters.input.take() == 0);
 }
 
 void everyEffectStaysFiniteAndUnderTheCeiling(AudioEngine engine) {

@@ -1,12 +1,11 @@
 module namx.dsp.amplifier;
 
-import namx.dsp.core : Routing, maximumSampleRateHz, minimumSampleRateHz;
+import namx.dsp.core : Routing, dbToGain, maximumSampleRateHz, minimumSampleRateHz, stepForTime;
 import namx.dsp.effect : Id, Knob, StereoOutput;
 import namx.interop.nam : ModelPair, Status;
 import namx.dsp.publication : Publication;
-import std.math : pow, exp, abs;
+import std.math : abs, pow;
 import std.algorithm : clamp, max;
-import core.atomic : atomicLoad, atomicStore, atomicExchange;
 
 private enum normalizationTargetDb = -18.0;
 private enum maximumNormalizationDb = 24.0;
@@ -43,9 +42,9 @@ final class Amplifier
     private double rate = 0;
     private float inputGain = 1;
     private float outputGain = 1;
-    private PreparedModel* previous;
+    private float glideStep = 0; // the gains' one-pole step per sample
+    private PreparedModel* previous; // the model of the last block: another one fades in
     private bool rightFed = true;
-    private shared bool fadePending = false;
     private size_t fadeRemaining = 0;
     private size_t fadeTotal = 1;
     private string path;
@@ -57,6 +56,7 @@ final class Amplifier
         assert(sr >= minimumSampleRateHz && sr <= maximumSampleRateHz && maximum > 0 &&
                maximum <= int.max);
         rate = sr;
+        glideStep = stepForTime(gainGlideSeconds, sr);
         scratch = new float[maximum];
         if (path.length) {
             char[512] error;
@@ -87,14 +87,12 @@ final class Amplifier
                                             -maximumNormalizationDb, maximumNormalizationDb) /
                                           20);
         }
-        atomicStore(fadePending, true);
         models.publish(next);
         path = filename;
         return Status.ok;
     }
 
     void unload() {
-        atomicStore(fadePending, true);
         models.publish(null);
         path = null;
     }
@@ -116,10 +114,9 @@ final class Amplifier
 
     private void glide(float[] left, float[] right, bool stereo, ref float gain,
         float target) nothrow @nogc {
-        const glideCoefficient = 1 - exp(-1.0f / (gainGlideSeconds * cast(float) rate));
         foreach (i, ref x; left) {
             if (gain != target) {
-                gain += (target - gain) * glideCoefficient;
+                gain += (target - gain) * glideStep;
             }
             x *= gain;
             if (stereo) {
@@ -141,13 +138,18 @@ final class Amplifier
         if (!parameters.enabled) {
             return;
         }
+        // A new model (or none), and a right model that hasn't run, fade in: the audio thread
+        // sees the swap itself, so the fade can't land on the model before it.
         auto model = models.acquire();
-        if (stereo && !rightFed) {
-            atomicStore(fadePending, true);
+        const swapped = model !is previous;
+        previous = model;
+        if (swapped || (stereo && !rightFed)) {
+            fadeTotal = max(size_t(1), cast(size_t)(rate * modelFadeSeconds));
+            fadeRemaining = fadeTotal;
         }
         rightFed = stereo;
         if (model && left.length <= model.maximum && left.length <= scratch.length) {
-            glide(left, right, stereo, inputGain, pow(10.0f, parameters.inputDb / 20));
+            glide(left, right, stereo, inputGain, dbToGain(parameters.inputDb));
             if (model.pair.process(left, scratch[0 .. left.length]) == Status.ok) {
                 left[] = scratch[0 .. left.length];
             }
@@ -155,19 +157,14 @@ final class Amplifier
                 right[] = scratch[0 .. right.length];
             }
             const target = (parameters.normalize ? model.normalization : 1) *
-                           pow(10.0f, parameters.outputDb / 20);
-            if (model != previous) {
-                previous = model;
+                           dbToGain(parameters.outputDb);
+            if (swapped) {
                 outputGain = target;
             }
             glide(left, right, stereo, outputGain, target);
         }
         if (!stereo) {
             right[] = left[];
-        }
-        if (atomicExchange(&fadePending, false)) {
-            fadeTotal = max(size_t(1), cast(size_t)(rate * modelFadeSeconds));
-            fadeRemaining = fadeTotal;
         }
         foreach (i; 0 .. left.length) {
             if (!fadeRemaining) {

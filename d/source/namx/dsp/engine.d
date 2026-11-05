@@ -4,7 +4,7 @@ import namx.dsp.amplifier;
 import namx.dsp.cabinet;
 import namx.dsp.chorus;
 import namx.dsp.compressor;
-import namx.dsp.core : Routing, maximumSampleRateHz, minimumSampleRateHz;
+import namx.dsp.core : Routing, dbToGain, maximumSampleRateHz, minimumSampleRateHz;
 import namx.dsp.delay;
 import namx.dsp.denormals : enableFlushToZero;
 import namx.dsp.drive;
@@ -27,7 +27,7 @@ import namx.dsp.wah;
 import core.atomic : atomicExchange, atomicLoad, atomicOp, atomicStore, cas;
 import core.time : MonoTime;
 import std.algorithm : canFind, countUntil, max, min;
-import std.math : abs, exp, isFinite, pow;
+import std.math : abs, exp, isFinite;
 import std.array : join;
 import std.ascii : toLower;
 import std.meta : AliasSeq, staticIndexOf, staticMap;
@@ -87,6 +87,36 @@ struct EngineSettings
     }
 }
 
+/// A level the audio thread raises and the UI takes: the highest since the last take.
+struct Meter
+{
+    private shared float highest = 0;
+
+    /// Raises it to `value` if that is higher (audio thread).
+    void raise(float value) nothrow @nogc {
+        float current = atomicLoad(highest);
+        while (value > current && !cas(&highest, current, value)) {
+            current = atomicLoad(highest);
+        }
+    }
+
+    /// The highest since the last take, cleared (UI thread).
+    float take() nothrow @nogc {
+        return atomicExchange(&highest, 0.0f);
+    }
+}
+
+/// The engine's meters.
+struct Meters
+{
+    Meter input; /// the input's peak, after the input gain
+    Meter[2] output; /// each output channel's peak, before the metronome
+    Meter load; /// the heaviest block: its processing time over its duration
+    Meter gateReduction; /// the Gate's deepest reduction, dB
+    Meter compressorReduction; /// the Compressor's, dB
+    Meter limiterReduction; /// the output limiter's, dB
+}
+
 /// The audio engine: a mono input through the input gain, the chain in the published order,
 /// the output gain, the metronome and the limiter, to a stereo output; meters for the UI.
 ///
@@ -130,13 +160,10 @@ final class AudioEngine
     ];
 
     // Written by the audio thread, taken (read and cleared) by the UI.
-    private shared float inputPeak = 0;
-    private shared float[2] outputPeaks = 0;
-    private shared float loadPeak = 0; // the block's processing time over its duration
+    /// The levels the UI shows: raised by the audio thread, taken (read and cleared) by the UI.
+    Meters meters;
+
     private shared uint nonfiniteBlocks = 0;
-    private shared float gateReduction = 0;
-    private shared float compReduction = 0;
-    private shared float limiterReduction = 0;
     private shared double[Stage.max + 1] latencies = 0;
     private shared int beatNow = -1;
     private shared bool countingNow = false;
@@ -248,26 +275,12 @@ final class AudioEngine
         settings.dispose();
     }
 
-    /// The Gate's deepest reduction since the last call, in dB.
-    float takeGateReduction() nothrow @nogc {
-        return atomicExchange(&gateReduction, 0.0f);
-    }
-
-    /// The Compressor's deepest reduction since the last call, in dB.
-    float takeCompressorReduction() nothrow @nogc {
-        return atomicExchange(&compReduction, 0.0f);
-    }
-
-    /// The limiter's deepest reduction since the last call, in dB.
-    float takeLimiterReduction() nothrow @nogc {
-        return atomicExchange(&limiterReduction, 0.0f);
-    }
-
     /// The metronome's beat in the bar (−1: stopped).
     int currentBeat() nothrow @nogc {
         return atomicLoad(beatNow);
     }
 
+    /// Whether the metronome is counting in.
     bool inCountIn() nothrow @nogc {
         return atomicLoad(countingNow);
     }
@@ -288,21 +301,6 @@ final class AudioEngine
             }
         }
         return sources;
-    }
-
-    /// The input's peak since the last call, after the input gain.
-    float takeInputPeak() nothrow @nogc {
-        return atomicExchange(&inputPeak, 0.0f);
-    }
-
-    /// The output's peak since the last call (left or right), before the metronome.
-    float takeOutputPeak(bool right = false) nothrow @nogc {
-        return atomicExchange(&outputPeaks[right ? 1 : 0], 0.0f);
-    }
-
-    /// The heaviest block since the last call: its processing time over its duration.
-    float takeLoadPeak() nothrow @nogc {
-        return atomicExchange(&loadPeak, 0.0f);
     }
 
     /// How many blocks came out nonfinite (and were silenced) since the last call.
@@ -338,21 +336,21 @@ final class AudioEngine
         report(*parameters);
         if (input.length > 0) {
             const seconds = (MonoTime.currTime - start).total!"nsecs" * 1e-9;
-            raise(loadPeak, cast(float)(seconds * rate / input.length));
+            meters.load.raise(cast(float)(seconds * rate / input.length));
         }
     }
 
     /// The input, through its gain, into both channels.
     private void feed(const(float)[] input, float[] left, float[] right, float inputDb)
         nothrow @nogc {
-        const target = pow(10.0f, inputDb / 20);
+        const target = dbToGain(inputDb);
         float blockPeak = 0;
         foreach (i, sample; input) {
             inputGain = gainGlide * inputGain + (1 - gainGlide) * target;
             left[i] = right[i] = sample * inputGain;
             blockPeak = max(blockPeak, abs(left[i]));
         }
-        raise(inputPeak, blockPeak);
+        meters.input.raise(blockPeak);
     }
 
     /// The chain, in the published order. An effect that moved, or every effect after a
@@ -374,7 +372,7 @@ final class AudioEngine
     /// false if a sample was nonfinite: those are silenced.
     private bool deliver(const(float)[] chainLeft, const(float)[] chainRight, float[] left,
         float[] right, float outputDb) nothrow @nogc {
-        const target = pow(10.0f, outputDb / 20);
+        const target = dbToGain(outputDb);
         float[2] blockPeaks = 0;
         bool finite = true;
         foreach (i; 0 .. left.length) {
@@ -391,16 +389,16 @@ final class AudioEngine
             right[i] = samples[1];
         }
         foreach (channel, blockPeak; blockPeaks) {
-            raise(outputPeaks[channel], blockPeak);
+            meters.output[channel].raise(blockPeak);
         }
         return finite;
     }
 
     /// The meters, the metronome's position and the latencies, for the UI.
     private void report(ref const EngineSettings parameters) nothrow @nogc {
-        raise(gateReduction, effect!NoiseGate.takeReductionDb());
-        raise(compReduction, effect!Compressor.takeReductionDb());
-        raise(limiterReduction, limiter.takeReductionDb());
+        meters.gateReduction.raise(effect!NoiseGate.takeReductionDb());
+        meters.compressorReduction.raise(effect!Compressor.takeReductionDb());
+        meters.limiterReduction.raise(limiter.takeReductionDb());
         atomicStore(beatNow, metronome.currentBeat);
         atomicStore(countingNow, metronome.counting);
         atomicStore(latencies[Stage.transpose],
@@ -409,14 +407,6 @@ final class AudioEngine
         atomicStore(latencies[Stage.amplifier],
                     parameters.amplifier.enabled ? effect!Amplifier.latencyMs() : 0.0);
         atomicStore(latencies[Stage.limiter], limiter.latencyMs(parameters.limiterEnabled));
-    }
-
-    /// Raises `meter` to `value` if that is higher (the UI takes and clears it).
-    private static void raise(ref shared float meter, float value) nothrow @nogc {
-        float current = atomicLoad(meter);
-        while (value > current && !cas(&meter, current, value)) {
-            current = atomicLoad(meter);
-        }
     }
 
     private void reset(Effect effect) nothrow @nogc {
