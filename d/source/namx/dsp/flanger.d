@@ -4,8 +4,9 @@ import namx.dsp.core : DelayLine, Routing, dbToGain, referenceDbfs, stepForCorne
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
 import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
+import namx.dsp.math : pow;
 import std.algorithm : clamp;
-import std.math : abs, pow, isFinite;
+import std.math : abs, isFinite;
 
 /// The Flanger: a model of a Boss BF-3 Flanger, its Standard and Ultra modes, fitted to
 /// captures of a real one (2026-10-27; captures/boss/bf-3/README.md, Bf3Flanger.h). Digital:

@@ -168,24 +168,17 @@ Behavior and numerical differences
   original eight-lane C++ layout; performance needs measurement on target CPUs.
 
 Tolerances
-Most cases match the C++ to 2e-5 or better (harness.d's `rounding`), and 15 bit
-for bit (`exact`, in both builds: the NS-2, the GE-7, the Volume, the BF-3's
-Standard at its default Rate, the DD-8's Standard and Warm, the TS's pushed case,
-the Transpose at unison). The wider
-ones are set per case, each with its reason beside its register() call, and
-trace to one cause: Phobos' float exp, exp2, log, pow, sin, cos, tan and atan2
-round some results differently in the last bit from glibc's expf, sinf and the
-rest, and in a loop with gain that grows: the CS-3's +30 dB (2.4e-4), the CE-5's
-and the BF-3's modulated lines (3e-4, 6.5e-4), the PH-3's resonant sweeps
-(5.8e-4), the DD-8's modulated repeats (3.4e-4), the filter bank's partial
-tracking (the Transpose and the OC-5's Poly, 1.5e-4), the RV-6's tanks (5.5e-4).
-Swapping glibc's functions in made those cases bit-exact (the filter bank's
-wasn't tried; it is bit-exact at unison, where its rotations step by cos 0 and
-sin 0), so the code is the C++'s; std.math stays (no libc in the DSP).
-The RV-6's measured starts add the
-difference between D's FFT and Signalsmith's (both within 2e-7 of an exact
-convolution). These are numerical tests, not a perceptual quality claim or an
-exhaustive parameter sweep.
+69 of the 85 cases match the C++ bit for bit, in both builds (harness.d's
+`exact`). The transcendental functions are the C library's, as the C++'s are
+(namx.dsp.math: expf, sinf, powf …, float or double as the C++ calls them);
+with Phobos' own, which round some results differently in the last bit, loops
+with gain grew those bits to 1e-4–6.5e-4 (the CS-3, the CE-5, the BF-3, the
+PH-3, the DD-8's modulated repeats, the filter bank, the RV-6's tanks). The
+16 others are the RV-6's modes with measured starts, convolved with D's FFT
+rather than Signalsmith's (both within 2e-7 of an exact convolution): the sums
+round in another order, and the tanks carry that to 4.3e-5 (reverb_test.d's
+`startsTolerance`). These are numerical tests, not a perceptual quality claim
+or an exhaustive parameter sweep.
 
 DMD (2.113) behaviours to keep in mind; each one moved a result from the C++'s:
 - With -inline, a static array of std.complex.Complex declared with a Complex
@@ -198,9 +191,9 @@ DMD (2.113) behaviours to keep in mind; each one moved a result from the C++'s:
   before it's rounded to float: cast(size_t)(20.0f * 44.1f) is 881, not the
   C++'s 882. Convert through a signed integer where a delay length depends on it
   (rv6tanks.d's truncated()).
-- Inlined, sin, cos, sqrt and pow take an expression argument at the x87's
-  extended precision, where the C++ rounds it to float: give the operand a float
-  local of its own, and use core.powf (kept out of line) for the C++'s powf.
+- Inlined, sqrt (and Phobos' sin, cos and pow, no longer used) takes an
+  expression argument at the x87's extended precision, where the C++ rounds it
+  to float: give the operand a float local of its own.
 - A constant float expression is folded from its literals' decimal values, not
   their float roundings: `1.0f / 3.222556f` in an enum comes out an ulp off.
   Fitted scalars live in static immutable structs and arrays (not folded); the
@@ -219,7 +212,8 @@ Speed (LDC -O3 -mcpu=native; tests/dsp_bench.d against bench/NamxBench.cpp):
   Write hot loops as whole-array operations (a[] += b[] * c[]: one length
   check), or over static arrays and slices of a compile-time length.
 - Phobos' exp, log2 and pow (float) take 3x, 3.6x and 14x glibc's time: the
-  per-sample dynamics and modulation effects are 2.7-4x the C++'s for it.
+  per-sample dynamics and modulation effects ran 2.7-4x the C++'s for it, hence
+  namx.dsp.math.
 - Benchmark against the C++ built as the app builds it (-march=native): the
   NAM bridge's core was once built without it, and flattered the D port.
 

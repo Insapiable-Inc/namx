@@ -1,9 +1,10 @@
 module namx.dsp.drive;
 
-import namx.dsp.core : dbToGain, floatPi, powf;
+import namx.dsp.core : dbToGain;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput;
+import namx.dsp.math : floatPi, exp, pow;
 import namx.interop.effects : Clipper;
-import std.math : exp, isFinite;
+import std.math : isFinite;
 
 /// The Overdrive, in front of the amp (DriveProcessor.*): the Tube Screamer's clipping stage
 /// modelled as a circuit (TubeScreamerClipper.h, a wave digital filter run natively through
@@ -86,7 +87,7 @@ struct Drive
     }
 
     private Block configure(in DriveParameters parameters) const nothrow @nogc {
-        const cornerHz = toneLowestHz * powf(toneSweepRatio, parameters.tonePercent / 100);
+        const cornerHz = toneLowestHz * pow(toneSweepRatio, parameters.tonePercent / 100);
         return Block(parameters.drivePercent / 100, 1 - exp(-2.0f * floatPi * cornerHz / rate),
                      dbToGain(parameters.levelDb) * makeupGain);
     }

@@ -1,9 +1,10 @@
 module namx.dsp.rv6tanks;
 
-import namx.dsp.core : DelayLine, floatPi;
+import namx.dsp.core : DelayLine;
+import namx.dsp.math : floatPi, cos, exp, pow, sin, tan;
 import std.algorithm : map, max, min;
 import std.array : array;
-import std.math : cos, exp, lround, pow, sin, sqrt, tan, isFinite;
+import std.math : lround, sqrt, isFinite;
 
 // The Boss RV-6 model's tanks (Rv6Reverb.h; the study is captures/boss/rv-6/README.md): the
 // feedback delay network of its Room, Hall, Plate, Modulate and Shimmer modes, and Spring's

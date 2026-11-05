@@ -5,10 +5,11 @@ module namx.dsp.convolution;
 
 import namx.dsp.core : maximumSampleRateHz, minimumSampleRateHz;
 import namx.dsp.fft : RealFft, Spectra, Spectrum;
+import namx.dsp.math : pi, cos, sin;
 import namx.dsp.wav : maximumFileRateHz, minimumFileRateHz, readMono;
 import std.algorithm : max, min;
 import std.exception : enforce;
-import std.math : PI, abs, ceil, cos, floor, isFinite, sin, sqrt;
+import std.math : abs, ceil, floor, isFinite, sqrt;
 
 /// IRs longer than this are cut there, faded out over `tailFadeSeconds`.
 private enum maximumImpulseSeconds = 1.0;
@@ -42,7 +43,7 @@ float[] resampleSinc(const(float)[] input, double inputRate, double outputRate, 
         foreach (k; first .. last + 1) {
             const u = t - k;
             const x = 2 * cutoff * u;
-            const sinc = abs(x) < minimumSincArgument ? 1 : sin(PI * x) / (PI * x);
+            const sinc = abs(x) < minimumSincArgument ? 1 : sin(pi * x) / (pi * x);
             sum += input[k] * 2 * cutoff * sinc * blackman(u / half);
         }
         output = cast(float) sum;
@@ -52,7 +53,7 @@ float[] resampleSinc(const(float)[] input, double inputRate, double outputRate, 
 
 /// The Blackman window at `x` of its half-width (0 its centre, ±1 its ends).
 private double blackman(double x) @safe pure nothrow @nogc {
-    return 0.42 + 0.5 * cos(PI * x) + 0.08 * cos(2 * PI * x);
+    return 0.42 + 0.5 * cos(pi * x) + 0.08 * cos(2 * pi * x);
 }
 
 /// An impulse response, prepared, and its two channels' histories.
@@ -211,7 +212,7 @@ private float[] impulse(const(float)[] samples, double nativeRate, double target
     if (samples.length / nativeRate > maximumImpulseSeconds) {
         const fade = min(ir.length, cast(size_t)(tailFadeSeconds * targetRate));
         foreach (i; 0 .. fade) {
-            ir[$ - fade + i] *= cast(float)(0.5 + 0.5 * cos(PI * (i + 1) / fade));
+            ir[$ - fade + i] *= cast(float)(0.5 + 0.5 * cos(pi * (i + 1) / fade));
         }
     }
     double energy = 0;

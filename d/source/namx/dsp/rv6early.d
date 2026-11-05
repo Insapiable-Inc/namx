@@ -4,9 +4,10 @@ import namx.dsp.core : dbToGain;
 import namx.dsp.data : load;
 import namx.dsp.fft : RealFft, Spectra, Spectrum;
 import namx.dsp.knobs : clockPositions, knobMap;
+import namx.dsp.math : pi, cos, exp, sin;
 import namx.dsp.rv6tanks : Wet;
 import std.algorithm : countUntil, max, min;
-import std.math : abs, ceil, cos, exp, floor, sin, PI, isFinite;
+import std.math : abs, ceil, floor, isFinite;
 
 /// A measured early response: the Boss RV-6's wet over its first few hundred milliseconds
 /// (tools/capture/rv6_early.py; captures/boss/rv-6/README.md → In NAM-X), re the dry at Level
@@ -265,9 +266,9 @@ private void subtractTank(float[] taps, const(float)[] tank, ref const EarlyKern
         if (n >= start && n < end) {
             window = 1;
             if (n < start + rise) {
-                window = 0.5 - 0.5 * cos(PI * (n - start) / rise);
+                window = 0.5 - 0.5 * cos(pi * (n - start) / rise);
             } else if (n >= end - fall) {
-                window = 0.5 + 0.5 * cos(PI * (n - (end - fall)) / fall);
+                window = 0.5 + 0.5 * cos(pi * (n - (end - fall)) / fall);
             }
         }
         const own = i < tank.length ? tank[i] : 0.0f;
@@ -301,9 +302,9 @@ private float[] resampled(ref const EarlyKernel kernel, immutable(short)[] data,
     table[] = 0;
     foreach (j; 0 .. resamplerHalfWidth * resamplerSteps + 1) {
         const d = cast(double) j / resamplerSteps;
-        const sinc = j == 0 ? 1.0 : sin(PI * d) / (PI * d);
-        const window = 0.42 + 0.5 * cos(PI * d / resamplerHalfWidth) +
-                       0.08 * cos(2.0 * PI * d / resamplerHalfWidth);
+        const sinc = j == 0 ? 1.0 : sin(pi * d) / (pi * d);
+        const window = 0.42 + 0.5 * cos(pi * d / resamplerHalfWidth) +
+                       0.08 * cos(2.0 * pi * d / resamplerHalfWidth);
         table[j] = cast(float)(sinc * window);
     }
     const cutoff = min(1.0, ratio); // re the source's Nyquist

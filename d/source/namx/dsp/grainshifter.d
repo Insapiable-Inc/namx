@@ -1,8 +1,9 @@
 module namx.dsp.grainshifter;
 
-import namx.dsp.core : DelayLine, floatPi;
+import namx.dsp.core : DelayLine;
+import namx.dsp.math : floatPi, sin;
 import std.algorithm : max;
-import std.math : sin, isFinite;
+import std.math : isFinite;
 
 /// Octave-up shifter in the time domain, the classic delay-line kind (GrainShifter.h): two taps
 /// read a delay line whose delay falls one sample per sample — so they read at twice the

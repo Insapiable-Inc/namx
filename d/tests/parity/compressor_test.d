@@ -14,17 +14,12 @@ private CompressorParameters configured(float releaseMs) {
     return parameters;
 }
 
-// The CS-3 lifts the quiet stimulus by up to +30 dB (Sustain plus Level; outputs reach ±22),
-// and its Tone's 38 Hz low cut has a slow pole: last-bit differences between Phobos' and
-// glibc's exp2/log2 grow to ~2.4e-4 there. With glibc's functions the port is bit-exact.
-private enum tolerance = 5e-4f;
-
 shared static this() {
-    register("compressor-cs3", tolerance, (expected) {
+    register("compressor-cs3", exact, (expected) {
         Compressor compressor;
         return largestError(compressor, configured(62), expected, false, true);
     });
-    register("compressor-cs3-slow", tolerance, (expected) {
+    register("compressor-cs3-slow", exact, (expected) {
         Compressor compressor;
         auto parameters = configured(400);
         parameters.tonePercent = 20;

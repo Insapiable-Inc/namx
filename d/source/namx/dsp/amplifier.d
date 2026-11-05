@@ -6,12 +6,13 @@ module namx.dsp.amplifier;
 
 import namx.dsp.core : Routing, dbToGain, maximumSampleRateHz, minimumSampleRateHz, stepForTime;
 import namx.dsp.effect : Id, Knob, StereoOutput;
+import namx.dsp.math : pow;
 import namx.dsp.publication : Publication;
 import namx.nam.file : NamFile;
 import namx.nam.model : create;
 import namx.nam.resampler : playing;
 import std.algorithm : clamp, max;
-import std.math : abs, isFinite, pow;
+import std.math : abs, isFinite;
 
 /// The official plugin's "Normalized" output level, in dB.
 private enum double normalizationTargetDb = -18.0;

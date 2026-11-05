@@ -4,8 +4,9 @@ import namx.dsp.core : Routing, decibelsPerDoubling, referenceDbfs;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
 import namx.dsp.knobs : clockPositions, knobMap;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
+import namx.dsp.math : exp, exp2, log, log2;
 import std.algorithm : clamp, max;
-import std.math : abs, exp, exp2, log, log2, isFinite;
+import std.math : abs, isFinite;
 
 /// The Compressor: a model of a Boss CS-3 Compression Sustainer, fitted to captures of a
 /// real one (2026-10-27; captures/boss/cs-3/README.md, Cs3Compressor.h). Analog: a VCA and a

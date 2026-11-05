@@ -3,8 +3,9 @@ module namx.dsp.tremolo;
 import namx.dsp.core : RightChannel, Routing, stepForTime;
 import namx.dsp.knobs : knobMap;
 import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
+import namx.dsp.math : pi, exp, log;
 import std.algorithm : clamp, min;
-import std.math : exp, log, PI, isFinite;
+import std.math : isFinite;
 
 /// The Tremolo: a grey-box model of a Boss TR-2 fitted to captures of a real one (2026-10-26;
 /// the study, its data and the fits are in captures/boss/tr-2/README.md). Frozen: the sound
@@ -121,7 +122,7 @@ struct Tremolo
         sampleRate = cast(float) rate;
         fall = stepForTime(supply.fallSeconds, rate);
         rise = stepForTime(supply.riseSeconds, rate);
-        lowCut = cast(float)(1.0 / (1.0 + 2.0 * PI * lowCutHz / rate));
+        lowCut = cast(float)(1.0 / (1.0 + 2.0 * pi * lowCutHz / rate));
         reset();
     }
 

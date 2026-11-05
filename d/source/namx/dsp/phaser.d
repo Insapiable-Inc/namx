@@ -1,11 +1,12 @@
 module namx.dsp.phaser;
 
-import namx.dsp.core : RightChannel, Routing, dbToGain, floatPi, powf, stepForTime;
+import namx.dsp.core : RightChannel, Routing, dbToGain, stepForTime;
 import namx.dsp.data : load;
 import namx.dsp.knobs : clockPositions, knobMap, logInterpolate;
 import namx.dsp.effect : Id, Knob, StereoOutput;
+import namx.dsp.math : floatPi, cos, exp2, log, pow, sin, tan;
 import std.algorithm : clamp, max, min;
-import std.math : abs, cos, exp2, floor, isFinite, log, sin, tan;
+import std.math : abs, floor, isFinite;
 
 /// The Phaser: a model of a Boss PH-3 Phase Shifter, every mode, fitted to captures of a real
 /// one (2026-10-28; the study and its data are in captures/boss/ph-3/README.md and
@@ -220,10 +221,10 @@ private struct Sweep
     float scale(float tri) const @safe pure nothrow @nogc {
         float c = bottom + swing * tri * tri;
         if (fastGamma != 1 || fastBottom != voicings.fourStage.bottom) {
-            const fast = fastBottom * powf(c / voicings.fourStage.bottom, fastGamma);
-            c *= powf(fast / c, depth);
+            const fast = fastBottom * pow(c / voicings.fourStage.bottom, fastGamma);
+            c *= pow(fast / c, depth);
         }
-        return rest * powf(c, c < 1 ? gammaBelow : gammaAbove);
+        return rest * pow(c, c < 1 ? gammaBelow : gammaAbove);
     }
 }
 

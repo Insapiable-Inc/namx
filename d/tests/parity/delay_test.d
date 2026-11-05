@@ -52,53 +52,41 @@ private struct TurnedKnobs
     }
 }
 
-/// Where a voicing's modulation moves the read (Tape, Mod): DMD's float sin and glibc's sinf
-/// differ in the last bit on ~1.5 % of the LFO's samples, and with -O -inline DMD also keeps
-/// the x87 sine in extended precision through the offset's multiply-add (then about half the
-/// offsets differ in their last bits). Where that survives the sum with the delay time, the
-/// line is read one ulp of the delay (~1e-3 samples) away: up to 1.2e-4 unoptimized and
-/// 3.4e-4 optimized at the stimulus's steep edges, which the feedback keeps. With glibc's
-/// sinf these cases are bit-exact in both builds.
-private enum modulatedReadTolerance = 5e-4f;
-
 shared static this() {
     register("delay-dd8-standard", exact,
              (expected) => render(golden(DelayMode.standard), expected));
     register("delay-dd8-standard-stereo", exact,
              (expected) => render(golden(DelayMode.standard, true), expected));
-    register("delay-dd8-analog", rounding, (expected) => render(golden(DelayMode.analog), expected));
-    register("delay-dd8-analog-stereo", rounding,
+    register("delay-dd8-analog", exact, (expected) => render(golden(DelayMode.analog), expected));
+    register("delay-dd8-analog-stereo", exact,
              (expected) => render(golden(DelayMode.analog, true), expected));
-    register("delay-dd8-tape", modulatedReadTolerance,
+    register("delay-dd8-tape", exact,
              (expected) => render(golden(DelayMode.tape), expected));
-    register("delay-dd8-tape-stereo", modulatedReadTolerance,
+    register("delay-dd8-tape-stereo", exact,
              (expected) => render(golden(DelayMode.tape, true), expected));
     register("delay-dd8-warm", exact, (expected) => render(golden(DelayMode.warm), expected));
     register("delay-dd8-warm-stereo", exact,
              (expected) => render(golden(DelayMode.warm, true), expected));
-    register("delay-dd8-mod", modulatedReadTolerance,
+    register("delay-dd8-mod", exact,
              (expected) => render(golden(DelayMode.mod), expected));
-    register("delay-dd8-mod-stereo", modulatedReadTolerance,
+    register("delay-dd8-mod-stereo", exact,
              (expected) => render(golden(DelayMode.mod, true), expected));
 
-    // Phobos' float exp and glibc's expf round the High Cut's coefficient (2500 Hz at 48 kHz)
-    // one bit apart; at Feedback 5:00 the repeats hold, and so does the difference (~7e-5).
-    // With glibc's expf this case is bit-exact.
-    register("delay-dd8-cuts", 2e-4f, (expected) {
+    register("delay-dd8-cuts", exact, (expected) {
         auto parameters = golden(DelayMode.standard);
         parameters.feedbackPercent = 90;
         parameters.lowCutHz = 300;
         parameters.highCutHz = 2500;
         return render(parameters, expected);
     });
-    register("delay-dd8-tape-stereo-cuts", modulatedReadTolerance, (expected) {
+    register("delay-dd8-tape-stereo-cuts", exact, (expected) {
         auto parameters = golden(DelayMode.tape, true);
         parameters.feedbackPercent = 80;
         parameters.lowCutHz = 200;
         parameters.highCutHz = 4000;
         return render(parameters, expected);
     });
-    register("delay-dd8-tails", rounding, (expected) {
+    register("delay-dd8-tails", exact, (expected) {
         auto parameters = golden(DelayMode.analog, true);
         parameters.timeMs = 120;
         parameters.rightTimeMs = 200;
@@ -106,8 +94,7 @@ shared static this() {
         parameters.levelPercent = 100;
         return render(parameters, expected, true);
     });
-    // The glide itself is bit-exact; Mod's LFO, from block 96 on, reads as above.
-    register("delay-dd8-turns", modulatedReadTolerance, (expected) {
+    register("delay-dd8-turns", exact, (expected) {
         TurnedKnobs knobs;
         return largestError(knobs, golden(DelayMode.standard, true), expected, true);
     });

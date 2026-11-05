@@ -27,14 +27,9 @@ private float error(WahParameters parameters, bool expand = false)(const(float)[
     return largestError(wah, parameters, expected, expand, true);
 }
 
-// Phobos' float tan rounds differently from glibc's tanf in the last bit (with glibc's swapped
-// in, every case here is bit-exact in both builds), and the resonator, Q 14 at the bottom,
-// carries that to 1.75e-5: 5e-5 leaves room.
-private enum float tolerance = 5e-5f;
-
 shared static this() {
-    register("wah-aw3-up", tolerance, &error!up);
-    register("wah-aw3-down", tolerance, &error!down);
-    register("wah-aw3-sharp", tolerance, &error!sharp);
-    register("wah-aw3-up-stereo", tolerance, &error!(upStopsPartway, true));
+    register("wah-aw3-up", exact, &error!up);
+    register("wah-aw3-down", exact, &error!down);
+    register("wah-aw3-sharp", exact, &error!sharp);
+    register("wah-aw3-up-stereo", exact, &error!(upStopsPartway, true));
 }

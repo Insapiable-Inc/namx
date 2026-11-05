@@ -1,10 +1,11 @@
 module namx.dsp.wah;
 
-import namx.dsp.core : Routing, dbToGain, floatPi, powf, referenceDbfs;
+import namx.dsp.core : Routing, dbToGain, referenceDbfs;
 import namx.dsp.knobs : clockPositions, knobMap;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput;
+import namx.dsp.math : floatPi, exp, pow, tan;
 import std.algorithm : clamp, max, min;
-import std.math : exp, isFinite, lround, sqrt, tan;
+import std.math : isFinite, lround, sqrt;
 
 /// The Wah: a model of a Boss AW-3 Dynamic Wah in its Up, Down and Sharp modes, fitted to
 /// captures of the real pedal (2026-10-31; the study is captures/boss/aw-3/README.md, Up's fit
@@ -200,14 +201,14 @@ private struct Settings
                 const half = manual < 0.5f ? 0 : 1;
                 const t = manual < 0.5f ? 2.0f * manual : 2.0f * manual - 1.0f;
                 const restHz =
-                    downManualHz[half] * powf(downManualHz[half + 1] / downManualHz[half], t);
-                manualOffset = powf(restHz - fit.downFloorHz, 1.0f / fit.power);
+                    downManualHz[half] * pow(downManualHz[half + 1] / downManualHz[half], t);
+                manualOffset = pow(restHz - fit.downFloorHz, 1.0f / fit.power);
                 break;
             }
             case WahMode.up:
             case WahMode.sharp:
                 manualOffset =
-                    powf(max(hourly(upManualHz, manual) - fit.floorHz, 0.0f), 1.0f / fit.power);
+                    pow(max(hourly(upManualHz, manual) - fit.floorHz, 0.0f), 1.0f / fit.power);
                 break;
         }
         sensGain = hourly(sensGains, sensFraction);
@@ -222,11 +223,11 @@ private struct Settings
         final switch (mode) {
             case WahMode.down:
                 return fit.downFloorHz +
-                       powf(max(0.0f, manualOffset - sensGain * envelope), fit.power);
+                       pow(max(0.0f, manualOffset - sensGain * envelope), fit.power);
             case WahMode.up:
             case WahMode.sharp:
                 return min(fit.topHz,
-                           fit.floorHz + powf(manualOffset + sensGain * envelope, fit.power));
+                           fit.floorHz + pow(manualOffset + sensGain * envelope, fit.power));
         }
     }
 }

@@ -1,12 +1,13 @@
 module namx.dsp.delay;
 
-import namx.dsp.core : DelayLine, RightChannel, Routing, dbToGain, floatPi, referenceDbfs,
+import namx.dsp.core : DelayLine, RightChannel, Routing, dbToGain, referenceDbfs,
     stepForCorner;
 import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection, butterworthQ;
 import namx.dsp.knobs : clockPositions, knobMap;
+import namx.dsp.math : floatPi, exp, pow, sin;
 import std.algorithm : clamp, min;
-import std.math : abs, exp, pow, sin, isFinite;
+import std.math : abs, isFinite;
 import std.traits : EnumMembers;
 
 /// The DD-8's MODE knob, the modes NAM-X models. The values are the preset's (delay/type),

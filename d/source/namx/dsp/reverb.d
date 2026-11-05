@@ -5,12 +5,13 @@ import namx.dsp.filters : Biquad, BiquadChain, BiquadChainState, FilterKind, Fil
     butterworthQ;
 import namx.dsp.grainshifter : GrainShifter;
 import namx.dsp.knobs : clockPositions, knobMap;
+import namx.dsp.math : exp;
 import namx.dsp.rv6early : EarlyResponse;
 import namx.dsp.rv6tanks : Spring, Tank, TankShape, Wet;
 import namx.dsp.rv6voicings : ShimmerShape, ShimmerVoicing, SpringVoicing, TankVoicing, Voicing;
 import namx.dsp.effect : Id, Knob, StereoOutput;
 import voicings = namx.dsp.rv6voicings;
-import std.math : exp, sqrt, SQRT2, isFinite;
+import std.math : sqrt, SQRT2, isFinite;
 
 /// The Reverb: models of a Boss RV-6's Modulate, Spring, Plate, Hall, Room and Shimmer modes,
 /// fitted to captures of a real one (2026-10-31 and 2026-11-01; the study is

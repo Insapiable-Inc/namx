@@ -1,10 +1,11 @@
 module namx.dsp.rotary;
 
-import namx.dsp.core : DelayLine, RightChannel, Routing, floatPi;
+import namx.dsp.core : DelayLine, RightChannel, Routing;
 import namx.dsp.filters : Biquad, BiquadFilter;
 import namx.dsp.effect : Id, Knob, StereoOutput;
+import namx.dsp.math : floatPi, cos, exp, pow, sin;
 import std.algorithm : max, min;
-import std.math : cos, exp, floor, isFinite, pow, sin, SQRT1_2;
+import std.math : floor, isFinite, SQRT1_2;
 
 /// The Rotary: a rotary speaker after a Leslie 122-style cabinet. A crossover splits the
 /// signal between a treble horn and a bass drum rotor, turning in opposite directions. For
@@ -39,9 +40,6 @@ struct RotaryParameters
     @Knob("Width", 0, 100, "%") float widthPercent = 70;
 }
 
-
-// Where cos takes a computed angle, the angle gets a float of its own first: inlined, DMD
-// evaluates such an operand at x87 extended precision, where the C++ rounds it.
 
 private enum crossoverHz = 800.0f;
 private enum float butterworthQ = SQRT1_2; // each crossover filter's

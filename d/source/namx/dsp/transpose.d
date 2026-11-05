@@ -1,9 +1,10 @@
 module namx.dsp.transpose;
 
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput;
+import namx.dsp.math : pi, atan2, cos, exp, log10, pow, sin;
 import std.algorithm : clamp, max, min;
 import std.complex : Complex, abs, arg, complex, conj;
-import std.math : PI, abs, atan2, cos, exp, isFinite, log10, pow, sin, sqrt;
+import std.math : abs, isFinite, sqrt;
 
 /// The ERB-rate scale and the bands' widths, from the gammatone auditory-filter model (Glasberg
 /// & Moore): ERB-rate(f) = 21.4 · log10(1 + 0.00437 f), ERB(f) = 24.7 + f / 9.265 Hz.
@@ -137,8 +138,8 @@ struct FilterBankShifter
             const frequency = hz(lo + cast(double) k / bandsPerErb);
             const bandwidth = bandwidthScale * gammatoneBandwidthCorrection *
                               (erbWidthOffsetHz + frequency / erbWidthDivisor);
-            const lambda = exp(-2 * PI * bandwidth / rate);
-            const w = 2 * PI * frequency / rate;
+            const lambda = exp(-2 * pi * bandwidth / rate);
+            const w = 2 * pi * frequency / rate;
             center[k] = cast(float) w;
             const a = polar(lambda, w);
             const g = 2 * pow(1 - lambda, 4);
@@ -241,7 +242,7 @@ struct FilterBankShifter
 
     /// The weights, faded out where a band's shifted centre would pass 0.9 × Nyquist.
     private void updateWeights() @safe nothrow @nogc {
-        const limit = 0.9f * cast(float) PI;
+        const limit = 0.9f * cast(float) pi;
         foreach (k; 0 .. bank.length) {
             const fade = clamp((limit - center[k] * ratio) / (0.05f * limit), 0.0f, 1.0f);
             weightReal[k] = cast(float) weights[k].re * fade;
@@ -461,7 +462,7 @@ version (unittest) {
 
         auto x = new float[frames];
         foreach (i, ref sample; x) {
-            sample = cast(float)(0.5 * sin(2 * PI * hz * i / 48_000));
+            sample = cast(float)(0.5 * sin(2 * pi * hz * i / 48_000));
         }
         return x;
     }

@@ -3,8 +3,9 @@
 module namx.dsp.limiter;
 
 import namx.dsp.core : maximumSampleRateHz, minimumSampleRateHz;
+import namx.dsp.math : exp, log10;
 import std.algorithm : max, min;
-import std.math : abs, exp, isFinite, log10;
+import std.math : abs, isFinite;
 
 /// The look-ahead: the output is this late, and the gain reaches a peak's within it.
 private enum double lookaheadSeconds = 0.001;

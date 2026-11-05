@@ -4,8 +4,9 @@
 module namx.dsp.metronome;
 
 import namx.dsp.core : dbToGain, maximumSampleRateHz, minimumSampleRateHz;
+import namx.dsp.math : pi, cos, exp, sin;
 import std.algorithm : clamp, max, min;
-import std.math : PI, abs, cos, exp, isFinite, sin;
+import std.math : abs, isFinite;
 
 /// The longest bar, in beats.
 enum maximumBeats = 16;
@@ -202,8 +203,8 @@ struct Metronome
         const volume = dbToGain(parameters.volumeDb);
         // Constant power: a quarter turn from all left to all right.
         const pan = clamp(parameters.pan, -1.0f, 1.0f);
-        const leftGain = volume * cos((pan + 1) * 0.25f * cast(float) PI);
-        const rightGain = volume * sin((pan + 1) * 0.25f * cast(float) PI);
+        const leftGain = volume * cos((pan + 1) * 0.25f * cast(float) pi);
+        const rightGain = volume * sin((pan + 1) * 0.25f * cast(float) pi);
         if (!parameters.running) {
             render(left, right, 0, left.length, leftGain, rightGain); // the last clicks ring out
             return;
@@ -332,14 +333,14 @@ struct Metronome
         @nogc {
         foreach (i, ref x; samples) {
             const t = i / rate;
-            x = cast(float)(sin(2 * PI * shape.hz * t) * min(1.0, t / shape.attackSeconds) *
+            x = cast(float)(sin(2 * pi * shape.hz * t) * min(1.0, t / shape.attackSeconds) *
                             exp(-t / shape.decaySeconds));
         }
     }
 
     /// Noise through a band-pass (the Audio EQ Cookbook's, 0 dB at its peak).
     private void renderWood(float[] samples, double hz) const @safe pure nothrow @nogc {
-        const w = 2 * PI * hz / rate;
+        const w = 2 * pi * hz / rate;
         const alpha = sin(w) / (2 * woodQ);
         const a0 = 1 + alpha;
         const b0 = alpha / a0;

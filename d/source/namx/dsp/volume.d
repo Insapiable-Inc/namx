@@ -2,8 +2,9 @@ module namx.dsp.volume;
 
 import namx.dsp.core : Routing, dbToGain;
 import namx.dsp.effect : Id, Knob, StereoOutput;
+import namx.dsp.math : exp;
 import std.algorithm : clamp;
-import std.math : exp, isFinite;
+import std.math : isFinite;
 
 /// The Volume pedal, first in the effects loop (VolumeProcessor.*): the gain follows the
 /// pedal's travel in dB along two straight lines — from `heelDb` at the heel to the Mid-point

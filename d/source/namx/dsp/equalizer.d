@@ -3,8 +3,9 @@ module namx.dsp.equalizer;
 import namx.dsp.core : Routing, referenceDbfs;
 import namx.dsp.knobs : knobMap;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
+import namx.dsp.math : pi, cos, pow, sin, tan;
 import std.algorithm : clamp, max, min;
-import std.math : abs, cos, pow, sin, tan, PI, isFinite;
+import std.math : abs, isFinite;
 
 /// The GE-7's sliders: seven bands — 100, 200, 400, 800 Hz, 1.6, 3.2 and 6.4 kHz — then Level.
 enum bandCount = 7;
@@ -86,7 +87,7 @@ private enum double clipKnee = 10.0;
 
 /// The bilinear prewarp's tangent stays finite: a corner at or past Nyquist (at a low rate)
 /// stops just below it.
-private enum double prewarpLimit = 0.49 * PI;
+private enum double prewarpLimit = 0.49 * pi;
 
 /// The cuts' Q: a Butterworth's 1/√2, rounded as in the C++.
 private enum double butterworthQ = 0.7071;
@@ -105,7 +106,7 @@ private double dbToLinear(double db) @safe pure nothrow @nogc {
 
 /// The bilinear transform's prewarped gain g for a corner at `hz`.
 private double prewarp(double hz, double sampleRate) @safe pure nothrow @nogc {
-    return tan(min(PI * hz / sampleRate, prewarpLimit));
+    return tan(min(pi * hz / sampleRate, prewarpLimit));
 }
 
 /// The rounded clip toward ±ceiling; exact (to 0.0004 dB) under half of it.
@@ -294,7 +295,7 @@ private struct Cut
     /// silence).
     bool design(CutKind kind, double hz, double sampleRate) @safe pure nothrow @nogc {
         const f = clamp(hz, 10.0, 0.45 * sampleRate);
-        const double w0 = 2.0 * PI * f / sampleRate;
+        const double w0 = 2.0 * pi * f / sampleRate;
         const cw = cos(w0);
         const alpha = sin(w0) / (2.0 * butterworthQ);
         const a0 = 1 + alpha;

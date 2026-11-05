@@ -4,17 +4,10 @@ import namx.dsp.core : Routing;
 import namx.dsp.reverb;
 import parity.harness;
 
-// The reverb differs from the C++ by rounding, not by structure: with glibc's float functions in
-// place of Phobos's (an experiment, not the port), Modulate and Shimmer are bit-exact and the
-// other modes agree within 7.5e-5, the measured starts' FFT (D's own, not Signalsmith's) rounding
-// differently (by ≤ 1e-6 there). Phobos's pow, exp, log, tan, sin and cos round differently from
-// glibc's in the last bit, and DMD's optimizer keeps the inlined ones in x87 precision; the model's
-// float-designed low-frequency filters grow that: Tone's 187 Hz shelf, and in Hall, Room and
-// Modulate a band near 100–200 Hz in every line's loss, inside the loop — one ulp of its a1 moves
-// its centre by ~0.3 % at 96 kHz, on every pass. Hence two tolerances: the measured worst cases
-// are 6.6e-5 and, Hall's in the optimized build, 5.5e-4.
-private enum tolerance = 2e-4f;
-private enum lowBandTolerance = 1e-3f; // Hall, Room, Modulate
+// Modulate and Shimmer are bit-exact. The modes with measured starts (Spring, Plate, Hall,
+// Room) convolve them with D's own FFT, not Signalsmith's: the products are summed in another
+// order (≤ 1e-6 apart), and the tanks, fed from the starts, carry that to 4.3e-5 at most.
+private enum startsTolerance = 1e-4f;
 
 /// The C++ golden test's knobs by default: Level 70, Tone 35, Time 60.
 private ReverbParameters knobs(ReverbType type, float time = 60, float tone = 35,
@@ -23,19 +16,20 @@ private ReverbParameters knobs(ReverbType type, float time = 60, float tone = 35
 }
 
 shared static this() {
-    both!("reverb-rv6-modulate", knobs(ReverbType.modulate), lowBandTolerance);
-    both!("reverb-rv6-spring", knobs(ReverbType.spring), tolerance);
-    both!("reverb-rv6-plate", knobs(ReverbType.plate), tolerance);
-    both!("reverb-rv6-hall", knobs(ReverbType.hall), lowBandTolerance);
-    both!("reverb-rv6-room", knobs(ReverbType.room), lowBandTolerance);
-    both!("reverb-rv6-shimmer", knobs(ReverbType.shimmer), tolerance);
-    both!("reverb-rv6-hall-short-dark", knobs(ReverbType.hall, 10, 5, 50), lowBandTolerance);
-    both!("reverb-rv6-plate-long-bright-full", knobs(ReverbType.plate, 100, 100, 100), tolerance);
-    both!("reverb-rv6-room-long-bright", knobs(ReverbType.room, 95, 90, 45), lowBandTolerance,
+    both!("reverb-rv6-modulate", knobs(ReverbType.modulate), exact);
+    both!("reverb-rv6-spring", knobs(ReverbType.spring), startsTolerance);
+    both!("reverb-rv6-plate", knobs(ReverbType.plate), startsTolerance);
+    both!("reverb-rv6-hall", knobs(ReverbType.hall), startsTolerance);
+    both!("reverb-rv6-room", knobs(ReverbType.room), startsTolerance);
+    both!("reverb-rv6-shimmer", knobs(ReverbType.shimmer), exact);
+    both!("reverb-rv6-hall-short-dark", knobs(ReverbType.hall, 10, 5, 50), startsTolerance);
+    both!("reverb-rv6-plate-long-bright-full", knobs(ReverbType.plate, 100, 100, 100),
+          startsTolerance);
+    both!("reverb-rv6-room-long-bright", knobs(ReverbType.room, 95, 90, 45), startsTolerance,
           true);
-    both!("reverb-rv6-spring-tail", knobs(ReverbType.spring, 80, 65, 85), tolerance, true);
-    both!("reverb-rv6-shimmer-long", knobs(ReverbType.shimmer, 100, 80, 85), tolerance, true);
-    register("reverb-rv6-sweep", tolerance, (expected) {
+    both!("reverb-rv6-spring-tail", knobs(ReverbType.spring, 80, 65, 85), startsTolerance, true);
+    both!("reverb-rv6-shimmer-long", knobs(ReverbType.shimmer, 100, 80, 85), exact, true);
+    register("reverb-rv6-sweep", startsTolerance, (expected) {
         Sweep sweep;
         return largestError(sweep, ReverbParameters.init, expected, true);
     });

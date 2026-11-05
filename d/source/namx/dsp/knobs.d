@@ -1,7 +1,7 @@
 module namx.dsp.knobs;
 
+import namx.dsp.math : exp, log;
 import std.algorithm : clamp;
-import std.math : exp, log;
 
 /// A pedal knob read from the positions it was measured at. The fits give a value at a few
 /// fractions of the rotation (most at 7:00, 9:00, 12:00, 3:00 and 5:00 — `clockPositions`);

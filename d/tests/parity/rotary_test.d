@@ -34,23 +34,23 @@ private struct SpeedChange
 }
 
 shared static this() {
-    register("rotary-slow", rounding, (expected) {
+    register("rotary-slow", exact, (expected) {
         Rotary rotary;
         return largestError(rotary, slow, expected);
     });
-    register("rotary-slow-stereo", rounding, (expected) {
+    register("rotary-slow-stereo", exact, (expected) {
         Rotary rotary;
         return largestError(rotary, slowStereo, expected, true);
     });
-    register("rotary-fast", rounding, (expected) {
+    register("rotary-fast", exact, (expected) {
         Rotary rotary;
         return largestError(rotary, fast, expected);
     });
-    register("rotary-fast-stereo", rounding, (expected) {
+    register("rotary-fast-stereo", exact, (expected) {
         Rotary rotary;
         return largestError(rotary, fastStereo, expected, true);
     });
-    register("rotary-speed-change", rounding, (expected) {
+    register("rotary-speed-change", exact, (expected) {
         SpeedChange rotary;
         return largestError(rotary, speedChange, expected, true);
     });

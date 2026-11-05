@@ -1,8 +1,8 @@
 module namx.dsp.filters;
 
-import namx.dsp.core : floatPi;
+import namx.dsp.math : floatPi, pi, cos, pow, sin;
 import std.algorithm : min;
-import std.math : cos, sin, sqrt, pow, hypot, PI;
+import std.math : sqrt, hypot;
 
 /// RBJ biquads (the Audio EQ Cookbook's designs) for the pedal voicings fitted to captures:
 /// a voicing describes its filters as data, they are designed once per sample rate and run
@@ -37,7 +37,7 @@ struct Biquad
         if (section.kind == FilterKind.none || section.hz >= 0.49 * sampleRate) {
             return Biquad.init;
         }
-        const w = 2.0 * PI * section.hz / sampleRate;
+        const w = 2.0 * pi * section.hz / sampleRate;
         const c = cos(w);
         const alpha = sin(w) / (2.0 * section.q);
         const a = pow(10.0, section.gainDb / 40.0);
@@ -140,7 +140,7 @@ struct Biquad
 
     /// |H| at `hz`.
     double magnitude(double hz, double sampleRate) const @safe pure nothrow @nogc {
-        const w = 2.0 * PI * hz / sampleRate;
+        const w = 2.0 * pi * hz / sampleRate;
         const numeratorRe = b0 + b1 * cos(w) + b2 * cos(2.0 * w);
         const numeratorIm = -(b1 * sin(w) + b2 * sin(2.0 * w));
         const denominatorRe = 1.0 + a1 * cos(w) + a2 * cos(2.0 * w);

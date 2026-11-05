@@ -4,8 +4,8 @@
 /// that a convolver's bin-by-bin products are whole-array operations (vectorized).
 module namx.dsp.fft;
 
+import namx.dsp.math : pi, cos, sin;
 import std.complex : Complex, conj;
-import std.math : PI, cos, sin;
 
 /// A real frame's FFT: `size` samples to `size / 2 + 1` bins and back.
 ///
@@ -23,7 +23,7 @@ struct RealFft
         packed.prepare(size / 2);
         twiddles = new Complex!float[size / 2 + 1];
         foreach (k, ref twiddle; twiddles) {
-            const angle = -2 * PI * k / size;
+            const angle = -2 * pi * k / size;
             twiddle = Complex!float(cast(float) cos(angle), cast(float) sin(angle));
         }
         work = new Complex!float[size / 2];
@@ -168,7 +168,7 @@ private struct ComplexFft
     in (size >= 2 && (size & (size - 1)) == 0) {
         twiddles = new Complex!float[size / 2];
         foreach (k, ref twiddle; twiddles) {
-            const angle = -2 * PI * k / size;
+            const angle = -2 * pi * k / size;
             twiddle = Complex!float(cast(float) cos(angle), cast(float) sin(angle));
         }
     }
@@ -222,8 +222,8 @@ private struct ComplexFft
         double re = 0;
         double im = 0;
         foreach (n, sample; frame) {
-            re += sample * cos(2 * PI * k * n / size);
-            im -= sample * sin(2 * PI * k * n / size);
+            re += sample * cos(2 * pi * k * n / size);
+            im -= sample * sin(2 * pi * k * n / size);
         }
         assert(isClose(spectrum.re[k], re, 1e-5, 1e-4));
         assert(isClose(spectrum.im[k], im, 1e-5, 1e-4));

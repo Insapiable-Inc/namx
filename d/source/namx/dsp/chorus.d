@@ -4,8 +4,9 @@ import namx.dsp.core : DelayLine, Routing, dbToGain, referenceDbfs, stepForCorne
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
 import namx.dsp.knobs : clockPositions, knobMap, knobMapLog, logInterpolate;
+import namx.dsp.math : log, pow;
 import std.algorithm : clamp, min;
-import std.math : log, pow, isFinite;
+import std.math : isFinite;
 
 /// The Chorus: a model of a Boss CE-5 Chorus Ensemble, fitted to captures of a real one
 /// (2026-10-27; captures/boss/ce-5/README.md, Ce5Chorus.h). A digital chorus:

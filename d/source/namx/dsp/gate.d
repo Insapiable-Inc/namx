@@ -3,8 +3,9 @@ module namx.dsp.gate;
 import namx.dsp.core : Routing, decibelsPerDoubling, referenceDbfs;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
+import namx.dsp.math : exp, exp2, log2;
 import std.algorithm : max, min;
-import std.math : abs, exp, exp2, log2, isFinite;
+import std.math : abs, isFinite;
 
 /// The Noise Gate: a model of a Boss NS-2 Noise Suppressor in its Reduction mode, fitted to
 /// captures of a real one (2026-10-27; captures/boss/ns-2/README.md, Ns2Gate.h). Not a hard

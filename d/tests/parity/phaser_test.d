@@ -57,23 +57,15 @@ private float error(Effect, PhaserParameters parameters, bool expand = false)(
     return largestError(phaser, parameters, expected, expand);
 }
 
-// Phobos' float sin, cos, exp, exp2, log, tan and pow round differently from glibc's in the last
-// bit (with glibc's swapped in, every case here is bit-exact), and the swept all-pass network and
-// the Res loop carry those bits to 1e-4–3e-4 at outputs peaking near ±2: 5e-4. Rise and Fall
-// carry them furthest — their bottom sections (8–30 Hz) have poles next to z = 1, where a float
-// all-pass is most sensitive to its coefficients — to 6e-4: 1e-3.
-private enum float sweptTolerance = 5e-4f;
-private enum float ladderTolerance = 1e-3f;
-
 shared static this() {
-    register("phaser-ph3-4stage", sweptTolerance, &error!(Phaser, fourStage));
-    register("phaser-ph3-4stage-stereo", sweptTolerance, &error!(Phaser, fourStage, true));
-    register("phaser-ph3-8stage-res", sweptTolerance, &error!(Phaser, eightStage));
-    register("phaser-ph3-10stage-fast", sweptTolerance, &error!(Phaser, tenStageFast));
-    register("phaser-ph3-12stage-res", sweptTolerance, &error!(Phaser, twelveStage));
-    register("phaser-ph3-rise-stereo", ladderTolerance, &error!(Phaser, rise, true));
-    register("phaser-ph3-fall", ladderTolerance, &error!(Phaser, fall));
-    register("phaser-ph3-step-stereo", sweptTolerance, &error!(Phaser, fastStep, true));
-    register("phaser-ph3-stop", sweptTolerance, &error!(Phaser, stop));
-    register("phaser-ph3-switching", sweptTolerance, &error!(Switching, switchingStep, true));
+    register("phaser-ph3-4stage", exact, &error!(Phaser, fourStage));
+    register("phaser-ph3-4stage-stereo", exact, &error!(Phaser, fourStage, true));
+    register("phaser-ph3-8stage-res", exact, &error!(Phaser, eightStage));
+    register("phaser-ph3-10stage-fast", exact, &error!(Phaser, tenStageFast));
+    register("phaser-ph3-12stage-res", exact, &error!(Phaser, twelveStage));
+    register("phaser-ph3-rise-stereo", exact, &error!(Phaser, rise, true));
+    register("phaser-ph3-fall", exact, &error!(Phaser, fall));
+    register("phaser-ph3-step-stereo", exact, &error!(Phaser, fastStep, true));
+    register("phaser-ph3-stop", exact, &error!(Phaser, stop));
+    register("phaser-ph3-switching", exact, &error!(Switching, switchingStep, true));
 }

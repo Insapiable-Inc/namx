@@ -1,7 +1,8 @@
 module namx.dsp.core;
 
+import namx.dsp.math : pi, exp, pow;
 import std.algorithm : clamp;
-import std.math : exp, isFinite, pow, PI;
+import std.math : isFinite;
 
 /// What the effects share: how a block reaches them (`Routing`), the right channel's
 /// bookkeeping (`RightChannel`), a delay line, and float math as the C++ does it. An effect's
@@ -108,9 +109,6 @@ struct DelayLine
     }
 }
 
-/// π in float, for the designs done in float.
-enum float floatPi = PI;
-
 /// A hard-played guitar's peak: the level every pedal model's fit is relative to (the fits'
 /// 1.0). An assumption — the pedals sat before the amp in their studies; NAM-X runs them
 /// after a loudness-normalized model, where a hard pick peaks around here.
@@ -128,24 +126,16 @@ float stepForTime(double seconds, double rate) @safe pure nothrow @nogc {
 
 /// The same for a corner at `hz`: 1 − e^(−2π·hz/rate).
 float stepForCorner(double hz, double rate) @safe pure nothrow @nogc {
-    return cast(float)(1.0 - exp(-2.0 * PI * hz / rate));
+    return cast(float)(1.0 - exp(-2.0 * pi * hz / rate));
 }
 
 /// The sample rates the engine runs at.
 enum minimumSampleRateHz = 8000;
 enum maximumSampleRateHz = 384_000; /// ditto
 
-/// pow on float arguments, rounded to float as the C++'s powf takes them. Phobos' pow computes
-/// in real: inlined under -O, it would take its arguments' expressions at the x87's extended
-/// precision instead, a different result for most inputs. Kept out of line, it doesn't.
-pragma(inline, false)
-float powf(float base, float exponent) @safe pure nothrow @nogc {
-    return pow(base, exponent);
-}
-
 /// A level in dB as a gain.
 float dbToGain(float db) @safe pure nothrow @nogc {
-    return powf(10.0f, db / 20.0f);
+    return pow(10.0f, db / 20.0f);
 }
 
 @safe unittest {
