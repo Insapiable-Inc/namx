@@ -18,10 +18,10 @@ import std.math : abs, isFinite;
 ///         });
 ///     }
 
-/// Tolerances, on the largest sample difference relative to full scale. A case that needs more
-/// names its own, with the reason (a sum the D does in another order, grown by feedback).
+/// A case's tolerance is on its largest sample difference, relative to full scale. Cases are
+/// `exact`; one that can't be names its own, with the reason (a sum the D does in another
+/// order, grown by feedback).
 enum float exact = 0; /// bit for bit, in both builds
-enum float rounding = 2e-5f; /// last-bit differences that don't grow (a reordered sum)
 
 static immutable double[3] rates = [44_100.0, 48_000.0, 96_000.0];
 enum blocks = 128;

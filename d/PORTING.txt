@@ -89,7 +89,8 @@ Migration map (all src/dsp responsibilities)
   Constants.h                   @Knob on each Parameters field (dsp/effect.d)
   EffectBase.h                  dsp/core.d Routing, RightChannel; the engine's routing
   DelayLine.h                   dsp/core.d DelayLine
-  (float math as the C++ does)  dsp/core.d powf, dbToGain
+  <cmath> (expf, sinf, powf …) dsp/math.d (the C library's, float or double as the C++
+                                  calls them); dsp/core.d dbToGain
   BiquadChain.h                 dsp/filters.d (FilterSection, BiquadChain; BiquadFilter and
                                   the float-designed Biquad.lowPass/highPass/bandPass for the
                                   effects whose C++ designs in float)
@@ -98,13 +99,13 @@ Migration map (all src/dsp responsibilities)
   VolumeProcessor.*             dsp/volume.d
   TremoloProcessor.*, Tr2Tremolo.h            dsp/tremolo.d (TR-2)
   NoiseGateProcessor.*, Ns2Gate.h             dsp/gate.d (NS-2)
-  CompressorProcessor.*, Cs3Compressor.h      dsp/compressor.d (CS-3, CS-3 refit)
+  CompressorProcessor.*, Cs3Compressor.h      dsp/compressor.d (CS-3; not its refit)
   EQProcessor.*, Ge7Eq.h                      dsp/equalizer.d (GE-7, Low/High Cut)
   DynamicWahProcessor.*, Aw3Wah.h             dsp/wah.d (AW-3)
   ChorusProcessor.*, Ce5Chorus.h              dsp/chorus.d (CE-5)
-  FlangerProcessor.*, Bf3Flanger.h            dsp/flanger.d (BF-3, its refit)
+  FlangerProcessor.*, Bf3Flanger.h            dsp/flanger.d (BF-3; not its refit)
   PhaserProcessor.*, Ph3Phaser.h              dsp/phaser.d (PH-3)
-  OctaveProcessor.*, YinPitch.h               dsp/octave.d, dsp/yin.d (OC-5)
+  OctaveProcessor.*, YinPitch.h               not ported: the OC-5 was dropped (2026-11-05)
   RotaryProcessor.*                           dsp/rotary.d
   DelayProcessor.*, Dd8Delay.h                dsp/delay.d (DD-8)
   ReverbProcessor.*, Rv6Reverb.h,             dsp/reverb.d, dsp/rv6tanks.d,
@@ -168,7 +169,7 @@ Behavior and numerical differences
   original eight-lane C++ layout; performance needs measurement on target CPUs.
 
 Tolerances
-69 of the 85 cases match the C++ bit for bit, in both builds (harness.d's
+63 of the 79 cases match the C++ bit for bit, in both builds (harness.d's
 `exact`). The transcendental functions are the C library's, as the C++'s are
 (namx.dsp.math: expf, sinf, powf …, float or double as the C++ calls them);
 with Phobos' own, which round some results differently in the last bit, loops

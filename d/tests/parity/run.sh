@@ -45,7 +45,7 @@ fi
 
 # The C++ effects under test (no Qt, backends or NAM core), at -O2 without the app's -march:
 # the reference for the arithmetic, not the speed.
-cpp_sources=(src/dsp/{Chorus,Compressor,Delay,Drive,DynamicWah,EQ,Flanger,NoiseGate,Octave,Phaser,Reverb,Rotary,Tremolo,Volume}Processor.cpp)
+cpp_sources=(src/dsp/{Chorus,Compressor,Delay,Drive,DynamicWah,EQ,Flanger,NoiseGate,Phaser,Reverb,Rotary,Tremolo,Volume}Processor.cpp)
 
 cmake -S d -B "$build_dir" -DCMAKE_BUILD_TYPE=Release > /dev/null
 cmake --build "$build_dir" --target namx_effects -j"$(nproc)" > /dev/null

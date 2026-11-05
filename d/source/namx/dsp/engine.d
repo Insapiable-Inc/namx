@@ -15,7 +15,6 @@ import namx.dsp.gate;
 import namx.dsp.limiter;
 import namx.dsp.math : exp;
 import namx.dsp.metronome;
-import namx.dsp.octave;
 import namx.dsp.phaser;
 import namx.dsp.publication;
 import namx.dsp.reverb;
@@ -36,9 +35,9 @@ import std.traits : EnumMembers, FieldNameTuple;
 
 /// The chain's effects, in their default order: the one list everything else is generated
 /// from. Each one's `@Id` is what presets and sessions store; its name here is the code's.
-alias Effects = AliasSeq!(Tuner, Transpose, Octave, NoiseGate, Compressor, Wah, Flanger, Phaser,
-                          Drive, Amplifier, Volume, Equalizer, Chorus, Rotary, Tremolo, Delay,
-                          Reverb, Cabinet);
+alias Effects = AliasSeq!(Tuner, Transpose, NoiseGate, Compressor, Wah, Flanger, Phaser, Drive,
+                          Amplifier, Volume, Equalizer, Chorus, Rotary, Tremolo, Delay, Reverb,
+                          Cabinet);
 
 static foreach (E; Effects) {
     static assert(isEffect!E, E.stringof ~ " doesn't meet the effect contract (effect.d)");
