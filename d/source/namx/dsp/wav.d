@@ -13,6 +13,10 @@ private enum chunkHeaderBytes = 8;
 private enum basicFormatBytes = 16;
 private enum extensibleFormatBytes = 40;
 
+/// The sample rates a file may have.
+enum minimumFileRateHz = 1000;
+enum maximumFileRateHz = 768_000; /// ditto
+
 struct MonoAudio
 {
     uint sampleRate;
@@ -69,7 +73,8 @@ MonoAudio parseMono(const(ubyte)[] data) {
     enforce((code == pcmEncoding && (bits == 16 || bits == 24 || bits == 32)) ||
                 (code == ieeeFloatEncoding && (bits == 32 || bits == 64)),
             "Unsupported WAV encoding");
-    enforce(alignment == bits / 8 && rate >= 1000 && rate <= 768000, "Invalid WAV format");
+    enforce(alignment == bits / 8 && rate >= minimumFileRateHz && rate <= maximumFileRateHz,
+            "Invalid WAV format");
     auto samples = new float[audio.length / alignment];
     enforce(samples.length > 0, "Empty WAV audio");
     foreach (i, ref sample; samples) {

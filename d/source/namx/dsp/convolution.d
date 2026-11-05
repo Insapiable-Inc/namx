@@ -5,7 +5,7 @@ module namx.dsp.convolution;
 
 import namx.dsp.core : maximumSampleRateHz, minimumSampleRateHz;
 import namx.dsp.fft : RealFft, Spectra, Spectrum;
-import namx.dsp.wav : readMono;
+import namx.dsp.wav : maximumFileRateHz, minimumFileRateHz, readMono;
 import std.algorithm : max, min;
 import std.exception : enforce;
 import std.math : PI, abs, ceil, cos, floor, isFinite, sin, sqrt;
@@ -13,16 +13,11 @@ import std.math : PI, abs, ceil, cos, floor, isFinite, sin, sqrt;
 /// IRs longer than this are cut there, faded out over `tailFadeSeconds`.
 private enum maximumImpulseSeconds = 1.0;
 private enum tailFadeSeconds = 0.010;
-/// The rates an IR file may have.
-private enum minimumFileRateHz = 1000.0;
-private enum maximumFileRateHz = 768_000.0; /// ditto
 /// The resampler's windowed-sinc support (input samples either side, at unity ratio).
 private enum resamplerHalfWidth = 32.0;
 private enum minimumSincArgument = 1e-9;
 /// Below this energy an IR is left unnormalized (silence stays silence).
 private enum minimumImpulseEnergy = 1e-12;
-/// Input kept past the first second for the resampler's support at the edge.
-private enum sourcePaddingSamples = 64;
 /// The taps played directly, and the partitions' size: the FFT runs once per this many samples.
 private enum headFrames = 64;
 private enum transformFrames = 2 * headFrames;
@@ -30,7 +25,8 @@ private enum transformFrames = 2 * headFrames;
 /// `input` from `inputRate` to `outputRate`, at most `maximum` samples: a Blackman-windowed sinc,
 /// its cutoff at the lower Nyquist.
 float[] resampleSinc(const(float)[] input, double inputRate, double outputRate, size_t maximum) {
-    enforce(isFinite(inputRate) && isFinite(outputRate) && inputRate > 0 && outputRate > 0);
+    enforce(isFinite(inputRate) && isFinite(outputRate) && inputRate > 0 && outputRate > 0,
+            "Resampling needs finite, positive rates");
     if (!input.length) {
         return [];
     }
@@ -47,12 +43,16 @@ float[] resampleSinc(const(float)[] input, double inputRate, double outputRate, 
             const u = t - k;
             const x = 2 * cutoff * u;
             const sinc = abs(x) < minimumSincArgument ? 1 : sin(PI * x) / (PI * x);
-            const window = 0.42 + 0.5 * cos(PI * u / half) + 0.08 * cos(2 * PI * u / half);
-            sum += input[k] * 2 * cutoff * sinc * window;
+            sum += input[k] * 2 * cutoff * sinc * blackman(u / half);
         }
         output = cast(float) sum;
     }
     return result;
+}
+
+/// The Blackman window at `x` of its half-width (0 its centre, ±1 its ends).
+private double blackman(double x) @safe pure nothrow @nogc {
+    return 0.42 + 0.5 * cos(PI * x) + 0.08 * cos(2 * PI * x);
 }
 
 /// An impulse response, prepared, and its two channels' histories.
@@ -95,14 +95,6 @@ struct Convolver
     private Channel[2] channels;
     private bool loaded;
     private bool rightFed;
-    private float[] source; // the file's samples (its first second), to prepare again at …
-    private double sourceRate = 0; // … another engine rate
-    private size_t sourceLength;
-    private double rate = 0;
-
-    bool isLoaded() const @safe nothrow @nogc {
-        return loaded;
-    }
 
     /// The mono WAV `path`, prepared for `targetRate`. Allocates.
     void load(string path, double targetRate) {
@@ -110,18 +102,14 @@ struct Convolver
         prepare(audio.samples, audio.sampleRate, targetRate);
     }
 
-    /// `samples` at `nativeRate` (from a file `originalLength` long, if cut), prepared for
-    /// `targetRate`. Allocates.
-    void prepare(const(float)[] samples, double nativeRate, double targetRate,
-                 size_t originalLength = 0) {
+    /// `samples` at `nativeRate`, prepared for `targetRate`. Allocates.
+    void prepare(const(float)[] samples, double nativeRate, double targetRate) {
+        enforce(samples.length > 0, "An impulse response needs samples");
         enforce(isFinite(nativeRate) && nativeRate >= minimumFileRateHz &&
-                nativeRate <= maximumFileRateHz);
-        enforce(samples.length > 0 && isFinite(targetRate) && targetRate >= minimumSampleRateHz &&
-                targetRate <= maximumSampleRateHz);
-        if (!originalLength) {
-            originalLength = samples.length;
-        }
-        const ir = impulse(samples, nativeRate, targetRate, originalLength);
+                nativeRate <= maximumFileRateHz, "An impulse response's rate is out of range");
+        enforce(isFinite(targetRate) && targetRate >= minimumSampleRateHz &&
+                targetRate <= maximumSampleRateHz, "The engine's rate is out of range");
+        const ir = impulse(samples, nativeRate, targetRate);
 
         // Everything allocated before anything is replaced.
         // The partitions after the direct taps, the last one padded: ⌈(length − head) / head⌉.
@@ -139,13 +127,7 @@ struct Convolver
         auto left = Spectra(count, fft.bins);
         auto right = Spectra(count, fft.bins);
         auto products = Spectrum(fft.bins);
-        auto kept = samples[0 .. min(samples.length,
-                                     cast(size_t) ceil(nativeRate) + sourcePaddingSamples)].dup;
 
-        source = kept;
-        sourceLength = originalLength;
-        sourceRate = nativeRate;
-        rate = targetRate;
         partitions = spectra;
         sum = products;
         channels[0].blocks = left;
@@ -156,24 +138,6 @@ struct Convolver
         }
         loaded = true;
         reset();
-    }
-
-    /// Prepared again for `targetRate` (from the kept source). Allocates.
-    void changeRate(double targetRate) {
-        if (loaded) {
-            prepare(source, sourceRate, targetRate, sourceLength);
-        } else {
-            rate = targetRate;
-        }
-    }
-
-    void unload() {
-        loaded = false;
-        source = null;
-        partitions = Spectra.init;
-        foreach (ref c; channels) {
-            c.blocks = Spectra.init;
-        }
     }
 
     void reset() @safe nothrow @nogc {
@@ -238,14 +202,13 @@ struct Convolver
     }
 }
 
-/// The taps the convolver plays: `samples` at `targetRate`, at most a second (faded out over
-/// its last `tailFadeSeconds` when the file was longer), at unit energy.
-private float[] impulse(const(float)[] samples, double nativeRate, double targetRate,
-                        size_t originalLength) {
-    const most = cast(size_t) targetRate;
+/// The taps the convolver plays: `samples` at `targetRate`, at most `maximumImpulseSeconds`
+/// (faded out over the last `tailFadeSeconds` when they were longer), at unit energy.
+private float[] impulse(const(float)[] samples, double nativeRate, double targetRate) {
+    const most = cast(size_t)(maximumImpulseSeconds * targetRate);
     auto ir = nativeRate == targetRate ? samples[0 .. min(samples.length, most)].dup
                                        : resampleSinc(samples, nativeRate, targetRate, most);
-    if (originalLength / nativeRate > maximumImpulseSeconds) {
+    if (samples.length / nativeRate > maximumImpulseSeconds) {
         const fade = min(ir.length, cast(size_t)(tailFadeSeconds * targetRate));
         foreach (i; 0 .. fade) {
             ir[$ - fade + i] *= cast(float)(0.5 + 0.5 * cos(PI * (i + 1) / fade));
@@ -253,7 +216,7 @@ private float[] impulse(const(float)[] samples, double nativeRate, double target
     }
     double energy = 0;
     foreach (x; ir) {
-        enforce(isFinite(x));
+        enforce(isFinite(x), "An impulse response's samples must be finite");
         energy += cast(double) x * x;
     }
     if (energy > minimumImpulseEnergy) {
@@ -301,17 +264,15 @@ final class IRLoader
     import namx.dsp.publication : Publication;
 
     private Publication!Convolver slot;
-    private string path;
-    private double rate = 48000;
+    private string path; // the file playing, to prepare again at another rate
+    private double rate = 0; // the engine's (0 until prepared)
 
     this() {
         slot = new Publication!Convolver;
     }
 
-    bool isLoaded() nothrow @nogc {
-        return slot.acquire() !is null;
-    }
-
+    /// Reads and prepares `filename` for `targetRate`, then publishes it. Allocates; throws on
+    /// an unreadable or invalid file (the IR playing stays).
     void load(string filename, double targetRate) {
         auto next = new Convolver;
         next.load(filename, targetRate);
@@ -320,6 +281,7 @@ final class IRLoader
         rate = targetRate;
     }
 
+    /// The engine now runs at `targetRate`: the file playing is prepared again for it.
     void changeRate(double targetRate) {
         if (path.length && targetRate != rate) {
             load(path, targetRate);
@@ -327,21 +289,25 @@ final class IRLoader
         rate = targetRate;
     }
 
+    /// No IR: the cabinet passes the signal through.
     void unload() {
         slot.publish(null);
         path = null;
     }
 
+    /// The audio thread's: clears the playing IR's histories.
     void reset() nothrow @nogc {
         if (auto current = slot.acquire()) {
             current.reset();
         }
     }
 
+    /// Frees the IRs no block can still hold (all of them once the stream is `stopped`).
     void reclaim(bool stopped = false) {
         slot.reclaim(stopped);
     }
 
+    /// Unloads and frees everything (the stream stopped).
     void dispose() {
         slot.dispose();
     }
