@@ -1,9 +1,9 @@
 module namx.dsp.gate;
 
-import namx.dsp.core : RightChannel, Routing;
-import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
+import namx.dsp.core : Routing, decibelsPerDoubling, referenceDbfs;
+import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
-import std.algorithm : clamp, max, min;
+import std.algorithm : max, min;
 import std.math : abs, exp, exp2, log2, isFinite;
 
 /// The Noise Gate: a model of a Boss NS-2 Noise Suppressor in its Reduction mode, fitted to
@@ -27,10 +27,6 @@ struct GateParameters
     /// The pedal's Decay: the fast level's fall.
     @Knob("Release", decayMs[0], decayMs[$ - 1], "ms", Taper.logarithmic) float releaseMs = 100;
 }
-
-/// A hard-played guitar's peak, as for the other pedal models: an assumption — the pedal
-/// sat before the amp.
-private enum referenceDbfs = -6.0f;
 
 // The fit.
 private enum jumpDb = 7.56f;
@@ -60,7 +56,6 @@ private enum opensHighDbfs = thresholdDb[$ - 1] + openDb + referenceDbfs;
 /// The input's level: a peak follower whose 50 ms fall keeps a low E's ripple to ~2 dB.
 private enum peakReleaseMs = 50.0f;
 private enum floorDb = -140.0f;
-private enum dbPerOctave = 6.0205999f; // 20·log10(2): dB from log2, cheaper than log10
 
 /// The deepest attenuation the meter shows.
 enum maximumReductionDb = 60.0f;
@@ -70,6 +65,8 @@ struct NoiseGate
 {
     alias Parameters = GateParameters;
     enum stereoOutput = StereoOutput.none;
+
+    mixin Channels;
 
     private struct Channel
     {
@@ -81,10 +78,18 @@ struct NoiseGate
         BiquadChainState!1 tone;
     }
 
+    /// One block's settings, from the knobs.
+    private struct Block
+    {
+        float threshold; // T, re referenceDbfs
+        float fastFall; // the fast level's, the slow level's and the switch's steps
+        float slowFall;
+        float closing;
+        float peakFall; // the peak follower's per-sample factor
+    }
+
     private float sampleRate = 0;
     private BiquadChain!1 toneChain;
-    private Channel[2] channels;
-    private RightChannel right;
     private float reduction = 0;
 
     void prepare(double rate) @safe nothrow @nogc
@@ -94,11 +99,6 @@ struct NoiseGate
         reset();
     }
 
-    void reset() @safe nothrow @nogc {
-        channels[] = Channel.init;
-        right.reset();
-    }
-
     /// The deepest attenuation (dB, ≥ 0) since the last take, for the meter.
     float takeReductionDb() @safe nothrow @nogc {
         const result = reduction;
@@ -106,43 +106,25 @@ struct NoiseGate
         return result;
     }
 
-    void process(float[] left, float[] rightBuffer, Routing routing, in GateParameters parameters)
-        @safe nothrow @nogc
-    in (left.length == rightBuffer.length && sampleRate > 0) {
-        if (!parameters.enabled) {
-            return;
-        }
-        const route = routing == Routing.expand ? Routing.mono : routing; // no stereo out
-        if (right.needsSync(route)) {
-            channels[1] = channels[0];
-        }
-        processChannel(left, channels[0], parameters);
-        if (route == Routing.stereo) {
-            processChannel(rightBuffer, channels[1], parameters);
-        } else {
-            rightBuffer[] = left[];
-        }
+    private Block configure(in GateParameters parameters) const @safe nothrow @nogc {
+        const decay = parameters.releaseMs;
+        return Block(parameters.thresholdDb - referenceDbfs - openDb, falling(decay),
+                     falling(decay * slowRatio), falling(decay * closeRatio),
+                     exp(-1.0f / (sampleRate * peakReleaseMs * 0.001f)));
     }
 
-    private void processChannel(float[] buffer, ref Channel channel,
-        in GateParameters parameters) @safe nothrow @nogc {
-        const threshold = clamp(parameters.thresholdDb, opensLowDbfs, opensHighDbfs) -
-                          referenceDbfs - openDb;
-        const decay = clamp(parameters.releaseMs, decayMs[0], decayMs[$ - 1]);
-        const fastFall = falling(decay);
-        const slowFall = falling(decay * slowRatio);
-        const closing = falling(decay * closeRatio);
-        const peakFall = exp(-1.0f / (sampleRate * peakReleaseMs * 0.001f));
-        const opensAt = threshold + openDb;
+    private void run(ref Channel channel, float[] samples, ref const Block block)
+        @safe nothrow @nogc {
+        const opensAt = block.threshold + openDb;
         const closesAt = opensAt - hysteresisDb;
-
         float deepestDb = 0;
-        foreach (ref sample; buffer) {
-            channel.peak = max(abs(sample), channel.peak * peakFall);
-            const level = channel.peak > 1e-7f ? dbPerOctave * log2(channel.peak) - referenceDbfs
-                                               : floorDb;
-            channel.fastDb = follow(channel.fastDb, level, fastFall);
-            channel.slowDb = follow(channel.slowDb, level, slowFall);
+        foreach (ref sample; samples) {
+            channel.peak = max(abs(sample), channel.peak * block.peakFall);
+            const level = channel.peak > 1e-7f
+                              ? decibelsPerDoubling * log2(channel.peak) - referenceDbfs
+                              : floorDb;
+            channel.fastDb = follow(channel.fastDb, level, block.fastFall);
+            channel.slowDb = follow(channel.slowDb, level, block.slowFall);
             if (channel.fastDb > opensAt) {
                 channel.open = true;
             } else if (channel.fastDb < closesAt) {
@@ -150,16 +132,18 @@ struct NoiseGate
             }
             channel.switchDb = channel.open
                                    ? 0.0f
-                                   : channel.switchDb + (-jumpDb - channel.switchDb) * closing;
-            const reductionDb = channel.switchDb - slope * max(0.0f, threshold - channel.slowDb);
+                                   : channel.switchDb + (-jumpDb - channel.switchDb) * block.closing;
+            const reductionDb =
+                channel.switchDb - slope * max(0.0f, block.threshold - channel.slowDb);
             deepestDb = min(deepestDb, reductionDb);
-            const gain = exp2((openGainDb + max(reductionDb, floorDb)) * (1.0f / dbPerOctave));
+            const gain =
+                exp2((openGainDb + max(reductionDb, floorDb)) * (1.0f / decibelsPerDoubling));
             sample = channel.tone.process(sample * gain, toneChain);
         }
         reduction = max(reduction, min(-deepestDb, maximumReductionDb));
     }
 
-    /// The per-sample step of a fall with time constant `ms`.
+    /// The per-sample step of a fall with time constant `ms` (in float, as the C++).
     private float falling(float ms) const @safe pure nothrow @nogc {
         return 1.0f - exp(-1.0f / (sampleRate * ms * 0.001f));
     }

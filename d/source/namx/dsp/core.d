@@ -1,7 +1,7 @@
 module namx.dsp.core;
 
 import std.algorithm : clamp;
-import std.math : isFinite, pow;
+import std.math : exp, isFinite, pow, PI;
 
 /// What the effects share: how a block reaches them (`Routing`), the right channel's
 /// bookkeeping (`RightChannel`), a delay line, and float math as the C++ does it. An effect's
@@ -106,6 +106,29 @@ struct DelayLine
         const newer = at(whole);
         return newer + (at(whole + 1) - newer) * (delay - whole);
     }
+}
+
+/// π in float, for the designs done in float.
+enum float floatPi = PI;
+
+/// A hard-played guitar's peak: the level every pedal model's fit is relative to (the fits'
+/// 1.0). An assumption — the pedals sat before the amp in their studies; NAM-X runs them
+/// after a loudness-normalized model, where a hard pick peaks around here.
+enum float referenceDbfs = -6;
+
+/// 20·log10(2): dB per doubling of amplitude, to go between dB and log2/exp2 (cheaper than
+/// log10/pow).
+enum float decibelsPerDoubling = 6.0205999f;
+
+/// A one-pole's step per sample toward its target, 1 − e^(−1/(τ·rate)), for a time constant
+/// of `seconds`; designed in double.
+float stepForTime(double seconds, double rate) @safe pure nothrow @nogc {
+    return cast(float)(1.0 - exp(-1.0 / (seconds * rate)));
+}
+
+/// The same for a corner at `hz`: 1 − e^(−2π·hz/rate).
+float stepForCorner(double hz, double rate) @safe pure nothrow @nogc {
+    return cast(float)(1.0 - exp(-2.0 * PI * hz / rate));
 }
 
 /// The sample rates the engine runs at.

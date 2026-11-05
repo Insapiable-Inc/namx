@@ -1,5 +1,6 @@
 module namx.dsp.filters;
 
+import namx.dsp.core : floatPi;
 import std.algorithm : min;
 import std.math : cos, sin, sqrt, pow, hypot, PI;
 
@@ -147,8 +148,6 @@ struct Biquad
         return hypot(numeratorRe, numeratorIm) / hypot(denominatorRe, denominatorIm);
     }
 }
-
-private enum float floatPi = PI;
 
 /// The pole pairs' Qs of an `order`-th-order Butterworth, the lowest first, to four places (as
 /// the fits and the C++ spell them).

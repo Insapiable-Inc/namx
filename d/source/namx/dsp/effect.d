@@ -79,6 +79,107 @@ bool widens(T)(ref const T.Parameters parameters) @safe pure nothrow @nogc {
     }
 }
 
+/// The plumbing of an effect whose channels each run the same code: `mixin Channels;` in the
+/// effect generates its `process` (and a `reset` it may replace) from what it declares —
+///
+///     struct Channel                        its state on one channel
+///     Block configure(in Parameters)        once per block: the knobs read, shared designs
+///     void run(ref Channel, float[] samples, ref const Block)        one channel, in place
+///
+/// or, for channels that share a clock advancing once per sample (an LFO), in place of `run`:
+///
+///     Frame next(ref const Block)           once per sample, before the channels
+///     float tick(ref Channel, float x, ref const Block, ref const Frame)
+///
+/// and, for an effect with a stereo output:
+///
+///     void widen(float[] left, float[] right, ref const Block)     the mono input in `left`
+///
+/// A channel's rest state is `Channel.init` unless it has `reset()`. On the first stereo
+/// block after mono ones the right channel takes the left's state (EffectBase's right_fed
+/// rule): by plain copy unless it has `copyFrom(ref const Channel)`.
+mixin template Channels()
+{
+    import namx.dsp.core : RightChannel, Routing;
+    import namx.dsp.effect : StereoOutput;
+
+    private Channel[2] channels;
+    private RightChannel rightChannel;
+
+    /// Both channels back to rest.
+    void resetChannels()() {
+        foreach (ref channel; channels) {
+            static if (__traits(hasMember, Channel, "reset")) {
+                channel.reset();
+            } else {
+                channel = Channel.init;
+            }
+        }
+        rightChannel.reset();
+    }
+
+    void reset()() {
+        resetChannels();
+    }
+
+    void process()(float[] left, float[] right, Routing routing, in Parameters parameters)
+    in (left.length == right.length) {
+        if (!parameters.enabled) {
+            return;
+        }
+        const block = configure(parameters);
+        static if (stereoOutput == StereoOutput.none) {
+            if (routing == Routing.expand) {
+                routing = Routing.mono;
+            }
+        }
+        if (rightChannel.needsSync(routing)) {
+            static if (__traits(hasMember, Channel, "copyFrom")) {
+                channels[1].copyFrom(channels[0]);
+            } else {
+                channels[1] = channels[0];
+            }
+        }
+        final switch (routing) {
+            case Routing.mono:
+                runChannels(left, null, block);
+                right[] = left[];
+                break;
+            case Routing.stereo:
+                runChannels(left, right, block);
+                break;
+            case Routing.expand:
+                static if (stereoOutput != StereoOutput.none) {
+                    widen(left, right, block);
+                }
+                break;
+        }
+    }
+
+    /// `left` through the left channel and, unless it's null, `right` through the right.
+    private void runChannels(Block)(float[] left, float[] right, ref const Block block) {
+        static if (__traits(hasMember, typeof(this), "tick")) {
+            if (right is null) {
+                foreach (ref sample; left) {
+                    const frame = next(block);
+                    sample = tick(channels[0], sample, block, frame);
+                }
+            } else {
+                foreach (i, ref sample; left) {
+                    const frame = next(block);
+                    sample = tick(channels[0], sample, block, frame);
+                    right[i] = tick(channels[1], right[i], block, frame);
+                }
+            }
+        } else {
+            run(channels[0], left, block);
+            if (right !is null) {
+                run(channels[1], right, block);
+            }
+        }
+    }
+}
+
 /// The parameters with every `@Knob` value clamped into its range, as a knob holds it.
 ///
 /// Throws: an Exception for a value no effect may see — a nonfinite number, or an enum value

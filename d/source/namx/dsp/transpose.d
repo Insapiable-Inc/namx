@@ -1,7 +1,7 @@
 module namx.dsp.transpose;
 
 import namx.dsp.core : Routing;
-import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
+import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max, min;
 import std.complex : Complex, abs, arg, complex, conj;
 import std.math : PI, abs, atan2, cos, exp, isFinite, log10, pow, sin, sqrt;
@@ -380,64 +380,68 @@ struct Transpose
     alias Parameters = TransposeParameters;
     enum stereoOutput = StereoOutput.none;
 
+    mixin Channels;
+
     @disable this(this); // the shifters own their banks
 
-    private FilterBankShifter[2] shifters; // [0] the left (or mono) channel's
+    private struct Channel
+    {
+        FilterBankShifter shifter;
+
+        void reset() @safe nothrow @nogc {
+            shifter.reset();
+        }
+
+        /// After mono blocks the right shifter carries on from where it stopped, as in the
+        /// C++ (a copy could allocate).
+        void copyFrom(ref const Channel) @safe nothrow @nogc {
+        }
+    }
+
+    /// One block's settings, from the knobs.
+    private struct Block
+    {
+        float semitones;
+        float mix; // the shifted signal's share
+        bool shifting; // false: the signal passes through
+    }
+
     private double rate = 0;
 
     /// Designs the shifters for `sampleRate` (allocates) and resets.
     void prepare(double sampleRate) @safe nothrow
     in (isFinite(sampleRate) && sampleRate > 0) {
-        foreach (ref shifter; shifters) {
-            shifter.prepare(sampleRate);
+        foreach (ref channel; channels) {
+            channel.shifter.prepare(sampleRate);
         }
         rate = sampleRate;
-    }
-
-    void reset() @safe nothrow @nogc {
-        foreach (ref shifter; shifters) {
-            shifter.reset();
-        }
     }
 
     /// The shifter's latency in the bass while it runs, in ms (0 while it doesn't).
     double latencyMs(in TransposeParameters parameters) const @safe nothrow @nogc {
         return parameters.enabled && shifting(parameters) && rate > 0
-                   ? shifters[0].latencySamples() / rate * 1000
+                   ? channels[0].shifter.latencySamples() / rate * 1000
                    : 0;
     }
 
-    void process(float[] left, float[] rightBuffer, Routing routing,
-        in TransposeParameters parameters) @safe nothrow @nogc
-    in (left.length == rightBuffer.length && rate > 0) {
-        if (!parameters.enabled) {
+    private Block configure(in TransposeParameters parameters) const @safe pure nothrow @nogc {
+        return Block(parameters.semitones, parameters.mixPercent / 100, shifting(parameters));
+    }
+
+    /// One channel through its shifter, Mix blending the dry signal back in.
+    private void run(ref Channel channel, float[] samples, ref const Block block)
+        @safe nothrow @nogc {
+        if (!block.shifting) {
             return;
         }
-        // No stereo output: an expanded block is a mono one. Nor a right-channel sync, as in
-        // the C++: after mono blocks the right shifter carries on from where it stopped.
-        const stereo = routing == Routing.stereo;
-        if (shifting(parameters)) {
-            shift(left, shifters[0], parameters);
-            if (stereo) {
-                shift(rightBuffer, shifters[1], parameters);
-            }
-        }
-        if (!stereo) {
-            rightBuffer[] = left[];
+        channel.shifter.tune(block.semitones);
+        foreach (ref sample; samples) {
+            sample = sample * (1 - block.mix) + channel.shifter.process(sample) * block.mix;
         }
     }
 
     private static bool shifting(in TransposeParameters parameters) @safe pure nothrow @nogc {
         return abs(parameters.semitones) >= unisonSemitones || parameters.continuous;
     }
-
-    /// One channel through `shifter`, Mix blending the dry signal back in.
-    private static void shift(float[] samples, ref FilterBankShifter shifter,
-        in TransposeParameters parameters) @safe nothrow @nogc {
-        shifter.tune(parameters.semitones);
-        const mix = parameters.mixPercent / 100;
-        foreach (ref sample; samples) {
-            sample = sample * (1 - mix) + shifter.process(sample) * mix;
-        }
-    }
 }
+

@@ -1,6 +1,6 @@
 module namx.dsp.yin;
 
-import namx.dsp.filters : Biquad, BiquadFilter;
+import namx.dsp.filters : Biquad, BiquadFilter, butterworthQ;
 import std.algorithm : max, min, minIndex;
 import std.math : abs, cos, isFinite, lround, sin, PI;
 
@@ -32,7 +32,6 @@ struct YinPitch
     private enum lowestHz = 55.0f;
     // A 4th-order Butterworth anti-alias low-pass at 0.4 × the decimated Nyquist.
     private enum antiAliasFraction = 0.2f; // of the decimated rate
-    private static immutable float[2] butterworthQ = [0.5412f, 1.3066f];
 
     private BiquadFilter[2] antiAlias;
     private float[ringLength] ring = 0;
@@ -51,7 +50,7 @@ struct YinPitch
     in (isFinite(sampleRate) && sampleRate > 0) {
         factor = max(1, cast(int) lround(sampleRate / decimatedRateHz));
         const rate = cast(float) sampleRate / cast(float) factor;
-        foreach (k, q; butterworthQ) {
+        foreach (k, q; butterworthQ!4) {
             antiAlias[k] =
                 BiquadFilter(Biquad.lowPass(antiAliasFraction * rate, q, cast(float) sampleRate));
         }

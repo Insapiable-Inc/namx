@@ -1,9 +1,9 @@
 module namx.dsp.compressor;
 
-import namx.dsp.core : RightChannel, Routing;
+import namx.dsp.core : Routing, decibelsPerDoubling, referenceDbfs;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
 import namx.dsp.knobs : clockPositions, knobMap;
-import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
+import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max;
 import std.math : abs, exp, exp2, log, log2, isFinite;
 
@@ -34,17 +34,13 @@ struct CompressorParameters
     @Knob("Tone", 0, 100, "%") float tonePercent = 50;
 }
 
-/// A hard-played guitar's peak, as for the other pedal models: an assumption — the pedal
-/// sat before the amp.
-private enum referenceDbfs = -6.0f;
-
 /// The output's ceiling at full Level (a sine's peak, re referenceDbfs) and the slope above
 /// it (dB out per dB in; ~85:1). The knee is hard (fitted width 0.02 dB).
 private enum ceilingDb = -14.25f;
 private enum slope = 0.0117f;
 
 /// Sustain 5:00 … 7:00 as thresholds (re referenceDbfs): the input level that reaches the
-/// ceiling. Threshold is clamped to this span.
+/// ceiling: the Threshold knob's span.
 private enum thresholdLowDb = -46.83f;
 private enum thresholdHighDb = -14.26f;
 
@@ -65,8 +61,6 @@ private enum shelfHighQ = 0.661f;
 private static immutable float[5] shelfLowDb = [9.85f, 6.63f, 0.57f, -5.41f, -9.21f];
 private static immutable float[5] shelfHighDb = [2.67f, 1.29f, 1.95f, 2.81f, 1.43f];
 private static immutable float[5] toneGainDb = [-6.1f, -4.3f, 0.0f, 4.4f, 6.7f];
-
-private enum dbPerOctave = 6.0205999f; // 20·log10(2): dB from log2, cheaper than log10
 
 /// The Attack knob's position for a recovery time (log interpolation, clamped to the span).
 private float attackFraction(float recovery) @safe pure nothrow @nogc {
@@ -99,17 +93,26 @@ struct Compressor
     alias Parameters = CompressorParameters;
     enum stereoOutput = StereoOutput.none;
 
+    mixin Channels;
+
     private struct Channel
     {
         float envelope = 0; // the peak detector, linear
         BiquadChainState!4 tone;
     }
 
+    /// One block's settings, from the knobs.
+    private struct Block
+    {
+        float attack; // the detector's steps
+        float release;
+        float sustainDb; // G, re referenceDbfs
+        float makeupDb; // Level and Tone's level
+    }
+
     private double sampleRate = 0;
     private BiquadChain!4 tone;
     private float toneDesignedFor = -1; // the Tone knob `tone` is designed for
-    private Channel[2] channels;
-    private RightChannel right;
     private float reduction = 0;
 
     void prepare(double rate) @safe nothrow @nogc
@@ -119,11 +122,6 @@ struct Compressor
         reset();
     }
 
-    void reset() @safe nothrow @nogc {
-        channels[] = Channel.init;
-        right.reset();
-    }
-
     /// The deepest gain reduction (dB, ≥ 0) since the last take, for the meter.
     float takeReductionDb() @safe nothrow @nogc {
         const result = reduction;
@@ -131,54 +129,39 @@ struct Compressor
         return result;
     }
 
-    void process(float[] left, float[] rightBuffer, Routing routing,
-        in CompressorParameters parameters) @safe nothrow @nogc
-    in (left.length == rightBuffer.length && sampleRate > 0) {
-        if (!parameters.enabled) {
-            return;
-        }
-        const route = routing == Routing.expand ? Routing.mono : routing; // no stereo out
-        if (right.needsSync(route)) {
-            channels[1] = channels[0];
-        }
-        processChannel(left, channels[0], parameters);
-        if (route == Routing.stereo) {
-            processChannel(rightBuffer, channels[1], parameters);
-        } else {
-            rightBuffer[] = left[];
-        }
-    }
-
-    private void processChannel(float[] buffer, ref Channel channel,
-        in CompressorParameters parameters) @safe nothrow @nogc {
+    private Block configure(in CompressorParameters parameters) @safe nothrow @nogc {
         const fs = cast(float) sampleRate;
-        const toneKnob = clamp(parameters.tonePercent, 0.0f, 100.0f) / 100.0f;
-        if (toneKnob != toneDesignedFor) { // redesign only when the knob moved
+        const toneKnob = parameters.tonePercent / 100.0f;
+        if (toneKnob != toneDesignedFor) {
             toneDesignedFor = toneKnob;
             const sections = toneChain(toneKnob);
             tone.design(sections[], sampleRate);
         }
         const knob = attackFraction(parameters.releaseMs);
-        const attack = 1.0f - exp(-1000.0f / (fs * knobMap(clockPositions, attackTauMs, knob)));
-        const release = 1.0f - exp(-1000.0f / (fs * knobMap(clockPositions, releaseTauMs, knob)));
-        const threshold = clamp(parameters.thresholdDb - referenceDbfs, thresholdLowDb,
-                                thresholdHighDb);
-        // Levels below are re referenceDbfs.
-        const sustainDb = ceilingDb - threshold;
-        const makeup = parameters.makeupDb + knobMap(clockPositions, toneGainDb, toneKnob);
+        Block block;
+        block.attack = 1.0f - exp(-1000.0f / (fs * knobMap(clockPositions, attackTauMs, knob)));
+        block.release = 1.0f - exp(-1000.0f / (fs * knobMap(clockPositions, releaseTauMs, knob)));
+        block.sustainDb = ceilingDb - (parameters.thresholdDb - referenceDbfs);
+        block.makeupDb = parameters.makeupDb + knobMap(clockPositions, toneGainDb, toneKnob);
+        return block;
+    }
 
+    private void run(ref Channel channel, float[] samples, ref const Block block)
+        @safe nothrow @nogc {
         float mostReduction = 0;
-        foreach (ref sample; buffer) {
+        foreach (ref sample; samples) {
             const rectified = abs(sample);
-            channel.envelope += (rectified > channel.envelope ? attack : release) *
+            channel.envelope += (rectified > channel.envelope ? block.attack : block.release) *
                                 (rectified - channel.envelope);
+            // Levels re referenceDbfs.
             const envelopeDb = channel.envelope > 1e-9f
-                                   ? dbPerOctave * log2(channel.envelope) - referenceDbfs
+                                   ? decibelsPerDoubling * log2(channel.envelope) - referenceDbfs
                                    : -180.0f;
-            const over = max(0.0f, envelopeDb + sustainDb - ceilingDb);
+            const over = max(0.0f, envelopeDb + block.sustainDb - ceilingDb);
             const reductionDb = (1.0f - slope) * over;
             mostReduction = max(mostReduction, reductionDb);
-            const gain = exp2((sustainDb - reductionDb + makeup) * (1.0f / dbPerOctave));
+            const gain = exp2((block.sustainDb - reductionDb + block.makeupDb) *
+                              (1.0f / decibelsPerDoubling));
             sample = channel.tone.process(sample * gain, tone);
         }
         reduction = max(reduction, mostReduction);

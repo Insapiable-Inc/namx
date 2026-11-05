@@ -1,8 +1,8 @@
 module namx.dsp.wah;
 
-import namx.dsp.core : RightChannel, Routing, dbToGain, powf;
+import namx.dsp.core : Routing, dbToGain, floatPi, powf, referenceDbfs;
 import namx.dsp.knobs : clockPositions, knobMap;
-import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
+import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max, min;
 import std.math : exp, isFinite, lround, pow, sqrt, tan, PI;
 
@@ -50,12 +50,6 @@ enum WahMode : ubyte
     down = 2,
     sharp = 3,
 }
-
-private enum float pi = PI; // the designs run in float, as the C++'s
-
-/// A hard-played guitar's peak, as for the other pedal models: an assumption — the pedal sat
-/// before the amp. The fits' level unit (1.0 = the guitar's peak) maps here.
-private enum float referenceDbfs = -6.0f;
 
 /// The model's shared quantities (the study's grey-box model; Down's floor from its own
 /// staircases). Fields of an immutable rather than enums: DMD folds a constant float expression
@@ -200,7 +194,7 @@ private struct Settings
     this(WahMode wahMode, float manualFraction, float sensFraction, float decayFraction)
         @safe pure nothrow @nogc {
         mode = wahMode;
-        const manual = clamp(manualFraction, 0.0f, 1.0f);
+        const manual = manualFraction;
         final switch (mode) {
             case WahMode.down: {
                 const half = manual < 0.5f ? 0 : 1;
@@ -219,8 +213,7 @@ private struct Settings
         sensGain = hourly(sensGains, sensFraction);
         attackStep = 1.0f - exp(-0.001f / fit.attackSeconds);
         fastReleaseStep = 1.0f - exp(-0.001f / fit.fastReleaseSeconds);
-        const decaySeconds =
-            knobMap(clockPositions, decayReleaseSeconds, clamp(decayFraction, 0.0f, 1.0f));
+        const decaySeconds = knobMap(clockPositions, decayReleaseSeconds, decayFraction);
         decayStep = 1.0f - exp(-0.001f / decaySeconds);
     }
 
@@ -364,22 +357,28 @@ struct Wah
     alias Parameters = WahParameters;
     enum stereoOutput = StereoOutput.none;
 
+    mixin Channels;
+
+    /// One block's settings, from the knobs.
+    private struct Block
+    {
+        Settings settings;
+        float mix; // the wet's share
+    }
+
     private float sampleRate = 0;
     private int samplesPerTick = 0; // the control's 1 ms tick
     private float[2] weighting = 0; // the detector's one-pole gains
     private float reference = 0; // the guitar's peak, the fits' 1.0
     private float inverseReference = 0;
     private WahMode mode = WahMode.up; // the mode the channels' state belongs to
-    // [0] the left (or mono) channel, [1] the right.
-    private Channel[2] channels;
-    private RightChannel right;
 
     void prepare(double rate) @safe nothrow @nogc
     in (isFinite(rate) && rate > 0) {
         sampleRate = cast(float) rate;
         samplesPerTick = max(1, cast(int) lround(rate / 1000.0));
         foreach (i, hz; fit.detectorHighPassHz) {
-            const g = tan(pi * hz / sampleRate);
+            const g = tan(floatPi * hz / sampleRate);
             weighting[i] = g / (1.0f + g);
         }
         reference = dbToGain(referenceDbfs);
@@ -387,45 +386,22 @@ struct Wah
         reset();
     }
 
-    void reset() @safe nothrow @nogc {
-        channels[] = Channel.init;
-        right.reset();
-    }
-
-    void process(float[] left, float[] rightBuffer, Routing routing, in WahParameters parameters)
-        @safe nothrow @nogc
-    in (left.length == rightBuffer.length && sampleRate > 0)
-    in (parameters.mode >= WahMode.min && parameters.mode <= WahMode.max)
-    in (isFinite(parameters.sensitivityPercent) && isFinite(parameters.manualPercent) &&
-        isFinite(parameters.decayPercent) && isFinite(parameters.mixPercent)) {
-        if (!parameters.enabled) {
-            return;
-        }
-        // The mono pedal: a mono input stays mono, the Stereo switch on or off.
-        const stereo = routing == Routing.stereo;
-        if (right.needsSync(stereo ? Routing.stereo : Routing.mono)) {
-            channels[1] = channels[0];
-        }
+    private Block configure(in WahParameters parameters) @safe nothrow @nogc {
         if (parameters.mode != mode) {
-            // A new mode starts from rest.
-            mode = parameters.mode;
-            channels[] = Channel.init;
+            mode = parameters.mode; // a new mode starts from rest
+            resetChannels();
         }
-        const settings = Settings(mode, parameters.manualPercent / 100.0f,
-                                  parameters.sensitivityPercent / 100.0f,
-                                  parameters.decayPercent / 100.0f);
-        const mix = clamp(parameters.mixPercent, 0.0f, 100.0f) / 100.0f;
-        render(left, settings, mix, channels[0]);
-        if (stereo) {
-            render(rightBuffer, settings, mix, channels[1]);
-        } else {
-            rightBuffer[] = left[];
-        }
+        return Block(Settings(mode, parameters.manualPercent / 100.0f,
+                              parameters.sensitivityPercent / 100.0f,
+                              parameters.decayPercent / 100.0f),
+                     parameters.mixPercent / 100.0f);
     }
 
     /// The pedal on one channel's samples.
-    private void render(float[] buffer, ref const Settings settings, float mix, ref Channel channel)
+    private void run(ref Channel channel, float[] buffer, ref const Block block)
         @safe nothrow @nogc {
+        const settings = block.settings;
+        const mix = block.mix;
         if (!channel.primed) {
             channel.coefficients = design(settings, settings.frequency(channel.detector.envelope));
             channel.primed = true;
@@ -448,7 +424,7 @@ struct Wah
         @safe pure nothrow @nogc {
         const limitedHz = min(hz, 0.45f * sampleRate);
         Coefficients coefficients;
-        coefficients.g = tan(pi * limitedHz / sampleRate);
+        coefficients.g = tan(floatPi * limitedHz / sampleRate);
         final switch (settings.mode) {
             case WahMode.sharp:
                 coefficients.k = 1.0f / sharpFit.q;

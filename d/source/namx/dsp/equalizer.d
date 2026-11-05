@@ -1,7 +1,7 @@
 module namx.dsp.equalizer;
 
-import namx.dsp.core : RightChannel, Routing;
-import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
+import namx.dsp.core : Routing, referenceDbfs;
+import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max, min;
 import std.math : abs, cos, pow, sin, tan, PI, isFinite;
 
@@ -77,9 +77,8 @@ private enum double wiperMargin = 1e-6;
 /// Level's top end: the op-amp's gain-bandwidth over the stage's noise gain.
 private enum double levelGainBandwidthHz = 105_543.0;
 
-/// Every stage clips at one ceiling, +1.8 dB over the guitar's peak whatever the sliders and
-/// Level — re an assumed −6 dBFS post-amp guitar peak, like the other pedal models.
-private enum double referenceDbfs = -6.0;
+/// Every stage clips at one ceiling, +1.8 dB over the guitar's peak (`referenceDbfs`)
+/// whatever the sliders and Level.
 private enum double ceilingDb = 1.8;
 /// The soft clip's exponent: nearly hard, rounded.
 private enum double clipKnee = 10.0;
@@ -299,11 +298,11 @@ private struct Cut
     double b2 = 0;
     double a1 = 0;
     double a2 = 0;
-    CutHistory[2] history;
     bool on = false; // the cut changes the signal; an open one is skipped
 
-    /// Designs it at `hz`; a cut turning on starts from silence.
-    void design(CutKind kind, double hz, double sampleRate) @safe pure nothrow @nogc {
+    /// Designs it at `hz`; returns whether it just turned on (its history then starts from
+    /// silence).
+    bool design(CutKind kind, double hz, double sampleRate) @safe pure nothrow @nogc {
         const f = clamp(hz, 10.0, 0.45 * sampleRate);
         const double w0 = 2.0 * PI * f / sampleRate;
         const cw = cos(w0);
@@ -325,14 +324,12 @@ private struct Cut
         a2 = (1 - alpha) / a0;
         const active = kind == CutKind.low ? hz > lowCutBypassHz
                                            : hz < highCutBypassHz && hz < 0.45 * sampleRate;
-        if (active && !on) {
-            history[] = CutHistory.init;
-        }
+        const turnedOn = active && !on;
         on = active;
+        return turnedOn;
     }
 
-    float process(float input, size_t channel) @safe pure nothrow @nogc {
-        ref h = history[channel];
+    float process(float input, ref CutHistory h) const @safe pure nothrow @nogc {
         const double x = input;
         const y = b0 * x + b1 * h.x1 + b2 * h.x2 - a1 * h.y1 - a2 * h.y2;
         h.x2 = h.x1;
@@ -349,14 +346,26 @@ struct Equalizer
     alias Parameters = EqualizerParameters;
     enum stereoOutput = StereoOutput.none;
 
+    mixin Channels;
+
+    private struct Channel
+    {
+        Ge7Channel pedal;
+        CutHistory lowCut;
+        CutHistory highCut;
+    }
+
+    /// Nothing per block: the filters are designed in `configure` when a setting changes.
+    private struct Block
+    {
+    }
+
     private double sampleRate = 0;
     private Ge7 pedal;
-    private Ge7Channel[2] channels;
     private Cut lowCut;
     private Cut highCut;
     private EqualizerParameters applied; // what the filters are designed for
     private bool designed = false; // at this rate
-    private RightChannel right;
 
     void prepare(double rate) @safe nothrow @nogc
     in (isFinite(rate) && rate > 0) {
@@ -365,56 +374,40 @@ struct Equalizer
         reset();
     }
 
-    void reset() @safe nothrow @nogc {
-        channels[] = Ge7Channel.init;
-        lowCut.history[] = CutHistory.init;
-        highCut.history[] = CutHistory.init;
-        right.reset();
-    }
-
-    void process(float[] left, float[] rightBuffer, Routing routing,
-        in EqualizerParameters parameters) @safe nothrow @nogc
-    in (left.length == rightBuffer.length && sampleRate > 0) {
-        if (!parameters.enabled) {
-            return;
-        }
-        apply(parameters);
-        // No stereo output: only a stereo input keeps two channels (`expand` is mono here).
-        const stereo = routing == Routing.stereo;
-        if (right.needsSync(stereo ? Routing.stereo : Routing.mono)) {
-            channels[1] = channels[0];
-            lowCut.history[1] = lowCut.history[0];
-            highCut.history[1] = highCut.history[0];
-        }
-        foreach (i, ref sample; left) {
-            sample = equalize(sample, 0);
-            rightBuffer[i] = stereo ? equalize(rightBuffer[i], 1) : sample;
-        }
-    }
-
-    /// Designs the filters for new settings, or a new rate.
-    private void apply(in EqualizerParameters parameters) @safe nothrow @nogc {
+    /// Designs the filters for new settings, or a new rate; a cut turning on starts from
+    /// silence.
+    private Block configure(in EqualizerParameters parameters) @safe nothrow @nogc {
         if (designed && parameters.sliders == applied.sliders &&
             parameters.lowCutHz == applied.lowCutHz && parameters.highCutHz == applied.highCutHz) {
-            return;
+            return Block();
         }
         pedal = Ge7.design(parameters.sliders, sampleRate);
-        lowCut.design(CutKind.low, parameters.lowCutHz, sampleRate);
-        highCut.design(CutKind.high, parameters.highCutHz, sampleRate);
+        if (lowCut.design(CutKind.low, parameters.lowCutHz, sampleRate)) {
+            foreach (ref channel; channels) {
+                channel.lowCut = CutHistory.init;
+            }
+        }
+        if (highCut.design(CutKind.high, parameters.highCutHz, sampleRate)) {
+            foreach (ref channel; channels) {
+                channel.highCut = CutHistory.init;
+            }
+        }
         applied = parameters;
         designed = true;
+        return Block();
     }
 
-    /// One sample of `channel` through the pedal, then the Low Cut, then the High Cut.
-    private float equalize(float sample, size_t channel) @safe nothrow @nogc {
-        sample = pedal.process(sample, channels[channel]);
-        if (lowCut.on) {
-            sample = lowCut.process(sample, channel);
+    /// One channel through the pedal, then the Low Cut, then the High Cut.
+    private void run(ref Channel channel, float[] samples, ref const Block) @safe nothrow @nogc {
+        foreach (ref sample; samples) {
+            sample = pedal.process(sample, channel.pedal);
+            if (lowCut.on) {
+                sample = lowCut.process(sample, channel.lowCut);
+            }
+            if (highCut.on) {
+                sample = highCut.process(sample, channel.highCut);
+            }
         }
-        if (highCut.on) {
-            sample = highCut.process(sample, channel);
-        }
-        return sample;
     }
 }
 

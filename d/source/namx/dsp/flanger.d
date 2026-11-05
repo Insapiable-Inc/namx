@@ -1,9 +1,9 @@
 module namx.dsp.flanger;
 
-import namx.dsp.core : DelayLine, RightChannel, Routing, dbToGain;
+import namx.dsp.core : DelayLine, Routing, dbToGain, referenceDbfs, stepForCorner, stepForTime;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
 import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
-import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
+import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp;
 import std.math : abs, exp, pow, PI, isFinite;
 
@@ -41,9 +41,7 @@ struct FlangerParameters
     @Knob("Range", 0, 100, "%") float manualPercent = 100;
 }
 
-/// A hard-played guitar's peak, as for the DD-8 and CE-5: an assumption — the clip sits
-/// 0.55 dB over the guitar's peak in the study's rig.
-private enum referenceDbfs = -6.0f;
+/// The clip, 0.55 dB over the guitar's peak in the study's rig.
 private enum ceilingDb = 0.55f; // re referenceDbfs, on the summed output
 
 /// The tone's own delay (phase slope at 300 Hz–5 kHz), part of every measured spacing:
@@ -132,11 +130,39 @@ struct Flanger
     alias Parameters = FlangerParameters;
     enum stereoOutput = StereoOutput.none;
 
+    mixin Channels;
+
     private struct Channel
     {
+        private float[] storage;
+        DelayLine line;
         BiquadChainState!4 outTone;
         BiquadChainState!4 loopTone;
         float feedback = 0; // the loop's last output
+
+        void prepare(size_t length) @safe nothrow {
+            storage = new float[length];
+            line = DelayLine(storage);
+        }
+
+        void reset() @safe nothrow @nogc {
+            line.clear();
+            rest();
+        }
+
+        /// The loop and the filters from rest; the line keeps its samples.
+        void rest() @safe nothrow @nogc {
+            outTone = outTone.init;
+            loopTone = loopTone.init;
+            feedback = 0;
+        }
+
+        void copyFrom(ref const Channel left) @safe nothrow @nogc {
+            line.copyFrom(left.line);
+            outTone = left.outTone;
+            loopTone = left.loopTone;
+            feedback = left.feedback;
+        }
     }
 
     /// One block's settings, from the knobs.
@@ -154,94 +180,48 @@ struct Flanger
     }
 
     private double sampleRate = 0;
-    private float[] leftStorage;
-    private float[] rightStorage;
-    private DelayLine[2] lines;
     private BiquadChain!4 tone;
     private float smoothing = 0;
     private float glide = 0;
-    private Lfo lfo;
+    private Lfo lfo; // one LFO for both channels
     private Sweep sweep; // gliding toward the knobs
     private bool sweepAtKnobs = true; // after a reset or a new mode: start at the knobs' sweep
-    private Channel[2] channels;
     private FlangerMode mode = FlangerMode.standard;
-    private RightChannel right;
 
     void prepare(double rate) @safe nothrow
     in (isFinite(rate) && rate > 0) {
         sampleRate = rate;
         const length = cast(size_t)(maximumDelayMs * rate / 1000.0) + 4;
-        leftStorage = new float[length];
-        rightStorage = new float[length];
-        lines[0] = DelayLine(leftStorage);
-        lines[1] = DelayLine(rightStorage);
+        foreach (ref channel; channels) {
+            channel.prepare(length);
+        }
         tone.design(wetTone[], rate);
-        smoothing = cast(float)(1.0 - exp(-2.0 * PI * smoothingHz / rate));
-        glide = cast(float)(1.0 - exp(-1.0 / (glideSeconds * rate)));
+        smoothing = stepForCorner(smoothingHz, rate);
+        glide = stepForTime(glideSeconds, rate);
         reset();
     }
 
     void reset() @safe nothrow @nogc {
-        foreach (ref line; lines) {
-            line.clear();
-        }
+        resetChannels();
         lfo = Lfo.init;
-        channels[] = Channel.init;
-        right.reset();
         sweepAtKnobs = true;
     }
 
-    void process(float[] left, float[] rightBuffer, Routing routing,
-        in FlangerParameters parameters) @safe nothrow @nogc
-    in (left.length == rightBuffer.length && sampleRate > 0)
-    in (isFinite(parameters.rateHz) && parameters.rateHz >= 0) {
-        if (!parameters.enabled) {
-            return;
-        }
+    private Block configure(in FlangerParameters parameters) @safe nothrow @nogc {
         if (parameters.mode != mode) {
             // A new mode starts from rest: its loop, filters and LFO, the sweep at the knobs.
             mode = parameters.mode;
-            channels[] = Channel.init;
+            foreach (ref channel; channels) {
+                channel.rest();
+            }
             lfo = Lfo.init;
             sweepAtKnobs = true;
         }
-        const block = settings(parameters);
-        if (sweepAtKnobs) {
-            sweep = block.target;
-            sweepAtKnobs = false;
-        }
-        const route = routing == Routing.expand ? Routing.mono : routing; // no stereo out
-        if (right.needsSync(route)) {
-            lines[1].copyFrom(lines[0]);
-            channels[1] = channels[0];
-        }
-        if (route == Routing.stereo) {
-            foreach (i, ref sample; left) {
-                const delayMs = nextDelayMs(block);
-                sample = processSample(lines[0], channels[0], sample, delayMs, block);
-                rightBuffer[i] = processSample(lines[1], channels[1], rightBuffer[i], delayMs, block);
-            }
-        } else {
-            foreach (i, ref sample; left) {
-                sample = processSample(lines[0], channels[0], sample, nextDelayMs(block), block);
-                rightBuffer[i] = sample;
-            }
-        }
-    }
-
-    private Sweep targetSweep(float manualPercent, float depthPercent) const @safe pure nothrow
-        @nogc {
-        const manual = 1.0f - clamp(manualPercent, 0.0f, 100.0f) / 100.0f;
-        const depth = clamp(depthPercent, 0.0f, 100.0f) / 100.0f;
-        return Sweep(manual, depth, toneDelayMs);
-    }
-
-    private Block settings(in FlangerParameters parameters) const @safe nothrow @nogc {
         Block block;
         block.fs = cast(float) sampleRate;
-        const res = clamp(parameters.resPercent / fullResPercent,
-                          0.0f, 1.0f);
-        block.target = targetSweep(parameters.manualPercent, parameters.depthPercent);
+        const res = parameters.resPercent / fullResPercent;
+        block.target = Sweep(1.0f - parameters.manualPercent / 100.0f,
+                             parameters.depthPercent / 100.0f, toneDelayMs);
         block.phaseStep = parameters.rateHz / block.fs;
         block.ceiling = dbToGain(referenceDbfs + ceilingDb);
         block.ultra = mode == FlangerMode.ultra;
@@ -257,31 +237,38 @@ struct Flanger
             block.wet = dbToGain(standardWetDb);
             block.res = knobMap(clockPositions, standardRes, res);
         }
+        if (sweepAtKnobs) {
+            sweep = block.target;
+            sweepAtKnobs = false;
+        }
         return block;
     }
 
-    private float nextDelayMs(ref const Block block) @safe nothrow @nogc {
+    /// This sample's delay (ms): the sweep glides toward the knobs, the LFO steps.
+    private float next(ref const Block block) @safe nothrow @nogc {
         sweep.floorMs += glide * (block.target.floorMs - sweep.floorMs);
         sweep.swingMs += glide * (block.target.swingMs - sweep.swingMs);
         return sweep.floorMs + sweep.swingMs * lfo.next(block.phaseStep, smoothing);
     }
 
-    private float processSample(ref DelayLine line, ref Channel channel, float x, float delayMs,
-        ref const Block block) @safe nothrow @nogc {
+    /// The mono pedal on one channel.
+    private float tick(ref Channel channel, float x, ref const Block block, float delayMs)
+        @safe nothrow @nogc {
         const d = delayMs * block.fs / 1000.0f;
         const input = x + block.res * channel.feedback;
-        line.push(input);
+        channel.line.push(input);
         float output;
         if (block.ultra) {
             // The dry and three taps, evenly spaced; the loop on the middle one, re-entering
             // ahead of the dry.
-            const middle = line.interpolate(d);
+            const middle = channel.line.interpolate(d);
             channel.feedback = channel.loopTone.process(middle, tone);
-            const taps = block.taps[0] * line.interpolate(0.5f * d) + block.taps[1] * middle +
-                         block.taps[2] * line.interpolate(1.5f * d);
+            const taps = block.taps[0] * channel.line.interpolate(0.5f * d) +
+                         block.taps[1] * middle +
+                         block.taps[2] * channel.line.interpolate(1.5f * d);
             output = block.dry * input + channel.outTone.process(taps, tone);
         } else {
-            channel.feedback = channel.outTone.process(line.interpolate(d), tone);
+            channel.feedback = channel.outTone.process(channel.line.interpolate(d), tone);
             output = block.dry * x + block.wet * channel.feedback;
         }
         return clamp(output, -block.ceiling, block.ceiling);

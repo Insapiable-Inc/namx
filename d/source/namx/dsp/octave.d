@@ -1,11 +1,11 @@
 module namx.dsp.octave;
 
-import namx.dsp.core : RightChannel, Routing, dbToGain;
-import namx.dsp.filters : Biquad, BiquadFilter;
+import namx.dsp.core : Routing, dbToGain, floatPi, referenceDbfs;
+import namx.dsp.filters : Biquad, BiquadFilter, butterworthQ;
 import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
 import namx.dsp.transpose : FilterBankShifter;
 import namx.dsp.yin : YinPitch;
-import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
+import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max, min;
 import std.math : abs, cos, exp, floor, isFinite, pow, sin, sqrt, PI;
 
@@ -57,14 +57,10 @@ enum OctaveMode : ubyte
     poly = 1, /// the polyphonic shifter: chords too
 }
 
-private enum pi = cast(float) PI;
-
 // Where sin, cos or sqrt takes a computed value, the value gets a float of its own first:
 // inlined, DMD evaluates such an operand at x87 extended precision, where the C++ rounds it.
 
-/// A hard-played guitar's peak at NAM-X's input, as for the other pedal models: an
-/// assumption. The levels below are re that peak.
-private enum referenceDbfs = -6.0f;
+// Levels re referenceDbfs.
 private enum clipDb = -8.1f; // the dry path's ceiling, before Direct
 private enum directDb = 0.3f; // the dry at Direct 12:00, re bypass
 
@@ -107,8 +103,6 @@ private enum audibleGate = 1e-4f; // the fade's level from which a wave is synth
 private enum silentGate = 0.01f; // under it, an oscillator starts in step at once
 private enum retuneFraction = 0.01f; // the comparator's band-pass follows YIN past 1 %
 private enum periodTolerance = 0.25f; // a cycle this near the estimate belongs to the note
-private static immutable float[2] butterworth4Q = [0.5412f, 1.3066f];
-private static immutable float[4] butterworth8Q = [0.5098f, 0.6013f, 0.9000f, 2.5629f];
 
 /// Range in Poly: at most `rangeSineMaximum` it's the 7:00 engine; above, the ceiling (Hz;
 /// 12:00 and 5:00 measured, between 494 and 659 Hz and about 1.1 kHz; the rest guessed),
@@ -123,22 +117,42 @@ struct Octave
     alias Parameters = OctaveParameters;
     enum stereoOutput = StereoOutput.none;
 
+    mixin Channels;
+
     @disable this(this); // the shifters own their banks
 
-    private Channel[2] channels;
-    private Poly[2] polys; // [0] the left (or mono) channel's
+    private struct Channel
+    {
+        Tracker tracker;
+        Poly poly;
+
+        void prepare(double sampleRate) @safe nothrow {
+            tracker.prepare(sampleRate);
+            poly.prepare(sampleRate);
+        }
+
+        void reset() @safe nothrow @nogc {
+            tracker.clear();
+            poly.clear();
+        }
+
+        /// The tracker is plain data and copies; the shifters start over, as after a reset
+        /// (copying them could allocate): they lock on within a note's attack.
+        void copyFrom(ref const Channel left) @safe nothrow @nogc {
+            tracker = left.tracker;
+            poly.clear();
+        }
+    }
+
     private OctaveMode lastMode = OctaveMode.vintage; // the engine whose state is held
     private float designedRange = -1; // where the ceiling was last designed
     private float ceiling = 0; // the dry path's clip, re full scale
     private Timing timing;
-    private RightChannel right;
 
     /// Allocates the shifters' banks; resets.
-    void prepare(double sampleRate) @safe
+    void prepare(double sampleRate) @safe nothrow
     in (isFinite(sampleRate) && sampleRate > 0) {
         const rate = cast(float) sampleRate;
-        polys[0].prepare(sampleRate);
-        polys[1].prepare(sampleRate);
         foreach (ref channel; channels) {
             channel.prepare(sampleRate);
         }
@@ -153,70 +167,33 @@ struct Octave
         reset();
     }
 
-    void reset() @safe nothrow @nogc {
-        clear();
-        right.reset();
-    }
-
-    void process(float[] left, float[] rightBuffer, Routing routing,
-        in OctaveParameters parameters) @safe nothrow @nogc
-    in (left.length == rightBuffer.length && timing.sampleRate > 0)
-    in (parameters.mode <= OctaveMode.max) {
-        if (!parameters.enabled) {
-            return;
-        }
-        // No stereo output: an expanded block is a mono one.
-        const stereo = routing == Routing.stereo;
-        if (right.needsSync(stereo ? Routing.stereo : Routing.mono)) {
-            syncRight();
-        }
+    private Block configure(in OctaveParameters parameters) @safe nothrow @nogc {
         if (parameters.mode != lastMode) {
-            clear(); // the other engine starts from rest
+            resetChannels(); // the other engine starts from rest
             lastMode = parameters.mode;
         }
         const block = Block(parameters);
         if (block.shiftDown) {
             designCeiling(block.range);
         }
-        run(left, channels[0], polys[0], block);
-        if (stereo) {
-            run(rightBuffer, channels[1], polys[1], block);
-        } else {
-            rightBuffer[] = left[];
-        }
+        return block;
     }
 
     /// One channel through the pedal, in place.
-    private void run(float[] samples, ref Channel channel, ref Poly poly, ref const Block block)
+    private void run(ref Channel channel, float[] samples, ref const Block block)
         @safe nothrow @nogc {
-        poly.engage(block.shiftDown, block.shiftUp);
+        channel.poly.engage(block.shiftDown, block.shiftUp);
         foreach (ref sample; samples) {
             const x = sample;
-            float wet = channel.track(x, block, timing);
+            float wet = channel.tracker.track(x, block, timing);
             if (block.shiftDown) {
-                wet += block.downGain * polyDownLevel * poly.octaveDown(x);
+                wet += block.downGain * polyDownLevel * channel.poly.octaveDown(x);
             }
             if (block.shiftUp) {
-                wet += block.upGain * polyUpLevel * poly.octaveUp(x);
+                wet += block.upGain * polyUpLevel * channel.poly.octaveUp(x);
             }
             sample = block.directGain * clamp(x, -ceiling, ceiling) + wet;
         }
-    }
-
-    /// A stereo input after mono blocks: the right channel takes the left's tracker (plain
-    /// data). Its shifters start over, as after a reset (copying them could allocate): they
-    /// lock on within a note's attack.
-    private void syncRight() @safe nothrow @nogc {
-        channels[1] = channels[0];
-        polys[1].clear();
-    }
-
-    private void clear() @safe nothrow @nogc {
-        foreach (ref channel; channels) {
-            channel.clear();
-        }
-        polys[0].clear();
-        polys[1].clear();
     }
 
     /// Range's ceiling at `range` (of its travel, above the sine engine's), on both channels.
@@ -226,10 +203,11 @@ struct Octave
         }
         designedRange = range;
         const hz = ceilingHz(range);
-        foreach (k, q; butterworth8Q) {
+        foreach (k, q; butterworthQ!8) {
             const design = Biquad.lowPass(hz, q, timing.sampleRate);
-            polys[0].ceiling[k].coefficients = design;
-            polys[1].ceiling[k].coefficients = design;
+            foreach (ref channel; channels) {
+                channel.poly.ceiling[k].coefficients = design;
+            }
         }
     }
 }
@@ -253,7 +231,7 @@ private struct Block
         upGain = knobGain(parameters.upPercent);
         downGain = knobGain(parameters.downPercent);
         down2Gain = poly ? 0.0f : knobGain(parameters.down2Percent);
-        range = clamp(parameters.down2Percent / 100.0f, 0.0f, 1.0f);
+        range = parameters.down2Percent / 100.0f;
         vintage = !poly;
         sineSub = poly && range <= rangeSineMaximum;
         shiftDown = poly && !sineSub && downGain > 0;
@@ -281,7 +259,7 @@ private struct Crossing
 
 /// One channel's tracker and the octaves it synthesizes: plain data (the right channel's is
 /// copied from the left's).
-private struct Channel
+private struct Tracker
 {
     YinPitch pitch; // the fundamental's period
     BiquadFilter detect; // a band-pass at it: the comparator's input
@@ -305,7 +283,7 @@ private struct Channel
     void prepare(double sampleRate) @safe nothrow @nogc {
         const rate = cast(float) sampleRate;
         pitch.prepare(sampleRate);
-        foreach (k, q; butterworth4Q) {
+        foreach (k, q; butterworthQ!4) {
             band[k].coefficients = Biquad.lowPass(bandHz, q, rate);
         }
         bandLevel.smoothing.a = onePoleCoefficient(envelopeSmoothHz, rate);
@@ -470,7 +448,7 @@ private struct Channel
         }
         float output = 0;
         if (gate > audibleGate) {
-            const radians = 2.0f * pi * sineSub.phase;
+            const radians = 2.0f * floatPi * sineSub.phase;
             output = block.downGain * sineSubLevel * fullEnvelope * gate * sin(radians);
         }
         if (period > 0) {
@@ -670,7 +648,7 @@ in (fraction > rangeSineMaximum) {
 private float upWave(float phase) @safe pure nothrow @nogc {
     float wave = 0;
     foreach (k, harmonic; upHarmonics) {
-        const radians = 2.0f * pi * (k + 1) * phase;
+        const radians = 2.0f * floatPi * (k + 1) * phase;
         wave += harmonic * sin(radians);
     }
     return wave;
@@ -678,7 +656,7 @@ private float upWave(float phase) @safe pure nothrow @nogc {
 
 /// A one-pole low-pass's coefficient for a corner at `frequency` cycles per `rate` samples.
 private float onePoleCoefficient(float frequency, float rate) @safe pure nothrow @nogc {
-    return 1.0f - exp(-2.0f * pi * frequency / rate);
+    return 1.0f - exp(-2.0f * floatPi * frequency / rate);
 }
 
 /// A peak follower's release per sample.
@@ -699,7 +677,7 @@ unittest {
         split.prepare(48_000);
         float[4800] a = void, ar = 0, b = void, br = 0;
         foreach (i, ref sample; a) {
-            sample = 0.5f * sin(2.0f * pi * 110.0f * i / 48_000.0f);
+            sample = 0.5f * sin(2.0f * floatPi * 110.0f * i / 48_000.0f);
         }
         b[] = a[];
         whole.process(a[], ar[], Routing.mono, parameters);

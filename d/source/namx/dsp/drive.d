@@ -1,10 +1,9 @@
 module namx.dsp.drive;
 
-import namx.dsp.core : RightChannel, Routing, dbToGain, powf;
+import namx.dsp.core : Routing, dbToGain, floatPi, powf;
+import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import namx.interop.effects : Clipper;
-import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
-import std.algorithm : clamp;
-import std.math : exp, isFinite, PI;
+import std.math : exp, isFinite;
 
 /// The Overdrive, in front of the amp (DriveProcessor.*): the Tube Screamer's clipping stage
 /// modelled as a circuit (TubeScreamerClipper.h, a wave digital filter run natively through
@@ -32,18 +31,43 @@ struct Drive
     alias Parameters = DriveParameters;
     enum stereoOutput = StereoOutput.none;
 
+    mixin Channels;
+
     @disable this(this); // the circuits are native objects
 
-    private Clipper[2] circuits; // [0] the left (or mono) channel's
-    private float[2] tone = 0; // each channel's low-pass state
+    private struct Channel
+    {
+        Clipper circuit;
+        float tone = 0; // the low-pass's state
+
+        void reset() nothrow @nogc {
+            circuit.reset();
+            tone = 0;
+        }
+
+        /// The circuit can't be copied (its elements refer to each other): a cleared one
+        /// settles within a few samples and has no tail.
+        void copyFrom(ref const Channel left) nothrow @nogc {
+            circuit.reset();
+            tone = left.tone;
+        }
+    }
+
+    /// One block's settings, from the knobs.
+    private struct Block
+    {
+        float drive; // 0–1
+        float toneStep; // the low-pass's step per sample
+        float level; // Level and the trim
+    }
+
     private float rate = 0;
-    private RightChannel right;
 
     /// Creates the circuits for `sampleRate` (allocates natively) and resets.
     void prepare(double sampleRate)
     in (isFinite(sampleRate) && sampleRate > 0) {
-        foreach (ref circuit; circuits) {
-            circuit.prepare(sampleRate);
+        foreach (ref channel; channels) {
+            channel.circuit.prepare(sampleRate);
         }
         rate = cast(float) sampleRate;
         reset();
@@ -51,17 +75,9 @@ struct Drive
 
     /// Frees the circuits.
     void dispose() nothrow @nogc {
-        foreach (ref circuit; circuits) {
-            circuit.dispose();
+        foreach (ref channel; channels) {
+            channel.circuit.dispose();
         }
-    }
-
-    void reset() nothrow @nogc {
-        foreach (ref circuit; circuits) {
-            circuit.reset();
-        }
-        tone[] = 0;
-        right.reset();
     }
 
     /// The oversampling's latency while it runs, in ms.
@@ -69,40 +85,18 @@ struct Drive
         return enabled && rate > 0 ? Clipper.latencySamples / rate * 1000 : 0;
     }
 
-    void process(float[] left, float[] rightBuffer, Routing routing,
-        in DriveParameters parameters) nothrow @nogc
-    in (left.length == rightBuffer.length && rate > 0) {
-        if (!parameters.enabled) {
-            return;
-        }
-        // No stereo output: an expanded block is a mono one.
-        const stereo = routing == Routing.stereo;
-        if (right.needsSync(stereo ? Routing.stereo : Routing.mono)) {
-            // The circuit can't be copied (its elements refer to each other): a cleared one
-            // settles within a few samples and has no tail (DriveProcessor::sync_right_channel).
-            circuits[1].reset();
-            tone[1] = tone[0];
-        }
-        const drive = clamp(parameters.drivePercent, 0.0f, 100.0f) / 100;
-        const toneFraction = clamp(parameters.tonePercent, 0.0f, 100.0f) / 100;
-        const cornerHz = toneLowestHz * powf(toneSweepRatio, toneFraction);
-        const toneStep = 1 - exp(-2.0f * cast(float) PI * cornerHz / rate);
-        const level = dbToGain(parameters.levelDb) * makeupGain;
-        run(left, 0, drive, toneStep, level);
-        if (stereo) {
-            run(rightBuffer, 1, drive, toneStep, level);
-        } else {
-            rightBuffer[] = left[];
-        }
+    private Block configure(in DriveParameters parameters) const nothrow @nogc {
+        const cornerHz = toneLowestHz * powf(toneSweepRatio, parameters.tonePercent / 100);
+        return Block(parameters.drivePercent / 100, 1 - exp(-2.0f * floatPi * cornerHz / rate),
+                     dbToGain(parameters.levelDb) * makeupGain);
     }
 
     /// One channel through its circuit, the tone low-pass and Level, in place.
-    private void run(float[] samples, size_t channel, float drive, float toneStep, float level)
-        nothrow @nogc {
-        circuits[channel].drive(drive);
+    private void run(ref Channel channel, float[] samples, ref const Block block) nothrow @nogc {
+        channel.circuit.drive(block.drive);
         foreach (ref sample; samples) {
-            tone[channel] += toneStep * (circuits[channel].process(sample) - tone[channel]);
-            sample = tone[channel] * level;
+            channel.tone += block.toneStep * (channel.circuit.process(sample) - channel.tone);
+            sample = channel.tone * block.level;
         }
     }
 }

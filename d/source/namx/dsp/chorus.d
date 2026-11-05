@@ -1,7 +1,7 @@
 module namx.dsp.chorus;
 
-import namx.dsp.core : DelayLine, RightChannel, Routing, dbToGain;
-import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
+import namx.dsp.core : DelayLine, Routing, dbToGain, referenceDbfs, stepForCorner;
+import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
 import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
 import std.algorithm : clamp, max, min;
@@ -35,9 +35,6 @@ struct ChorusParameters
     @Knob("High", 0, 100, "%") float highPercent = 100; /// ditto
 }
 
-/// A hard-played guitar's peak after a loudness-normalized amp model, as for the DD-8: an
-/// assumption, the pedal sat before the amp.
-private enum referenceDbfs = -6.0f;
 
 private enum dryGainDb = 0.35f;
 private enum dryLatencyMs = 0.98f;
@@ -154,9 +151,8 @@ private struct Tone
             highDesignedFor = highKnob;
             highCoefficient = highKnob >= 1
                                   ? 1.0f
-                                  : cast(float)(1.0 - exp(-2.0 * PI *
-                                                          knobMapLog(clockPositions, highHz,
-                                                                     highKnob) / sampleRate));
+                                  : stepForCorner(knobMapLog(clockPositions, highHz, highKnob),
+                                                  sampleRate);
             highGain = dbToGain(knobMap(clockPositions, highGainDb, highKnob));
         }
     }
@@ -182,14 +178,29 @@ struct Chorus
     alias Parameters = ChorusParameters;
     enum stereoOutput = StereoOutput.switchable;
 
-    private double sampleRate = 0;
-    private float lfoPhase = 0;
-    private float[] leftStorage;
-    private float[] rightStorage;
-    private DelayLine[2] lines;
-    private Tone tone;
-    private ToneState[2] toneStates;
-    private RightChannel right;
+    mixin Channels;
+
+    private struct Channel
+    {
+        private float[] storage;
+        DelayLine line;
+        ToneState tone;
+
+        void prepare(size_t length) @safe nothrow {
+            storage = new float[length];
+            line = DelayLine(storage);
+        }
+
+        void reset() @safe nothrow @nogc {
+            line.clear();
+            tone = ToneState.init;
+        }
+
+        void copyFrom(ref const Channel left) @safe nothrow @nogc {
+            line.copyFrom(left.line);
+            tone = left.tone;
+        }
+    }
 
     /// One block's settings, from the knobs.
     private struct Block
@@ -210,71 +221,27 @@ struct Chorus
         float wet;
     }
 
+    private double sampleRate = 0;
+    private float lfoPhase = 0; // one LFO for both channels
+    private Tone tone;
+
     void prepare(double rate) @safe nothrow
     in (isFinite(rate) && rate > 0) {
         sampleRate = rate;
         const length = cast(size_t)(maximumDelayMs * rate / 1000.0f) + 4;
-        leftStorage = new float[length];
-        rightStorage = new float[length];
-        lines[0] = DelayLine(leftStorage);
-        lines[1] = DelayLine(rightStorage);
+        foreach (ref channel; channels) {
+            channel.prepare(length);
+        }
         tone.prepare(rate);
         reset();
     }
 
     void reset() @safe nothrow @nogc {
-        foreach (ref line; lines) {
-            line.clear();
-        }
+        resetChannels();
         lfoPhase = 0;
-        toneStates[] = ToneState.init;
-        right.reset();
     }
 
-    void process(float[] left, float[] rightBuffer, Routing routing,
-        in ChorusParameters parameters) @safe nothrow @nogc
-    in (left.length == rightBuffer.length && sampleRate > 0) {
-        if (!parameters.enabled) {
-            return;
-        }
-        if (right.needsSync(routing)) {
-            lines[1].copyFrom(lines[0]);
-            toneStates[1] = toneStates[0];
-        }
-        const block = settings(parameters);
-        final switch (routing) {
-            case Routing.mono:
-                foreach (i, ref sample; left) {
-                    const output = processSample(lines[0], toneStates[0], sample, block);
-                    sample = output.dry + output.wet;
-                    rightBuffer[i] = sample;
-                    advance(block);
-                }
-                break;
-            case Routing.stereo:
-                // The mono pedal on each channel, one LFO.
-                foreach (i, ref sample; left) {
-                    const outputLeft = processSample(lines[0], toneStates[0], sample, block);
-                    const outputRight =
-                        processSample(lines[1], toneStates[1], rightBuffer[i], block);
-                    sample = outputLeft.dry + outputLeft.wet;
-                    rightBuffer[i] = outputRight.dry + outputRight.wet;
-                    advance(block);
-                }
-                break;
-            case Routing.expand:
-                // The pedal's two outputs: A (left) the chorus alone, B (right) the dry alone.
-                foreach (i, ref sample; left) {
-                    const output = processSample(lines[0], toneStates[0], sample, block);
-                    sample = output.wet;
-                    rightBuffer[i] = output.dry;
-                    advance(block);
-                }
-                break;
-        }
-    }
-
-    private Block settings(in ChorusParameters parameters) @safe nothrow @nogc {
+    private Block configure(in ChorusParameters parameters) @safe nothrow @nogc {
         Block block;
         block.fs = cast(float) sampleRate;
         block.sweep = Sweep(parameters.depthPercent / 100.0f, parameters.rateHz);
@@ -283,25 +250,45 @@ struct Chorus
         block.inputCeiling = dbToGain(referenceDbfs + inputCeilingDb);
         block.wetCeiling = dbToGain(referenceDbfs + wetCeilingDb);
         block.dryGain = dbToGain(dryGainDb);
-        tone.setKnobs(clamp(parameters.lowPercent, 0.0f, 100.0f) / 100.0f,
-                      clamp(parameters.highPercent, 0.0f, 100.0f) / 100.0f, sampleRate);
+        tone.setKnobs(parameters.lowPercent / 100.0f, parameters.highPercent / 100.0f, sampleRate);
         return block;
     }
 
-    private Output processSample(ref DelayLine line, ref ToneState state, float x,
-        ref const Block block) @safe nothrow @nogc {
-        const input = clamp(x, -block.inputCeiling, block.inputCeiling);
-        line.push(input);
-        const delayed = line.interpolate(block.sweep.delayMs(lfoPhase) * block.fs / 1000.0f);
-        const wet = clamp(block.level * delayed, -block.wetCeiling, block.wetCeiling);
-        return Output(block.dryGain * input, state.process(wet, tone));
-    }
-
-    private void advance(ref const Block block) @safe pure nothrow @nogc {
+    /// The LFO's phase for this sample; then it advances.
+    private float next(ref const Block block) @safe pure nothrow @nogc {
+        const phase = lfoPhase;
         lfoPhase += block.phaseStep;
         if (lfoPhase >= 1) {
             lfoPhase -= 1;
         }
+        return phase;
+    }
+
+    /// The mono pedal on one channel: dry and wet together.
+    private float tick(ref Channel channel, float x, ref const Block block, float phase)
+        @safe nothrow @nogc {
+        const output = outputs(channel, x, block, phase);
+        return output.dry + output.wet;
+    }
+
+    /// The pedal's two outputs: A (left) the chorus alone, B (right) the dry alone.
+    private void widen(float[] left, float[] right, ref const Block block) @safe nothrow @nogc {
+        foreach (i, ref sample; left) {
+            const output = outputs(channels[0], sample, block, next(block));
+            sample = output.wet;
+            right[i] = output.dry;
+        }
+    }
+
+    /// One sample through the pedal on `channel`: its dry and wet apart.
+    private Output outputs(ref Channel channel, float x, ref const Block block, float phase)
+        @safe nothrow @nogc {
+        const input = clamp(x, -block.inputCeiling, block.inputCeiling);
+        channel.line.push(input);
+        const delayed =
+            channel.line.interpolate(block.sweep.delayMs(phase) * block.fs / 1000.0f);
+        const wet = clamp(block.level * delayed, -block.wetCeiling, block.wetCeiling);
+        return Output(block.dryGain * input, channel.tone.process(wet, tone));
     }
 }
 
