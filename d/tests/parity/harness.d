@@ -58,7 +58,13 @@ struct Case
 
 __gshared Case[] cases;
 
+/// Adds a case; a name already taken is an error (the second would never run).
 void register(string name, float tolerance, Render render) {
+    import std.algorithm : canFind;
+
+    if (cases.canFind!(c => c.name == name)) {
+        throw new Error("duplicate parity case " ~ name);
+    }
     cases ~= Case(name, tolerance, render);
 }
 

@@ -1,24 +1,15 @@
 #!/usr/bin/env bash
-# The DSP's parity with the C++ effects, every case (d/tests/parity/run.sh), and the DSP
-# modules' own unit tests, unoptimized and with -O -inline (an inliner bug once showed only in
-# the second).
+# The DSP's parity with the C++ effects, every case (d/tests/parity/run.sh), and the DSP and NAM
+# modules' own unit tests, unoptimized and with -O -inline.
 set -euo pipefail
-cd "$(dirname "$0")/../.."
-bridge_dir=${NAMX_D_BUILD:-/tmp/namx-d-build}
-export NAMX_D_BUILD="$bridge_dir"
+source "$(dirname "$0")/lib.sh"
 bash d/tests/parity/run.sh
-cmake --build "$bridge_dir" --target namx_nam -j"$(nproc)" > /dev/null
-test_dir=$(mktemp -d)
-trap 'rm -rf "$test_dir"' EXIT
-for mode in debug optimized; do
-    flags=()
-    if [[ "$mode" == optimized ]]; then
-        flags=(-O -inline)
-    fi
-    dmd -de "${flags[@]}" -unittest -main -Id/source -Jd/data -of="$test_dir/units" d/source/namx/dsp/*.d \
-        d/source/namx/nam/*.d \
-        d/source/namx/interop/effects.d d/source/namx/interop/nam.d \
-        -L-L"$bridge_dir" -L-lnamx_effects -L-lnamx_nam -L-rpath="$bridge_dir"
+cmake --build "$build_dir" --target namx_nam -j"$(nproc)" > /dev/null
+for mode in "${modes[@]}"; do
+    flags_for "$mode"
+    dmd -de "${flags[@]}" -unittest -main -Id/source -Jd/data -of="$scratch/units" \
+        d/source/namx/dsp/*.d d/source/namx/nam/*.d d/source/namx/interop/effects.d \
+        d/source/namx/interop/nam.d "${links[@]}"
     echo "== DSP unit tests, $mode"
-    "$test_dir/units"
+    "$scratch/units"
 done

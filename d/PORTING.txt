@@ -1,9 +1,9 @@
 NAM-X D DSP port
 Branch: port/d-core-dsp, on pedals/all (the rack of Boss pedal models, 2026-11-03)
 
-Build (Linux, installed DMD/Phobos and C++ toolchain; vendored dependencies)
-  cmake -S d -B /tmp/namx-d-build -DCMAKE_BUILD_TYPE=Release
-  cmake --build /tmp/namx-d-build -j2
+Build (Linux, installed DMD/Phobos, LDC and C++ toolchain; vendored dependencies)
+  cmake -S d -B build-d -DCMAKE_BUILD_TYPE=Release
+  cmake --build build-d -j"$(nproc)"
 
 This produces libnamx_d.a, libnamx_nam.so and libnamx_effects.so.
 Enable the existing platform driver adapters with -DNAMX_D_BACKENDS=ON.
@@ -11,11 +11,14 @@ That optional target needs the existing Qt6 Core and JACK development packages
 on Linux. Windows selects the vendored ASIO SDK and WASAPI sources. No fetching,
 installation or package manager is involved.
 
-Validation
-  bash d/tests/test-all.sh          everything below (NAMX_D_BUILD: the build directory)
-  bash d/tests/test-dsp.sh          parity with the C++ effects; the DSP modules' unit tests,
+Validation (the scripts share d/tests/lib.sh: the build in build-d/ at the repository root,
+or NAMX_D_BUILD; each run's binaries and temporary files in a directory there, removed after)
+  d/tests/test-all.sh               everything below
+  d/tests/test-dsp.sh               parity with the C++ effects; the DSP modules' unit tests,
                                     unoptimized and -O -inline
   d/tests/parity/run.sh [case…]     parity alone: every case, or the named ones
+  d/tests/dsp-bench.sh [options]    the D effects' speed per stage (LDC), beside namx-bench's
+  d/tests/nam-bench.sh [files]      the D NAM models' speed against the C++ core's (LDC)
 
 test-all.sh builds the native boundaries, tests NAM directly and through D,
 runs test-dsp.sh, the engine's lifecycle/concurrency tests in debug and
@@ -33,6 +36,8 @@ Parity with the C++ effects (d/tests/parity)
   Stereo switch on; `dynamic` ones put a loud/quiet envelope on the input, for
   the detectors (gates closing, compressors recovering, envelopes falling).
 - Every D build runs twice, unoptimized and -O -inline: both must pass.
+- Each C++ case needs its D twin and each name is unique: the run fails on a
+  reference without a D case, and either side's registry on a duplicate.
 - A new effect, mode or code path gets a case. While one effect is in
   progress, PARITY_CPP, PARITY_TESTS and PARITY_MODULES narrow the build
   (run.sh's header).

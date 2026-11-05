@@ -72,6 +72,12 @@ struct Case
     Case(std::string case_name, std::function<void(FILE*)> writer)
         : name(std::move(case_name))
         , write(std::move(writer)) {
+        for (const Case* other : registry()) {
+            if (other->name == name) { // one would overwrite the other's reference
+                std::fprintf(stderr, "duplicate parity case %s\n", name.c_str());
+                std::abort();
+            }
+        }
         registry().push_back(this);
     }
 };

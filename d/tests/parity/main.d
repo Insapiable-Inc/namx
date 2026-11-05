@@ -2,13 +2,13 @@ module parity.main;
 
 import parity.harness;
 import std.algorithm : canFind, sort;
-import std.file : exists, read;
-import std.path : buildPath;
+import std.file : SpanMode, dirEntries, exists, read;
+import std.path : baseName, buildPath, stripExtension;
 import std.stdio : writefln;
 
 /// Runs every registered D case (or the ones named after the directory) against the C++
 /// output reference.cpp wrote there: `parity <directory> [name…]`. Exit status 1 when a case
-/// is past its tolerance or has no C++ output.
+/// is past its tolerance, has no C++ output, or a C++ output has no D case.
 int main(string[] args) {
     if (args.length < 2) {
         writefln("usage: parity <directory> [case…]");
@@ -36,6 +36,13 @@ int main(string[] args) {
                  passed ? "" : "  FAILED");
         failures += !passed;
         ++run;
+    }
+    foreach (entry; dirEntries(directory, "*.bin", SpanMode.shallow)) {
+        const name = entry.name.baseName.stripExtension;
+        if (!chosen.canFind!(c => c.name == name)) {
+            writefln("%-36s no D case (a C++ case without its twin)", name);
+            ++failures;
+        }
     }
     writefln("%d case(s), %d failed", run, failures);
     return failures || !run ? 1 : 0;
