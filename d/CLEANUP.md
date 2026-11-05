@@ -35,6 +35,18 @@ from memory, only when the rate or block size changes), cabinet.d (a cut coming 
 clean); the restyles bit-identical where they didn't fix something. Left in §6: interop/ (the
 C++ bridges — restyle, or replace the backend with JACK called from D).
 
+**Progress (2026-11-05, the user's answers):** glibc's transcendental functions (dsp/math.d;
+63 of 79 parity cases bit-exact, the rest the RV-6's measured starts at 4.3e-5); the OC-5
+dropped (1.16 moot); 1.17 fixed (a bug: with Stereo off the delay's sides wander alike);
+interop/ replaced — JACK from D (audio/jack.d, libjack.d; the C++ backend bridge, its CMake
+option and the Qt dependency gone), the Drive's WDF in D (dsp/tubescreamer.d, bit-exact,
+1.6× the C++'s time), flush-to-zero in D, the NAM bridge's D side moved to
+tests/reference/ (the parity reference only). So §6's interop/ and the d/native/ items below
+about the backend and effects bridges are moot. New: d/app/namx_d.d, a terminal host
+(`d/app/build.sh`). Open: the cabinet's spectral products (1.5× the C++'s; PORTING.txt's
+"Speed"); a rate or period change prepares the engine on JACK's thread while the control
+thread may be loading (as in the C++).
+
 Ground rules for the cleanup:
 - Parity must stay green in both builds (`bash d/tests/test-all.sh`). Helper extraction
   must keep each call site's exact float/double expression (the x87 workarounds are
