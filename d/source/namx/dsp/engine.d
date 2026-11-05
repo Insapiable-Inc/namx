@@ -264,8 +264,7 @@ final class AudioEngine
         }
     }
 
-    /// Frees the native resources (the model, the IR, the Drive's circuit); the engine is
-    /// unusable afterwards.
+    /// Frees the published settings, models and IRs; the engine is unusable afterwards.
     void dispose() {
         static foreach (i, E; Effects) {
             static if (__traits(hasMember, E, "dispose")) {

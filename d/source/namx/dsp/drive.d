@@ -3,13 +3,13 @@ module namx.dsp.drive;
 import namx.dsp.core : dbToGain;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput;
 import namx.dsp.math : floatPi, exp, pow;
-import namx.interop.effects : Clipper;
+import namx.dsp.tubescreamer : ClippingStage;
 import std.math : isFinite;
 
 /// The Overdrive, in front of the amp (DriveProcessor.*): the Tube Screamer's clipping stage
-/// modelled as a circuit (TubeScreamerClipper.h, a wave digital filter run natively through
-/// the effects bridge: only what's above ~720 Hz gets the gain and the diodes, the clean signal
-/// is added back), then a tone low-pass and Level. No stereo output: a stereo input runs each
+/// modelled as a circuit (tubescreamer.d, a wave digital filter: only what's above ~720 Hz
+/// gets the gain and the diodes, the clean signal is added back), then a tone low-pass and
+/// Level. No stereo output: a stereo input runs each
 /// channel through its own circuit.
 struct DriveParameters
 {
@@ -34,11 +34,9 @@ struct Drive
 
     mixin Channels;
 
-    @disable this(this); // the circuits are native objects
-
     private struct Channel
     {
-        Clipper circuit;
+        ClippingStage circuit;
         float tone = 0; // the low-pass's state
 
         void reset() nothrow @nogc {
@@ -46,8 +44,8 @@ struct Drive
             tone = 0;
         }
 
-        /// The circuit can't be copied (its elements refer to each other): a cleared one
-        /// settles within a few samples and has no tail.
+        /// The circuit is cleared rather than copied, as the C++ does (chowdsp's elements
+        /// refer to each other): it settles within a few samples and has no tail.
         void copyFrom(ref const Channel left) nothrow @nogc {
             circuit.reset();
             tone = left.tone;
@@ -64,7 +62,7 @@ struct Drive
 
     private float rate = 0;
 
-    /// Creates the circuits for `sampleRate` (allocates natively) and resets.
+    /// Prepares the circuits for `sampleRate` and resets.
     void prepare(double sampleRate)
     in (isFinite(sampleRate) && sampleRate > 0) {
         foreach (ref channel; channels) {
@@ -74,16 +72,9 @@ struct Drive
         reset();
     }
 
-    /// Frees the circuits.
-    void dispose() nothrow @nogc {
-        foreach (ref channel; channels) {
-            channel.circuit.dispose();
-        }
-    }
-
     /// The oversampling's latency while it runs, in ms.
     double latencyMs(bool enabled) const nothrow @nogc {
-        return enabled && rate > 0 ? Clipper.latencySamples / rate * 1000 : 0;
+        return enabled && rate > 0 ? ClippingStage.latencySamples / rate * 1000 : 0;
     }
 
     private Block configure(in DriveParameters parameters) const nothrow @nogc {

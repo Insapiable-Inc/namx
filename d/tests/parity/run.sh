@@ -6,8 +6,8 @@
 #   PARITY_CPP     the C++ case files     (default: d/tests/parity/*.cpp but reference.cpp)
 #   PARITY_TESTS   the D test modules     (default: d/tests/parity/*_test.d)
 #   PARITY_MODULES the D modules to build (default: d/source/namx/dsp/*.d but engine.d and
-#                  amplifier.d, which need the NAM bridge; plus interop/effects.d)
-#   NAMX_D_BUILD   the native bridge's build directory (default build-d/ at the repository root)
+#                  amplifier.d, which need the NAM modules)
+#   NAMX_D_BUILD   the build directory (default build-d/ at the repository root)
 #   PARITY_OUT     where the references and binaries go (default: a fresh directory in it)
 # Every D build runs twice, unoptimized and with -O -inline: both must pass.
 set -euo pipefail
@@ -35,7 +35,7 @@ fi
 if [[ -n "${PARITY_MODULES:-}" ]]; then
     read -r -a d_modules <<< "$PARITY_MODULES"
 else
-    d_modules=(d/source/namx/interop/effects.d)
+    d_modules=()
     for file in d/source/namx/dsp/*.d; do
         if [[ "$file" != */engine.d && "$file" != */amplifier.d ]]; then
             d_modules+=("$file")
@@ -47,9 +47,6 @@ fi
 # the reference for the arithmetic, not the speed.
 cpp_sources=(src/dsp/{Chorus,Compressor,Delay,Drive,DynamicWah,EQ,Flanger,NoiseGate,Phaser,Reverb,Rotary,Tremolo,Volume}Processor.cpp)
 
-cmake -S d -B "$build_dir" -DCMAKE_BUILD_TYPE=Release > /dev/null
-cmake --build "$build_dir" --target namx_effects -j"$(nproc)" > /dev/null
-
 c++ -std=c++23 -O2 -DNAM_SAMPLE_FLOAT -Isrc/dsp -Id/tests/parity \
     -isystem external/chowdsp_wdf/include -isystem external/signalsmith-stretch/include \
     -isystem external/signalsmith-linear/include \
@@ -59,8 +56,7 @@ c++ -std=c++23 -O2 -DNAM_SAMPLE_FLOAT -Isrc/dsp -Id/tests/parity \
 for mode in "${modes[@]}"; do
     flags_for "$mode"
     dmd -de "${flags[@]}" -Id/source -Id/tests -Jd/data -of="$out/parity-$mode" \
-        d/tests/parity/main.d d/tests/parity/harness.d "${d_tests[@]}" "${d_modules[@]}" \
-        -L-L"$build_dir" -L-lnamx_effects -L-rpath="$build_dir"
+        d/tests/parity/main.d d/tests/parity/harness.d "${d_tests[@]}" "${d_modules[@]}"
     echo "== D, $mode"
     "$out/parity-$mode" "$out" "$@"
 done

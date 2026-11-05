@@ -10,12 +10,12 @@ cmake --build "$build_dir" -j"$(nproc)" > /dev/null
 ctest --test-dir "$build_dir" --output-on-failure
 bash d/tests/test-dsp.sh
 
-sources=(d/source/namx/dsp/*.d d/source/namx/nam/*.d d/source/namx/interop/effects.d)
+sources=(d/source/namx/dsp/*.d d/source/namx/nam/*.d)
 nam_sources=(d/source/namx/nam/*.d)
 for mode in "${modes[@]}"; do
     flags_for "$mode"
     dmd -de "${flags[@]}" -Id/source -Jd/data -of="$scratch/engine" d/tests/engine_test.d \
-        "${sources[@]}" "${links[@]}"
+        "${sources[@]}"
     echo "== Engine, $mode"
     "$scratch/engine"
     dmd -de "${flags[@]}" -unittest -main -Id/source -of="$scratch/nam-units" "${nam_sources[@]}"
@@ -31,6 +31,6 @@ dmd -de -Id/tests -of="$scratch/reference" d/tests/reference_test.d d/tests/refe
 echo "== The C++ NAM core's bridge"
 "$scratch/reference"
 dmd -de -Id/source -Jd/data -of="$scratch/backend" d/tests/backend_test.d "${sources[@]}" \
-    d/source/namx/audio/*.d "${links[@]}" -L-ljack
+    d/source/namx/audio/*.d -L-ljack
 echo "== JACK backend"
 "$scratch/backend"

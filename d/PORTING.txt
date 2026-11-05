@@ -5,11 +5,9 @@ Build (Linux, installed DMD/Phobos, LDC and C++ toolchain; vendored dependencies
   cmake -S d -B build-d -DCMAKE_BUILD_TYPE=Release
   cmake --build build-d -j"$(nproc)"
 
-This produces libnamx_d.a, libnamx_nam.so and libnamx_effects.so.
-Enable the existing platform driver adapters with -DNAMX_D_BACKENDS=ON.
-That optional target needs the existing Qt6 Core and JACK development packages
-on Linux. Windows selects the vendored ASIO SDK and WASAPI sources. No fetching,
-installation or package manager is involved.
+This produces libnamx_d.a and libnamx_nam.so (the C++ NAM core, the tests' parity
+reference). The D code needs only libjack (jackd's or PipeWire's) for audio. No
+fetching, installation or package manager is involved.
 
 Validation (the scripts share d/tests/lib.sh: the build in build-d/ at the repository root,
 or NAMX_D_BUILD; each run's binaries and temporary files in a directory there, removed after)
@@ -120,7 +118,8 @@ Migration map (all src/dsp responsibilities)
   StretchShifter.h              not ported: the RV-6 prepares one and never runs it (its grain
                                   shifter is the one fitted), and no other effect uses it
   DriveProcessor.*              dsp/drive.d
-  TubeScreamerClipper.h         native/effects_bridge.* (chowdsp WDF boundary)
+  TubeScreamerClipper.h         dsp/tubescreamer.d (chowdsp's WDF elements and diode pair,
+                                  ported for the one circuit; bit-exact)
   FilterBankShifter.h           dsp/transpose.d FilterBankShifter
   TransposeProcessor.h          dsp/transpose.d Transpose
   WavReader.*                   dsp/wav.d
@@ -146,10 +145,9 @@ The pedal models' studies (captures/<maker>/<pedal>/README.md) are the
 reference for what each fitted number means; the D modules cite them, as the
 C++ headers do.
 
-The D port is Linux only and all D but the Drive's clipping circuit
-(chowdsp's wave digital filter, through native/effects_bridge.*) and, for the
-tests, the C++ NAM core as the parity reference. Audio goes through libjack's C
-API. The C++ application/UI is unchanged and isn't wired to this D engine; there
+The D port is Linux only and all D: C is reached only through libjack's API
+(audio) and glibc's math (dsp/math.d). The tests also build the C++ effects and
+NAM core as the parity references. The C++ application/UI is unchanged and isn't wired to this D engine; there
 is no D GUI yet.
 
 Behavior and numerical differences
@@ -219,6 +217,11 @@ Speed (LDC -O3 -mcpu=native; tests/dsp_bench.d against bench/NamxBench.cpp):
   namx.dsp.math.
 - Benchmark against the C++ built as the app builds it (-march=native): the
   NAM bridge's core was once built without it, and flattered the D port.
+- The Drive's circuit (dsp/tubescreamer.d) is bit-exact with chowdsp's but
+  1.6x the C++'s time (22.5 against 14.2 us per block): its filters cost the
+  same, the circuit's steps (one sample's four depend on each other through
+  the capacitor) take about twice as long; LDC already runs the diode pair's
+  two Wright-omega evaluations as one two-lane SIMD computation.
 - Compare like with like: a stage alone runs mono, in the chain it may run
   stereo (twice the work). The cabinet was once called level with the C++ from
   its mono time against the C++'s stereo one; it is 1.5x the C++'s (8.7 against
