@@ -5,6 +5,12 @@ file(GLOB_RECURSE NAM_SOURCES CONFIGURE_DEPENDS "${NAM_ROOT}/NAM/*.cpp")
 add_library(namx_nam SHARED native/nam_bridge.cpp ${NAM_SOURCES})
 target_compile_features(namx_nam PUBLIC cxx_std_23)
 target_compile_definitions(namx_nam PUBLIC NAM_SAMPLE_FLOAT NAM_ENABLE_A2_FAST)
+# The parity and speed reference must be the core as the app builds it (NAM_NATIVE_OPT there):
+# without these, Eigen runs SSE2 and every speed comparison flatters the D port.
+option(NAMX_D_NATIVE_OPT "Build the C++ references for this CPU, as the app's release does" ON)
+if(NAMX_D_NATIVE_OPT AND NOT MSVC)
+    target_compile_options(namx_nam PRIVATE -march=native)
+endif()
 target_include_directories(namx_nam PUBLIC native)
 target_include_directories(namx_nam SYSTEM PUBLIC
     "${NAM_ROOT}" "${NAM_ROOT}/Dependencies/eigen"

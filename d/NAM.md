@@ -60,18 +60,26 @@ Run: `test-all.sh` runs the NAM unit tests and parity (example models). On a who
 
 ## Speed (tests/nam_bench.d, `tests/nam-bench.sh`, LDC -O3 -mcpu=native)
 
-D time over the C++ core's, blocks of 256 (lower is faster): A1 standard 0.78, A2 0.85, A1 lite
-0.83, the 10-channel kernel-6 stacks 0.66, 32/8 0.59, 8×4 0.81. What got it there: the width as
-a template argument (unrolled, vectorized loops), sums in local arrays (no aliasing → registers),
-several independent partial-sum chains for widths ≤ 8 (one 8-wide sum is a chain of dependent
-FMAs), forced inlining of `Sums`, starting sums from the bias (no `memcpy` per frame), fixed-size
-residual loops. DMD builds are ~3× slower: use LDC for anything that plays.
+**Correction (2026-11-05):** the first measurements (D at 0.6–0.9× the C++'s time) compared
+against the NAM bridge's C++ core, which CMake built `-O3` without `-march`: Eigen with SSE2,
+4-wide, against D's 8-wide AVX2. Against the core built as the app builds it (`-march=native`),
+D takes **1.57×** the C++'s time on A1 standard and **1.62×** on A2 (blocks of 128); letting LDC
+fuse into FMA (`-fp-contract=fast`) gives 1.87× and 1.42×. The bridge now builds the core with
+the app's flags (NAMX_D_NATIVE_OPT, on by default), so nam_bench compares like with like.
+
+What the D kernels do so far: the width as a template argument (unrolled, vectorized loops),
+sums in local arrays (no aliasing → registers), several independent partial-sum chains for widths
+≤ 8, forced inlining of `Sums`, sums started from the bias, fixed-size residual loops. What
+Eigen still does better: register tiling — several frames per weight load (a GEMM), where the D
+kernel reloads every weight column for every frame. DMD builds are ~3× slower: use LDC.
 
 ## Next
 
-1. Build the D engine with LDC (CMake builds `libnamx_d.a` with DMD; nothing links it yet).
-2. Optional: the slimmable size control (Full/Lite choice), LSTM/ConvNet/A2 options when a model
+1. Speed: a multi-frame kernel (several frames per weight load, as Eigen's GEMM tiles) to close
+   the 1.6× gap; see the effects' numbers in the D engine benchmark too.
+2. Build the D engine with LDC (CMake builds `libnamx_d.a` with DMD; nothing links it yet).
+3. Optional: the slimmable size control (Full/Lite choice), LSTM/ConvNet/A2 options when a model
    needs them, Linear's FFT form for long impulse responses.
-3. The C++ bridge (`native/nam_bridge.*`, `interop/nam.d`) stays as the parity reference; once
+4. The C++ bridge (`native/nam_bridge.*`, `interop/nam.d`) stays as the parity reference; once
    trusted, it could leave the build (and with it the last C++ besides the Drive's WDF and the
    audio backends).
