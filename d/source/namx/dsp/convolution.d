@@ -227,14 +227,15 @@ private float[] impulse(const(float)[] samples, double nativeRate, double target
 }
 
 /// `a` · `b` in eight interleaved partial sums: independent chains the compiler vectorizes,
-/// where one running sum waits on every addition.
+/// where one running sum waits on every addition. Eight at a time, as static arrays: one bounds
+/// check per eight (an indexed loop checks every element, even in a release build).
 private float dot(const(float)[] a, const(float)[] b) @safe pure nothrow @nogc
 in (a.length == b.length && a.length % 8 == 0) {
     float[8] partial = 0;
     for (size_t i = 0; i < a.length; i += 8) {
-        static foreach (lane; 0 .. 8) {
-            partial[lane] += a[i + lane] * b[i + lane];
-        }
+        const float[8] x = a[i .. i + 8];
+        const float[8] y = b[i .. i + 8];
+        partial[] += x[] * y[];
     }
     return ((partial[0] + partial[4]) + (partial[1] + partial[5])) +
            ((partial[2] + partial[6]) + (partial[3] + partial[7]));

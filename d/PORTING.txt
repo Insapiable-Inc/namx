@@ -216,6 +216,12 @@ Speed (LDC -O3 -mcpu=native; tests/dsp_bench.d against bench/NamxBench.cpp):
   namx.dsp.math.
 - Benchmark against the C++ built as the app builds it (-march=native): the
   NAM bridge's core was once built without it, and flattered the D port.
+- Compare like with like: a stage alone runs mono, in the chain it may run
+  stereo (twice the work). The cabinet was once called level with the C++ from
+  its mono time against the C++'s stereo one; it is 1.5x the C++'s (8.7 against
+  5.6 us mono, 1960-V30): the spectral products, two whole-array passes over
+  split bins, against the C++'s one pass over interleaved ones (fused passes
+  over static arrays of eight came out slower under LDC).
 
 Validation limits
 Windows builds/device behavior and a live JACK stream have not been exercised.
