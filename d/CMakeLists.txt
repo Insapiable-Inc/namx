@@ -45,10 +45,11 @@ endif()
 
 find_program(DMD_EXECUTABLE dmd REQUIRED)
 file(GLOB_RECURSE D_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/source/*.d")
+file(GLOB D_DATA CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/*")
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/libnamx_d.a"
     COMMAND "${DMD_EXECUTABLE}" -lib -O -inline -de
-        "-I${CMAKE_CURRENT_SOURCE_DIR}/source"
+        "-I${CMAKE_CURRENT_SOURCE_DIR}/source" "-J${CMAKE_CURRENT_SOURCE_DIR}/data"
         "-of=${CMAKE_CURRENT_BINARY_DIR}/libnamx_d.a" ${D_SOURCES}
-    DEPENDS ${D_SOURCES}
+    DEPENDS ${D_SOURCES} ${D_DATA}
     VERBATIM)
 add_custom_target(namx_d ALL DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/libnamx_d.a")

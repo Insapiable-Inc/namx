@@ -8,6 +8,16 @@ numbers were off — grep before editing.
 
 Severity: **H** bug / risk, **M** real mess, **L** nit.
 
+**Progress (2026-11-04, later the same day):** done — 1.1 (amplifier fade), 1.4 (tuner),
+the effect contract and generated engine (§3's switches, §8's IDs and Stereo switches), the
+channel kernel for nine effects (§2.13, most of §3), §2.1–2.7/2.12/2.14's shared helpers where
+the replacement is exact, every knob clamp `sanitized()` now guarantees, §6's tuner and
+the engine's meters, the cabinet (one slot), `constants.d`, and the RV-6's and PH-3's tables
+as data (§7's rv6earlydata). Removed: the cabinet's slot B / blend / pan / invert, the
+delay's Cross-feed, the CS-3 and BF-3 refit types. Left on purpose: the two FFTs, the two
+SVFs and the EQ's double-precision biquad (they differ in arithmetic: merging them moves
+parity), the tremolo's internals (frozen).
+
 Ground rules for the cleanup:
 - Parity must stay green in both builds (`bash d/tests/test-all.sh`). Helper extraction
   must keep each call site's exact float/double expression (the x87 workarounds are

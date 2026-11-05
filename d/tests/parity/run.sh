@@ -41,7 +41,7 @@ for mode in debug optimized; do
     if [[ "$mode" == optimized ]]; then
         flags=(-O -inline)
     fi
-    dmd -de "${flags[@]}" -Id/source -Id/tests -of="$out/parity-$mode" \
+    dmd -de "${flags[@]}" -Id/source -Id/tests -Jd/data -of="$out/parity-$mode" \
         d/tests/parity/main.d d/tests/parity/harness.d "${d_tests[@]}" "${d_modules[@]}" \
         -L-L"$bridge_dir" -L-lnamx_effects -L-rpath="$bridge_dir"
     echo "== D, $mode"

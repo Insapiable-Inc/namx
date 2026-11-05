@@ -1,0 +1,6 @@
+[
+  {"mode": "spring", "tapsFrom": 0, "taps": 35290, "offsetSamples": 3110, "fadeInSamples": 48, "fadeOutSamples": 1440, "scale": 1.814557e-07, "rateHz": 48000, "decayFromMs": 90, "levelDb": [0.1846, 0.1639, 0, -0.1092, -0.206]},
+  {"mode": "plate", "tapsFrom": 70580, "taps": 19340, "offsetSamples": 2260, "fadeInSamples": 48, "fadeOutSamples": 1440, "scale": 3.432696e-07, "rateHz": 48000, "decayFromMs": 110, "levelDb": [-3.948, -3.574, 0, 0.9586, 1.12]},
+  {"mode": "hall", "tapsFrom": 109260, "taps": 20806, "offsetSamples": 794, "fadeInSamples": 48, "fadeOutSamples": 1440, "scale": 2.565432e-07, "rateHz": 48000, "decayFromMs": 200, "levelDb": [-9.422, -8.339, 0, 1.637, 2.268]},
+  {"mode": "room", "tapsFrom": 150872, "taps": 14487, "offsetSamples": 2313, "fadeInSamples": 48, "fadeOutSamples": 1440, "scale": 4.334748e-07, "rateHz": 48000, "decayFromMs": 10, "levelDb": [4.221, 3.688, 0, -0.7141, -0.8007]}
+]

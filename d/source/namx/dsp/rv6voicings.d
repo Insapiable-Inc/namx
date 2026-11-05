@@ -1,15 +1,15 @@
 module namx.dsp.rv6voicings;
 
 import namx.dsp.core : dbToGain;
+import namx.dsp.data : load;
 import namx.dsp.filters : FilterKind, FilterSection;
 import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
-import namx.dsp.rv6early : EarlyKernel;
-import namx.dsp.rv6earlydata : hallEarly, plateEarly, roomEarly, springEarly;
-import namx.dsp.rv6tanks : FirstEcho, SpringLoop, SpringShape, TankShape;
+import namx.dsp.rv6early : EarlyKernel, measuredStart;
+import namx.dsp.rv6tanks : SpringShape, TankShape;
 import std.math : sqrt;
 
-// The Boss RV-6 model's design and fits, per mode (Rv6Reverb.h's TANKS, SPRING, VOICINGS,
-// DECAYS, SHIMMER and TONE; the study is captures/boss/rv-6/README.md, the captures of 2026-10-31
+// The Boss RV-6 model's design and fits, per mode: the types here, the numbers in
+// d/data/rv6-voicings.json (the study is captures/boss/rv-6/README.md, the captures of 2026-10-31
 // and 2026-11-01). The knob tables hold a value at each position the pedal was measured at —
 // 7:00, 9:00, 12:00, 3:00 and 5:00 (knobs.clockPositions) — and are interpolated in between. The
 // tanks' and the spring's shapes were designed; the rest was fitted by the tools named beside each.
@@ -141,233 +141,41 @@ struct ToneBand
     float[5] gainDb = 0;
 }
 
-/// Modulate's and Shimmer's lines.
-private static immutable float[16] modulateLinesMs = [
-    31.3f, 34.7f, 38.9f, 42.1f, 45.7f, 49.3f, 53.9f, 57.1f,
-    61.7f, 65.3f, 69.1f, 73.7f, 77.9f, 82.3f, 87.1f, 91.9f,
-];
+/// Every mode's fits, as d/data/rv6-voicings.json holds them (without the measured starts).
+private struct Fits
+{
+    TankVoicing modulate;
+    SpringVoicing spring;
+    TankVoicing plate;
+    TankVoicing hall;
+    TankVoicing room;
+    ShimmerVoicing shimmer;
+    ToneBand[3] tone;
+}
 
-/// Modulate: first echoes at 27 and 35 ms, a dense tail; one 1.35 Hz LFO on every line.
-static immutable TankVoicing modulate = {
-    tank: {
-        lineMs: modulateLinesMs,
-        diffuserMs: [5.3f, 8.9f, 13.7f, 19.1f],
-        diffusion: 0.65f,
-        preDelayMs: 9.0f,
-        firstEchoes: [FirstEcho(27.0f, 0.04f, 0.03f), FirstEcho(35.0f, 0.03f, 0.04f)],
-        bDelayMs: 0.7f,
-        lowHz: 350.0f,
-        lowRatio: 0.88f,
-        highHz: 2500.0f,
-        highRatio: 0.75f,
-        modulationHz: 1.35f,
-        modulationMs: 0.2f,
-    },
-    decay: {lowScale: 1.124f, highScale: 1.082f, midHz: 202.3f, midQ: 1.5f, midRatio: 0.7185f},
-    voicing: {
-        rt60Seconds: [0.8508f, 1.081f, 5.749f, 10.36f, 15.03f],
-        energyDb: [0.8929f, 0.4968f, 0.0f, 0.3606f, 0.6724f],
-        levelDb: -8.74f,
-        colour: [
-            FilterSection(FilterKind.highPass, 68.37f, 0.7f),
-            FilterSection(FilterKind.lowShelf, 210.0f, 0.7f, 1.907f),
-            FilterSection(FilterKind.peak, 702.4f, 1.0f, 3.363f),
-            FilterSection(FilterKind.highShelf, 7734.1f, 0.7f, -6.511f),
-        ],
-    },
-};
+private static immutable Fits fits = load!(Fits, "rv6-voicings.json")();
 
-/// Spring: three loops of 24 stretched all-passes (K = 7 at 48 kHz: the group delay peaks at
-/// 3.43 kHz). Output A's main chirp arrives at ~90 ms, B's at ~97 ms after a weak one at ~75 ms
-/// (the first arrivals' peak times at 1 kHz); the loops' repeats are near the envelope's 24, 42
-/// and 47 ms. A is mostly the 40 ms loop, B the 46 ms one after the 23 ms one.
-static immutable SpringVoicing spring = {
-    spring: {
-        loops: [
-            SpringLoop(40.4f, 1.0f, 0.2f),
-            SpringLoop(22.5f, 0.3f, 0.5f),
-            SpringLoop(46.4f, 0.2f, 1.0f),
-        ],
-        stages: 24,
-        transitionHz: 3430.0f,
-        allpass: 0.6f,
-        lowCutHz: 140.0f,
-        highCutHz: 6500.0f,
-        preDelayMs: 50.0f,
-    },
-    voicing: {
-        rt60Seconds: [1.178f, 1.267f, 2.787f, 5.288f, 7.028f],
-        energyDb: [-0.4068f, -0.3168f, 0.0f, -0.4965f, -0.984f],
-        levelDb: -22.37f,
-        colour: [
-            FilterSection(FilterKind.highPass, 20.0f, 0.5412f),
-            FilterSection(FilterKind.highPass, 208.2f, 1.307f),
-            FilterSection(FilterKind.lowPass, 16_000.0f, 0.9f),
-            FilterSection(FilterKind.peak, 1482.7f, 1.0f, -3.336f),
-        ],
-    },
-    start: springEarly,
-};
+/// Modulate and Shimmer (no measured start), and Tone after the tank.
+static immutable TankVoicing modulate = fits.modulate;
+static immutable ShimmerVoicing shimmer = fits.shimmer; /// ditto
+static immutable ToneBand[3] tone = fits.tone; /// ditto
 
-/// Plate: a pre-delay, heavy diffusion, a flat decay.
-static immutable TankVoicing plate = {
-    tank: {
-        lineMs: [
-            17.3f, 19.9f, 22.1f, 24.7f, 27.3f, 29.9f, 32.9f, 35.3f,
-            38.3f, 41.1f, 44.3f, 47.3f, 50.9f, 54.1f, 57.7f, 61.3f,
-        ],
-        diffuserMs: [3.1f, 5.3f, 8.9f, 12.1f],
-        diffusion: 0.7f,
-        preDelayMs: 41.0f,
-        bDelayMs: 5.0f,
-        lowHz: 300.0f,
-        lowRatio: 1.05f,
-        highHz: 4000.0f,
-        highRatio: 0.87f,
-    },
-    voicing: {
-        rt60Seconds: [0.6575f, 0.7173f, 2.964f, 7.189f, 11.15f],
-        energyDb: [2.292f, 2.127f, 0.0f, -0.4554f, -0.43f],
-        levelDb: -14.82f,
-        colour: [
-            FilterSection(FilterKind.highPass, 34.54f, 0.7f),
-            FilterSection(FilterKind.lowShelf, 154.4f, 0.7f, -13.51f),
-            FilterSection(FilterKind.peak, 1328.7f, 1.0f, 5.401f),
-            FilterSection(FilterKind.highShelf, 7685.9f, 0.7f, 1.434f),
-        ],
-    },
-    start: plateEarly,
-};
+/// Spring, Plate, Hall and Room, with the pedal's measured starts (set at startup).
+immutable SpringVoicing spring;
+immutable TankVoicing plate; /// ditto
+immutable TankVoicing hall; /// ditto
+immutable TankVoicing room; /// ditto
 
-/// Hall: long lines; its slow, sparse swell is the measured start.
-static immutable TankVoicing hall = {
-    tank: {
-        lineMs: [
-            47.3f, 53.9f, 59.3f, 64.1f, 70.9f, 76.3f, 83.1f, 89.9f,
-            96.1f, 103.3f, 110.9f, 118.3f, 126.1f, 134.9f, 142.3f, 151.7f,
-        ],
-        diffuserMs: [2.3f],
-        diffusion: 0.5f,
-        preDelayMs: 26.0f,
-        lowHz: 500.0f,
-        lowRatio: 1.33f,
-        highHz: 1500.0f,
-        highRatio: 0.77f,
-    },
-    decay: {
-        lowScale: 1.018f,
-        highScale: 0.892f,
-        midHz: 100.0f,
-        midQ: 1.5f,
-        midRatio: 0.8574f,
-        slowRt: 1.387f,
-        slowGain: 0.7372f,
-        slowLowScale: 0.5584f,
-        slowHighScale: 0.5f,
-    },
-    voicing: {
-        rt60Seconds: [0.7218f, 0.8092f, 3.832f, 7.028f, 10.04f],
-        energyDb: [1.985f, 1.994f, 0.0f, -1.022f, -1.465f],
-        levelDb: -11.77f,
-        colour: [
-            FilterSection(FilterKind.highPass, 20.0f, 0.7f),
-            FilterSection(FilterKind.lowShelf, 1000.0f, 0.7f, 2.551f),
-            FilterSection(FilterKind.peak, 1530.4f, 1.0f, 5.833f),
-            FilterSection(FilterKind.highShelf, 7122.9f, 0.7f, -2.908f),
-        ],
-    },
-    start: hallEarly,
-};
+shared static this() {
+    spring = withStart!SpringVoicing(fits.spring, measuredStart("spring"));
+    plate = withStart!TankVoicing(fits.plate, measuredStart("plate"));
+    hall = withStart!TankVoicing(fits.hall, measuredStart("hall"));
+    room = withStart!TankVoicing(fits.room, measuredStart("room"));
+}
 
-/// Room: a pre-delay, short lines, a quick dense build-up.
-static immutable TankVoicing room = {
-    tank: {
-        lineMs: [
-            10.7f, 12.1f, 13.9f, 15.7f, 17.3f, 19.1f, 21.1f, 22.9f,
-            25.1f, 27.1f, 29.3f, 31.7f, 34.1f, 36.7f, 39.1f, 41.9f,
-        ],
-        diffuserMs: [1.3f, 2.1f, 3.1f, 4.3f],
-        diffusion: 0.6f,
-        preDelayMs: 47.0f,
-        bDelayMs: 3.0f,
-        lowHz: 300.0f,
-        lowRatio: 1.0f,
-        highHz: 3000.0f,
-        highRatio: 0.8f,
-    },
-    decay: {
-        lowScale: 1.169f,
-        highScale: 0.918f,
-        midHz: 199.3f,
-        midQ: 1.5f,
-        midRatio: 0.5789f,
-        slowRt: 1.158f,
-        slowGain: 0.1102f,
-        slowLowScale: 1.962f,
-        slowHighScale: 0.5034f,
-    },
-    voicing: {
-        rt60Seconds: [0.3971f, 0.4318f, 1.256f, 3.392f, 5.226f],
-        energyDb: [0.6098f, 0.5278f, 0.0f, -0.2126f, -0.245f],
-        levelDb: -9.68f,
-        colour: [
-            FilterSection(FilterKind.highPass, 221.8f, 0.7f),
-            FilterSection(FilterKind.lowShelf, 350.1f, 0.7f, 13.5f),
-            FilterSection(FilterKind.peak, 1350.6f, 1.0f, 4.115f),
-            FilterSection(FilterKind.highShelf, 9112.1f, 0.7f, -6.258f),
-        ],
-    },
-    start: roomEarly,
-};
-
-/// Shimmer: Modulate's kind of tank — its highs dying faster, swinging deeper, each line at its
-/// own rate — and a longer one, the octaves fed back through the grain shifter.
-static immutable ShimmerVoicing shimmer = {
-    tank: {
-        lineMs: modulateLinesMs,
-        diffuserMs: [4.1f, 6.3f, 9.7f, 13.1f],
-        diffusion: 0.65f,
-        preDelayMs: 20.0f,
-        bDelayMs: 0.7f,
-        lowHz: 400.0f,
-        lowRatio: 0.6f,
-        highHz: 3000.0f,
-        highRatio: 0.78f,
-        modulationHz: 1.35f,
-        modulationMs: 0.2f,
-    },
-    shimmer: {
-        forward: [0.0f, 0.4094f, 1.024f, 1.53f, 1.868f],
-        share: [0.0f, 0.1724f, 0.4311f, 0.3862f, 0.3563f],
-        shareLoss: 0.8297f,
-        backGain: 2.717f,
-        grainMs: 299.0f,
-        bandHighPassHz: 357.4f,
-        bandHighPassQ: 0.6152f,
-        bandLowPassHz: 469.1f,
-        forwardHighPassHz: 150.0f,
-        forwardLowPassHz: 1000.1f,
-        climbHighPassHz: 72.79f,
-        climbLowPassHz: 4538.4f,
-        highScale: 0.4299f,
-        modulationScale: 2.279f,
-        modulationSpread: 0.6f,
-        longGain: 0.02803f,
-        longRtScale: 1.592f,
-        longHighScale: 1.5f,
-        longLowScale: 0.7808f,
-    },
-    voicing: {
-        rt60Seconds: [2.285f, 2.454f, 7.408f, 11.93f, 16.74f],
-        energyDb: [-1.901f, -1.141f, 0.0f, 4.107f, 6.845f],
-        levelDb: 4.749f,
-    },
-};
-
-/// Tone, after the tank: a low shelf, a peak (the dip near 4 kHz below noon) and a high shelf,
-/// in that order (fitted on Hall's four Tone sweeps, 0.7 dB rms; Spring's 7:00 and 5:00 agree).
-static immutable ToneBand[3] tone = [
-    ToneBand(FilterKind.lowShelf, 187.1f, 0.4552f, [9.016f, 7.726f, 0.0f, -1.558f, -1.676f]),
-    ToneBand(FilterKind.peak, 3906.2f, 1.185f, [-8.918f, -5.716f, 0.0f, -3.534f, 2.352f]),
-    ToneBand(FilterKind.highShelf, 2800.4f, 0.4633f, [-6.62f, -4.224f, 0.0f, 9.098f, 10.49f]),
-];
+/// `voicing` with its measured start. Every slice in it points into immutable data (the fits,
+/// the decoded taps), so the copy may be immutable too.
+private immutable(V) withStart(V)(V voicing, EarlyKernel start) @trusted pure nothrow {
+    voicing.start = start;
+    return cast(immutable) voicing;
+}

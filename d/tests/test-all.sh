@@ -20,13 +20,13 @@ for mode in debug optimized; do
     if [[ "$mode" == optimized ]]; then
         flags=(-O -inline)
     fi
-    dmd -de "${flags[@]}" -Id/source -of="$test_dir/engine" d/tests/engine_test.d \
+    dmd -de "${flags[@]}" -Id/source -Jd/data -of="$test_dir/engine" d/tests/engine_test.d \
         "${sources[@]}" "${links[@]}"
     "$test_dir/engine"
 done
 dmd -de -Id/source -of="$test_dir/interop" d/tests/interop_test.d d/source/namx/interop/nam.d \
     "${links[@]}"
 "$test_dir/interop"
-dmd -de -Id/source -of="$test_dir/backend" d/tests/backend_test.d "${sources[@]}" \
+dmd -de -Id/source -Jd/data -of="$test_dir/backend" d/tests/backend_test.d "${sources[@]}" \
     d/source/namx/interop/backend.d "${links[@]}" -L-lnamx_backend
 "$test_dir/backend"

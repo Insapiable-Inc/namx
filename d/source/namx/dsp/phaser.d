@@ -1,6 +1,7 @@
 module namx.dsp.phaser;
 
 import namx.dsp.core : RightChannel, Routing, dbToGain, floatPi, powf, stepForTime;
+import namx.dsp.data : load;
 import namx.dsp.knobs : clockPositions, knobMap, logInterpolate;
 import namx.dsp.effect : Id, Knob, StereoOutput;
 import std.algorithm : clamp, max, min;
@@ -141,113 +142,36 @@ private struct Voicing
     Section parked; // 8 Stage: a section in the loop only, fixed (0 Hz: none)
 }
 
-/// 4 Stage: the Depth-7:00 sections (c = 1 at Depth 7:00); the loop is 10 Stage's.
-private static immutable Voicing fourStageVoicing = {
-    sections: [Section(209.1f, 0.618f), Section(659.7f, 0.645f)],
-    bottom: 0.244f,
-    top: 11.287f,
-    rest: 1.0f,
-    dry: 0.757f,
-    wet: 0.757f,
-    toneHighPassHz: 52.3f,
-    toneShelfHz: 2695.0f,
-    toneShelfDb: 0.35f,
-    fullResLoopGain: 0.681f,
-    fullResScale: 0.877f,
-    loopHighPassHz: 54.9f,
-};
+/// Every mode's fit, as d/data/phaser-voicings.json holds them.
+private struct Voicings
+{
+    Voicing fourStage;
+    Voicing eightStage; // also Step's sweep
+    Voicing tenStage;
+    Voicing twelveStage;
+    Voicing ladder; // Rise and Fall
+}
 
-/// 8 and 10 Stage: the sections fitted jointly to frozen sweeps and the folded cycle (the
-/// Depth-7:00 fit alone isn't unique and doesn't sweep); `rest` is the scale on them closest to
-/// the Depth-7:00 response (not close: 5–6 dB rms). 8 Stage's loop passes a fifth section,
-/// parked at 8.3 kHz. Step is the 8 Stage sweep.
-private static immutable Voicing eightStageVoicing = {
-    sections: [
-        Section(599.6f, 0.655f), Section(1024.5f, 0.423f), Section(1198.0f, 0.358f),
-        Section(2696.9f, 0.128f),
-    ],
-    bottom: 0.46f,
-    top: 5.16f,
-    rest: 0.90f,
-    dry: 0.823f,
-    wet: 0.836f,
-    toneHighPassHz: 221.4f,
-    toneShelfHz: 2047.0f,
-    toneShelfDb: 0.56f,
-    fullResLoopGain: 0.714f,
-    fullResScale: 0.762f,
-    loopHighPassHz: 242.5f,
-    parked: Section(8336.0f, 0.602f),
-};
+private static immutable Voicings voicings = load!(Voicings, "phaser-voicings.json")();
 
-/// ditto
-private static immutable Voicing tenStageVoicing = {
-    sections: [
-        Section(448.7f, 0.67f), Section(936.4f, 1.104f), Section(3145.9f, 0.886f),
-        Section(3774.9f, 0.077f), Section(10_081.4f, 1.108f),
-    ],
-    bottom: 0.50f,
-    top: 5.31f,
-    rest: 0.868f,
-    dry: 0.766f,
-    wet: 0.768f,
-    toneHighPassHz: 55.1f,
-    toneShelfHz: 12_324.0f,
-    toneShelfDb: -0.54f,
-    fullResLoopGain: 0.681f,
-    fullResScale: 0.877f,
-    loopHighPassHz: 54.9f,
-};
-
-/// 12 Stage: one pass's three sections, run twice.
-private static immutable Voicing twelveStageVoicing = {
-    topology: Topology.twin,
-    sections: [Section(1152.7f, 0.959f), Section(1437.0f, 0.27f), Section(2999.1f, 0.775f)],
-    bottom: 0.32f,
-    top: 5.10f,
-    rest: 1.0f,
-    dry: 0.712f,
-    wet: 0.638f,
-    toneHighPassHz: 58.4f,
-    toneShelfHz: 1399.0f,
-    toneShelfDb: -1.64f,
-    fullResLoopGain: 0.706f,
-    fullResScale: 0.58f,
-    loopHighPassHz: 103.0f,
-};
-
-/// Rise / Fall: the ladder (its sections move on their own), 4 Stage's mix and tone, 10 Stage's
-/// loop.
-private static immutable Voicing ladderVoicing = {
-    topology: Topology.ladder,
-    dry: 0.757f,
-    wet: 0.757f,
-    toneHighPassHz: 52.3f,
-    toneShelfHz: 2695.0f,
-    toneShelfDb: 0.35f,
-    fullResLoopGain: 0.681f,
-    fullResScale: 0.877f,
-    loopHighPassHz: 54.9f,
-};
-
-static assert(twelveStageVoicing.sections.length * 2 <= maximumSections);
-static assert(tenStageVoicing.sections.length <= maximumSections);
-static assert(eightStageVoicing.sections.length < maximumSections); // and the parked one
+static assert(voicings.twelveStage.sections.length * 2 <= maximumSections);
+static assert(voicings.tenStage.sections.length <= maximumSections);
+static assert(voicings.eightStage.sections.length < maximumSections); // and the parked one
 
 private ref immutable(Voicing) voicingOf(PhaserMode mode) @safe pure nothrow @nogc {
     final switch (mode) {
         case PhaserMode.fourStage:
-            return fourStageVoicing;
+            return voicings.fourStage;
         case PhaserMode.eightStage:
         case PhaserMode.step:
-            return eightStageVoicing;
+            return voicings.eightStage;
         case PhaserMode.tenStage:
-            return tenStageVoicing;
+            return voicings.tenStage;
         case PhaserMode.twelveStage:
-            return twelveStageVoicing;
+            return voicings.twelveStage;
         case PhaserMode.rise:
         case PhaserMode.fall:
-            return ladderVoicing;
+            return voicings.ladder;
     }
 }
 
@@ -266,10 +190,10 @@ private float triangle(float phase) @safe pure nothrow @nogc {
 }
 
 /// The section scale c for one setting: 4 Stage's law at this Depth, remapped toward the fast
-/// Rates' range and then onto the mode's own, in log, each side of its rest point on its own.
+/// Rates' range and then onto the mode's own, in log, each side of its rest point on its own
+/// (4 Stage's range is the one at full Depth and a slow Rate).
 private struct Sweep
 {
-    alias full = fourStageVoicing; // 4 Stage's range at full Depth and a slow Rate
 
     float bottom = 1; // 4 Stage's c = bottom + swing · tri² at this Depth
     float swing = 0;
@@ -284,19 +208,19 @@ private struct Sweep
         depth = clamp(depthFraction, 0.0f, 1.0f);
         bottom = knobMap(clockPositions, depthBottoms, depth);
         swing = knobMap(clockPositions, depthSwings, depth);
-        const span = log(full.top / full.bottom);
+        const span = log(voicings.fourStage.top / voicings.fourStage.bottom);
         fastBottom = logInterpolate!true(fastRatesHz, fastBottoms, rateHz);
         fastGamma = log(logInterpolate!true(fastRatesHz, fastTops, rateHz) / fastBottom) / span;
         rest = voicing.rest;
-        gammaBelow = log(voicing.bottom / voicing.rest) / log(full.bottom);
-        gammaAbove = log(voicing.top / voicing.rest) / log(full.top);
+        gammaBelow = log(voicing.bottom / voicing.rest) / log(voicings.fourStage.bottom);
+        gammaAbove = log(voicing.top / voicing.rest) / log(voicings.fourStage.top);
     }
 
     /// c at LFO position `tri` (0–1).
     float scale(float tri) const @safe pure nothrow @nogc {
         float c = bottom + swing * tri * tri;
-        if (fastGamma != 1 || fastBottom != full.bottom) {
-            const fast = fastBottom * powf(c / full.bottom, fastGamma);
+        if (fastGamma != 1 || fastBottom != voicings.fourStage.bottom) {
+            const fast = fastBottom * powf(c / voicings.fourStage.bottom, fastGamma);
             c *= powf(fast / c, depth);
         }
         return rest * powf(c, c < 1 ? gammaBelow : gammaAbove);

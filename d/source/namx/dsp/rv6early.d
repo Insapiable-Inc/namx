@@ -1,6 +1,7 @@
 module namx.dsp.rv6early;
 
 import namx.dsp.core : dbToGain;
+import namx.dsp.data : load;
 import namx.dsp.knobs : clockPositions, knobMap;
 import namx.dsp.rv6tanks : Wet;
 import std.algorithm : countUntil, max, min;
@@ -11,7 +12,7 @@ import std.math : abs, ceil, cos, exp, floor, sin, PI, isFinite;
 /// (tools/capture/rv6_early.py; captures/boss/rv-6/README.md → In NAM-X), re the dry at Level
 /// and Time noon, as int16 taps times `scale`, outputs A and B. Already windowed: zero before
 /// the offset, a raised-cosine fade in over fadeInSamples and out over the last fadeOutSamples.
-/// The kernels are generated data (rv6earlydata.d).
+/// Each mode's is data (`measuredStart`).
 struct EarlyKernel
 {
     immutable(short)[] a; // the taps from offsetSamples on
@@ -34,6 +35,50 @@ struct EarlyKernel
         const seconds = cast(double)(offsetSamples + a.length) / cast(double) rateHz;
         return cast(size_t) ceil(seconds * sampleRate) + 2 * resamplerHalfWidth;
     }
+}
+
+/// Where a mode's measured start sits: its taps in rv6-early.bin (int16, little-endian; A's
+/// `taps`, then B's, from `tapsFrom`) and the kernel's other fields, as rv6-early.json lists
+/// them (both written by d/tools/generate_rv6_data.py).
+private struct StoredStart
+{
+    string mode;
+    size_t tapsFrom;
+    size_t taps;
+    size_t offsetSamples;
+    size_t fadeInSamples;
+    size_t fadeOutSamples;
+    float scale = 0;
+    float rateHz = 0;
+    float decayFromMs = 0;
+    float[5] levelDb = 0;
+}
+
+private static immutable StoredStart[] storedStarts = load!(StoredStart[], "rv6-early.json")();
+private static immutable string startBytes = import("rv6-early.bin");
+
+/// Every mode's taps, decoded at startup.
+private immutable short[] startTaps;
+
+shared static this() {
+    auto taps = new short[startBytes.length / 2];
+    foreach (i, ref tap; taps) {
+        tap = cast(short)(startBytes[2 * i] | startBytes[2 * i + 1] << 8);
+    }
+    startTaps = cast(immutable) taps;
+}
+
+/// `mode`'s measured start (Spring, Plate, Hall, Room); an empty kernel for the others.
+EarlyKernel measuredStart(string mode) @safe nothrow {
+    foreach (ref stored; storedStarts) {
+        if (stored.mode == mode) {
+            const b = stored.tapsFrom + stored.taps;
+            return EarlyKernel(startTaps[stored.tapsFrom .. b], startTaps[b .. b + stored.taps],
+                               stored.offsetSamples, stored.fadeInSamples, stored.fadeOutSamples,
+                               stored.scale, stored.rateHz, stored.decayFromMs, stored.levelDb);
+        }
+    }
+    return EarlyKernel.init;
 }
 
 /// 3 ln 10: the nepers an RT60 decays by (60 dB).

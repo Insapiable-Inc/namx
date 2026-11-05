@@ -1,0 +1,93 @@
+{
+  "comment": "The Boss PH-3 model's fits per mode (namx.dsp.phaser says what each field is; the study is captures/boss/ph-3/README.md).",
+  "fourStage": {
+    "comment": "4 Stage: the Depth-7:00 sections (c = 1 at Depth 7:00); the loop is 10 Stage's.",
+    "sections": [
+      {"hz": 209.1, "q": 0.618},
+      {"hz": 659.7, "q": 0.645}
+    ],
+    "bottom": 0.244,
+    "top": 11.287,
+    "dry": 0.757,
+    "wet": 0.757,
+    "toneHighPassHz": 52.3,
+    "toneShelfHz": 2695,
+    "toneShelfDb": 0.35,
+    "fullResLoopGain": 0.681,
+    "fullResScale": 0.877,
+    "loopHighPassHz": 54.9
+  },
+  "eightStage": {
+    "comment": "8 and 10 Stage: the sections fitted jointly to frozen sweeps and the folded cycle (the Depth-7:00 fit alone isn't unique and doesn't sweep); rest is the scale on them closest to the Depth-7:00 response (not close: 5–6 dB rms). 8 Stage's loop passes a fifth section, parked at 8.3 kHz. Step is the 8 Stage sweep.",
+    "sections": [
+      {"hz": 599.6, "q": 0.655},
+      {"hz": 1024.5, "q": 0.423},
+      {"hz": 1198, "q": 0.358},
+      {"hz": 2696.9, "q": 0.128}
+    ],
+    "bottom": 0.46,
+    "top": 5.16,
+    "rest": 0.9,
+    "dry": 0.823,
+    "wet": 0.836,
+    "toneHighPassHz": 221.4,
+    "toneShelfHz": 2047,
+    "toneShelfDb": 0.56,
+    "fullResLoopGain": 0.714,
+    "fullResScale": 0.762,
+    "loopHighPassHz": 242.5,
+    "parked": {"hz": 8336, "q": 0.602}
+  },
+  "tenStage": {
+    "comment": "10 Stage: fitted as 8 Stage.",
+    "sections": [
+      {"hz": 448.7, "q": 0.67},
+      {"hz": 936.4, "q": 1.104},
+      {"hz": 3145.9, "q": 0.886},
+      {"hz": 3774.9, "q": 0.077},
+      {"hz": 10081.4, "q": 1.108}
+    ],
+    "bottom": 0.5,
+    "top": 5.31,
+    "rest": 0.868,
+    "dry": 0.766,
+    "wet": 0.768,
+    "toneHighPassHz": 55.1,
+    "toneShelfHz": 12324,
+    "toneShelfDb": -0.54,
+    "fullResLoopGain": 0.681,
+    "fullResScale": 0.877,
+    "loopHighPassHz": 54.9
+  },
+  "twelveStage": {
+    "comment": "12 Stage: one pass's three sections, run twice.",
+    "topology": "twin",
+    "sections": [
+      {"hz": 1152.7, "q": 0.959},
+      {"hz": 1437, "q": 0.27},
+      {"hz": 2999.1, "q": 0.775}
+    ],
+    "bottom": 0.32,
+    "top": 5.1,
+    "dry": 0.712,
+    "wet": 0.638,
+    "toneHighPassHz": 58.4,
+    "toneShelfHz": 1399,
+    "toneShelfDb": -1.64,
+    "fullResLoopGain": 0.706,
+    "fullResScale": 0.58,
+    "loopHighPassHz": 103
+  },
+  "ladder": {
+    "comment": "Rise / Fall: the ladder (its sections move on their own), 4 Stage's mix and tone, 10 Stage's loop.",
+    "topology": "ladder",
+    "dry": 0.757,
+    "wet": 0.757,
+    "toneHighPassHz": 52.3,
+    "toneShelfHz": 2695,
+    "toneShelfDb": 0.35,
+    "fullResLoopGain": 0.681,
+    "fullResScale": 0.877,
+    "loopHighPassHz": 54.9
+  }
+}
