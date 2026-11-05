@@ -1,11 +1,12 @@
 module namx.dsp.delay;
 
-import namx.dsp.core : DelayLine, RightChannel, Routing, dbToGain;
+import namx.dsp.core : DelayLine, RightChannel, Routing, dbToGain, floatPi, referenceDbfs,
+    stepForCorner;
 import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
-import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
-import namx.dsp.knobs : knobMap;
-import std.algorithm : clamp;
-import std.math : abs, exp, pow, sin, PI, isFinite;
+import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection, butterworthQ;
+import namx.dsp.knobs : clockPositions, knobMap;
+import std.algorithm : clamp, min;
+import std.math : abs, exp, pow, sin, isFinite;
 import std.traits : EnumMembers;
 
 /// The DD-8's MODE knob, the modes NAM-X models. The values are the preset's (delay/type),
@@ -84,13 +85,9 @@ private enum lineSpareSamples = 4;
 /// (the study's "Turning Time while playing").
 private enum glideSeconds = 0.08f;
 
-/// A hard-played guitar's peak after a loudness-normalized amp model (−18 dB): what the
-/// pedal's clip is calibrated from. An assumption — the pedal sat before the amp.
-private enum referenceDbfs = -6.0f;
-
-/// Where the knob maps were measured: 9:00, 12:00, 3:00 and 5:00, as fractions of the
-/// rotation. At 7:00 both Level and Feedback are off.
-private static immutable float[4] knobPositions = [0.2f, 0.5f, 0.8f, 1.0f];
+/// Where the knob maps were measured: 9:00, 12:00, 3:00 and 5:00. At 7:00 both Level and
+/// Feedback are off.
+private static immutable float[4] knobPositions = clockPositions[1 .. $];
 
 /// Level at knobPositions, dB re 5:00: an audio taper, the same in every mode within ~1 dB.
 private static immutable float[4] levelTaperDb = [-33.6f, -13.4f, -2.6f, 0.0f];
@@ -100,7 +97,7 @@ private enum chainLength = 4;
 
 private enum modeCount = DelayMode.max - DelayMode.min + 1;
 
-private enum float twoPi = 2.0f * cast(float) PI;
+private enum float twoPi = 2 * floatPi;
 
 /// One mode's sound: the first repeat's level and clip, the Feedback map, the tone and the
 /// modulation.
@@ -144,9 +141,9 @@ private static immutable Voicing standard = {
 /// 4 kHz, −55 dB at 8 kHz (measured −19 / −50). No peak above its 1 kHz gain, so it can sit
 /// in the loop without a band running away at high Feedback.
 private static immutable FilterSection[chainLength] analogLoop = [
-    FilterSection(FilterKind.lowPass, 2780.0f, 0.5176f),
-    FilterSection(FilterKind.lowPass, 2780.0f, 0.7071f),
-    FilterSection(FilterKind.lowPass, 2780.0f, 1.9319f),
+    FilterSection(FilterKind.lowPass, 2780.0f, butterworthQ!6[0]),
+    FilterSection(FilterKind.lowPass, 2780.0f, butterworthQ!6[1]),
+    FilterSection(FilterKind.lowPass, 2780.0f, butterworthQ!6[2]),
     FilterSection.init,
 ];
 
@@ -264,7 +261,7 @@ private struct VoicingFilters
         loop.design(voicing.loop[], sampleRate);
         output.design(voicing.output[], sampleRate);
         loopLowPass = voicing.loopLowPassHz > 0
-            ? cast(float)(1.0 - exp(-2.0 * PI * voicing.loopLowPassHz / sampleRate))
+            ? stepForCorner(voicing.loopLowPassHz, sampleRate)
             : 1.0f;
     }
 }
@@ -516,9 +513,9 @@ struct Delay
         block.flutterStep = voicing.flutterHz / rate;
         block.lfoDepth = voicing.lfoMs * rate / 1000.0f;
         block.flutterDepth = voicing.flutterMs * rate / 1000.0f;
-        block.highPass = exp(-twoPi * clamp(parameters.lowCutHz, 20.0f, 2000.0f) / rate);
+        block.highPass = exp(-twoPi * parameters.lowCutHz / rate);
         block.lowPassStep =
-            1.0f - exp(-twoPi * clamp(parameters.highCutHz, 500.0f, 0.45f * rate) / rate);
+            1.0f - exp(-twoPi * min(parameters.highCutHz, 0.45f * rate) / rate);
         // The reads stay inside the line with the modulation on top.
         const depth = (voicing.lfoMs + voicing.flutterMs) * rate / 1000.0f;
         const longest = cast(float) lines[0].samples.length - 2.0f - depth;

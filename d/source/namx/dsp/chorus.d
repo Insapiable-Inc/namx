@@ -3,9 +3,9 @@ module namx.dsp.chorus;
 import namx.dsp.core : DelayLine, Routing, dbToGain, referenceDbfs, stepForCorner;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
-import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
-import std.algorithm : clamp, max, min;
-import std.math : exp, log, pow, PI, isFinite;
+import namx.dsp.knobs : clockPositions, knobMap, knobMapLog, logInterpolate;
+import std.algorithm : clamp, min;
+import std.math : log, pow, isFinite;
 
 /// The Chorus: a model of a Boss CE-5 Chorus Ensemble, fitted to captures of a real one
 /// (2026-10-27; captures/boss/ce-5/README.md, Ce5Chorus.h). A digital chorus:
@@ -84,21 +84,6 @@ private static immutable float[5] highGainDb = [-1.78f, -0.90f, -0.17f, 0.01f, 0
 /// The longest delay the sweep reads, with room: the deepest swing's top is ~8.1 ms.
 private enum maximumDelayMs = 30.0f;
 
-private float swingAtRate(float rateHz) @safe pure nothrow @nogc {
-    const x = log(max(rateHz, 1e-3f));
-    if (x <= log(swingRateHz[0])) {
-        return swingScale[0];
-    }
-    foreach (i; 0 .. swingRateHz.length - 1) {
-        const a = log(swingRateHz[i]);
-        const b = log(swingRateHz[i + 1]);
-        if (x <= b) {
-            return swingScale[i] + (x - a) / (b - a) * (swingScale[i + 1] - swingScale[i]);
-        }
-    }
-    return swingScale[$ - 1];
-}
-
 /// The delay (ms, re the dry) at an LFO phase, for one Depth and Rate.
 private struct Sweep
 {
@@ -109,7 +94,7 @@ private struct Sweep
     this(float depthFraction, float rateHz) @safe pure nothrow @nogc {
         const swing = knobMap(clockPositions, .swingMs, depthFraction);
         const centre = knobMap(clockPositions, delayMinimumMs, depthFraction) + swing / 2.0f;
-        swingMs = swing * swingAtRate(rateHz);
+        swingMs = swing * logInterpolate(swingRateHz, swingScale, rateHz);
         lowMs = centre - swingMs / 2.0f - dryLatencyMs - toneDelayMs;
         bend = knobMap(clockPositions, .bend, depthFraction);
     }

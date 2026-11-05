@@ -260,9 +260,9 @@ private void subtractTank(float[] taps, const(float)[] tank, ref const EarlyKern
         if (n >= start && n < end) {
             window = 1;
             if (n < start + rise) {
-                window = 0.5 - 0.5 * cos(pi * (n - start) / rise);
+                window = 0.5 - 0.5 * cos(PI * (n - start) / rise);
             } else if (n >= end - fall) {
-                window = 0.5 + 0.5 * cos(pi * (n - (end - fall)) / fall);
+                window = 0.5 + 0.5 * cos(PI * (n - (end - fall)) / fall);
             }
         }
         const own = i < tank.length ? tank[i] : 0.0f;
@@ -271,7 +271,6 @@ private void subtractTank(float[] taps, const(float)[] tank, ref const EarlyKern
 }
 
 /// π in double: the windows and the resampler compute in double, as in the C++.
-private enum double pi = PI;
 
 /// The resampler's windowed sinc: zero crossings each side, and table points per crossing.
 private enum resamplerHalfWidth = 32;
@@ -297,9 +296,9 @@ private float[] resampled(ref const EarlyKernel kernel, immutable(short)[] data,
     table[] = 0;
     foreach (j; 0 .. resamplerHalfWidth * resamplerSteps + 1) {
         const d = cast(double) j / resamplerSteps;
-        const sinc = j == 0 ? 1.0 : sin(pi * d) / (pi * d);
-        const window = 0.42 + 0.5 * cos(pi * d / resamplerHalfWidth) +
-                       0.08 * cos(2.0 * pi * d / resamplerHalfWidth);
+        const sinc = j == 0 ? 1.0 : sin(PI * d) / (PI * d);
+        const window = 0.42 + 0.5 * cos(PI * d / resamplerHalfWidth) +
+                       0.08 * cos(2.0 * PI * d / resamplerHalfWidth);
         table[j] = cast(float)(sinc * window);
     }
     const cutoff = min(1.0, ratio); // re the source's Nyquist

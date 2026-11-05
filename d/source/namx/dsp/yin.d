@@ -2,7 +2,7 @@ module namx.dsp.yin;
 
 import namx.dsp.filters : Biquad, BiquadFilter, butterworthQ;
 import std.algorithm : max, min, minIndex;
-import std.math : abs, cos, isFinite, lround, sin, PI;
+import std.math : abs, isFinite, lround;
 
 /// A monophonic pitch estimator, the Octave's tracker: YIN (de Cheveigné & Kawahara 2002) on
 /// the input decimated to ~12 kHz, a new estimate every `hop` decimated samples (~2.7 ms) over

@@ -11,11 +11,11 @@ import std.math : exp, log;
 static immutable float[5] clockPositions = [0.0f, 0.2f, 0.5f, 0.8f, 1.0f];
 
 /// The value at `fraction` of the rotation, linear between the measured `positions`
-/// (rising fractions), held at the ends.
-float knobMap(size_t n)(ref const float[n] positions, ref const float[n] values, float fraction)
+/// (rising), held at the ends. (Any table of rising positions: a slider's printed marks too.)
+T knobMap(T, size_t n)(ref const T[n] positions, ref const T[n] values, T fraction)
     @safe pure nothrow @nogc
 if (n >= 2) {
-    const x = clamp(fraction, 0.0f, 1.0f);
+    const x = clamp(fraction, positions[0], positions[n - 1]);
     size_t i = 0;
     while (i + 2 < n && x > positions[i + 1]) {
         ++i;
@@ -33,6 +33,24 @@ if (n >= 2) {
         logs[i] = log(value);
     }
     return exp(knobMap(positions, logs, fraction));
+}
+
+/// y at `x` on a table of rising positive `xs`, interpolated in the logarithm of x (rates,
+/// frequencies) and, with `logY`, of y too; x is held at the table's ends.
+float logInterpolate(bool logY = false, size_t n)(ref const float[n] xs, ref const float[n] ys,
+    float x) @safe pure nothrow @nogc
+if (n >= 2) {
+    const logX = log(clamp(x, xs[0], xs[n - 1]));
+    size_t i = 0;
+    while (i + 2 < n && logX > log(xs[i + 1])) {
+        ++i;
+    }
+    const t = (logX - log(xs[i])) / (log(xs[i + 1]) - log(xs[i]));
+    static if (logY) {
+        return exp(log(ys[i]) + t * (log(ys[i + 1]) - log(ys[i])));
+    } else {
+        return ys[i] + t * (ys[i + 1] - ys[i]);
+    }
 }
 
 @safe unittest {

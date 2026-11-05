@@ -1,6 +1,7 @@
 module namx.dsp.equalizer;
 
 import namx.dsp.core : Routing, referenceDbfs;
+import namx.dsp.knobs : knobMap;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max, min;
 import std.math : abs, cos, pow, sin, tan, PI, isFinite;
@@ -94,19 +95,8 @@ private enum double butterworthQ = 0.7071;
 private enum double lowCutBypassHz = lowCutOffHz + 0.5;
 private enum double highCutBypassHz = highCutOffHz - 1.0;
 
-/// `values` at a slider's `mark`, linear between the printed marks.
-private double atMark(ref const double[9] values, double mark) @safe pure nothrow @nogc {
-    const m = clamp(mark, marks[0], marks[$ - 1]);
-    size_t i = 1;
-    while (i < marks.length - 1 && m > marks[i]) {
-        ++i;
-    }
-    const t = (m - marks[i - 1]) / (marks[i] - marks[i - 1]);
-    return values[i - 1] + t * (values[i] - values[i - 1]);
-}
-
 private double wiper(double mark) @safe pure nothrow @nogc {
-    return clamp(atMark(bandWipers, mark), wiperMargin, 1.0 - wiperMargin);
+    return clamp(knobMap(marks, bandWipers, mark), wiperMargin, 1.0 - wiperMargin);
 }
 
 private double dbToLinear(double db) @safe pure nothrow @nogc {
@@ -224,7 +214,7 @@ private struct Ge7
             band = Band.design(resonators[i], wiper(sliders[i]), sampleRate);
         }
         pedal.shelf = Shelf.design(wiper(sliders[bandCount - 1]), sampleRate);
-        pedal.level = dbToLinear(atMark(levelDb, sliders[bandCount]));
+        pedal.level = dbToLinear(knobMap(marks, levelDb, sliders[bandCount]));
         const levelHz = levelGainBandwidthHz / max(1.0, pedal.level); // over its noise gain
         if (levelHz < 0.45 * sampleRate) {
             const g = prewarp(levelHz, sampleRate);

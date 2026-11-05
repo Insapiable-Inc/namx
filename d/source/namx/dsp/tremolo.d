@@ -1,6 +1,6 @@
 module namx.dsp.tremolo;
 
-import namx.dsp.core : RightChannel, Routing;
+import namx.dsp.core : RightChannel, Routing, stepForTime;
 import namx.dsp.knobs : knobMap;
 import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, min;
@@ -119,8 +119,8 @@ struct Tremolo
     void prepare(double rate) @safe nothrow @nogc
     in (isFinite(rate) && rate > 0) {
         sampleRate = cast(float) rate;
-        fall = cast(float)(1.0 - exp(-1.0 / (supply.fallSeconds * rate)));
-        rise = cast(float)(1.0 - exp(-1.0 / (supply.riseSeconds * rate)));
+        fall = stepForTime(supply.fallSeconds, rate);
+        rise = stepForTime(supply.riseSeconds, rate);
         lowCut = cast(float)(1.0 / (1.0 + 2.0 * PI * lowCutHz / rate));
         reset();
     }

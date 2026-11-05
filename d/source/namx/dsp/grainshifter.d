@@ -1,8 +1,8 @@
 module namx.dsp.grainshifter;
 
-import namx.dsp.core : DelayLine;
+import namx.dsp.core : DelayLine, floatPi;
 import std.algorithm : max;
-import std.math : sin, PI, isFinite;
+import std.math : sin, isFinite;
 
 /// Octave-up shifter in the time domain, the classic delay-line kind (GrainShifter.h): two taps
 /// read a delay line whose delay falls one sample per sample — so they read at twice the
@@ -47,7 +47,7 @@ struct GrainShifter
             }
             // The delay falls from a grain to none while p goes 0 → 1: a read at speed 2.
             const delay = 1.0f + grain * (1.0f - p);
-            const window = sin(pi * p);
+            const window = sin(floatPi * p);
             output += window * window * line.interpolate(delay);
         }
         return output;
@@ -58,7 +58,6 @@ struct GrainShifter
 private static immutable float[2] tapOffsets = [0.0f, 0.5f];
 
 /// π in float, as the C++ computes the windows.
-private enum float pi = PI;
 
 @safe unittest {
     import std.math : abs;

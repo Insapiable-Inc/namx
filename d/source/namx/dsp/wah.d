@@ -2,9 +2,9 @@ module namx.dsp.wah;
 
 import namx.dsp.core : Routing, dbToGain, floatPi, powf, referenceDbfs;
 import namx.dsp.knobs : clockPositions, knobMap;
-import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
+import namx.dsp.effect : Channels, Id, Knob, StereoOutput;
 import std.algorithm : clamp, max, min;
-import std.math : exp, isFinite, lround, pow, sqrt, tan, PI;
+import std.math : exp, isFinite, lround, sqrt, tan;
 
 /// The Wah: a model of a Boss AW-3 Dynamic Wah in its Up, Down and Sharp modes, fitted to
 /// captures of the real pedal (2026-10-31; the study is captures/boss/aw-3/README.md, Up's fit

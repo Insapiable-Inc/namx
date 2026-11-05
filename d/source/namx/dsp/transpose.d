@@ -1,7 +1,6 @@
 module namx.dsp.transpose;
 
-import namx.dsp.core : Routing;
-import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
+import namx.dsp.effect : Channels, Id, Knob, StereoOutput;
 import std.algorithm : clamp, max, min;
 import std.complex : Complex, abs, arg, complex, conj;
 import std.math : PI, abs, atan2, cos, exp, isFinite, log10, pow, sin, sqrt;

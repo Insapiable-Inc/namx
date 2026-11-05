@@ -5,9 +5,9 @@ import namx.dsp.filters : Biquad, BiquadFilter, butterworthQ;
 import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
 import namx.dsp.transpose : FilterBankShifter;
 import namx.dsp.yin : YinPitch;
-import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
+import namx.dsp.effect : Channels, Id, Knob, StereoOutput;
 import std.algorithm : clamp, max, min;
-import std.math : abs, cos, exp, floor, isFinite, pow, sin, sqrt, PI;
+import std.math : abs, cos, exp, floor, isFinite, pow, sin, sqrt;
 
 /// The Octave: a model of the Boss OC-5 Octave, fitted to captures of the real pedal
 /// (2026-10-29; the study and its data are in captures/boss/oc-5/README.md,

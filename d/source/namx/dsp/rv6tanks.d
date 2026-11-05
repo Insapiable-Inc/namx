@@ -1,9 +1,9 @@
 module namx.dsp.rv6tanks;
 
-import namx.dsp.core : DelayLine;
+import namx.dsp.core : DelayLine, floatPi;
 import std.algorithm : map, max, min;
 import std.array : array;
-import std.math : cos, exp, lround, pow, sin, sqrt, tan, PI, isFinite;
+import std.math : cos, exp, lround, pow, sin, sqrt, tan, isFinite;
 
 // The Boss RV-6 model's tanks (Rv6Reverb.h; the study is captures/boss/rv-6/README.md): the
 // feedback delay network of its Room, Hall, Plate, Modulate and Shimmer modes, and Spring's
@@ -19,7 +19,6 @@ struct Wet
 }
 
 /// π in float: the angles are computed in float, as in the C++.
-private enum float pi = PI;
 
 /// A delay in samples, truncated as the C++'s static_cast<size_t>(float): through a signed
 /// conversion, which DMD makes from the float (SSE). It converts a float expression to an
@@ -133,9 +132,9 @@ struct Tank
         foreach (i, ref line; lines) {
             lengthSamples[i] = max(2.0f, shape.lineMs[i] * ms);
             line = DelayLine(new float[truncated(lengthSamples[i] + modulation.depth) + 4]);
-            modulation.offset[i] = 2 * pi * i / lineCount;
+            modulation.offset[i] = 2 * floatPi * i / lineCount;
         }
-        modulation.step = 2 * pi * shape.modulationHz / sampleRate;
+        modulation.step = 2 * floatPi * shape.modulationHz / sampleRate;
         modulation.spread = shape.modulationSpread > 0;
         foreach (i, ref lineStep; modulation.lineStep) {
             const spreadAt = cast(float) i / (lineCount - 1) - 0.5f;
@@ -174,9 +173,9 @@ struct Tank
     /// lowHz, above highHz and (midRatio ≠ 1) around midHz.
     void setRt60(float rt60) @safe nothrow @nogc
     in (rt60 > 0) {
-        const lowK = tan(pi * shape.lowHz / sampleRate);
-        const highK = tan(pi * shape.highHz / sampleRate);
-        const midW = 2 * pi * shape.midHz / sampleRate;
+        const lowK = tan(floatPi * shape.lowHz / sampleRate);
+        const highK = tan(floatPi * shape.highHz / sampleRate);
+        const midW = 2 * floatPi * shape.midHz / sampleRate;
         foreach (i, ref loss; losses) {
             const seconds = lengthSamples[i] / sampleRate;
             passGain[i] = pow(10.0f, -3.0f * seconds / rt60);
@@ -295,7 +294,7 @@ private struct Modulation
     }
 
     private static float wrapped(float radians) @safe pure nothrow @nogc {
-        return radians > 2 * pi ? radians - 2 * pi : radians;
+        return radians > 2 * floatPi ? radians - 2 * floatPi : radians;
     }
 }
 
@@ -465,8 +464,8 @@ struct Spring
         }
         preDelay = truncated(shape.preDelayMs * ms);
         preDelayLine = DelayLine(new float[preDelay + 2]);
-        highPassPole = exp(-2.0f * pi * shape.lowCutHz / sampleRate);
-        lowPassStep = 1.0f - exp(-2.0f * pi * shape.highCutHz / sampleRate);
+        highPassPole = exp(-2.0f * floatPi * shape.lowCutHz / sampleRate);
+        lowPassStep = 1.0f - exp(-2.0f * floatPi * shape.highCutHz / sampleRate);
         reset();
     }
 
@@ -488,7 +487,7 @@ struct Spring
     /// one and its chain's group delay) and its band's loss.
     void setRt60(float rt60) @safe nothrow @nogc
     in (rt60 > 0) {
-        const w = 2 * pi * 1000.0f / sampleRate;
+        const w = 2 * floatPi * 1000.0f / sampleRate;
         const kw = stretch * w;
         const a = shape.allpass;
         const stageDelay = stretch * (1.0f - a * a) / (1.0f + 2.0f * a * cos(kw) + a * a);

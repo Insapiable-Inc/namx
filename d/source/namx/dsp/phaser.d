@@ -1,10 +1,10 @@
 module namx.dsp.phaser;
 
-import namx.dsp.core : RightChannel, Routing, dbToGain, powf;
-import namx.dsp.knobs : clockPositions, knobMap;
-import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
+import namx.dsp.core : RightChannel, Routing, dbToGain, floatPi, powf, stepForTime;
+import namx.dsp.knobs : clockPositions, knobMap, logInterpolate;
+import namx.dsp.effect : Id, Knob, StereoOutput;
 import std.algorithm : clamp, max, min;
-import std.math : abs, cos, exp, exp2, floor, isFinite, log, pow, sin, tan, PI;
+import std.math : abs, cos, exp2, floor, isFinite, log, sin, tan;
 
 /// The Phaser: a model of a Boss PH-3 Phase Shifter, every mode, fitted to captures of a real
 /// one (2026-10-28; the study and its data are in captures/boss/ph-3/README.md and
@@ -59,7 +59,6 @@ enum PhaserMode : ubyte
     step = 7,
 }
 
-private enum float pi = PI; // the designs run in float, as the C++'s
 
 /// The sections move at control points this many samples apart, gliding in between.
 private enum controlInterval = 16;
@@ -252,25 +251,12 @@ private ref immutable(Voicing) voicingOf(PhaserMode mode) @safe pure nothrow @no
     }
 }
 
-/// y at x on a table of rising xs, interpolating both in the logarithm; x is held at the ends.
-private float logInterpolate(size_t n)(ref const float[n] xs, ref const float[n] ys, float x)
-    @safe pure nothrow @nogc
-if (n >= 2) {
-    const logX = log(clamp(x, xs[0], xs[n - 1]));
-    size_t i = 0;
-    while (i + 2 < n && logX > log(xs[i + 1])) {
-        ++i;
-    }
-    const t = (logX - log(xs[i])) / (log(xs[i + 1]) - log(xs[i]));
-    return exp(log(ys[i]) + t * (log(ys[i + 1]) - log(ys[i])));
-}
-
 /// Step's hold at an LFO rate, in ms.
 private float stepHoldMs(float rateHz) @safe pure nothrow @nogc {
     if (rateHz > stepRatesHz[$ - 1]) {
         return 1000.0f / (stepsPerFastCycle * rateHz);
     }
-    return logInterpolate(stepRatesHz, stepHoldsMs, rateHz);
+    return logInterpolate!true(stepRatesHz, stepHoldsMs, rateHz);
 }
 
 /// A 0–1 triangle LFO: 0 at phase 0, 1 half a cycle on.
@@ -299,8 +285,8 @@ private struct Sweep
         bottom = knobMap(clockPositions, depthBottoms, depth);
         swing = knobMap(clockPositions, depthSwings, depth);
         const span = log(full.top / full.bottom);
-        fastBottom = logInterpolate(fastRatesHz, fastBottoms, rateHz);
-        fastGamma = log(logInterpolate(fastRatesHz, fastTops, rateHz) / fastBottom) / span;
+        fastBottom = logInterpolate!true(fastRatesHz, fastBottoms, rateHz);
+        fastGamma = log(logInterpolate!true(fastRatesHz, fastTops, rateHz) / fastBottom) / span;
         rest = voicing.rest;
         gammaBelow = log(voicing.bottom / voicing.rest) / log(full.bottom);
         gammaAbove = log(voicing.top / voicing.rest) / log(full.top);
@@ -358,7 +344,7 @@ private struct AllPass
     /// Aims the section at `hz` (Q `q`), reached in `glideSamples` samples (0: at once).
     void target(float hz, float q, float sampleRate, int glideSamples) @safe pure nothrow @nogc {
         const top = min(sectionTopHz, 0.46f * sampleRate);
-        const w = 2.0f * pi * clamp(hz, 1.0f, top) / sampleRate;
+        const w = 2.0f * floatPi * clamp(hz, 1.0f, top) / sampleRate;
         const alpha = sin(w) / (2.0f * q);
         const targetA1 = -2.0f * cos(w) / (1.0f + alpha);
         const targetA2 = (1.0f - alpha) / (1.0f + alpha);
@@ -385,7 +371,7 @@ private struct FirstOrder
 
     /// A high-pass with its corner at `hz`.
     static FirstOrder highPass(float hz, float sampleRate) @safe pure nothrow @nogc {
-        const k = tan(pi * hz / sampleRate);
+        const k = tan(floatPi * hz / sampleRate);
         const gain = 1.0f / (1.0f + k);
         return FirstOrder(gain, -gain, -(1.0f - k) / (1.0f + k));
     }
@@ -394,7 +380,7 @@ private struct FirstOrder
     /// rate).
     static FirstOrder highShelf(float hz, float db, float sampleRate) @safe pure nothrow @nogc {
         const g = dbToGain(db);
-        const k = tan(pi * min(hz, 0.45f * sampleRate) / sampleRate);
+        const k = tan(floatPi * min(hz, 0.45f * sampleRate) / sampleRate);
         return FirstOrder((g + k) / (1.0f + k), (k - g) / (1.0f + k), (k - 1.0f) / (1.0f + k));
     }
 
@@ -564,7 +550,7 @@ struct Phaser
     void prepare(double rate) @safe nothrow @nogc
     in (isFinite(rate) && rate > 0) {
         sampleRate = cast(float) rate;
-        glide = cast(float)(1.0 - exp(-1.0 / (resGlideSeconds * rate)));
+        glide = stepForTime(resGlideSeconds, rate);
         designed = false;
         reset();
     }
@@ -645,8 +631,7 @@ struct Phaser
         const voiceCount = rightBuffer is null ? 1 : 2;
         const rate = max(parameters.rateHz, 0.0f);
         const sweep = Sweep(voicing, parameters.depthPercent / 100.0f, rate);
-        const res = clamp(parameters.resPercent / fullResPercent, 0.0f,
-                          1.0f);
+        const res = parameters.resPercent / fullResPercent;
         const targetLoopGain = knobMap(clockPositions, resLoopGains, res) / resLoopGains[$ - 1] *
                                voicing.fullResLoopGain;
         const targetScale =

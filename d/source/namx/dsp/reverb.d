@@ -1,15 +1,15 @@
 module namx.dsp.reverb;
 
 import namx.dsp.core : Routing, dbToGain;
-import namx.dsp.filters : Biquad, BiquadChain, BiquadChainState, FilterKind, FilterSection;
+import namx.dsp.filters : Biquad, BiquadChain, BiquadChainState, FilterKind, FilterSection,
+    butterworthQ;
 import namx.dsp.grainshifter : GrainShifter;
 import namx.dsp.knobs : clockPositions, knobMap;
 import namx.dsp.rv6early : EarlyResponse;
 import namx.dsp.rv6tanks : Spring, Tank, TankShape, Wet;
 import namx.dsp.rv6voicings : ShimmerShape, ShimmerVoicing, SpringVoicing, TankVoicing, Voicing;
-import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
+import namx.dsp.effect : Id, Knob, StereoOutput;
 import voicings = namx.dsp.rv6voicings;
-import std.algorithm : clamp;
 import std.math : exp, sqrt, SQRT2, isFinite;
 
 /// The Reverb: models of a Boss RV-6's Modulate, Spring, Plate, Hall, Room and Shimmer modes,
@@ -200,7 +200,7 @@ struct Reverb
                 designTone(tone);
             }
         }
-        const x = clamp(parameters.levelPercent / 100.0f, 0.0f, 1.0f) / 0.5f;
+        const x = parameters.levelPercent / 100.0f / 0.5f;
         targetLevel = x * x * dbToGain(mode.voicing.levelDb) * timeGain;
         if (!configured) {
             level = targetLevel;
@@ -400,9 +400,9 @@ private struct SpringMode
 }
 
 /// Butterworth's Qs: second order, and fourth order's two pole pairs.
-private enum float secondOrderQ = 0.7071f;
-private enum float fourthOrderLowQ = 0.5412f;
-private enum float fourthOrderHighQ = 1.3066f;
+private enum float secondOrderQ = butterworthQ!2[0];
+private enum float fourthOrderLowQ = butterworthQ!4[0];
+private enum float fourthOrderHighQ = butterworthQ!4[1];
 
 /// The 1×'s fixed floor: no sub-bass into the tanks.
 private enum float subBassHz = 30;

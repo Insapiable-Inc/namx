@@ -1,10 +1,10 @@
 module namx.dsp.rotary;
 
-import namx.dsp.core : DelayLine, RightChannel, Routing;
+import namx.dsp.core : DelayLine, RightChannel, Routing, floatPi;
 import namx.dsp.filters : Biquad, BiquadFilter;
-import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
-import std.algorithm : clamp, max, min;
-import std.math : cos, exp, floor, isFinite, pow, sin, PI, SQRT1_2;
+import namx.dsp.effect : Id, Knob, StereoOutput;
+import std.algorithm : max, min;
+import std.math : cos, exp, floor, isFinite, pow, sin, SQRT1_2;
 
 /// The Rotary: a rotary speaker after a Leslie 122-style cabinet. A crossover splits the
 /// signal between a treble horn and a bass drum rotor, turning in opposite directions. For
@@ -39,7 +39,6 @@ struct RotaryParameters
     @Knob("Width", 0, 100, "%") float widthPercent = 70;
 }
 
-private enum pi = cast(float) PI;
 
 // Where cos takes a computed angle, the angle gets a float of its own first: inlined, DMD
 // evaluates such an operand at x87 extended precision, where the C++ rounds it.
@@ -206,13 +205,13 @@ struct Rotary
     /// The knobs, and the rotors' glides: speeding up or slowing down, from where they are.
     private Block settings(in RotaryParameters parameters) const @safe pure nothrow @nogc {
         Block block;
-        const balance = clamp(parameters.balancePercent / 100.0f, 0.0f, 1.0f);
+        const balance = parameters.balancePercent / 100.0f;
         block.hornGain = min(1.0f, 2.0f * balance);
         block.drumGain = min(1.0f, 2.0f * (1.0f - balance));
-        const mix = clamp(parameters.mixPercent / 100.0f, 0.0f, 1.0f);
+        const mix = parameters.mixPercent / 100.0f;
         block.wet = mix;
         block.dry = 1.0f - mix;
-        block.spread = 0.25f * clamp(parameters.widthPercent / 100.0f, 0.0f, 1.0f); // 90° at 100 %
+        block.spread = 0.25f * parameters.widthPercent / 100.0f; // turns: 90° at 100 %
         block.hornTarget = parameters.fast ? hornDesign.fastHz : hornDesign.slowHz;
         block.drumTarget = parameters.fast ? drumDesign.fastHz : drumDesign.slowHz;
         block.hornGlide = glide(block.hornTarget > horn.speed ? hornDesign.upSeconds
@@ -225,8 +224,8 @@ struct Rotary
     /// One microphone at `angle` (turns) hearing `input`'s rotors; `tone` is its horn tone.
     private float listen(ref const Input input, ref float tone, float angle,
         ref const Block block) @safe nothrow @nogc {
-        const hornRadians = 2.0f * pi * (horn.angle - angle);
-        const drumRadians = 2.0f * pi * (drum.angle - angle);
+        const hornRadians = 2.0f * floatPi * (horn.angle - angle);
+        const drumRadians = 2.0f * floatPi * (drum.angle - angle);
         const facingHorn = cos(hornRadians);
         const facingDrum = cos(drumRadians);
         // Facing the microphone, the horn's mouth is nearest: the shortest delay.
@@ -234,7 +233,7 @@ struct Rotary
         // Its tone: duller facing away (a one-pole low-pass, its cutoff swept in log frequency).
         const bright = 0.5f * (1.0f + facingHorn);
         const hz = hornDullHz * pow(hornBrightHz / hornDullHz, bright);
-        const a = 1.0f - exp(-2.0f * pi * min(hz, 0.45f * sampleRate) / sampleRate);
+        const a = 1.0f - exp(-2.0f * floatPi * min(hz, 0.45f * sampleRate) / sampleRate);
         tone += a * (treble - tone);
         treble = tone * (1.0f + hornDesign.levelSwing * facingHorn);
         const bass = input.drum.interpolate(base - drumSwing * facingDrum) *
@@ -319,7 +318,7 @@ private float glide(float seconds, float sampleRate) @safe pure nothrow @nogc {
 @safe unittest {
     float[960] input = void;
     foreach (i, ref sample; input) {
-        sample = 0.5f * sin(2.0f * pi * 330.0f * i / 48_000.0f);
+        sample = 0.5f * sin(2.0f * floatPi * 330.0f * i / 48_000.0f);
     }
 
     // Split blocks change nothing, in mono and expanded; a mono block is mirrored to the right.

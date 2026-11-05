@@ -1,7 +1,7 @@
 module namx.dsp.drive;
 
-import namx.dsp.core : Routing, dbToGain, floatPi, powf;
-import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
+import namx.dsp.core : dbToGain, floatPi, powf;
+import namx.dsp.effect : Channels, Id, Knob, StereoOutput;
 import namx.interop.effects : Clipper;
 import std.math : exp, isFinite;
 

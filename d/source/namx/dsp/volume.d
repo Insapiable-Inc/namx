@@ -1,7 +1,7 @@
 module namx.dsp.volume;
 
 import namx.dsp.core : Routing, dbToGain;
-import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
+import namx.dsp.effect : Id, Knob, StereoOutput;
 import std.algorithm : clamp;
 import std.math : exp, isFinite;
 
