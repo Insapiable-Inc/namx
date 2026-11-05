@@ -386,14 +386,17 @@ struct Transpose
     private struct Channel
     {
         FilterBankShifter shifter;
+        bool live; // the shifter ran last block: else it holds old audio, and starts over
 
         void reset() @safe nothrow @nogc {
             shifter.reset();
+            live = false;
         }
 
-        /// After mono blocks the right shifter carries on from where it stopped, as in the
-        /// C++ (a copy could allocate).
+        /// After mono blocks the right shifter starts over, as after a reset (copying the
+        /// left's could allocate; resuming would replay the last stereo stretch's audio).
         void copyFrom(ref const Channel) @safe nothrow @nogc {
+            reset();
         }
     }
 
@@ -431,7 +434,12 @@ struct Transpose
     private void run(ref Channel channel, float[] samples, ref const Block block)
         @safe nothrow @nogc {
         if (!block.shifting) {
+            channel.live = false;
             return;
+        }
+        if (!channel.live) {
+            channel.reset();
+            channel.live = true;
         }
         channel.shifter.tune(block.semitones);
         foreach (ref sample; samples) {
@@ -444,3 +452,71 @@ struct Transpose
     }
 }
 
+
+version (unittest) {
+    import namx.dsp.core : Routing;
+
+    private float[] tone(size_t frames, double hz) @safe pure nothrow {
+        import std.math : PI, sin;
+
+        auto x = new float[frames];
+        foreach (i, ref sample; x) {
+            sample = cast(float)(0.5 * sin(2 * PI * hz * i / 48_000));
+        }
+        return x;
+    }
+}
+
+@safe unittest {
+    // The right shifter starts over after mono blocks: a stereo stretch, mono, then stereo again
+    // ends as if the first stretch had been mono.
+    enum frames = 2048;
+    const TransposeParameters parameters = {enabled: true, semitones: -5};
+    Transpose both;
+    Transpose monoFirst;
+    both.prepare(48_000);
+    monoFirst.prepare(48_000);
+    auto a = tone(frames, 110);
+    auto aRight = tone(frames, 165);
+    auto b = a.dup;
+    auto bRight = b.dup;
+    both.process(a, aRight, Routing.stereo, parameters);
+    monoFirst.process(b, bRight, Routing.mono, parameters);
+    static void monoBlock(ref Transpose transpose, in TransposeParameters parameters) {
+        auto mono = tone(frames, 220);
+        auto unused = mono.dup;
+        transpose.process(mono, unused, Routing.mono, parameters);
+    }
+    monoBlock(both, parameters);
+    monoBlock(monoFirst, parameters);
+    auto left = tone(frames, 147);
+    auto right = tone(frames, 196);
+    auto left2 = left.dup;
+    auto right2 = right.dup;
+    both.process(left, right, Routing.stereo, parameters);
+    monoFirst.process(left2, right2, Routing.stereo, parameters);
+    assert(left == left2 && right == right2);
+}
+
+@safe unittest {
+    // A shifter coming back on starts over: shifting, unison (passing through), then shifting
+    // again ends as if the first block had passed through too.
+    enum frames = 2048;
+    const TransposeParameters shifted = {enabled: true, semitones: 7};
+    const TransposeParameters unison = {enabled: true, semitones: 0};
+    Transpose resumed;
+    Transpose fresh;
+    resumed.prepare(48_000);
+    fresh.prepare(48_000);
+    foreach (i, parameters; [shifted, unison, shifted]) {
+        auto x = tone(frames, 110 * (i + 1));
+        auto xRight = x.dup;
+        auto y = x.dup;
+        auto yRight = x.dup;
+        resumed.process(x, xRight, Routing.mono, parameters);
+        fresh.process(y, yRight, Routing.mono, i == 0 ? unison : parameters);
+        if (i == 2) {
+            assert(x == y);
+        }
+    }
+}
