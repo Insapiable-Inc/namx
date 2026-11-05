@@ -1,10 +1,11 @@
 module namx.dsp.convolution;
 
 import namx.dsp.core : maximumSampleRateHz, minimumSampleRateHz;
+import namx.dsp.fft : Fft;
 import namx.dsp.wav : readMono;
 import std.math : PI, sin, cos, ceil, floor, abs, sqrt, isFinite;
 import std.algorithm : min, max;
-import std.complex : Complex, complex;
+import std.complex : Complex;
 import std.exception : enforce;
 
 private enum maximumImpulseSeconds = 1.0;
@@ -17,42 +18,6 @@ private alias ComplexSample = Complex!float;
 private enum partitionFrames = 64;
 private enum transformFrames = partitionFrames * 2;
 
-// Small fixed-size FFT. Full spectra keep the representation independent of a library ABI.
-private void fft(ref ComplexSample[transformFrames] values, bool inverse) @safe nothrow
-    @nogc {
-    size_t j = 0;
-    foreach (i; 1 .. transformFrames) {
-        size_t bit = transformFrames / 2;
-        for (; j & bit; bit >>= 1) {
-            j ^= bit;
-        }
-        j ^= bit;
-        if (i < j) {
-            const x = values[i];
-            values[i] = values[j];
-            values[j] = x;
-        }
-    }
-    for (size_t n = 2; n <= transformFrames; n *= 2) {
-        const angle = cast(float)((inverse ? 2 : -2) * PI / n);
-        const step = complex(cos(angle), sin(angle));
-        for (size_t start = 0; start < transformFrames; start += n) {
-            ComplexSample w = ComplexSample(1, 0);
-            foreach (k; 0 .. n / 2) {
-                const a = values[start + k];
-                const b = w * values[start + k + n / 2];
-                values[start + k] = a + b;
-                values[start + k + n / 2] = a - b;
-                w *= step;
-            }
-        }
-    }
-    if (inverse) {
-        foreach (ref value; values) {
-            value /= cast(float) transformFrames;
-        }
-    }
-}
 float[] resampleSinc(const(float)[] input, double inputRate, double outputRate, size_t maximum) {
     enforce(isFinite(inputRate) && isFinite(outputRate) && inputRate > 0 && outputRate > 0);
     if (!input.length) {
@@ -96,6 +61,7 @@ struct Convolver
 
     private float[partitionFrames] taps = 0;
     private ComplexSample[] partitions;
+    private Fft fft;
     private Channel[2] channels;
     private bool loaded = false;
     private bool rightFed = false;
@@ -144,6 +110,7 @@ struct Convolver
         const count = ir.length > partitionFrames
                           ? (ir.length - partitionFrames + partitionFrames - 1) / partitionFrames
                           : 0;
+        fft.prepare(transformFrames);
         auto spectra = new ComplexSample[count * transformFrames];
         spectra[] = ComplexSample(0, 0);
         foreach (p; 0 .. count) {
@@ -155,7 +122,7 @@ struct Convolver
                      0 .. min(partitionFrames, ir.length - partitionFrames - p * partitionFrames)) {
                 frame[i] = ComplexSample(ir[partitionFrames + p * partitionFrames + i], 0);
             }
-            fft(frame, false);
+            fft.transform(frame[], false);
             spectra[p * transformFrames .. (p + 1) * transformFrames] = frame[];
         }
         // Allocation completes before replacing the active data.
@@ -231,7 +198,7 @@ struct Convolver
             foreach (i; 0 .. transformFrames) {
                 frame[i] = ComplexSample(c.frame[i], 0);
             }
-            fft(frame, false);
+            fft.transform(frame[], false);
             c.spectra[c.newest * transformFrames .. (c.newest + 1) * transformFrames] = frame[];
             c.frame[0 .. partitionFrames] = c.frame[partitionFrames .. $];
             foreach (p; 0 .. count) {
@@ -241,9 +208,9 @@ struct Convolver
                         partitions[p * transformFrames + i] * c.spectra[slot * transformFrames + i];
                 }
             }
-            fft(sum, true);
+            fft.transform(sum[], true); // unscaled: transformFrames times the signal
             foreach (i; 0 .. partitionFrames) {
-                c.tail[i] = sum[partitionFrames + i].re;
+                c.tail[i] = sum[partitionFrames + i].re * (1.0f / transformFrames);
             }
         }
         return output;

@@ -14,8 +14,11 @@ channel kernel for nine effects (§2.13, most of §3), §2.1–2.7/2.12/2.14's s
 the replacement is exact, every knob clamp `sanitized()` now guarantees, §6's tuner and
 the engine's meters, the cabinet (one slot), `constants.d`, and the RV-6's and PH-3's tables
 as data (§7's rv6earlydata). Removed: the cabinet's slot B / blend / pan / invert, the
-delay's Cross-feed, the CS-3 and BF-3 refit types. Left on purpose: the two FFTs, the two
-SVFs and the EQ's double-precision biquad (they differ in arithmetic: merging them moves
+delay's Cross-feed, the CS-3 and BF-3 refit types. The two FFTs are one (fft.d: the RV-6's table
+version; the cabinet's accumulated its twiddles and had no parity case to keep; Phobos'
+std.numeric.Fft can't serve: its size check builds an assert message with text(), so it isn't
+@nogc). Left on purpose: the two convolvers (64-sample zero-latency vs 256-sample delayed), the
+two SVFs and the EQ's double-precision biquad (they differ in arithmetic: merging them moves
 parity), the tremolo's internals (frozen).
 
 Ground rules for the cleanup:
