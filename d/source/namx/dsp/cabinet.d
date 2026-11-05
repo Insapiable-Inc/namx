@@ -1,3 +1,4 @@
+/// The cabinet: an impulse response (convolution.d), its Level, and a Low and a High Cut.
 module namx.dsp.cabinet;
 
 import namx.dsp.convolution : IRLoader;
@@ -5,9 +6,7 @@ import namx.dsp.core : RightChannel, Routing, dbToGain;
 import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : Biquad, BiquadFilter, butterworthQ;
 
-/// The Cabinet: the loaded impulse response, then its Level and a Low and a High Cut (each
-/// off at its knob's outer end). No stereo output: a stereo input runs each channel through
-/// the IR.
+/// The Cabinet's knobs; the IR itself is loaded through `Cabinet.ir`.
 struct CabinetParameters
 {
     bool enabled = true;
@@ -21,6 +20,9 @@ struct CabinetParameters
 private enum float lowCutOffHz = 20;
 private enum float highCutOffHz = 20_000; /// ditto
 
+/// The Cabinet: the loaded impulse response (convolution.d), then its Level and a Low and a
+/// High Cut (each off at its knob's outer end). No stereo output: a stereo input runs each
+/// channel through the IR.
 @Id("ir")
 struct Cabinet
 {
@@ -37,8 +39,11 @@ struct Cabinet
     private float designedHighCutHz = 0;
     private BiquadFilter[2] lowCuts;
     private BiquadFilter[2] highCuts;
+    private bool lowCutRan; // last block: a cut coming back on starts clean
+    private bool highCutRan;
     private RightChannel rightState;
 
+    /// Ready for `rate`: the IR playing prepared again for it, the cuts redesigned. Allocates.
     void prepare(double rate) {
         sampleRate = cast(float) rate;
         if (ir is null) {
@@ -69,6 +74,7 @@ struct Cabinet
         }
     }
 
+    /// Frees every IR (the stream stopped).
     void dispose() {
         if (ir !is null) {
             ir.dispose();
@@ -88,6 +94,18 @@ struct Cabinet
             highCuts[1] = highCuts[0];
         }
         designCuts(parameters);
+        const lowCutOn = parameters.lowCutHz > lowCutOffHz;
+        const highCutOn = parameters.highCutHz < highCutOffHz;
+        if (lowCutOn && !lowCutRan) {
+            lowCuts[0].clear();
+            lowCuts[1].clear();
+        }
+        if (highCutOn && !highCutRan) {
+            highCuts[0].clear();
+            highCuts[1].clear();
+        }
+        lowCutRan = lowCutOn;
+        highCutRan = highCutOn;
         const target = dbToGain(parameters.levelDb);
         if (!settled) {
             gain = target;
@@ -98,10 +116,10 @@ struct Cabinet
             foreach (i, ref sample; buffer) {
                 const ramp = cast(float)(i + 1) / cast(float) buffer.length;
                 sample *= gain + (target - gain) * ramp;
-                if (parameters.lowCutHz > lowCutOffHz) {
+                if (lowCutOn) {
                     sample = lowCuts[c].process(sample);
                 }
-                if (parameters.highCutHz < highCutOffHz) {
+                if (highCutOn) {
                     sample = highCuts[c].process(sample);
                 }
             }
