@@ -53,8 +53,8 @@ non-finite sample. Tolerance 5e-4.
 
 Run: `test-all.sh` runs the NAM unit tests and parity (example models). On a whole library:
 
-    dmd -O -inline -Id/source -of=build-d/nam/parity d/tests/nam_parity.d \
-        d/source/namx/nam/*.d d/source/namx/interop/nam.d \
+    dmd -O -inline -Id/source -Id/tests -of=build-d/nam/parity d/tests/nam_parity.d \
+        d/source/namx/nam/*.d d/tests/reference/nam.d \
         -L-Lbuild-d -L-lnamx_nam -L-rpath=$PWD/build-d
     find ~/NAM -name '*.nam' -print0 | xargs -0 build-d/nam/parity [--rate 44100]
 
@@ -80,6 +80,5 @@ kernel reloads every weight column for every frame. DMD builds are ~3× slower: 
 2. Build the D engine with LDC (CMake builds `libnamx_d.a` with DMD; nothing links it yet).
 3. Optional: the slimmable size control (Full/Lite choice), LSTM/ConvNet/A2 options when a model
    needs them, Linear's FFT form for long impulse responses.
-4. The C++ bridge (`native/nam_bridge.*`, `interop/nam.d`) stays as the parity reference; once
-   trusted, it could leave the build (and with it the last C++ besides the Drive's WDF and the
-   audio backends).
+4. The C++ bridge (`native/nam_bridge.*`, `tests/reference/nam.d`) stays as the parity
+   reference, for the tests only; once trusted, it could leave the build.

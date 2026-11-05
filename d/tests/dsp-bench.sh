@@ -7,5 +7,5 @@ source "$(dirname "$0")/lib.sh"
 cmake --build "$build_dir" --target namx_nam namx_effects -j"$(nproc)" > /dev/null
 ldc2 -O3 -mcpu=native -release -I=d/source -J=d/data -od="$scratch" -of="$scratch/dsp-bench" \
     d/tests/dsp_bench.d d/source/namx/dsp/*.d d/source/namx/nam/*.d \
-    d/source/namx/interop/effects.d d/source/namx/interop/nam.d "${links[@]}"
+    d/source/namx/interop/effects.d "${links[@]}"
 "$scratch/dsp-bench" "$@"

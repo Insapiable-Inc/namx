@@ -5,7 +5,7 @@
 /// Build it optimized (LDC: -O3 -mcpu=native) to compare with the C++ core as NAM-X builds it.
 module nam_bench;
 
-import namx.interop.nam : ModelPair, Status;
+import reference.nam : ModelPair, Status;
 import namx.nam.model : Model, read;
 import std.datetime.stopwatch : AutoStart, StopWatch;
 import std.getopt : getopt;

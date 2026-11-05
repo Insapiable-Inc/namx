@@ -1,5 +1,5 @@
 // Exclusive ownership; dispose only after audio processing has stopped using the pair.
-module namx.interop.nam;
+module reference.nam;
 
 private extern(C) {
     struct Model;

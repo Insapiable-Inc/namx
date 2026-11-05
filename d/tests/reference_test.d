@@ -1,4 +1,4 @@
-import namx.interop.nam;
+import reference.nam;
 import std.conv : text;
 import std.file : mkdir, rmdirRecurse, tempDir, write;
 import std.path : buildPath;
@@ -7,7 +7,7 @@ import std.process : thisProcessID;
 /// A model through the NAM bridge: loads, reports its metadata, processes (a Linear model of
 /// weight 1 passes the input through), refuses aliased or short buffers and a missing file.
 void main() {
-    const directory = buildPath(tempDir, text("namx-d-interop-test-", thisProcessID));
+    const directory = buildPath(tempDir, text("namx-d-reference-test-", thisProcessID));
     mkdir(directory); // a new one: the test removes nothing it didn't make
     scope (exit) {
         rmdirRecurse(directory);

@@ -9,7 +9,7 @@ for mode in "${modes[@]}"; do
     flags_for "$mode"
     dmd -de "${flags[@]}" -unittest -main -Id/source -Jd/data -of="$scratch/units" \
         d/source/namx/dsp/*.d d/source/namx/nam/*.d d/source/namx/interop/effects.d \
-        d/source/namx/interop/nam.d "${links[@]}"
+        "${links[@]}"
     echo "== DSP unit tests, $mode"
     "$scratch/units"
 done

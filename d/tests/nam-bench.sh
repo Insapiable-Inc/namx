@@ -4,6 +4,6 @@
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 cmake --build "$build_dir" --target namx_nam -j"$(nproc)" > /dev/null
-ldc2 -O3 -mcpu=native -release -I=d/source -od="$scratch" -of="$scratch/nam-bench" \
-    d/tests/nam_bench.d d/source/namx/nam/*.d d/source/namx/interop/nam.d "${links[@]}"
+ldc2 -O3 -mcpu=native -release -I=d/source -I=d/tests -od="$scratch" -of="$scratch/nam-bench" \
+    d/tests/nam_bench.d d/source/namx/nam/*.d d/tests/reference/nam.d "${links[@]}"
 "$scratch/nam-bench" "$@"

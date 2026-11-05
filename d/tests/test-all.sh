@@ -10,8 +10,7 @@ cmake --build "$build_dir" -j"$(nproc)" > /dev/null
 ctest --test-dir "$build_dir" --output-on-failure
 bash d/tests/test-dsp.sh
 
-sources=(d/source/namx/dsp/*.d d/source/namx/nam/*.d d/source/namx/interop/nam.d
-    d/source/namx/interop/effects.d)
+sources=(d/source/namx/dsp/*.d d/source/namx/nam/*.d d/source/namx/interop/effects.d)
 nam_sources=(d/source/namx/nam/*.d)
 for mode in "${modes[@]}"; do
     flags_for "$mode"
@@ -22,15 +21,15 @@ for mode in "${modes[@]}"; do
     dmd -de "${flags[@]}" -unittest -main -Id/source -of="$scratch/nam-units" "${nam_sources[@]}"
     echo "== NAM unit tests, $mode"
     "$scratch/nam-units"
-    dmd -de "${flags[@]}" -Id/source -of="$scratch/nam-parity" d/tests/nam_parity.d \
-        "${nam_sources[@]}" d/source/namx/interop/nam.d "${links[@]}"
+    dmd -de "${flags[@]}" -Id/source -Id/tests -of="$scratch/nam-parity" d/tests/nam_parity.d \
+        "${nam_sources[@]}" d/tests/reference/nam.d "${links[@]}"
     echo "== NAM parity, $mode"
     "$scratch/nam-parity"
 done
-dmd -de -Id/source -of="$scratch/interop" d/tests/interop_test.d d/source/namx/interop/nam.d \
+dmd -de -Id/tests -of="$scratch/reference" d/tests/reference_test.d d/tests/reference/nam.d \
     "${links[@]}"
-echo "== Interop"
-"$scratch/interop"
+echo "== The C++ NAM core's bridge"
+"$scratch/reference"
 dmd -de -Id/source -Jd/data -of="$scratch/backend" d/tests/backend_test.d "${sources[@]}" \
     d/source/namx/audio/*.d "${links[@]}" -L-ljack
 echo "== JACK backend"

@@ -132,7 +132,7 @@ Migration map (all src/dsp responsibilities)
   RtSlot.h                      dsp/publication.d
   NamProcessor.*                dsp/amplifier.d, playing the D models (namx.nam; see NAM.md)
   NAM core (C++, Eigen)         nam/ — file.d, layers.d, activation.d, wavenet.d, linear.d,
-                                  model.d; the C++ core (native/nam_bridge.*, interop/nam.d)
+                                  model.d; the C++ core (native/nam_bridge.*, tests/reference/nam.d)
                                   is now only the parity reference (tests/nam_parity.d)
   ModelResampler.h              nam/resampler.d (AudioDSPTools' Lanczos container, ported)
   Denormals.h                   dsp/denormals.d (MXCSR, in inline assembly)

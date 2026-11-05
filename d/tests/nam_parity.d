@@ -12,7 +12,7 @@
 /// tolerance. A model the D port doesn't read yet is listed as skipped.
 module nam_parity;
 
-import namx.interop.nam : ModelPair, Status;
+import reference.nam : ModelPair, Status;
 import namx.nam.file : NamError;
 import namx.nam.model : Model, read;
 import namx.nam.resampler : playing;
