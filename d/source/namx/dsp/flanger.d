@@ -1,6 +1,7 @@
 module namx.dsp.flanger;
 
-import namx.dsp.core : DelayLine, Routing, dbToGain, referenceDbfs, stepForCorner, stepForTime;
+import namx.dsp.core : DelayLine, Routing, advance, dbToGain, referenceDbfs, stepForCorner,
+    stepForTime;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
 import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
@@ -114,10 +115,7 @@ private struct Lfo
     float next(float phaseStep, float smoothing) @safe pure nothrow @nogc {
         const triangle = 1.0f - abs(2.0f * phase - 1.0f);
         smoothed += smoothing * (triangle - smoothed);
-        phase += phaseStep;
-        if (phase >= 1) {
-            phase -= 1;
-        }
+        phase = advance(phase, phaseStep);
         return pow(clamp(smoothed, 0.0f, 1.0f), sweepPower);
     }
 }

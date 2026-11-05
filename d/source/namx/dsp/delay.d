@@ -1,9 +1,10 @@
 module namx.dsp.delay;
 
-import namx.dsp.core : DelayLine, RightChannel, Routing, dbToGain, referenceDbfs,
-    stepForCorner;
+import namx.dsp.core : DelayLine, RightChannel, Routing, advance, dbToGain, limitedCorner,
+    poleForCorner, referenceDbfs, stepForCorner, stepForTime;
 import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
-import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection, butterworthQ;
+import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection, OnePoleBand,
+    butterworthQ;
 import namx.dsp.knobs : clockPositions, knobMap;
 import namx.dsp.math : floatPi, exp, pow, sin;
 import std.algorithm : clamp, min;
@@ -286,22 +287,6 @@ private struct Block
     float glideStep = 1; // their per-sample step toward a new Time
 }
 
-/// The Low and High Cut on a line's repeats, inside the loop: a first-order high-pass,
-/// y = a·(y₁ + x − x₁), then a one-pole low-pass.
-private struct Cuts
-{
-    float highPassInput = 0;
-    float highPassOutput = 0;
-    float lowPass = 0;
-
-    float process(float x, float highPass, float lowPassStep) @safe pure nothrow @nogc {
-        highPassOutput = highPass * (highPassOutput + x - highPassInput);
-        highPassInput = x;
-        lowPass += lowPassStep * (highPassOutput - lowPass);
-        return lowPass;
-    }
-}
-
 /// What one pass of a line gives: the wet it adds to the output, and what goes back into the
 /// loop.
 private struct Tap
@@ -317,7 +302,7 @@ private struct Line
     BiquadChainState!chainLength loopChain; // the voicing's filters
     BiquadChainState!chainLength outputChain;
     float loopLowPass = 0;
-    Cuts cuts;
+    OnePoleBand cuts; // the Low and High Cut on the repeats, inside the loop
     /// The read delay in use, in samples, gliding toward Time (exactly there once it has
     /// arrived). Negative until the first block, which starts at Time.
     float delay = -1;
@@ -325,7 +310,7 @@ private struct Line
     void reset() @safe nothrow @nogc {
         samples.clear();
         restVoicing();
-        cuts = Cuts.init;
+        cuts = OnePoleBand.init;
         delay = -1;
     }
 
@@ -365,14 +350,6 @@ private struct Line
     }
 }
 
-/// A phase (0–1) one step on.
-private float advance(float phase, float step) @safe pure nothrow @nogc {
-    phase += step;
-    if (phase >= 1) {
-        phase -= 1;
-    }
-    return phase;
-}
 
 /// The voicing's pitch wander on the read delay, in samples: a slow sine (Mod's LFO, Tape's
 /// wow) plus a fast one (Tape's flutter). A second line takes it inverted in stereo.
@@ -419,7 +396,7 @@ struct Delay
                 line.samples = DelayLine(new float[length]);
             }
         }
-        glideStep = 1.0f - exp(-1.0f / (glideSeconds * sampleRate));
+        glideStep = stepForTime!float(glideSeconds, sampleRate);
         foreach (mode; EnumMembers!DelayMode) {
             voicingFilters[slot(mode)].design(voicingOf(mode), rate);
         }
@@ -517,9 +494,8 @@ struct Delay
         block.flutterStep = voicing.flutterHz / rate;
         block.lfoDepth = voicing.lfoMs * rate / 1000.0f;
         block.flutterDepth = voicing.flutterMs * rate / 1000.0f;
-        block.highPass = exp(-twoPi * parameters.lowCutHz / rate);
-        block.lowPassStep =
-            1.0f - exp(-twoPi * min(parameters.highCutHz, 0.45f * rate) / rate);
+        block.highPass = poleForCorner!float(parameters.lowCutHz, rate);
+        block.lowPassStep = stepForCorner!float(limitedCorner(parameters.highCutHz, rate), rate);
         // The reads stay inside the line with the modulation on top.
         const depth = (voicing.lfoMs + voicing.flutterMs) * rate / 1000.0f;
         const longest = cast(float) lines[0].samples.length - 2.0f - depth;

@@ -49,9 +49,11 @@ T sin(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.sin(x) : cSin
 T cos(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.cos(x) : cCos(x); /// ditto
 T tan(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.tan(x) : cTan(x); /// ditto
 /// ditto
-T pow(T)(const T x, const T y) if (isFloating!T) => __ctfe ? cast(T) std.math.pow(x, y) : cPow(x, y);
+T pow(T)(const T x, const T y) if (isFloating!T)
+    => __ctfe ? cast(T) std.math.pow(x, y) : cPow(x, y);
 /// ditto
-T atan2(T)(const T y, const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.atan2(y, x) : cAtan2(y, x);
+T atan2(T)(const T y, const T x) if (isFloating!T)
+    => __ctfe ? cast(T) std.math.atan2(y, x) : cAtan2(y, x);
 
 @safe unittest {
     assert(exp(0.0f) == 1 && pow(2.0, 10.0) == 1024 && log10(100.0f) == 2);

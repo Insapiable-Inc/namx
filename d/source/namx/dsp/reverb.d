@@ -1,6 +1,6 @@
 module namx.dsp.reverb;
 
-import namx.dsp.core : Routing, dbToGain;
+import namx.dsp.core : Routing, dbToGain, stepForTime;
 import namx.dsp.filters : Biquad, BiquadChain, BiquadChainState, FilterKind, FilterSection,
     butterworthQ;
 import namx.dsp.grainshifter : GrainShifter;
@@ -103,7 +103,7 @@ struct Reverb
         hall.prepare(sampleRate, voicings.hall);
         room.prepare(sampleRate, voicings.room);
         shimmer.prepare(sampleRate, voicings.shimmer);
-        glide = 1.0f - exp(-1.0f / (levelGlideSeconds * sampleRate));
+        glide = stepForTime!float(levelGlideSeconds, sampleRate);
         configured = false;
         lastTime = float.nan;
         lastTone = float.nan;

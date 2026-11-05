@@ -1,6 +1,7 @@
 module namx.dsp.rotary;
 
-import namx.dsp.core : DelayLine, RightChannel, Routing;
+import namx.dsp.core : DelayLine, RightChannel, Routing, limitedCorner, stepForCorner,
+    stepForTime;
 import namx.dsp.filters : Biquad, BiquadFilter;
 import namx.dsp.effect : Id, Knob, StereoOutput;
 import namx.dsp.math : floatPi, cos, exp, pow, sin;
@@ -212,10 +213,12 @@ struct Rotary
         block.spread = 0.25f * parameters.widthPercent / 100.0f; // turns: 90° at 100 %
         block.hornTarget = parameters.fast ? hornDesign.fastHz : hornDesign.slowHz;
         block.drumTarget = parameters.fast ? drumDesign.fastHz : drumDesign.slowHz;
-        block.hornGlide = glide(block.hornTarget > horn.speed ? hornDesign.upSeconds
-                                                              : hornDesign.downSeconds, sampleRate);
-        block.drumGlide = glide(block.drumTarget > drum.speed ? drumDesign.upSeconds
-                                                              : drumDesign.downSeconds, sampleRate);
+        const hornSeconds =
+            block.hornTarget > horn.speed ? hornDesign.upSeconds : hornDesign.downSeconds;
+        const drumSeconds =
+            block.drumTarget > drum.speed ? drumDesign.upSeconds : drumDesign.downSeconds;
+        block.hornGlide = stepForTime!float(hornSeconds, sampleRate);
+        block.drumGlide = stepForTime!float(drumSeconds, sampleRate);
         return block;
     }
 
@@ -231,8 +234,7 @@ struct Rotary
         // Its tone: duller facing away (a one-pole low-pass, its cutoff swept in log frequency).
         const bright = 0.5f * (1.0f + facingHorn);
         const hz = hornDullHz * pow(hornBrightHz / hornDullHz, bright);
-        const a = 1.0f - exp(-2.0f * floatPi * min(hz, 0.45f * sampleRate) / sampleRate);
-        tone += a * (treble - tone);
+        tone += stepForCorner!float(limitedCorner(hz, sampleRate), sampleRate) * (treble - tone);
         treble = tone * (1.0f + hornDesign.levelSwing * facingHorn);
         const bass = input.drum.interpolate(base - drumSwing * facingDrum) *
                      (1.0f + drumDesign.levelSwing * facingDrum);
@@ -306,11 +308,6 @@ private struct Input
         horn.clear();
         drum.clear();
     }
-}
-
-/// A glide's step per sample toward its target, for a time constant of `seconds`.
-private float glide(float seconds, float sampleRate) @safe pure nothrow @nogc {
-    return 1.0f - exp(-1.0f / (seconds * sampleRate));
 }
 
 @safe unittest {

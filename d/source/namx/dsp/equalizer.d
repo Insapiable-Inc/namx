@@ -3,6 +3,7 @@ module namx.dsp.equalizer;
 import namx.dsp.core : Routing, referenceDbfs;
 import namx.dsp.knobs : knobMap;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
+import namx.dsp.filters : tptLowPass;
 import namx.dsp.math : pi, cos, pow, sin, tan;
 import std.algorithm : clamp, max, min;
 import std.math : abs, isFinite;
@@ -249,17 +250,11 @@ private struct Ge7
             state.ic2 = 2.0 * v2 - state.ic2;
             output += band.boost * band.k * v1;
         }
-        const step = (v - channel.shelf) * shelf.gain;
-        const low = step + channel.shelf;
-        channel.shelf = low + step;
-        output += shelf.boost * (v - low);
+        output += shelf.boost * (v - tptLowPass(channel.shelf, v, shelf.gain));
 
         output = clip(output, ceiling) * level;
         if (levelLowPass < 1.0) {
-            const levelStep = (output - channel.levelLowPass) * levelLowPass;
-            const lowPassed = levelStep + channel.levelLowPass;
-            channel.levelLowPass = lowPassed + levelStep;
-            output = lowPassed;
+            output = tptLowPass(channel.levelLowPass, output, levelLowPass);
         }
         return cast(float) clip(output, ceiling);
     }

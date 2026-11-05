@@ -1,6 +1,7 @@
 module namx.dsp.rv6tanks;
 
-import namx.dsp.core : DelayLine;
+import namx.dsp.core : DelayLine, poleForCorner, stepForCorner;
+import namx.dsp.filters : FirstOrderSection, OnePoleBand;
 import namx.dsp.math : floatPi, cos, exp, pow, sin, tan;
 import std.algorithm : map, max, min;
 import std.array : array;
@@ -303,8 +304,8 @@ private struct Modulation
 /// and (a mid band) a band of its own.
 private struct LineLoss
 {
-    Shelf low;
-    Shelf high;
+    FirstOrderSection low;
+    FirstOrderSection high;
     Peak mid;
 
     float process(float x, bool midBand) @safe pure nothrow @nogc {
@@ -319,42 +320,22 @@ private struct LineLoss
     }
 }
 
-/// First-order shelf (bilinear): y = b0·x + b1·x₁ − a1·y₁.
-private struct Shelf
-{
-    float b0 = 1;
-    float b1 = 0;
-    float a1 = 0;
-    float x1 = 0;
-    float y1 = 0;
+/// A first-order low shelf's coefficients (its state stays): gain `low` at DC, 1 at Nyquist;
+/// `k` = tan(π f / fs) at the crossover.
+private void designLow(ref FirstOrderSection shelf, float low, float k) @safe pure nothrow @nogc {
+    const norm = 1.0f / (1.0f + k);
+    shelf.b0 = (1.0f + low * k) * norm;
+    shelf.b1 = (low * k - 1.0f) * norm;
+    shelf.a1 = (k - 1.0f) * norm;
+}
 
-    /// Gain `low` at DC, 1 at Nyquist; `k` = tan(π f / fs) at the crossover.
-    void designLow(float low, float k) @safe pure nothrow @nogc {
-        const norm = 1.0f / (1.0f + k);
-        b0 = (1.0f + low * k) * norm;
-        b1 = (low * k - 1.0f) * norm;
-        a1 = (k - 1.0f) * norm;
-    }
-
-    /// Gain 1 at DC, `high` at Nyquist.
-    void designHigh(float high, float k) @safe pure nothrow @nogc {
-        const norm = 1.0f / (1.0f + k);
-        b0 = (high + k) * norm;
-        b1 = (k - high) * norm;
-        a1 = (k - 1.0f) * norm;
-    }
-
-    float process(float x) @safe pure nothrow @nogc {
-        const y = b0 * x + b1 * x1 - a1 * y1;
-        x1 = x;
-        y1 = y;
-        return y;
-    }
-
-    void clear() @safe pure nothrow @nogc {
-        x1 = 0;
-        y1 = 0;
-    }
+/// A first-order high shelf's: gain 1 at DC, `high` at Nyquist.
+private void designHigh(ref FirstOrderSection shelf, float high, float k)
+    @safe pure nothrow @nogc {
+    const norm = 1.0f / (1.0f + k);
+    shelf.b0 = (high + k) * norm;
+    shelf.b1 = (k - high) * norm;
+    shelf.a1 = (k - 1.0f) * norm;
 }
 
 /// Second-order peaking filter (the Audio EQ Cookbook's), designed in float, direct form I.
@@ -435,9 +416,7 @@ struct Spring
         float[] outputs; // and outputs
         float gain = 0;
         float feedback = 0;
-        float highPassInput = 0;
-        float highPassOutput = 0;
-        float lowPass = 0;
+        OnePoleBand band; // a one-pole high-pass and low-pass
     }
 
     private SpringShape shape;
@@ -465,8 +444,8 @@ struct Spring
         }
         preDelay = truncated(shape.preDelayMs * ms);
         preDelayLine = DelayLine(new float[preDelay + 2]);
-        highPassPole = exp(-2.0f * floatPi * shape.lowCutHz / sampleRate);
-        lowPassStep = 1.0f - exp(-2.0f * floatPi * shape.highCutHz / sampleRate);
+        highPassPole = poleForCorner!float(shape.lowCutHz, sampleRate);
+        lowPassStep = stepForCorner!float(shape.highCutHz, sampleRate);
         reset();
     }
 
@@ -476,9 +455,7 @@ struct Spring
             loop.inputs[] = 0;
             loop.outputs[] = 0;
             loop.feedback = 0;
-            loop.highPassInput = 0;
-            loop.highPassOutput = 0;
-            loop.lowPass = 0;
+            loop.band = OnePoleBand.init;
         }
         preDelayLine.clear();
         index = 0;
@@ -523,13 +500,7 @@ struct Spring
             }
             loop.line.push(v);
             const output = loop.line.oldest();
-            // The loop's band: a one-pole high-pass and low-pass.
-            const highPassed =
-                highPassPole * (loop.highPassOutput + output - loop.highPassInput);
-            loop.highPassInput = output;
-            loop.highPassOutput = highPassed;
-            loop.lowPass += lowPassStep * (highPassed - loop.lowPass);
-            loop.feedback = loop.gain * loop.lowPass;
+            loop.feedback = loop.gain * loop.band.process(output, highPassPole, lowPassStep);
             wet.a += shape.loops[s].toA * output;
             wet.b += shape.loops[s].toB * output;
         }

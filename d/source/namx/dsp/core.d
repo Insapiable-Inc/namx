@@ -1,7 +1,7 @@
 module namx.dsp.core;
 
-import namx.dsp.math : pi, exp, pow;
-import std.algorithm : clamp;
+import namx.dsp.math : floatPi, pi, exp, pow;
+import std.algorithm : clamp, min;
 import std.math : isFinite;
 
 /// What the effects share: how a block reaches them (`Routing`), the right channel's
@@ -119,14 +119,39 @@ enum float referenceDbfs = -6;
 enum float decibelsPerDoubling = 6.0205999f;
 
 /// A one-pole's step per sample toward its target, 1 − e^(−1/(τ·rate)), for a time constant
-/// of `seconds`; designed in double.
-float stepForTime(double seconds, double rate) @safe pure nothrow @nogc {
-    return cast(float)(1.0 - exp(-1.0 / (seconds * rate)));
+/// of `seconds`. Designed in double, or in float where the C++ designs it in float
+/// (`stepForTime!float`: the rounding differs); never inferred from the arguments.
+float stepForTime(T = double)(double seconds, double rate) @safe pure nothrow @nogc
+if (is(T == float) || is(T == double)) {
+    return cast(float)(1 - exp(-1 / (cast(T) seconds * cast(T) rate)));
 }
 
 /// The same for a corner at `hz`: 1 − e^(−2π·hz/rate).
-float stepForCorner(double hz, double rate) @safe pure nothrow @nogc {
-    return cast(float)(1.0 - exp(-2.0 * pi * hz / rate));
+float stepForCorner(T = double)(double hz, double rate) @safe pure nothrow @nogc
+if (is(T == float) || is(T == double)) {
+    return cast(float)(1 - poleForCorner!T(hz, rate));
+}
+
+/// A one-pole's pole for a corner at `hz`, e^(−2π·hz/rate) (a first-order high-pass's
+/// coefficient); in double or float as above.
+T poleForCorner(T = double)(double hz, double rate) @safe pure nothrow @nogc
+if (is(T == float) || is(T == double)) {
+    enum T twoPi = 2 * (is(T == float) ? floatPi : pi);
+    return exp(-twoPi * cast(T) hz / cast(T) rate);
+}
+
+/// A corner held under 0.45 × the rate, where the float designs stop tracking their target.
+float limitedCorner(float hz, float rate) @safe pure nothrow @nogc {
+    return min(hz, 0.45f * rate);
+}
+
+/// A phase (0–1) `step` on, wrapped.
+float advance(float phase, float step) @safe pure nothrow @nogc {
+    phase += step;
+    if (phase >= 1) {
+        phase -= 1;
+    }
+    return phase;
 }
 
 /// The sample rates the engine runs at.

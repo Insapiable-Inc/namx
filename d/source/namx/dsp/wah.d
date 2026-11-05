@@ -3,6 +3,7 @@ module namx.dsp.wah;
 import namx.dsp.core : Routing, dbToGain, referenceDbfs;
 import namx.dsp.knobs : clockPositions, knobMap;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput;
+import namx.dsp.filters : tptLowPass;
 import namx.dsp.math : floatPi, exp, pow, tan;
 import std.algorithm : clamp, max, min;
 import std.math : isFinite, lround, sqrt;
@@ -296,10 +297,7 @@ private struct Detector
         ref const Settings settings) @safe pure nothrow @nogc {
         float h = x;
         foreach (j, ref state; highPassStates) {
-            const v = (h - state) * weighting[j];
-            const lowPass = v + state;
-            state = lowPass + v;
-            h -= lowPass;
+            h -= tptLowPass(state, h, weighting[j]); // what's above the corner
         }
         sumOfSquares += h * h;
         if (++count < samplesPerTick) {

@@ -1,6 +1,6 @@
 module namx.dsp.drive;
 
-import namx.dsp.core : dbToGain;
+import namx.dsp.core : dbToGain, stepForCorner;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput;
 import namx.dsp.math : floatPi, exp, pow;
 import namx.dsp.tubescreamer : ClippingStage;
@@ -79,7 +79,7 @@ struct Drive
 
     private Block configure(in DriveParameters parameters) const nothrow @nogc {
         const cornerHz = toneLowestHz * pow(toneSweepRatio, parameters.tonePercent / 100);
-        return Block(parameters.drivePercent / 100, 1 - exp(-2.0f * floatPi * cornerHz / rate),
+        return Block(parameters.drivePercent / 100, stepForCorner!float(cornerHz, rate),
                      dbToGain(parameters.levelDb) * makeupGain);
     }
 

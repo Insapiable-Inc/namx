@@ -1,6 +1,6 @@
 module namx.dsp.chorus;
 
-import namx.dsp.core : DelayLine, Routing, dbToGain, referenceDbfs, stepForCorner;
+import namx.dsp.core : DelayLine, Routing, advance, dbToGain, referenceDbfs, stepForCorner;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
 import namx.dsp.knobs : clockPositions, knobMap, knobMapLog, logInterpolate;
@@ -243,10 +243,7 @@ struct Chorus
     /// The LFO's phase for this sample; then it advances.
     private float next(ref const Block block) @safe pure nothrow @nogc {
         const phase = lfoPhase;
-        lfoPhase += block.phaseStep;
-        if (lfoPhase >= 1) {
-            lfoPhase -= 1;
-        }
+        lfoPhase = advance(lfoPhase, block.phaseStep);
         return phase;
     }
 

@@ -1,7 +1,7 @@
 module namx.dsp.filters;
 
+import namx.dsp.core : limitedCorner;
 import namx.dsp.math : floatPi, pi, cos, pow, sin;
-import std.algorithm : min;
 import std.math : sqrt, hypot;
 
 /// RBJ biquads (the Audio EQ Cookbook's designs) for the pedal voicings fitted to captures:
@@ -93,48 +93,23 @@ struct Biquad
     }
 
     /// RBJ's low-pass designed in float, as the C++ effects that design their filters in float
-    /// do (the OC-5 and its YIN tracker, the rotary's crossover), the corner held under 0.45 ×
-    /// the rate.
+    /// do (the YIN tracker, the rotary's crossover), the corner held under 0.45 × the rate.
     static Biquad lowPass(float hz, float q, float sampleRate) @safe pure nothrow @nogc {
-        const w = 2.0f * floatPi * min(hz, 0.45f * sampleRate) / sampleRate;
-        const alpha = sin(w) / (2.0f * q);
-        const c = cos(w);
-        const a0 = 1.0f + alpha;
-        Biquad design;
-        design.b0 = (1.0f - c) / 2.0f / a0;
-        design.b1 = (1.0f - c) / a0;
-        design.b2 = design.b0;
-        design.a1 = -2.0f * c / a0;
-        design.a2 = (1.0f - alpha) / a0;
-        return design;
+        const d = FloatDesign(hz, q, sampleRate);
+        return d.normalized((1.0f - d.c) / 2.0f, 1.0f - d.c);
     }
 
     /// RBJ's high-pass, the same way.
     static Biquad highPass(float hz, float q, float sampleRate) @safe pure nothrow @nogc {
-        const w = 2.0f * floatPi * min(hz, 0.45f * sampleRate) / sampleRate;
-        const alpha = sin(w) / (2.0f * q);
-        const c = cos(w);
-        const a0 = 1.0f + alpha;
-        Biquad design;
-        design.b0 = (1.0f + c) / 2.0f / a0;
-        design.b1 = -(1.0f + c) / a0;
-        design.b2 = design.b0;
-        design.a1 = -2.0f * c / a0;
-        design.a2 = (1.0f - alpha) / a0;
-        return design;
+        const d = FloatDesign(hz, q, sampleRate);
+        return d.normalized((1.0f + d.c) / 2.0f, -(1.0f + d.c));
     }
 
     /// RBJ's band-pass (0 dB at `hz`), the same way.
     static Biquad bandPass(float hz, float q, float sampleRate) @safe pure nothrow @nogc {
-        const w = 2.0f * floatPi * min(hz, 0.45f * sampleRate) / sampleRate;
-        const alpha = sin(w) / (2.0f * q);
-        const a0 = 1.0f + alpha;
-        Biquad design;
-        design.b0 = alpha / a0;
-        design.b1 = 0;
-        design.b2 = -alpha / a0;
-        design.a1 = -2.0f * cos(w) / a0;
-        design.a2 = (1.0f - alpha) / a0;
+        const d = FloatDesign(hz, q, sampleRate);
+        auto design = d.normalized(d.alpha, 0);
+        design.b2 = -design.b0;
         return design;
     }
 
@@ -146,6 +121,32 @@ struct Biquad
         const denominatorRe = 1.0 + a1 * cos(w) + a2 * cos(2.0 * w);
         const denominatorIm = -(a1 * sin(w) + a2 * sin(2.0 * w));
         return hypot(numeratorRe, numeratorIm) / hypot(denominatorRe, denominatorIm);
+    }
+}
+
+/// What RBJ's float designs share: the corner's angle, α and cos ω, and the denominator.
+private struct FloatDesign
+{
+    float alpha;
+    float c; // cos ω
+    float a0;
+
+    this(float hz, float q, float sampleRate) @safe pure nothrow @nogc {
+        const w = 2.0f * floatPi * limitedCorner(hz, sampleRate) / sampleRate;
+        alpha = sin(w) / (2.0f * q);
+        c = cos(w);
+        a0 = 1.0f + alpha;
+    }
+
+    /// The design with numerator b0, b1 and b2 = b0, normalized by a0.
+    Biquad normalized(float b0, float b1) const @safe pure nothrow @nogc {
+        Biquad design;
+        design.b0 = b0 / a0;
+        design.b1 = b1 / a0;
+        design.b2 = design.b0;
+        design.a1 = -2.0f * c / a0;
+        design.a2 = (1.0f - alpha) / a0;
+        return design;
     }
 }
 
@@ -164,6 +165,15 @@ if (order == 2 || order == 4 || order == 6 || order == 8) {
     }
 }
 
+/// One sample through `b` in transposed direct form II, its state `z1` and `z2`.
+private float step(ref const Biquad b, ref float z1, ref float z2, float x)
+    @safe pure nothrow @nogc {
+    const y = b.b0 * x + z1;
+    z1 = b.b1 * x - b.a1 * y + z2;
+    z2 = b.b2 * x - b.a2 * y;
+    return y;
+}
+
 /// One biquad running: its coefficients and its state, in transposed direct form II (as the
 /// chains run).
 struct BiquadFilter
@@ -177,10 +187,7 @@ struct BiquadFilter
     }
 
     float process(float x) @safe pure nothrow @nogc {
-        const y = coefficients.b0 * x + z1;
-        z1 = coefficients.b1 * x - coefficients.a1 * y + z2;
-        z2 = coefficients.b2 * x - coefficients.a2 * y;
-        return y;
+        return step(coefficients, z1, z2, x);
     }
 
     void clear() @safe pure nothrow @nogc {
@@ -227,10 +234,7 @@ struct BiquadChainState(size_t capacity)
 
     float process(float x, ref const BiquadChain!capacity chain) @safe pure nothrow @nogc {
         foreach (i, ref b; chain.active) {
-            const y = b.b0 * x + z1[i];
-            z1[i] = b.b1 * x - b.a1 * y + z2[i];
-            z2[i] = b.b2 * x - b.a2 * y;
-            x = y;
+            x = step(b, z1[i], z2[i], x);
         }
         return x * chain.gain;
     }
@@ -239,6 +243,72 @@ struct BiquadChainState(size_t capacity)
         z1[] = 0;
         z2[] = 0;
     }
+}
+
+/// A first-order section in direct form I, y = b0·x + b1·x₁ − a1·y₁: the bilinear shelves
+/// and high-passes the voicings design themselves.
+struct FirstOrderSection
+{
+    float b0 = 1;
+    float b1 = 0;
+    float a1 = 0;
+    private float x1 = 0;
+    private float y1 = 0;
+
+    this(float b0, float b1, float a1) @safe pure nothrow @nogc {
+        this.b0 = b0;
+        this.b1 = b1;
+        this.a1 = a1;
+    }
+
+    float process(float x) @safe pure nothrow @nogc {
+        const y = b0 * x + b1 * x1 - a1 * y1;
+        x1 = x;
+        y1 = y;
+        return y;
+    }
+
+    void clear() @safe pure nothrow @nogc {
+        x1 = 0;
+        y1 = 0;
+    }
+}
+
+/// A first-order high-pass, y = a·(y₁ + x − x₁), a just under 1 (`poleForCorner`'s pole, or
+/// the tremolo's 1 / (1 + 2π·f/rate)).
+struct OnePoleHighPass
+{
+    private float previousInput = 0;
+    private float previousOutput = 0;
+
+    float process(float x, float pole) @safe pure nothrow @nogc {
+        previousOutput = pole * (previousOutput + x - previousInput);
+        previousInput = x;
+        return previousOutput;
+    }
+}
+
+/// A band of two one-poles: the high-pass, then a low-pass y += k·(x − y), its step k from
+/// `stepForCorner`.
+struct OnePoleBand
+{
+    private OnePoleHighPass highPass;
+    private float lowPass = 0;
+
+    float process(float x, float pole, float step) @safe pure nothrow @nogc {
+        const highPassed = highPass.process(x, pole);
+        lowPass += step * (highPassed - lowPass);
+        return lowPass;
+    }
+}
+
+/// One step of a topology-preserving (trapezoidal) one-pole low-pass: its output for `x`,
+/// `state` updated; `g` = G / (1 + G), G its prewarped gain.
+T tptLowPass(T)(ref T state, T x, T g) @safe pure nothrow @nogc {
+    const v = (x - state) * g;
+    const lowPassed = v + state;
+    state = lowPassed + v;
+    return lowPassed;
 }
 
 @safe unittest {

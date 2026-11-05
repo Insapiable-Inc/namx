@@ -1,6 +1,6 @@
 module namx.dsp.volume;
 
-import namx.dsp.core : Routing, dbToGain;
+import namx.dsp.core : Routing, dbToGain, stepForTime;
 import namx.dsp.effect : Id, Knob, StereoOutput;
 import namx.dsp.math : exp;
 import std.algorithm : clamp;
@@ -58,7 +58,7 @@ struct Volume
 
     void prepare(double sampleRate) @safe nothrow @nogc
     in (isFinite(sampleRate) && sampleRate > 0) {
-        glide = 1 - exp(-1.0f / (glideSeconds * cast(float) sampleRate));
+        glide = stepForTime!float(glideSeconds, sampleRate);
         reset();
     }
 

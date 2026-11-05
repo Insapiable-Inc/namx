@@ -1,7 +1,8 @@
 module namx.dsp.phaser;
 
-import namx.dsp.core : RightChannel, Routing, dbToGain, stepForTime;
+import namx.dsp.core : RightChannel, Routing, dbToGain, limitedCorner, stepForTime;
 import namx.dsp.data : load;
+import namx.dsp.filters : FirstOrderSection;
 import namx.dsp.knobs : clockPositions, knobMap, logInterpolate;
 import namx.dsp.effect : Id, Knob, StereoOutput;
 import namx.dsp.math : floatPi, cos, exp2, log, pow, sin, tan;
@@ -286,40 +287,20 @@ private struct AllPass
 }
 
 /// A first-order section (bilinear designs).
-private struct FirstOrder
-{
-    float b0 = 1;
-    float b1 = 0;
-    float a1 = 0;
-    float x1 = 0;
-    float y1 = 0;
+/// A first-order high-pass with its corner at `hz`.
+private FirstOrderSection highPass(float hz, float sampleRate) @safe pure nothrow @nogc {
+    const k = tan(floatPi * hz / sampleRate);
+    const gain = 1.0f / (1.0f + k);
+    return FirstOrderSection(gain, -gain, -(1.0f - k) / (1.0f + k));
+}
 
-    /// A high-pass with its corner at `hz`.
-    static FirstOrder highPass(float hz, float sampleRate) @safe pure nothrow @nogc {
-        const k = tan(floatPi * hz / sampleRate);
-        const gain = 1.0f / (1.0f + k);
-        return FirstOrder(gain, -gain, -(1.0f - k) / (1.0f + k));
-    }
-
-    /// A high shelf: unity at DC, `db` at Nyquist, the corner at `hz` (held below 0.45 × the
-    /// rate).
-    static FirstOrder highShelf(float hz, float db, float sampleRate) @safe pure nothrow @nogc {
-        const g = dbToGain(db);
-        const k = tan(floatPi * min(hz, 0.45f * sampleRate) / sampleRate);
-        return FirstOrder((g + k) / (1.0f + k), (k - g) / (1.0f + k), (k - 1.0f) / (1.0f + k));
-    }
-
-    float process(float x) @safe pure nothrow @nogc {
-        const y = b0 * x + b1 * x1 - a1 * y1;
-        x1 = x;
-        y1 = y;
-        return y;
-    }
-
-    void clear() @safe pure nothrow @nogc {
-        x1 = 0;
-        y1 = 0;
-    }
+/// A first-order high shelf: unity at DC, `db` at Nyquist, the corner at `hz` (held below
+/// 0.45 × the rate).
+private FirstOrderSection highShelf(float hz, float db, float sampleRate)
+    @safe pure nothrow @nogc {
+    const g = dbToGain(db);
+    const k = tan(floatPi * limitedCorner(hz, sampleRate) / sampleRate);
+    return FirstOrderSection((g + k) / (1.0f + k), (k - g) / (1.0f + k), (k - 1.0f) / (1.0f + k));
 }
 
 /// One channel of the pedal.
@@ -327,9 +308,9 @@ private struct Voice
 {
     // The chain (twin: the first pass's three, then the second's), then 8 Stage's parked one.
     AllPass[maximumSections] sections;
-    FirstOrder toneHighPass;
-    FirstOrder toneShelf;
-    FirstOrder[2] loopHighPasses; // twin: one loop per pass
+    FirstOrderSection toneHighPass;
+    FirstOrderSection toneShelf;
+    FirstOrderSection[2] loopHighPasses; // twin: one loop per pass
     float[2] feedback = 0; // each loop's z⁻¹
     float[ladderRungs] rungPositions = 0; // Rise / Fall: each section's place, in spacings …
     float[ladderRungs] rungWeights = 0; // … and how much of it is heard (0 at the ends)
@@ -350,9 +331,9 @@ private struct Voice
 
     /// The filters that don't move: TONE, the loops' high-passes and 8 Stage's parked section.
     void design(ref const Voicing voicing, float sampleRate) @safe pure nothrow @nogc {
-        toneHighPass = FirstOrder.highPass(voicing.toneHighPassHz, sampleRate);
-        toneShelf = FirstOrder.highShelf(voicing.toneShelfHz, voicing.toneShelfDb, sampleRate);
-        loopHighPasses[] = FirstOrder.highPass(voicing.loopHighPassHz, sampleRate);
+        toneHighPass = highPass(voicing.toneHighPassHz, sampleRate);
+        toneShelf = highShelf(voicing.toneShelfHz, voicing.toneShelfDb, sampleRate);
+        loopHighPasses[] = highPass(voicing.loopHighPassHz, sampleRate);
         if (voicing.parked.hz > 0) {
             sections[voicing.sections.length].target(voicing.parked.hz, voicing.parked.q,
                                                      sampleRate, 0);

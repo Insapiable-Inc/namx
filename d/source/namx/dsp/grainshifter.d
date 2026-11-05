@@ -1,6 +1,6 @@
 module namx.dsp.grainshifter;
 
-import namx.dsp.core : DelayLine;
+import namx.dsp.core : DelayLine, advance;
 import namx.dsp.math : floatPi, sin;
 import std.algorithm : max;
 import std.math : isFinite;
@@ -36,16 +36,10 @@ struct GrainShifter
 
     float process(float x) @safe nothrow @nogc {
         line.push(x);
-        phase += step;
-        if (phase >= 1) {
-            phase -= 1;
-        }
+        phase = advance(phase, step);
         float output = 0;
         foreach (offset; tapOffsets) {
-            float p = phase + offset;
-            if (p >= 1) {
-                p -= 1;
-            }
+            const p = advance(phase, offset);
             // The delay falls from a grain to none while p goes 0 → 1: a read at speed 2.
             const delay = 1.0f + grain * (1.0f - p);
             const window = sin(floatPi * p);

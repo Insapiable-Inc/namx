@@ -175,13 +175,13 @@ Behavior and numerical differences
   original eight-lane C++ layout; performance needs measurement on target CPUs.
 
 Tolerances
-63 of the 79 cases match the C++ bit for bit, in both builds (harness.d's
+62 of the 79 cases match the C++ bit for bit, in both builds (harness.d's
 `exact`). The transcendental functions are the C library's, as the C++'s are
 (namx.dsp.math: expf, sinf, powf …, float or double as the C++ calls them);
 with Phobos' own, which round some results differently in the last bit, loops
 with gain grew those bits to 1e-4–6.5e-4 (the CS-3, the CE-5, the BF-3, the
 PH-3, the DD-8's modulated repeats, the filter bank, the RV-6's tanks). The
-16 others are the RV-6's modes with measured starts, convolved with D's FFT
+17 others are the RV-6's modes with measured starts, convolved with D's FFT
 rather than Signalsmith's (both within 2e-7 of an exact convolution): the sums
 round in another order, and the tanks carry that to 4.3e-5 (reverb_test.d's
 `startsTolerance`). These are numerical tests, not a perceptual quality claim

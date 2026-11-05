@@ -1,8 +1,9 @@
 module namx.dsp.tremolo;
 
-import namx.dsp.core : RightChannel, Routing, stepForTime;
+import namx.dsp.core : RightChannel, Routing, advance, stepForTime;
 import namx.dsp.knobs : knobMap;
 import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
+import namx.dsp.filters : OnePoleHighPass;
 import namx.dsp.math : pi, exp, log;
 import std.algorithm : clamp, min;
 import std.math : isFinite;
@@ -88,19 +89,6 @@ private struct Follower
     }
 }
 
-/// First-order high-pass: y = a·(y₁ + x − x₁).
-private struct LowCut
-{
-    float previousInput = 0;
-    float previousOutput = 0;
-
-    float process(float x, float a) @safe pure nothrow @nogc {
-        previousOutput = a * (previousOutput + x - previousInput);
-        previousInput = x;
-        return previousOutput;
-    }
-}
-
 @Id("tremolo")
 struct Tremolo
 {
@@ -114,7 +102,7 @@ struct Tremolo
     private float phase = 0;
     // [0] the left (or mono) channel; the right follower runs the auto-pan's offset gain.
     private Follower[2] followers;
-    private LowCut[2] lowCuts;
+    private OnePoleHighPass[2] lowCuts;
     private RightChannel right;
 
     void prepare(double rate) @safe nothrow @nogc
@@ -129,7 +117,7 @@ struct Tremolo
     void reset() @safe nothrow @nogc {
         phase = 0;
         followers[] = Follower.init;
-        lowCuts[] = LowCut.init;
+        lowCuts[] = OnePoleHighPass.init;
         right.reset();
     }
 
@@ -156,7 +144,7 @@ struct Tremolo
                     const g = followers[0].step(target(supply, phase, waveGain, depth), fall, rise);
                     sample = top * g * lowCuts[0].process(sample, lowCut);
                     rightBuffer[i] = sample;
-                    advance(step);
+                    phase = advance(phase, step);
                 }
                 break;
             case Routing.stereo:
@@ -167,7 +155,7 @@ struct Tremolo
                               followers[0].step(target(supply, phase, waveGain, depth), fall, rise);
                     sample = g * lowCuts[0].process(sample, lowCut);
                     rightBuffer[i] = g * lowCuts[1].process(rightBuffer[i], lowCut);
-                    advance(step);
+                    phase = advance(phase, step);
                 }
                 followers[1] = followers[0];
                 break;
@@ -175,10 +163,7 @@ struct Tremolo
                 // The same input on both sides: one low cut, two gains half a cycle apart.
                 foreach (i, ref sample; left) {
                     const x = lowCuts[0].process(sample, lowCut);
-                    float offsetPhase = phase + 0.5f;
-                    if (offsetPhase >= 1) {
-                        offsetPhase -= 1;
-                    }
+                    const offsetPhase = advance(phase, 0.5f);
                     sample = top *
                              followers[0].step(target(supply, phase, waveGain, depth), fall, rise) *
                              x;
@@ -186,17 +171,10 @@ struct Tremolo
                         top *
                         followers[1].step(target(supply, offsetPhase, waveGain, depth), fall, rise) *
                         x;
-                    advance(step);
+                    phase = advance(phase, step);
                 }
                 lowCuts[1] = lowCuts[0];
                 break;
-        }
-    }
-
-    private void advance(float step) @safe pure nothrow @nogc {
-        phase += step;
-        if (phase >= 1) {
-            phase -= 1;
         }
     }
 }
