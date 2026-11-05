@@ -1,6 +1,6 @@
 module namx.dsp.phaser;
 
-import namx.dsp.core : RightChannel, Routing, dbToGain, limitedCorner, stepForTime;
+import namx.dsp.core : ExpandedBlocks, RightChannel, Routing, dbToGain, limitedCorner, stepForTime;
 import namx.dsp.data : load;
 import namx.dsp.filters : FirstOrderSection;
 import namx.dsp.knobs : clockPositions, knobMap, logInterpolate;
@@ -448,10 +448,9 @@ struct Phaser
     private float outputScale = 1;
     // [0] the left (or mono) channel, [1] the right.
     private Voice[2] voices;
-    private RightChannel right;
     // Mono blocks advance only the left voice: the right one takes its state before the next
-    // stereo input's block (`right`) or expanded block (this; `right` leaves those alone).
-    private bool rightStale = false;
+    // stereo or expanded block.
+    private RightChannel!(ExpandedBlocks.runRight) rightState;
 
     void prepare(double rate) @safe nothrow @nogc
     in (isFinite(rate) && rate > 0) {
@@ -471,46 +470,35 @@ struct Phaser
         outputScale = 1;
         ladderPosition = 0;
         samplesToStep = 0;
-        rightStale = false;
-        right.reset();
+        rightState.reset();
     }
 
-    void process(float[] left, float[] rightBuffer, Routing routing,
+    void process(float[] left, float[] right, Routing routing,
         in PhaserParameters parameters) @safe nothrow @nogc
-    in (left.length == rightBuffer.length && sampleRate > 0)
+    in (left.length == right.length && sampleRate > 0)
     in (parameters.mode >= PhaserMode.min && parameters.mode <= PhaserMode.max)
     in (isFinite(parameters.rateHz) && isFinite(parameters.depthPercent) &&
         isFinite(parameters.resPercent)) {
         if (!parameters.enabled) {
             return;
         }
-        if (right.needsSync(routing)) {
-            syncRight();
+        if (rightState.needsSync(routing)) {
+            voices[1] = voices[0];
         }
         enter(parameters.mode);
         final switch (routing) {
             case Routing.mono:
-                rightStale = true;
                 render(voicingOf(mode), left, null, sameSweep, parameters);
-                rightBuffer[] = left[];
+                right[] = left[];
                 break;
             case Routing.stereo:
-                rightStale = false;
-                render(voicingOf(mode), left, rightBuffer, sameSweep, parameters);
+                render(voicingOf(mode), left, right, sameSweep, parameters);
                 break;
             case Routing.expand:
-                if (rightStale) {
-                    syncRight();
-                }
-                rightBuffer[] = left[];
-                render(voicingOf(mode), left, rightBuffer, halfCycle, parameters);
+                right[] = left[];
+                render(voicingOf(mode), left, right, halfCycle, parameters);
                 break;
         }
-    }
-
-    private void syncRight() @safe pure nothrow @nogc {
-        voices[1] = voices[0];
-        rightStale = false;
     }
 
     /// A new mode starts from rest, its fixed filters designed for it.
@@ -530,11 +518,11 @@ struct Phaser
         designed = true;
     }
 
-    /// Runs `left` through the left voice and, unless `rightBuffer` is null, `rightBuffer`
+    /// Runs `left` through the left voice and, unless `right` is null, `right`
     /// through the right one, its sweep `rightOffset` on.
-    private void render(ref const Voicing voicing, float[] left, float[] rightBuffer,
+    private void render(ref const Voicing voicing, float[] left, float[] right,
         float rightOffset, in PhaserParameters parameters) @safe pure nothrow @nogc {
-        const voiceCount = rightBuffer is null ? 1 : 2;
+        const voiceCount = right is null ? 1 : 2;
         const rate = max(parameters.rateHz, 0.0f);
         const sweep = Sweep(voicing, parameters.depthPercent / 100.0f, rate);
         const res = parameters.resPercent / fullResPercent;
@@ -550,7 +538,7 @@ struct Phaser
                 outputScale += glide * (targetScale - outputScale);
                 left[i] = voices[0].process(left[i], voicing, loopGain, outputScale);
                 if (voiceCount == 2) {
-                    rightBuffer[i] = voices[1].process(rightBuffer[i], voicing, loopGain,
+                    right[i] = voices[1].process(right[i], voicing, loopGain,
                                                        outputScale);
                 }
             }

@@ -17,8 +17,10 @@ import core.atomic : MemoryOrder, atomicLoad, atomicOp, atomicStore;
 /// a block that ended after the swap became visible, so nothing holds the old object. The
 /// retired list also keeps the objects reachable for the GC until then. Nothing is freed on the
 /// reader's thread.
-final class Publication(T)
+struct Publication(T)
 {
+    @disable this(this); // one publisher, one reader: never two copies
+
     private shared(T*) active;
     private shared ulong blocks; // ended by the reader
     private T* owned; // the publisher's latest, `active` as it sees it

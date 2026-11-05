@@ -1,7 +1,7 @@
 /// What an effect in the chain is, and how its parameters describe themselves.
 ///
-/// An effect is a struct (or, while it owns resources another thread reaches, a class) marked
-/// `@Id`, with a `Parameters` struct, a `stereoOutput`, and three methods:
+/// An effect is a struct marked `@Id` (kept where it is: one that owns what another thread
+/// reaches disables copying), with a `Parameters` struct, a `stereoOutput`, and three methods:
 /// `prepare(rate)` or `prepare(rate, maximumFrames)` (allocates; the stream is stopped),
 /// `reset()` and `process(left, right, routing, parameters)` on one block (`@nogc nothrow`).
 /// `isEffect` checks all of it at compile time.
@@ -54,7 +54,7 @@ enum StereoOutput
 }
 
 /// Whether `T` is an effect: see the module's description.
-enum bool isEffect(T) = (is(T == struct) || is(T == class)) && hasUDA!(T, Id) &&
+enum bool isEffect(T) = is(T == struct) && hasUDA!(T, Id) &&
                         is(T.Parameters == struct) &&
                         is(typeof(T.stereoOutput) : const StereoOutput) &&
                         hasEnabledSwitch!(T.Parameters) &&
@@ -104,7 +104,7 @@ mixin template Channels()
     import namx.dsp.effect : StereoOutput;
 
     private Channel[2] channels;
-    private RightChannel rightChannel;
+    private RightChannel!() rightChannel;
 
     /// Both channels back to rest.
     void resetChannels()() {

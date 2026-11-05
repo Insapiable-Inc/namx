@@ -20,31 +20,54 @@ enum Routing
     expand,
 }
 
-/// Whether an effect's right-channel state is current (EffectBase::right_fed). Mono blocks
-/// advance only the left state; the first stereo block after them has the effect copy the
-/// left state over first. Expanded blocks leave the flag alone, as in the C++ engine.
-struct RightChannel
+/// What an expanded block (a mono input made stereo) does to an effect's right state.
+enum ExpandedBlocks
 {
-    private bool fed = true;
+    /// Nothing: the right state is neither fed nor left behind (the C++ engine's rule).
+    leaveRight,
+    /// Run it, as the phaser's right voice: left behind by mono blocks, it takes the left's
+    /// state first (and still does at the next stereo block, as the C++).
+    runRight,
+    /// Skip it, so it falls behind as on a mono block: the rotary's right input, the
+    /// amplifier's right model, the cabinet's right channel.
+    skipRight,
+}
+
+/// Whether an effect's right-channel state is current (EffectBase::right_fed). Mono blocks
+/// advance only the left state; the first block after them that runs the right state has the
+/// effect copy the left state over first. Which blocks run it is `expanded`'s to say.
+struct RightChannel(ExpandedBlocks expanded = ExpandedBlocks.leaveRight)
+{
+    private bool fed = true; // a stereo block since the last mono one
+    private bool fedExpanded = true; // a stereo or expanded one (runRight)
 
     /// Call once per block; true when the right state must take the left's before the block.
     bool needsSync(Routing routing) @safe nothrow @nogc {
         final switch (routing) {
             case Routing.mono:
-                fed = false;
+                fed = fedExpanded = false;
                 return false;
             case Routing.stereo:
                 const stale = !fed;
-                fed = true;
+                fed = fedExpanded = true;
                 return stale;
             case Routing.expand:
-                return false;
+                static if (expanded == ExpandedBlocks.runRight) {
+                    const stale = !fedExpanded;
+                    fedExpanded = true;
+                    return stale;
+                } else {
+                    static if (expanded == ExpandedBlocks.skipRight) {
+                        fed = false;
+                    }
+                    return false;
+                }
         }
     }
 
     /// Both channels start over together (a reset, a reorder).
     void reset() @safe nothrow @nogc {
-        fed = true;
+        fed = fedExpanded = true;
     }
 }
 
@@ -182,7 +205,8 @@ float dbToGain(float db) @safe pure nothrow @nogc {
 }
 
 @safe unittest {
-    RightChannel right;
+    // The C++ engine's rule: an expanded block leaves the right state as it is.
+    RightChannel!() right;
     assert(!right.needsSync(Routing.stereo));
     assert(!right.needsSync(Routing.mono));
     assert(!right.needsSync(Routing.expand));
@@ -191,4 +215,15 @@ float dbToGain(float db) @safe pure nothrow @nogc {
     right.needsSync(Routing.mono);
     right.reset();
     assert(!right.needsSync(Routing.stereo));
+    // An expanded block skipping the right state leaves it behind, as a mono one does.
+    RightChannel!(ExpandedBlocks.skipRight) skipping;
+    assert(!skipping.needsSync(Routing.expand));
+    assert(skipping.needsSync(Routing.stereo));
+    // One running it catches it up after mono blocks — and so does the next stereo block.
+    RightChannel!(ExpandedBlocks.runRight) running;
+    running.needsSync(Routing.mono);
+    assert(running.needsSync(Routing.expand));
+    assert(!running.needsSync(Routing.expand));
+    assert(running.needsSync(Routing.stereo));
+    assert(!running.needsSync(Routing.expand));
 }

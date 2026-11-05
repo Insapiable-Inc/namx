@@ -2,7 +2,7 @@
 module namx.dsp.cabinet;
 
 import namx.dsp.convolution : IRLoader;
-import namx.dsp.core : RightChannel, Routing, dbToGain;
+import namx.dsp.core : ExpandedBlocks, RightChannel, Routing, dbToGain;
 import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : Biquad, BiquadFilter, butterworthQ;
 
@@ -41,14 +41,11 @@ struct Cabinet
     private BiquadFilter[2] highCuts;
     private bool lowCutRan; // last block: a cut coming back on starts clean
     private bool highCutRan;
-    private RightChannel rightState;
+    private RightChannel!(ExpandedBlocks.skipRight) rightState;
 
     /// Ready for `rate`: the IR playing prepared again for it, the cuts redesigned. Allocates.
     void prepare(double rate) {
         sampleRate = cast(float) rate;
-        if (ir is null) {
-            ir = new IRLoader;
-        }
         ir.changeRate(rate);
         designedLowCutHz = 0;
         designedHighCutHz = 0;
@@ -69,27 +66,23 @@ struct Cabinet
 
     /// Frees the IRs no block can still hold (all of them once the stream is `stopped`).
     void reclaim(bool stopped = false) {
-        if (ir !is null) {
-            ir.reclaim(stopped);
-        }
+        ir.reclaim(stopped);
     }
 
     /// Frees every IR (the stream stopped).
     void dispose() {
-        if (ir !is null) {
-            ir.dispose();
-        }
+        ir.dispose();
     }
 
     void process(float[] left, float[] right, Routing routing, in CabinetParameters parameters)
         nothrow @nogc
     in (left.length == right.length && sampleRate > 0) {
         const stereo = routing == Routing.stereo;
-        if (!ir.process(left, right, stereo, parameters.enabled)) {
+        if (!ir.process(left, right, routing, parameters.enabled)) {
             settled = false;
             return;
         }
-        if (rightState.needsSync(stereo ? Routing.stereo : Routing.mono)) {
+        if (rightState.needsSync(routing)) {
             lowCuts[1] = lowCuts[0];
             highCuts[1] = highCuts[0];
         }

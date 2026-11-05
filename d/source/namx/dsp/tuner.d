@@ -17,10 +17,12 @@ struct TunerParameters
 /// (`analyse`, ~10 Hz) takes a copy and finds its pitch (McLeod's normalized square
 /// difference, the first strong lobe). The copy passes through a mailbox, so the audio thread
 /// never waits: it hands over a new snapshot only when the worker has taken the last one.
-/// Keep the object at a stable address (the worker holds it).
+/// Keep it at a stable address (the worker reaches it there).
 @Id("tuner")
-final class Tuner
+struct Tuner
 {
+    @disable this(this);
+
     alias Parameters = TunerParameters;
     enum stereoOutput = StereoOutput.none;
 

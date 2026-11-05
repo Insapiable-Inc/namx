@@ -103,7 +103,7 @@ struct Tremolo
     // [0] the left (or mono) channel; the right follower runs the auto-pan's offset gain.
     private Follower[2] followers;
     private OnePoleHighPass[2] lowCuts;
-    private RightChannel right;
+    private RightChannel!() right;
 
     void prepare(double rate) @safe nothrow @nogc
     in (isFinite(rate) && rate > 0) {

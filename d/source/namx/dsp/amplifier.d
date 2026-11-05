@@ -4,7 +4,8 @@
 /// the audio thread fades a new one in.
 module namx.dsp.amplifier;
 
-import namx.dsp.core : Routing, dbToGain, maximumSampleRateHz, minimumSampleRateHz, stepForTime;
+import namx.dsp.core : ExpandedBlocks, RightChannel, Routing, dbToGain, maximumSampleRateHz,
+    minimumSampleRateHz, stepForTime;
 import namx.dsp.effect : Id, Knob, StereoOutput;
 import namx.dsp.math : pow;
 import namx.dsp.publication : Publication;
@@ -50,7 +51,7 @@ private struct PreparedModel
 }
 
 @Id("nam")
-final class Amplifier
+struct Amplifier
 {
     alias Parameters = AmplifierParameters;
     enum stereoOutput = StereoOutput.none;
@@ -64,13 +65,11 @@ final class Amplifier
     private float outputGain = 1;
     private float glideStep = 0; // the gains' one-pole step per sample
     private PreparedModel* previous; // the last block's model: another one fades in
-    private bool rightFed = true;
+    private RightChannel!(ExpandedBlocks.skipRight) rightState; // a right model that hasn't run
     private size_t fadeRemaining;
     private size_t fadeTotal = 1;
 
-    this() {
-        models = new Publication!PreparedModel;
-    }
+    @disable this(this); // the published models are this one's to free
 
     /// Ready for `sampleRate` and blocks of up to `maximumFrames`: the model playing is rebuilt
     /// for them (from memory, not the file). Allocates; the stream must be stopped.
@@ -144,11 +143,11 @@ final class Amplifier
         auto model = models.acquire();
         const swapped = model !is previous;
         previous = model;
-        if (swapped || (stereo && !rightFed)) {
+        const rightStarts = rightState.needsSync(routing);
+        if (swapped || rightStarts) {
             fadeTotal = max(size_t(1), cast(size_t)(rate * modelFadeSeconds));
             fadeRemaining = fadeTotal;
         }
-        rightFed = stereo;
         if (model && left.length <= model.maximum && left.length <= scratch.length) {
             glide(left, right, stereo, inputGain, dbToGain(parameters.inputDb));
             model.left.process(left, scratch[0 .. left.length]);

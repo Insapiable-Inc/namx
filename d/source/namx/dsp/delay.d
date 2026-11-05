@@ -384,7 +384,7 @@ struct Delay
     private Modulation modulation;
     // [0] the left (or only) line; the right one runs in stereo.
     private Line[2] lines;
-    private RightChannel right;
+    private RightChannel!() right;
 
     /// Allocates the lines for `rate` and resets.
     void prepare(double rate) @safe nothrow

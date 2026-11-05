@@ -3,7 +3,8 @@
 /// latency — the first taps sample by sample, the rest by FFT in partitions, a block ahead.
 module namx.dsp.convolution;
 
-import namx.dsp.core : maximumSampleRateHz, minimumSampleRateHz;
+import namx.dsp.core : ExpandedBlocks, RightChannel, Routing, maximumSampleRateHz,
+    minimumSampleRateHz;
 import namx.dsp.fft : RealFft, Spectra, Spectrum;
 import namx.dsp.math : pi, cos, sin;
 import namx.dsp.wav : maximumFileRateHz, minimumFileRateHz, readMono;
@@ -95,7 +96,7 @@ struct Convolver
     private float[transformFrames] inverse = 0; // its transform
     private Channel[2] channels;
     private bool loaded;
-    private bool rightFed;
+    private RightChannel!(ExpandedBlocks.skipRight) rightState; // only stereo blocks feed it
 
     /// The mono WAV `path`, prepared for `targetRate`. Allocates.
     void load(string path, double targetRate) {
@@ -149,20 +150,19 @@ struct Convolver
             c.blocks.clear();
             c.headPosition = c.position = c.newest = 0;
         }
-        rightFed = false;
+        rightState.reset();
     }
 
-    /// The block convolved in place, `right` too if `stereo` (else it copies the left).
-    void process(float[] left, float[] right, bool stereo, bool enabled = true) @safe nothrow
-        @nogc {
-        assert(left.length == right.length);
-        if (!loaded || !enabled) {
+    /// The block convolved in place, `right` too in stereo (else it copies the left).
+    void process(float[] left, float[] right, Routing routing) @safe nothrow @nogc
+    in (left.length == right.length) {
+        if (!loaded) {
             return;
         }
-        if (stereo && !rightFed) {
+        if (rightState.needsSync(routing)) {
             channels[1].copyFrom(channels[0]); // only the left ran until now
         }
-        rightFed = stereo;
+        const stereo = routing == Routing.stereo;
         foreach (i; 0 .. left.length) {
             left[i] = sample(channels[0], left[i]);
             right[i] = stereo ? sample(channels[1], right[i]) : left[i];
@@ -251,7 +251,7 @@ unittest {
     float[400] l = 0;
     float[400] r = 0;
     l[0] = 1;
-    c.process(l[], r[], false);
+    c.process(l[], r[], Routing.mono);
     const scale = cast(float)(1 / sqrt(1.3125));
     foreach (i; 0 .. l.length) {
         const expected = i < ir.length ? ir[i] * scale : 0;
@@ -261,17 +261,15 @@ unittest {
 }
 
 /// Loads IRs on the control thread and publishes them to the audio thread without blocking.
-final class IRLoader
+struct IRLoader
 {
+    @disable this(this);
+
     import namx.dsp.publication : Publication;
 
     private Publication!Convolver slot;
     private string path; // the file playing, to prepare again at another rate
     private double rate = 0; // the engine's (0 until prepared)
-
-    this() {
-        slot = new Publication!Convolver;
-    }
 
     /// Reads and prepares `filename` for `targetRate`, then publishes it. Allocates; throws on
     /// an unreadable or invalid file (the IR playing stays).
@@ -316,7 +314,7 @@ final class IRLoader
 
     /// Runs the loaded IR over the block if `enabled`; returns whether it did (no IR, or
     /// disabled, leaves the block alone).
-    bool process(float[] left, float[] right, bool stereo, bool enabled = true) nothrow @nogc {
+    bool process(float[] left, float[] right, Routing routing, bool enabled) nothrow @nogc {
         scope(exit) {
             slot.endBlock();
         }
@@ -324,7 +322,7 @@ final class IRLoader
         if (current is null || !enabled) {
             return false;
         }
-        current.process(left, right, stereo);
+        current.process(left, right, routing);
         return true;
     }
 }
@@ -349,7 +347,7 @@ unittest {
     // Non-power-of-two host blocks straddle the 64-sample convolution partitions.
     for (size_t start = 0; start < input.length; start += 37) {
         const end = min(input.length, start + 37);
-        c.process(left[start .. end], right[start .. end], true);
+        c.process(left[start .. end], right[start .. end], Routing.stereo);
     }
     const scale = cast(float)(1 / sqrt(energy));
     foreach (i; 0 .. input.length) {

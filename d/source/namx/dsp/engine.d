@@ -169,12 +169,6 @@ final class AudioEngine
     private shared bool countingNow = false;
 
     this() {
-        static foreach (i, E; Effects) {
-            static if (is(E == class)) {
-                effects[i] = new E;
-            }
-        }
-        settings = new Publication!EngineSettings;
         settings.publish(new EngineSettings);
     }
 

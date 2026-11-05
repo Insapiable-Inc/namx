@@ -1,6 +1,6 @@
 module namx.dsp.rotary;
 
-import namx.dsp.core : DelayLine, RightChannel, Routing, limitedCorner, stepForCorner,
+import namx.dsp.core : DelayLine, ExpandedBlocks, RightChannel, Routing, limitedCorner, stepForCorner,
     stepForTime;
 import namx.dsp.filters : Biquad, BiquadFilter;
 import namx.dsp.effect : Id, Knob, StereoOutput;
@@ -101,10 +101,9 @@ struct Rotary
     private float base = 0; // samples
     private float hornSwing = 0;
     private float drumSwing = 0;
-    private RightChannel right;
-    // Mono and expanded blocks feed only the left input; EffectBase lines the right one up
-    // after mono blocks only (BUGS.md 05), so this effect tracks expanded ones itself.
-    private bool rightBehind;
+    // Mono and expanded blocks feed only the left input: the right one takes its state before
+    // the next stereo block.
+    private RightChannel!(ExpandedBlocks.skipRight) rightState;
 
     /// Allocates the delay lines; resets.
     void prepare(double rate) @safe nothrow
@@ -136,13 +135,12 @@ struct Rotary
         horn = Rotor(0, 0);
         drum = Rotor(drumStartTurns, 0);
         spinning = false;
-        rightBehind = false;
-        right.reset();
+        rightState.reset();
     }
 
-    void process(float[] left, float[] rightBuffer, Routing routing,
+    void process(float[] left, float[] right, Routing routing,
         in RotaryParameters parameters) @safe nothrow @nogc
-    in (left.length == rightBuffer.length && sampleRate > 0) {
+    in (left.length == right.length && sampleRate > 0) {
         if (!spinning) {
             // The reset's last step, disabled or not: the switch as it stands now.
             horn.speed = parameters.fast ? hornDesign.fastHz : hornDesign.slowHz;
@@ -152,48 +150,46 @@ struct Rotary
         if (!parameters.enabled) {
             return;
         }
-        const behind = right.needsSync(routing);
+        const rightBehind = rightState.needsSync(routing);
         const block = settings(parameters);
         final switch (routing) {
             case Routing.mono:
                 // One microphone in front.
-                rightBehind = true;
                 foreach (i, ref sample; left) {
                     const x = sample;
                     inputs[0].split(x);
                     sample = block.dry * x + block.wet * listen(inputs[0], hornTones[0], 0, block);
-                    rightBuffer[i] = sample;
+                    right[i] = sample;
                     turn(block);
                 }
                 break;
             case Routing.expand:
                 // One speaker, two microphones: both hear the left input's lines; the right
                 // input's aren't fed.
-                rightBehind = true;
                 foreach (i, ref sample; left) {
                     const x = sample;
                     inputs[0].split(x);
                     sample = block.dry * x +
                              block.wet * listen(inputs[0], hornTones[0], -block.spread, block);
-                    rightBuffer[i] = block.dry * x +
+                    right[i] = block.dry * x +
                                      block.wet * listen(inputs[0], hornTones[1], block.spread, block);
                     turn(block);
                 }
                 break;
             case Routing.stereo:
-                if (behind || rightBehind) {
+                if (rightBehind) {
                     syncRight();
                 }
                 // Each side through its own speaker, heard by its own microphone; one pair of
                 // rotors.
                 foreach (i, ref sample; left) {
                     const xl = sample;
-                    const xr = rightBuffer[i];
+                    const xr = right[i];
                     inputs[0].split(xl);
                     inputs[1].split(xr);
                     sample = block.dry * xl +
                              block.wet * listen(inputs[0], hornTones[0], -block.spread, block);
-                    rightBuffer[i] = block.dry * xr +
+                    right[i] = block.dry * xr +
                                      block.wet * listen(inputs[1], hornTones[1], block.spread, block);
                     turn(block);
                 }
@@ -260,7 +256,6 @@ struct Rotary
         inputs[1].horn.copyFrom(inputs[0].horn);
         inputs[1].drum.copyFrom(inputs[0].drum);
         hornTones[1] = hornTones[0];
-        rightBehind = false;
     }
 }
 
