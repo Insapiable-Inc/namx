@@ -2,7 +2,7 @@ module namx.dsp.compressor;
 
 import namx.dsp.core : RightChannel, Routing;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
-import namx.dsp.knobs : clockPositions, knobMap, knobMapLog;
+import namx.dsp.knobs : clockPositions, knobMap;
 import namx.dsp.effect : Id, Knob, StereoOutput, Taper;
 import std.algorithm : clamp, max;
 import std.math : abs, exp, exp2, log, log2, isFinite;
@@ -19,23 +19,9 @@ import std.math : abs, exp, exp2, log, log2, isFinite;
 /// (G = ceiling − threshold). The ceiling is the pedal's output at full Level; Level adds to
 /// it. The pedal's Attack knob mostly sets the release, so it's read from Release (the gain's
 /// 63 % recovery after a loud part); its clamp-down follows from the same knob position.
-///
-/// CS-3 (refit) is the 2026-10-30 research candidate (tools/research/CS3_CROSSED_VALIDATION.html):
-/// the same attack, ceiling and tone, but the detector releases in dB toward a floor far
-/// below the knee and is caught again by the input on the way:
-///
-///     env_dB → floor + (env_dB − floor) · exp(−1/(fs·T))      while |x| < env
-///     env    = max(|x|, that)
-enum CompressorMode : ubyte
-{
-    cs3 = 1, // preset values (compressor/type); 0 was NAM-X's own compressor
-    cs3Refit = 2,
-}
-
 struct CompressorParameters
 {
     bool enabled = false;
-    CompressorMode mode = CompressorMode.cs3;
     /// Sustain, as the input level that reaches the ceiling: the pedal's span.
     @Knob("Threshold", thresholdLowDb + referenceDbfs, thresholdHighDb + referenceDbfs, "dBFS")
     float thresholdDb = thresholdHighDb + referenceDbfs;
@@ -68,13 +54,6 @@ private enum thresholdHighDb = -14.26f;
 private static immutable float[5] recoveryMs = [458.0f, 354.0f, 124.0f, 62.0f, 44.0f];
 private static immutable float[5] attackTauMs = [1.97f, 1.82f, 1.87f, 1.68f, 1.58f];
 private static immutable float[5] releaseTauMs = [189.1f, 145.9f, 49.6f, 24.3f, 16.4f];
-
-/// The refit's release: T, the time scale of the dB relaxation (7:00 and 5:00 fitted, 9:00 …
-/// 3:00 from the original jumps alone; log interpolation), and the floor it relaxes toward,
-/// in dB below the knee, fitted at 7:00 and 5:00 (linear in between).
-private static immutable float[5] refitReleaseMs = [1202.63f, 920.0f, 307.0f, 144.0f, 99.82f];
-private enum refitFloorSlowDb = 26.84f; // Attack 7:00
-private enum refitFloorFastDb = 24.38f; // Attack 5:00
 
 /// Tone, after the VCA (by the schematic): a 38 Hz low cut and an 18 kHz roll-off, fixed, and
 /// two low shelves whose gains follow the knob — a tilt around 1 kHz. The chain is unity at
@@ -129,7 +108,6 @@ struct Compressor
     private double sampleRate = 0;
     private BiquadChain!4 tone;
     private float toneDesignedFor = -1; // the Tone knob `tone` is designed for
-    private CompressorMode mode = CompressorMode.cs3;
     private Channel[2] channels;
     private RightChannel right;
     private float reduction = 0;
@@ -158,10 +136,6 @@ struct Compressor
     in (left.length == rightBuffer.length && sampleRate > 0) {
         if (!parameters.enabled) {
             return;
-        }
-        if (parameters.mode != mode) {
-            mode = parameters.mode; // a new mode starts from rest
-            reset();
         }
         const route = routing == Routing.expand ? Routing.mono : routing; // no stereo out
         if (right.needsSync(route)) {
@@ -192,29 +166,12 @@ struct Compressor
         // Levels below are re referenceDbfs.
         const sustainDb = ceilingDb - threshold;
         const makeup = parameters.makeupDb + knobMap(clockPositions, toneGainDb, toneKnob);
-        // The refit's release (dBFS): toward a floor below the knee, the threshold.
-        const refit = mode == CompressorMode.cs3Refit;
-        const relaxation = exp(-1000.0f / (fs * knobMapLog(clockPositions, refitReleaseMs, knob)));
-        const floorDbfs = threshold + referenceDbfs -
-                          (refitFloorSlowDb + knob * (refitFloorFastDb - refitFloorSlowDb));
-        const floorLevel = exp2(floorDbfs * (1.0f / dbPerOctave));
 
         float mostReduction = 0;
         foreach (ref sample; buffer) {
             const rectified = abs(sample);
-            if (!refit) {
-                channel.envelope += (rectified > channel.envelope ? attack : release) *
-                                    (rectified - channel.envelope);
-            } else {
-                const caught = max(rectified, floorLevel);
-                if (caught > channel.envelope) {
-                    channel.envelope += attack * (caught - channel.envelope);
-                } else {
-                    const released =
-                        floorDbfs + relaxation * (dbPerOctave * log2(channel.envelope) - floorDbfs);
-                    channel.envelope = max(caught, exp2(released * (1.0f / dbPerOctave)));
-                }
-            }
+            channel.envelope += (rectified > channel.envelope ? attack : release) *
+                                (rectified - channel.envelope);
             const envelopeDb = channel.envelope > 1e-9f
                                    ? dbPerOctave * log2(channel.envelope) - referenceDbfs
                                    : -180.0f;

@@ -19,19 +19,13 @@ import std.math : abs, exp, pow, PI, isFinite;
 ///     s(t)  = a 0–1 triangle at the Rate, through a one-pole low-pass at 1.53 Hz
 ///
 /// Ultra is four evenly spaced copies — the dry and taps at d/2, d, 3d/2 — with Standard's
-/// sweep on the middle one; its Res wiring is the study's best reading. Standard (refit) is
-/// the 2026-10-30 research candidate: a 3-biquad wet tone fitted to the complex response,
-/// its own delay compensation, and the loop fed from this sample's wet:
-///
-///     w = RefitTone( line(t − d) )      read before the push
-///     line = x + r(Res) · w
+/// sweep on the middle one; its Res wiring is the study's best reading.
 ///
 /// The pedal is mono: a stereo input runs it on each channel, with one LFO.
 enum FlangerMode : ubyte
 {
     standard = 1, // preset values (flanger/type); 0 was NAM-X's own flanger
     ultra = 2,
-    standardRefit = 3,
 }
 
 struct FlangerParameters
@@ -64,16 +58,6 @@ private static immutable FilterSection[4] wetTone = [
     FilterSection(FilterKind.lowPass, 6824.1f, 0.481f),
     FilterSection(FilterKind.lowPass, 18_401.4f, 0.817f),
 ];
-
-/// The refit's wet tone, re 1 kHz and then refitToneDb (on every pass round the loop too),
-/// and its own delay compensation (in place of toneDelayMs).
-private static immutable FilterSection[3] refitTone = [
-    FilterSection(FilterKind.highPass, 148.322387f, 0.544603f),
-    FilterSection(FilterKind.lowPass, 7899.7738f, 0.405237f),
-    FilterSection(FilterKind.lowPass, 9995.4989f, 1.013955f),
-];
-private enum refitToneDb = -0.24726f;
-private enum refitDelayMs = 0.052985f;
 
 /// Levels at 1 kHz re bypass.
 private enum standardDryDb = -0.13f;
@@ -167,7 +151,6 @@ struct Flanger
         float res = 0; // Standard's per pass, Ultra's loop (re the dry)
         float[3] taps = 0; // Ultra's d/2, d, 3d/2 levels with Res's trim
         bool ultra = false;
-        bool refit = false;
     }
 
     private double sampleRate = 0;
@@ -175,7 +158,6 @@ struct Flanger
     private float[] rightStorage;
     private DelayLine[2] lines;
     private BiquadChain!4 tone;
-    private BiquadChain!4 refitChain; // refitToneDb included
     private float smoothing = 0;
     private float glide = 0;
     private Lfo lfo;
@@ -194,8 +176,6 @@ struct Flanger
         lines[0] = DelayLine(leftStorage);
         lines[1] = DelayLine(rightStorage);
         tone.design(wetTone[], rate);
-        refitChain.design(refitTone[], rate);
-        refitChain.gain *= dbToGain(refitToneDb);
         smoothing = cast(float)(1.0 - exp(-2.0 * PI * smoothingHz / rate));
         glide = cast(float)(1.0 - exp(-1.0 / (glideSeconds * rate)));
         reset();
@@ -253,7 +233,7 @@ struct Flanger
         @nogc {
         const manual = 1.0f - clamp(manualPercent, 0.0f, 100.0f) / 100.0f;
         const depth = clamp(depthPercent, 0.0f, 100.0f) / 100.0f;
-        return Sweep(manual, depth, mode == FlangerMode.standardRefit ? refitDelayMs : toneDelayMs);
+        return Sweep(manual, depth, toneDelayMs);
     }
 
     private Block settings(in FlangerParameters parameters) const @safe nothrow @nogc {
@@ -261,7 +241,6 @@ struct Flanger
         block.fs = cast(float) sampleRate;
         const res = clamp(parameters.resPercent / fullResPercent,
                           0.0f, 1.0f);
-        block.refit = mode == FlangerMode.standardRefit;
         block.target = targetSweep(parameters.manualPercent, parameters.depthPercent);
         block.phaseStep = parameters.rateHz / block.fs;
         block.ceiling = dbToGain(referenceDbfs + ceilingDb);
@@ -290,13 +269,6 @@ struct Flanger
     private float processSample(ref DelayLine line, ref Channel channel, float x, float delayMs,
         ref const Block block) @safe nothrow @nogc {
         const d = delayMs * block.fs / 1000.0f;
-        if (block.refit) {
-            // This sample's wet feeds the loop: read before the push, so d − 1 behind the
-            // newest is d behind x (d is over 12 samples, no instant loop).
-            const wet = channel.outTone.process(line.interpolate(d - 1.0f), refitChain);
-            line.push(x + block.res * wet);
-            return clamp(block.dry * x + block.wet * wet, -block.ceiling, block.ceiling);
-        }
         const input = x + block.res * channel.feedback;
         line.push(input);
         float output;

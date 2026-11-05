@@ -150,6 +150,21 @@ struct Biquad
 
 private enum float floatPi = PI;
 
+/// The pole pairs' Qs of an `order`-th-order Butterworth, the lowest first, to four places (as
+/// the fits and the C++ spell them).
+template butterworthQ(size_t order)
+if (order == 2 || order == 4 || order == 6 || order == 8) {
+    static if (order == 2) {
+        static immutable float[1] butterworthQ = [0.7071f];
+    } else static if (order == 4) {
+        static immutable float[2] butterworthQ = [0.5412f, 1.3066f];
+    } else static if (order == 6) {
+        static immutable float[3] butterworthQ = [0.5176f, 0.7071f, 1.9319f];
+    } else {
+        static immutable float[4] butterworthQ = [0.5098f, 0.6013f, 0.9000f, 2.5629f];
+    }
+}
+
 /// One biquad running: its coefficients and its state, in transposed direct form II (as the
 /// chains run).
 struct BiquadFilter

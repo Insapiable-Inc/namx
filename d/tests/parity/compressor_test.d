@@ -3,10 +3,9 @@ module parity.compressor_test;
 import namx.dsp.compressor;
 import parity.harness;
 
-private CompressorParameters configured(CompressorMode mode, float releaseMs) {
+private CompressorParameters configured(float releaseMs) {
     CompressorParameters parameters = {
         enabled: true,
-        mode: mode,
         thresholdDb: -38,
         releaseMs: releaseMs,
         makeupDb: 10,
@@ -23,16 +22,11 @@ private enum tolerance = 5e-4f;
 shared static this() {
     register("compressor-cs3", tolerance, (expected) {
         Compressor compressor;
-        return largestError(compressor, configured(CompressorMode.cs3, 62), expected, false, true);
+        return largestError(compressor, configured(62), expected, false, true);
     });
-    register("compressor-cs3-refit", tolerance, (expected) {
+    register("compressor-cs3-slow", tolerance, (expected) {
         Compressor compressor;
-        return largestError(compressor, configured(CompressorMode.cs3Refit, 62), expected, false,
-                            true);
-    });
-    register("compressor-cs3-refit-slow", tolerance, (expected) {
-        Compressor compressor;
-        auto parameters = configured(CompressorMode.cs3Refit, 400);
+        auto parameters = configured(400);
         parameters.tonePercent = 20;
         return largestError(compressor, parameters, expected, false, true);
     });

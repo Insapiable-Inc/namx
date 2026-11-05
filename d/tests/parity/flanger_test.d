@@ -28,10 +28,10 @@ shared static this() {
         Flanger flanger;
         return largestError(flanger, configured(FlangerMode.ultra, true), expected);
     });
-    register("flanger-bf3-standard-refit", tolerance, (expected) {
+    register("flanger-bf3-standard-dynamic", tolerance, (expected) {
         Flanger flanger;
-        return largestError(flanger, configured(FlangerMode.standardRefit, false), expected,
-                            false, true);
+        return largestError(flanger, configured(FlangerMode.standard, false), expected, false,
+                            true);
     });
     register("flanger-bf3-top-rate", tolerance, (expected) {
         Flanger flanger;

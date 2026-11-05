@@ -51,9 +51,6 @@ enum StereoOutput
     switchable,
     /// Always.
     always,
-    /// As its `process` reports, returning true for a stereo output (the cabinet, whose pans
-    /// and loaded slots decide).
-    dynamic,
 }
 
 /// Whether `T` is an effect: see the module's description.
@@ -73,10 +70,8 @@ enum bool preparesForFrames(T) = __traits(compiles, (T effect) {
     effect.prepare(48_000.0, size_t(256));
 });
 
-/// Whether an effect with these parameters makes a mono input stereo (not for `dynamic`
-/// effects, whose `process` says).
-bool widens(T)(ref const T.Parameters parameters) @safe pure nothrow @nogc
-if (T.stereoOutput != StereoOutput.dynamic) {
+/// Whether an effect with these parameters makes a mono input stereo.
+bool widens(T)(ref const T.Parameters parameters) @safe pure nothrow @nogc {
     static if (T.stereoOutput == StereoOutput.switchable) {
         return parameters.stereo;
     } else {
@@ -184,17 +179,11 @@ private enum bool canPrepare(T) = __traits(compiles, (T effect) {
     effect.prepare(48_000.0);
 }) || preparesForFrames!T;
 
-/// `reset` and `process` compile, `@nogc nothrow`; `process` returns a bool exactly when the
-/// effect's stereo output is `dynamic`.
+/// `reset` and `process` compile, `@nogc nothrow`.
 private enum bool canRun(T) = __traits(compiles, (ref T effect, float[] buffer,
                                                   in T.Parameters parameters) @nogc nothrow {
     effect.reset();
-    static if (T.stereoOutput == StereoOutput.dynamic) {
-        const bool stereo = effect.process(buffer, buffer, Routing.mono, parameters);
-    } else {
-        static assert(is(typeof(effect.process(buffer, buffer, Routing.mono, parameters))
-                         == void));
-    }
+    effect.process(buffer, buffer, Routing.mono, parameters);
 });
 
 @safe unittest {

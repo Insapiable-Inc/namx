@@ -41,11 +41,9 @@ enum DelayMode : ubyte
 /// fitted to the repeats' gain loss against the input level (0.1–0.2 dB); a static curve
 /// can't also match the pedal's third harmonic, which it overstates by 3–6 dB.
 ///
-/// Mono, one line at Time. In stereo (the `expand` routing) two lines from the mono input,
-/// left at Time and right at R Time, Cross-feed blending their repeats across: 0 % (the
-/// default; the app has no knob) two independent echoes, 100 % ping-pong (the input into the
-/// left line only, the repeats alternating sides). A stereo input runs a line per channel,
-/// the right one at R Time only with the Stereo switch on.
+/// Mono, one line at Time. In stereo (the `expand` routing) two independent echoes of the
+/// mono input, left at Time and right at R Time. A stereo input runs a line per channel, the
+/// right one at R Time only with the Stereo switch on.
 struct DelayParameters
 {
     bool enabled = false;
@@ -62,8 +60,6 @@ struct DelayParameters
     @Knob("Feedback", 0, fullFeedbackPercent, "%") float feedbackPercent = 40;
     /// The DD-8's Level (the card's Mix knob): the dry stays at unity.
     @Knob("Level", 0, 100, "%") float levelPercent = 30;
-    /// 0 % two independent lines, 100 % ping-pong (no knob in the app).
-    @Knob("Cross-feed", 0, 100, "%") float crossFeedPercent = 0;
     /// In the loop: each repeat thinner (20 Hz = off) …
     @Knob("Low Cut", 20, 1000, "Hz", Taper.logarithmic) float lowCutHz = 20;
     /// … and darker (20 kHz = off).
@@ -286,7 +282,6 @@ private struct Block
     float flutterDepth = 0;
     float highPass = 0; // the Low Cut's coefficient
     float lowPassStep = 1; // the High Cut's
-    float crossFeed = 0;
     float leftDelay = 1; // the lines' read delays, in samples
     float rightDelay = 1;
     float glideStep = 1; // their per-sample step toward a new Time
@@ -486,25 +481,19 @@ struct Delay
                     rightBuffer[i] += rightPass.wet;
                 }
                 break;
-            case Routing.expand: {
-                // Two lines from the left input. Cross-feed c sends each line's repeats into
-                // the other: at 0 the input feeds both lines (two independent echoes), at 1
-                // only the left one, and the repeats alternate sides (ping-pong).
-                const c = block.crossFeed;
+            case Routing.expand:
+                // Two independent echoes of the left input, at Time and R Time.
                 foreach (i, ref sample; left) {
                     const x = sample;
                     const offset = modulation.next(block);
                     const leftPass = lines[0].next(block.leftDelay, offset, filters, block);
                     const rightPass = lines[1].next(block.rightDelay, -offset, filters, block);
-                    const intoLeft = (1.0f - c) * leftPass.back + c * rightPass.back;
-                    const intoRight = (1.0f - c) * rightPass.back + c * leftPass.back;
-                    lines[0].feed(x + block.feedback * intoLeft, block);
-                    lines[1].feed((1.0f - c) * x + block.feedback * intoRight, block);
+                    lines[0].feed(x + block.feedback * leftPass.back, block);
+                    lines[1].feed(x + block.feedback * rightPass.back, block);
                     sample = x + leftPass.wet;
                     rightBuffer[i] = x + rightPass.wet;
                 }
                 break;
-            }
         }
     }
 
@@ -530,7 +519,6 @@ struct Delay
         block.highPass = exp(-twoPi * clamp(parameters.lowCutHz, 20.0f, 2000.0f) / rate);
         block.lowPassStep =
             1.0f - exp(-twoPi * clamp(parameters.highCutHz, 500.0f, 0.45f * rate) / rate);
-        block.crossFeed = clamp(parameters.crossFeedPercent, 0.0f, 100.0f) / 100.0f;
         // The reads stay inside the line with the modulation on top.
         const depth = (voicing.lfoMs + voicing.flutterMs) * rate / 1000.0f;
         const longest = cast(float) lines[0].samples.length - 2.0f - depth;
@@ -553,7 +541,7 @@ struct Delay
     split.prepare(48_000);
     DelayParameters parameters = {
         enabled: true, mode: DelayMode.tape, timeMs: 20, rightTimeMs: 30, feedbackPercent: 80,
-        levelPercent: 100, crossFeedPercent: 40,
+        levelPercent: 100,
     };
     float[2400] a = 0, ar = 0, b = 0, br = 0;
     foreach (i; 0 .. 480) {

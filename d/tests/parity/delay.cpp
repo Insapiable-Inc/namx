@@ -62,12 +62,11 @@ static parity::Case cuts{"delay-dd8-cuts", [](FILE* file) {
                              parity::render(file, delay);
                          }};
 
-// Tape in stereo with Cross-feed (the repeats partly ping-pong) and the cuts in.
-static parity::Case cross{"delay-dd8-cross", [](FILE* file) {
+// Tape in stereo with the cuts in.
+static parity::Case tape_stereo_cuts{"delay-dd8-tape-stereo-cuts", [](FILE* file) {
                               DelayProcessor delay;
                               golden(delay, DelayProcessor::DD8_TAPE);
                               delay.set_feedback_pct(80.0f);
-                              delay.set_cross_feed(60.0f);
                               delay.set_low_cut(200.0f);
                               delay.set_high_cut(4000.0f);
                               parity::render(file, delay, true);

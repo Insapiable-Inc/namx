@@ -339,13 +339,18 @@ final class IRLoader
         slot.dispose();
     }
 
-    void process(float[] left, float[] right, bool stereo, bool enabled = true) nothrow @nogc {
+    /// Runs the loaded IR over the block if `enabled`; returns whether it did (no IR, or
+    /// disabled, leaves the block alone).
+    bool process(float[] left, float[] right, bool stereo, bool enabled = true) nothrow @nogc {
         scope(exit) {
             slot.endBlock();
         }
-        if (auto current = slot.acquire()) {
-            current.process(left, right, stereo, enabled);
+        auto current = slot.acquire();
+        if (current is null || !enabled) {
+            return false;
         }
+        current.process(left, right, stereo);
+        return true;
     }
 }
 unittest {

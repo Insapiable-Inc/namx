@@ -91,10 +91,9 @@ shared static this() {
         parameters.highCutHz = 2500;
         return render(parameters, expected);
     });
-    register("delay-dd8-cross", modulatedReadTolerance, (expected) {
+    register("delay-dd8-tape-stereo-cuts", modulatedReadTolerance, (expected) {
         auto parameters = golden(DelayMode.tape, true);
         parameters.feedbackPercent = 80;
-        parameters.crossFeedPercent = 60;
         parameters.lowCutHz = 200;
         parameters.highCutHz = 4000;
         return render(parameters, expected);

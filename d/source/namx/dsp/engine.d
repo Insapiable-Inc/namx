@@ -8,7 +8,7 @@ import namx.dsp.core : Routing, maximumSampleRateHz, minimumSampleRateHz;
 import namx.dsp.delay;
 import namx.dsp.denormals : enableFlushToZero;
 import namx.dsp.drive;
-import namx.dsp.effect : StereoOutput, idOf, isEffect, preparesForFrames, sanitized, widens;
+import namx.dsp.effect : idOf, isEffect, preparesForFrames, sanitized, widens;
 import namx.dsp.equalizer;
 import namx.dsp.flanger;
 import namx.dsp.gate;
@@ -444,15 +444,10 @@ final class AudioEngine
     /// stereo from an enabled effect that widens it.
     private static bool run(E)(ref E effect, float[] left, float[] right, bool stereo,
         ref const E.Parameters parameters) nothrow @nogc {
-        static if (E.stereoOutput == StereoOutput.dynamic) {
-            return effect.process(left, right, stereo ? Routing.stereo : Routing.mono,
-                                  parameters);
-        } else {
-            const widening = parameters.enabled && widens!E(parameters);
-            const routing = stereo ? Routing.stereo : widening ? Routing.expand : Routing.mono;
-            effect.process(left, right, routing, parameters);
-            return stereo || widening;
-        }
+        const widening = parameters.enabled && widens!E(parameters);
+        const routing = stereo ? Routing.stereo : widening ? Routing.expand : Routing.mono;
+        effect.process(left, right, routing, parameters);
+        return stereo || widening;
     }
 }
 
