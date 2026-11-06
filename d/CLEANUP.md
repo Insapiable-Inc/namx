@@ -72,6 +72,33 @@ flanger and compressor clear different things on a new mode, as their C++ do: ch
 moves the parity cases that switch modes); the limiter and metronome keep their own shapes
 (not chain effects).
 
+**Where we stopped (2026-11-05, end of day):** at `387303a`, everything committed, nothing
+pushed; `bash d/tests/test-all.sh` green in both builds. D is 13,917 lines (9,890 code), the
+DSP 6,991 lines of code. Next, the user's pick:
+- **§7** per-module structure — the real line cuts, none of them moving parity: the delay's
+  process per routing, the reverb's TankMode/SpringMode near-copies, the rotary's three
+  loops, FilterBankShifter out of transpose.d, the chorus's `settings` side effect, the
+  phaser's voicing literals, the wah's `hourly`.
+- **§9** the parity harness: positional bools, two register styles, the knob-schedule
+  adapters, the stimulus defined twice, CMake's unused `libnamx_d.a`.
+- **§4** docs: the effects' descriptions still sit on `XParameters` (move them to the effect
+  structs), history narration, comments that drifted.
+- **§8**'s L items; **§10**: `@safe` in the effect contract (possible now that the Drive's
+  WDF is D), LFO phase in double, bypass clicks, per-element knob identities.
+- **Asked, not answered:** the §2 merges that move parity (the EQ's double cuts, the RV-6's
+  `Peak`, the two SVFs, the two resamplers; ~150–200 lines). They need the user's word: the
+  exact cases they touch would stop being exact.
+- **Open:** the cabinet's spectral products (1.5× the C++) and the Drive's circuit (1.6×);
+  the JACK rate/period callback preparing the engine while the control thread loads;
+  namx-d never played live (`bash d/app/build.sh`, then `build-d/namx-d --model F.nam --ir
+  F.wav` — the user runs it, never against their server from a session).
+
+Checking that a refactor moved nothing: `NAMX_D_BUILD=$PWD/build-d bash d/tests/test-dsp.sh
+> build-d/dsp.log 2>&1`, then `grep -cE " 0 \(tolerance 0\)" build-d/dsp.log` must stay 124
+(62 exact cases × 2 builds) and `grep -E "tolerance" build-d/dsp.log | awk '$2 != 0 {print
+$1, $2}' | sort | uniq | md5sum` must stay `1d8e23319d421c195edc1106b5b3d6eb` (the 17
+RV-6 cases' errors, unmoved). Never edit files while a background test-all compiles them.
+
 Ground rules for the cleanup:
 - Parity must stay green in both builds (`bash d/tests/test-all.sh`). Helper extraction
   must keep each call site's exact float/double expression (the x87 workarounds are
