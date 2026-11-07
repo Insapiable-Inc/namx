@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Reamps a pedal with the guitar DI dataset (captures/di/: see README.md, Reamp takes).
 
-  tools/capture/reamp.py PEDAL [--date YYYY-MM-DD]
+  tools/capture/reamp.py di                         record the dataset's missing segments, in order
+  tools/capture/reamp.py PEDAL [--date YYYY-MM-DD]  reamp a pedal
 
 Creates the day's session on first use — captures/boss/PEDAL/DATE-reamp, from the rig as calibrated
 (same interface, cables, input gains and pads), recording Output B on input 1 for the stereo pedals
@@ -15,16 +16,42 @@ REPOSITORY = HERE.parents[1]
 RIG_FROM = REPOSITORY / "captures/boss/rt-2/2026-11-07-followup"
 STEREO = {"ce-5", "rv-6", "rt-2"}
 PEDALS = sorted(p.name[:-len("-reamp.json")] for p in (HERE / "plans").glob("*-reamp.json"))
+# The DI dataset: (file, seconds, what to play). Bridge humbucker unless said, as in the calibration.
+DATASET = [
+    ("noise", 10, "Guitar volume up, hands off the strings: its hum and hiss."),
+    ("notes", 90, "Each string, low to high: open, 5th, 7th, 12th fret, picked medium, each left to ring ~3 s."),
+    ("dynamics", 40, "One note in three registers (low E 3rd fret, D 7th, high E 12th), picked very soft to very hard in "
+                     "six steps, ~2 s apart."),
+    ("chords", 60, "Open chords (E, A, D, G, C, Em) strummed and let ring ~4 s each, then the same arpeggiated."),
+    ("riffs", 60, "A palm-muted power-chord riff with stops, funk 16ths with muted scratches, single stabs with ~2 s of "
+                  "silence after."),
+    ("lead", 60, "A single-note line across the neck: bends, vibrato, slides, a fast run, a held note at the end."),
+    ("neck", 60, "The NECK pickup: chords, then a lead line."),
+]
+
+
+def record_dataset(capture):
+    """The dataset's missing files, in order, each through the calibrated rig."""
+    for name, seconds, what in DATASET:
+        out = REPOSITORY / "captures/di" / f"{name}.wav"
+        if out.exists():
+            print(f"{name}: already recorded ({out.relative_to(REPOSITORY)}); delete it to record it again.")
+            continue
+        print(f"\n=== {name} ({seconds} s): {what}\n    Start playing after a second of silence.")
+        subprocess.run(capture + ["di", str(RIG_FROM), str(out), "--seconds", str(seconds), "--note", what], check=True)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
-    ap.add_argument("pedal", choices=PEDALS)
+    ap.add_argument("pedal", choices=PEDALS + ["di"])
     ap.add_argument("--date", default=datetime.date.today().isoformat())
     args = ap.parse_args()
     session = REPOSITORY / "captures/boss" / args.pedal / f"{args.date}-reamp"
     plan = HERE / "plans" / f"{args.pedal}-reamp.json"
     capture = [sys.executable, str(HERE / "capture.py")]
+    if args.pedal == "di":
+        record_dataset(capture)
+        return
     if not (session / "rig.json").exists():
         stereo = args.pedal in STEREO
         note = (f"Boss {args.pedal.upper()} on its 9 V adapter: the guitar DI dataset. Input from interface out 3; "

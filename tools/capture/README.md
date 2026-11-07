@@ -194,7 +194,9 @@ A/B needs these very files; their `.json` are committed.
 | `lead` | 60 | a single-note line across the neck: bends, vibrato, slides, a fast run, a held note at the end |
 | `neck` | 60 | the neck pickup: chords, then a lead line |
 
-Each recording starts on Enter; start playing after a second of silence.
+`tools/capture/reamp.py di` records the missing ones in this order, saying what to play before each
+(delete a file to record it again). Each recording starts on Enter; start playing after a second of
+silence.
 
 `tools/capture/reamp.py PEDAL` then plays the dataset into a pedal: it creates the day's
 session (`captures/boss/PEDAL/DATE-reamp`, ports and calibration from the rig, Output B
