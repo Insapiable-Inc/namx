@@ -357,3 +357,9 @@ From the RT-2:
   every "Drive 7:00" take was Balance 7:00: the drum alone. Give a reset its own steps in the
   note, and have the data check it: a plan's `outputs_differ` (the text to show) makes `run`
   flag a take with the effect on whose Outputs A and B correlate over 0.99.
+- **A take can say what it must sound like** (`expect`, see `check_expect`): within N dB per
+  octave of an earlier clean take (`like`), one octave at least N dB under another (`below`:
+  a rotor alone), the outputs the same (`same`), plus a `hint`. The follow-up's isolated-rotor
+  takes ran at Drive 5:00 unnoticed — the ring moved Drive at its second take, so Mode II's
+  "horn alone" was both rotors — and were recorded again with these checks
+  (`plans/rt-2-isolated.json`).
