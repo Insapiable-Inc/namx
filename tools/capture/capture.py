@@ -73,7 +73,7 @@ class Engine:
     the loopback, and a stereo pedal's second output when the rig has `pedal_in_b`),
     play-and-record. Recorded channels: pedal, loopback[, pedal B]."""
 
-    def __init__(self, rig=None):
+    def __init__(self, rig=None, monitor=None):
         jack = import_jack()
         try:
             self.client = jack.Client(CLIENT_NAME, no_start_server=True)
@@ -81,6 +81,9 @@ class Engine:
             sys.exit("No JACK server (is PipeWire running? is pipewire-jack installed?)")
         self.rate = self.client.samplerate
         self.outs = [self.client.outports.register(n) for n in ("pedal_out", "loop_out")]
+        # Optional: two ports to the monitoring (the interface's headphones), for a click.
+        self.monitor_ports = [self.client.outports.register(n) for n in ("monitor_l", "monitor_r")] if monitor else []
+        self.monitor_played = np.zeros(0, np.float32)
         names = ["pedal_in", "loop_in"] + (["pedal_in_b"] if rig and rig.get("pedal_in_b") else [])
         self.ins = [self.client.inports.register(n) for n in names]
         self.played = np.zeros(0, np.float32)
@@ -95,6 +98,11 @@ class Engine:
         self.client.activate()
         if rig:
             self.connect(rig)
+        for port, destination in zip(self.monitor_ports, monitor or []):
+            try:
+                self.client.connect(port, destination)
+            except Exception as error:
+                print(f"No click: can't connect to {destination}: {error}")
 
     def connect(self, rig):
         pairs = [(self.outs[0], rig["pedal_out"]), (self.outs[1], rig["loop_out"]),
@@ -122,8 +130,9 @@ class Engine:
 
     def process(self, frames):
         outs = [port.get_array() for port in self.outs]
+        monitors = [port.get_array() for port in self.monitor_ports]
         if not self.active:
-            for buffer in outs:
+            for buffer in outs + monitors:
                 buffer.fill(0)
             return
         count = min(frames, len(self.played) - self.pos)
@@ -131,6 +140,10 @@ class Engine:
         for buffer, source in zip(outs, (self.pedal_played, self.played)):
             buffer[:count] = source[span]
             buffer[count:] = 0
+        for buffer in monitors:
+            clicks = self.monitor_played[span] if len(self.monitor_played) else np.zeros(count, np.float32)
+            buffer[:len(clicks)] = clicks
+            buffer[len(clicks):] = 0
         for channel, port in enumerate(self.ins):
             self.recorded[span, channel] = port.get_array()[:count]
         self.pos += count
@@ -138,9 +151,10 @@ class Engine:
             self.active = False
             self.done.set()
 
-    def start(self, played, pedal_played=None):
+    def start(self, played, pedal_played=None, monitor_played=None):
         self.played = played
         self.pedal_played = played if pedal_played is None else pedal_played
+        self.monitor_played = np.zeros(0, np.float32) if monitor_played is None else monitor_played
         self.recorded = np.zeros((len(played), len(self.ins)), np.float32)
         self.pos = 0
         self.xruns = 0
@@ -415,10 +429,16 @@ def cmd_di(args):
     out = pathlib.Path(args.out)
     if out.exists():
         sys.exit(f"{out} already exists")
-    engine = Engine(rig)
+    monitor = None
+    if args.click:
+        # The interface's first two playback channels: the headphones (never one of the inputs).
+        device = rig["pedal_out"].split(":")[0]
+        monitor = rig.get("monitor", [f"{device}:playback_AUX0", f"{device}:playback_AUX1"])
+    engine = Engine(rig, monitor)
     check_rate(engine)
     input("Guitar into the bypassed pedal; Enter starts the recording, then play: ")
-    engine.start(np.zeros(int(args.seconds * engine.rate), np.float32))
+    length = int(args.seconds * engine.rate)
+    engine.start(np.zeros(length, np.float32), monitor_played=click_track(args.click, length, engine.rate) if args.click else None)
     shown = 0
     while not engine.done.wait(0.25):
         now = engine.pos
@@ -438,6 +458,22 @@ def cmd_di(args):
         "recorded_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "tool_commit": tool_commit(), "rig": rig})
     print(f"Wrote {out} (and its .json); play it with {{\"type\": \"file\", \"path\": ...}}")
+
+
+def click_track(bpm, length, rate):
+    """A metronome for the headphones: a short 1 kHz tick per beat, 1.5 kHz and louder on the
+    first of every four."""
+    out = np.zeros(length, np.float32)
+    tick = int(0.02 * rate)
+    t = np.arange(tick) / rate
+    shape = np.exp(-t / 0.004)
+    beat = 0
+    for start in np.arange(0, length, 60.0 / bpm * rate).astype(int):
+        accent = beat % 4 == 0
+        n = min(tick, length - start)
+        out[start:start + n] = (0.25 if accent else 0.12) * np.sin(2 * np.pi * (1500 if accent else 1000) * t[:n]) * shape[:n]
+        beat += 1
+    return out
 
 
 def steady_peak(x, rate):
@@ -686,6 +722,9 @@ def main():
     di.add_argument("out", help="the WAV to write (git-ignored under captures/)")
     di.add_argument("--seconds", type=float, default=60.0)
     di.add_argument("--note", help="free text: guitar, pickup, what was played")
+    di.add_argument("--click", type=float, metavar="BPM",
+                    help="a metronome in the headphones (the interface's first two playback channels, or the rig's "
+                         "\"monitor\" ports): never recorded")
     di.set_defaults(func=cmd_di)
 
     plan = commands.add_parser("plan", help="list a plan's takes")

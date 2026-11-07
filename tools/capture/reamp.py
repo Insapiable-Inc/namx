@@ -17,24 +17,26 @@ REPOSITORY = HERE.parents[1]
 RIG_FROM = REPOSITORY / "captures/boss/rt-2/2026-11-07-followup"
 STEREO = {"ce-5", "rv-6", "rt-2"}
 PEDALS = sorted(p.name[:-len("-reamp.json")] for p in (HERE / "plans").glob("*-reamp.json"))
-# The DI dataset: (file, seconds, what to play). Bridge humbucker unless said, as in the calibration.
+# The DI dataset: (file, seconds, click bpm or 0, what to play). Bridge humbucker unless said, as in the
+# calibration. The click is in the headphones only.
 DATASET = [
-    ("noise", 10, "Guitar volume up, hands off the strings: its hum and hiss."),
-    ("notes", 90, "Each string, low to high: open, 5th, 7th, 12th fret, picked medium, each left to ring ~3 s."),
-    ("dynamics", 40, "One note in three registers (low E 3rd fret, D 7th, high E 12th), picked very soft to very hard in "
-                     "six steps, ~2 s apart."),
-    ("chords", 60, "Open chords (E, A, D, G, C, Em) strummed and let ring ~4 s each, then the same arpeggiated."),
-    ("riffs", 60, "A palm-muted power-chord riff with stops, funk 16ths with muted scratches, single stabs with ~2 s of "
-                  "silence after."),
-    ("lead", 60, "A single-note line across the neck: bends, vibrato, slides, a fast run, a held note at the end."),
-    ("neck", 60, "The NECK pickup: chords, then a lead line."),
+    ("noise", 10, 0, "Guitar volume up, hands off the strings: its hum and hiss."),
+    ("notes", 90, 60, "Each string, low to high: open, 5th, 7th, 12th fret, picked medium: a note every 3 clicks."),
+    ("dynamics", 40, 60, "One note in three registers (low E 3rd fret, D 7th, high E 12th), picked very soft to very "
+                         "hard in six steps: a pick every 2 clicks."),
+    ("chords", 60, 60, "Open chords (E, A, D, G, C, Em) strummed and let ring, a chord every 4 clicks; then the same "
+                       "arpeggiated."),
+    ("riffs", 60, 100, "A palm-muted power-chord riff with stops, funk 16ths with muted scratches, single stabs with "
+                       "~2 s of silence after."),
+    ("lead", 60, 100, "A single-note line across the neck: bends, vibrato, slides, a fast run, a held note at the end."),
+    ("neck", 60, 100, "The NECK pickup: chords, then a lead line."),
 ]
 
 
 def record_dataset(capture, redo=()):
     """The dataset's missing files (and the ones named in `redo`), in order, each through the calibrated
     rig; after each, Enter keeps it and r records it again."""
-    for name, seconds, what in DATASET:
+    for name, seconds, bpm, what in DATASET:
         out = REPOSITORY / "captures/di" / f"{name}.wav"
         if out.exists() and name not in redo:
             print(f"{name}: already recorded ({out.relative_to(REPOSITORY)}); --redo {name} records it again.")
@@ -42,8 +44,11 @@ def record_dataset(capture, redo=()):
         while True:
             for old in (out, out.with_suffix(".json")):
                 old.unlink(missing_ok=True)
-            print(f"\n=== {name} ({seconds} s): {what}\n    Start playing after a second of silence.")
-            subprocess.run(capture + ["di", str(RIG_FROM), str(out), "--seconds", str(seconds), "--note", what], check=True)
+            click = f" Click at {bpm} bpm in the headphones." if bpm else ""
+            print(f"\n=== {name} ({seconds} s): {what}{click}\n    Start playing after a second of silence.")
+            extra = ["--click", str(bpm)] if bpm else []
+            subprocess.run(capture + ["di", str(RIG_FROM), str(out), "--seconds", str(seconds), "--note", what] + extra,
+                           check=True)
             if input(f"{name}: Enter = keep, r = retake: ").strip().lower() != "r":
                 break
 
@@ -52,7 +57,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     ap.add_argument("pedal", choices=PEDALS + ["di"])
     ap.add_argument("--date", default=datetime.date.today().isoformat())
-    ap.add_argument("--redo", nargs="+", default=[], choices=[name for name, _, _ in DATASET],
+    ap.add_argument("--redo", nargs="+", default=[], choices=[name for name, *_ in DATASET],
                     help="with di: record these segments again, though they exist")
     args = ap.parse_args()
     session = REPOSITORY / "captures/boss" / args.pedal / f"{args.date}-reamp"
