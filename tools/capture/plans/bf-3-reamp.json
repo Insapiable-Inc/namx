@@ -1,6 +1,6 @@
 {
   "pedal": "Boss BF-3 Flanger — reamps of the guitar DI dataset (mono: Output A)",
-  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, riffs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
+  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, chugs, funk, stabs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
   "quiet_dbfs": -60,
   "knobs": [
     "Mode",
@@ -82,7 +82,7 @@
       }
     },
     {
-      "name": "standard-1200-riffs",
+      "name": "standard-1200-chugs",
       "settings": {
         "Mode": "Standard",
         "Manual": "12:00",
@@ -92,7 +92,37 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/riffs.wav",
+        "path": "captures/di/chugs.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "standard-1200-funk",
+      "settings": {
+        "Mode": "Standard",
+        "Manual": "12:00",
+        "Res": "12:00",
+        "Depth": "12:00",
+        "Rate": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/funk.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "standard-1200-stabs",
+      "settings": {
+        "Mode": "Standard",
+        "Manual": "12:00",
+        "Res": "12:00",
+        "Depth": "12:00",
+        "Rate": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/stabs.wav",
         "tail": 1.0
       }
     },
@@ -142,7 +172,7 @@
       }
     },
     {
-      "name": "ultra-1200-riffs",
+      "name": "ultra-1200-chugs",
       "settings": {
         "Mode": "Ultra",
         "Manual": "12:00",
@@ -152,7 +182,7 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/riffs.wav",
+        "path": "captures/di/chugs.wav",
         "tail": 1.0
       }
     },
@@ -202,7 +232,7 @@
       }
     },
     {
-      "name": "standard-jet-riffs",
+      "name": "standard-jet-chugs",
       "settings": {
         "Mode": "Standard",
         "Manual": "9:00",
@@ -212,7 +242,7 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/riffs.wav",
+        "path": "captures/di/chugs.wav",
         "tail": 1.0
       }
     }

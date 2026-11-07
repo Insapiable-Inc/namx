@@ -26,10 +26,12 @@ DATASET = [
                          "hard in six steps: a pick every 2 clicks."),
     ("chords", 60, 60, "Open chords (E, A, D, G, C, Em) strummed and let ring, a chord every 4 clicks; then the same "
                        "arpeggiated."),
-    ("riffs", 60, 100, "A palm-muted power-chord riff with stops, funk 16ths with muted scratches, single stabs with "
-                       "~2 s of silence after."),
-    ("lead", 60, 100, "A single-note line across the neck: bends, vibrato, slides, a fast run, a held note at the end."),
-    ("neck", 60, 100, "The NECK pickup: chords, then a lead line."),
+    ("chugs", 25, 100, "E5 power chord, palm-muted 8th-note chugs for two bars, one open hit on the next bar's first "
+                       "click then silence until the bar after; repeat."),
+    ("funk", 25, 100, "16th-note strumming on one chord, mostly muted scratches, the chord ringing on a few strokes."),
+    ("stabs", 25, 100, "One short chord stab on each accented click, muted at once; silence for the rest of the bar."),
+    ("lead", 60, 100, "A lead line across the neck, your style; end on a held note."),
+    ("neck", 40, 60, "The NECK pickup: the six open chords strummed, a chord every 4 clicks."),
 ]
 
 

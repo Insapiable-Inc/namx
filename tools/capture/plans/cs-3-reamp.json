@@ -1,6 +1,6 @@
 {
   "pedal": "Boss CS-3 Compression Sustainer — reamps of the guitar DI dataset (mono: Output A)",
-  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, riffs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
+  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, chugs, funk, stabs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
   "quiet_dbfs": -60,
   "knobs": [
     "Level",
@@ -77,7 +77,7 @@
       }
     },
     {
-      "name": "1200-riffs",
+      "name": "1200-chugs",
       "settings": {
         "Level": "12:00",
         "Tone": "12:00",
@@ -86,7 +86,35 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/riffs.wav",
+        "path": "captures/di/chugs.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "1200-funk",
+      "settings": {
+        "Level": "12:00",
+        "Tone": "12:00",
+        "Attack": "12:00",
+        "Sustain": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/funk.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "1200-stabs",
+      "settings": {
+        "Level": "12:00",
+        "Tone": "12:00",
+        "Attack": "12:00",
+        "Sustain": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/stabs.wav",
         "tail": 1.0
       }
     },
@@ -133,7 +161,7 @@
       }
     },
     {
-      "name": "attack-0900-sustain-0300-riffs",
+      "name": "attack-0900-sustain-0300-chugs",
       "settings": {
         "Level": "12:00",
         "Tone": "12:00",
@@ -142,7 +170,7 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/riffs.wav",
+        "path": "captures/di/chugs.wav",
         "tail": 1.0
       }
     },

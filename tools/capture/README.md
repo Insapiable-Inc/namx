@@ -177,7 +177,7 @@ headroom (and an analog LFO's speed) between takes. The TR-2 session ran on a ba
 ### Reamp takes (guitar DI)
 
 For a by-ear A/B between a pedal and NAM-X's model of it, and for checking a model against
-real playing, every pedal gets the same guitar: **the DI dataset**, seven short files in
+real playing, every pedal gets the same guitar: **the DI dataset**, nine short files in
 `captures/di/`, recorded once (2026-11-07 on) and played into each pedal exactly as hard as
 they were played. `capture.py di SESSION captures/di/NAME.wav --seconds N --note "..."`
 records the guitar through a bypassed pedal (as it reaches a pedal's input), scaled so 1.0
@@ -190,9 +190,11 @@ A/B needs these very files; their `.json` are committed.
 | `notes` | 90 | each string, low to high: open, 5th, 7th, 12th fret, picked medium, each left to ring ~3 s |
 | `dynamics` | 40 | one note in three registers (low E 3rd fret, D 7th, high E 12th), picked very soft to very hard in six steps, ~2 s apart |
 | `chords` | 60 | open chords (E, A, D, G, C, Em) strummed and let ring ~4 s each, then the same arpeggiated |
-| `riffs` | 60 | a palm-muted power-chord riff with stops, funk 16ths with muted scratches, single stabs with ~2 s of silence after |
-| `lead` | 60 | a single-note line across the neck: bends, vibrato, slides, a fast run, a held note at the end |
-| `neck` | 60 | the neck pickup: chords, then a lead line |
+| `chugs` | 25 | an E5 power chord: palm-muted 8th-note chugs for two bars, one open hit, silence; repeat |
+| `funk` | 25 | 16th-note strumming on one chord, mostly muted scratches |
+| `stabs` | 25 | one short chord stab on each bar's first click, muted at once; silence for the rest |
+| `lead` | 60 | a lead line across the neck; end on a held note |
+| `neck` | 40 | the neck pickup: the six open chords strummed, one every 4 clicks |
 
 `tools/capture/reamp.py di` walks through them in this order, saying what to play before each (with a
 click in the headphones); after each recording, and for one already recorded, Enter keeps it and r

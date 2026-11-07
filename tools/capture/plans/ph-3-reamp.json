@@ -1,6 +1,6 @@
 {
   "pedal": "Boss PH-3 Phase Shifter — reamps of the guitar DI dataset (mono: Output A)",
-  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, riffs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
+  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, chugs, funk, stabs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
   "quiet_dbfs": -60,
   "knobs": [
     "Mode",
@@ -77,7 +77,7 @@
       }
     },
     {
-      "name": "4stage-1200-riffs",
+      "name": "4stage-1200-chugs",
       "settings": {
         "Mode": "4 Stage",
         "Rate": "12:00",
@@ -86,7 +86,35 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/riffs.wav",
+        "path": "captures/di/chugs.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "4stage-1200-funk",
+      "settings": {
+        "Mode": "4 Stage",
+        "Rate": "12:00",
+        "Depth": "12:00",
+        "Res": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/funk.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "4stage-1200-stabs",
+      "settings": {
+        "Mode": "4 Stage",
+        "Rate": "12:00",
+        "Depth": "12:00",
+        "Res": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/stabs.wav",
         "tail": 1.0
       }
     },
@@ -161,7 +189,7 @@
       }
     },
     {
-      "name": "step-1200-riffs",
+      "name": "step-1200-chugs",
       "settings": {
         "Mode": "Step",
         "Rate": "12:00",
@@ -170,7 +198,7 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/riffs.wav",
+        "path": "captures/di/chugs.wav",
         "tail": 1.0
       }
     },

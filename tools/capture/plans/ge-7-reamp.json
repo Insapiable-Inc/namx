@@ -1,6 +1,6 @@
 {
   "pedal": "Boss GE-7 Equalizer — reamps of the guitar DI dataset (mono: Output A)",
-  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, riffs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
+  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, chugs, funk, stabs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
   "quiet_dbfs": -60,
   "knobs": [
     "100 Hz",
@@ -97,7 +97,7 @@
       }
     },
     {
-      "name": "mid-boost-riffs",
+      "name": "mid-boost-chugs",
       "settings": {
         "100 Hz": "-5",
         "200 Hz": "0",
@@ -110,7 +110,43 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/riffs.wav",
+        "path": "captures/di/chugs.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "mid-boost-funk",
+      "settings": {
+        "100 Hz": "-5",
+        "200 Hz": "0",
+        "400 Hz": "+5",
+        "800 Hz": "+10",
+        "1.6 kHz": "+5",
+        "3.2 kHz": "0",
+        "6.4 kHz": "-5",
+        "Level": "0"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/funk.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "mid-boost-stabs",
+      "settings": {
+        "100 Hz": "-5",
+        "200 Hz": "0",
+        "400 Hz": "+5",
+        "800 Hz": "+10",
+        "1.6 kHz": "+5",
+        "3.2 kHz": "0",
+        "6.4 kHz": "-5",
+        "Level": "0"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/stabs.wav",
         "tail": 1.0
       }
     },
@@ -169,7 +205,7 @@
       }
     },
     {
-      "name": "lead-level-riffs",
+      "name": "lead-level-chugs",
       "settings": {
         "100 Hz": "0",
         "200 Hz": "0",
@@ -182,7 +218,7 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/riffs.wav",
+        "path": "captures/di/chugs.wav",
         "tail": 1.0
       }
     },
@@ -205,7 +241,7 @@
       }
     },
     {
-      "name": "scoop-riffs",
+      "name": "scoop-chugs",
       "settings": {
         "100 Hz": "+5",
         "200 Hz": "+5",
@@ -218,7 +254,7 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/riffs.wav",
+        "path": "captures/di/chugs.wav",
         "tail": 1.0
       }
     }

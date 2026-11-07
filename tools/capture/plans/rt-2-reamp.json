@@ -1,6 +1,6 @@
 {
   "pedal": "Boss RT-2 Rotary Ensemble — reamps of the guitar DI dataset (stereo: Output A and B)",
-  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, riffs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
+  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, chugs, funk, stabs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
   "quiet_dbfs": -60,
   "knobs": [
     "Mode",
@@ -92,7 +92,7 @@
       }
     },
     {
-      "name": "m1-slow-riffs",
+      "name": "m1-slow-chugs",
       "settings": {
         "Mode": "I",
         "Rise/Fall": "FAST",
@@ -104,7 +104,41 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/riffs.wav",
+        "path": "captures/di/chugs.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "m1-slow-funk",
+      "settings": {
+        "Mode": "I",
+        "Rise/Fall": "FAST",
+        "LED": "green",
+        "Level": "12:00",
+        "Drive/Balance": "DRIVE 7:00",
+        "Fast": "12:00",
+        "Slow": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/funk.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "m1-slow-stabs",
+      "settings": {
+        "Mode": "I",
+        "Rise/Fall": "FAST",
+        "LED": "green",
+        "Level": "12:00",
+        "Drive/Balance": "DRIVE 7:00",
+        "Fast": "12:00",
+        "Slow": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/stabs.wav",
         "tail": 1.0
       }
     },
@@ -143,7 +177,7 @@
       }
     },
     {
-      "name": "m1-slow-drive-0300-riffs",
+      "name": "m1-slow-drive-0300-chugs",
       "settings": {
         "Mode": "I",
         "Rise/Fall": "FAST",
@@ -155,7 +189,7 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/riffs.wav",
+        "path": "captures/di/chugs.wav",
         "tail": 1.0
       }
     },
@@ -245,7 +279,7 @@
       }
     },
     {
-      "name": "m3-fast-riffs",
+      "name": "m3-fast-chugs",
       "settings": {
         "Mode": "III",
         "Rise/Fall": "FAST",
@@ -257,7 +291,7 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/riffs.wav",
+        "path": "captures/di/chugs.wav",
         "tail": 1.0
       }
     },
