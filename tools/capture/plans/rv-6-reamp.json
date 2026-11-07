@@ -20,21 +20,6 @@
       "note": "Effect off: the bypass reference. Both outputs (A on input 2, B on input 1)."
     },
     {
-      "name": "hall-1200-noise",
-      "settings": {
-        "Mode": "Hall",
-        "Level": "12:00",
-        "Tone": "12:00",
-        "Time": "12:00"
-      },
-      "signal": {
-        "type": "file",
-        "path": "captures/di/noise.wav",
-        "tail": 6.0
-      },
-      "note": "Effect on."
-    },
-    {
       "name": "hall-1200-notes",
       "settings": {
         "Mode": "Hall",
@@ -46,7 +31,8 @@
         "type": "file",
         "path": "captures/di/notes.wav",
         "tail": 6.0
-      }
+      },
+      "note": "Effect on."
     },
     {
       "name": "hall-1200-dynamics",
@@ -143,6 +129,20 @@
       "signal": {
         "type": "file",
         "path": "captures/di/neck.wav",
+        "tail": 6.0
+      }
+    },
+    {
+      "name": "hall-1200-noise",
+      "settings": {
+        "Mode": "Hall",
+        "Level": "12:00",
+        "Tone": "12:00",
+        "Time": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/noise.wav",
         "tail": 6.0
       }
     },

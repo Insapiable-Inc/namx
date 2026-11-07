@@ -20,21 +20,6 @@
       "note": "Effect off: the bypass reference. Output A on input 2."
     },
     {
-      "name": "standard-noise",
-      "settings": {
-        "Mode": "Standard",
-        "Level": "12:00",
-        "Feedback": "12:00",
-        "Time": "12:00"
-      },
-      "signal": {
-        "type": "file",
-        "path": "captures/di/noise.wav",
-        "tail": 4.0
-      },
-      "note": "Effect on."
-    },
-    {
       "name": "standard-notes",
       "settings": {
         "Mode": "Standard",
@@ -46,7 +31,8 @@
         "type": "file",
         "path": "captures/di/notes.wav",
         "tail": 4.0
-      }
+      },
+      "note": "Effect on."
     },
     {
       "name": "standard-dynamics",
@@ -143,6 +129,20 @@
       "signal": {
         "type": "file",
         "path": "captures/di/neck.wav",
+        "tail": 4.0
+      }
+    },
+    {
+      "name": "standard-noise",
+      "settings": {
+        "Mode": "Standard",
+        "Level": "12:00",
+        "Feedback": "12:00",
+        "Time": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/noise.wav",
         "tail": 4.0
       }
     },

@@ -24,25 +24,6 @@
       "note": "Effect off: the bypass reference. Output A on input 2."
     },
     {
-      "name": "mid-boost-noise",
-      "settings": {
-        "100 Hz": "-5",
-        "200 Hz": "0",
-        "400 Hz": "+5",
-        "800 Hz": "+10",
-        "1.6 kHz": "+5",
-        "3.2 kHz": "0",
-        "6.4 kHz": "-5",
-        "Level": "0"
-      },
-      "signal": {
-        "type": "file",
-        "path": "captures/di/noise.wav",
-        "tail": 1.0
-      },
-      "note": "Effect on. Sliders on their printed marks."
-    },
-    {
       "name": "mid-boost-notes",
       "settings": {
         "100 Hz": "-5",
@@ -58,7 +39,8 @@
         "type": "file",
         "path": "captures/di/notes.wav",
         "tail": 1.0
-      }
+      },
+      "note": "Effect on. Sliders on their printed marks."
     },
     {
       "name": "mid-boost-dynamics",
@@ -183,6 +165,24 @@
       "signal": {
         "type": "file",
         "path": "captures/di/neck.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "mid-boost-noise",
+      "settings": {
+        "100 Hz": "-5",
+        "200 Hz": "0",
+        "400 Hz": "+5",
+        "800 Hz": "+10",
+        "1.6 kHz": "+5",
+        "3.2 kHz": "0",
+        "6.4 kHz": "-5",
+        "Level": "0"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/noise.wav",
         "tail": 1.0
       }
     },

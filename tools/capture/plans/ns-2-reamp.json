@@ -19,20 +19,6 @@
       "note": "Effect off: the bypass reference. Output A on input 2."
     },
     {
-      "name": "threshold-1200-noise",
-      "settings": {
-        "Threshold": "12:00",
-        "Decay": "12:00",
-        "Mode": "Reduction"
-      },
-      "signal": {
-        "type": "file",
-        "path": "captures/di/noise.wav",
-        "tail": 1.0
-      },
-      "note": "Effect on."
-    },
-    {
       "name": "threshold-1200-notes",
       "settings": {
         "Threshold": "12:00",
@@ -43,7 +29,8 @@
         "type": "file",
         "path": "captures/di/notes.wav",
         "tail": 1.0
-      }
+      },
+      "note": "Effect on."
     },
     {
       "name": "threshold-1200-dynamics",
@@ -133,6 +120,19 @@
       "signal": {
         "type": "file",
         "path": "captures/di/neck.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "threshold-1200-noise",
+      "settings": {
+        "Threshold": "12:00",
+        "Decay": "12:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/noise.wav",
         "tail": 1.0
       }
     },

@@ -53,6 +53,7 @@ QUIET_DBFS = -75.0  # the pedal input's peak, per 0.1 s, counted as silent (nois
 # a take's for a setting that raises the hiss (the GE-7 with every slider up)
 QUIET_HOLD_S = 0.5
 QUIET_WAIT_S = 30.0
+SAME_AB = 0.99  # Outputs A and B this correlated are the same (a plan's "outputs_differ")
 
 
 def dbfs(x):
@@ -248,11 +249,14 @@ def find_slips(loop, played, latency, rate, window=0.5, search=300):
     return offsets
 
 
-def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=None):
+def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=None,
+               outputs_differ=None):
     """Measurements for the sidecar, and the problems worth redoing a take for. Peaks are
     over the signal and tail, after the marker, which always plays at the reference. A
     bypass take must fall silent once the signal ends: anything there is the pedal's own
-    repeats or tail (a DD-8 left on once spoiled a reference take that way)."""
+    repeats or tail (a DD-8 left on once spoiled a reference take that way). A stereo
+    pedal's plan can say its outputs must differ with the effect on (`outputs_differ`: what
+    it means when they don't — the RT-2's horn off, a toggle on the wrong side, twice)."""
     expect_signal = spec["type"] != "silence"
     pedal_peak, loop_peak = dbfs(recorded[body_start:, 0]), dbfs(recorded[body_start:, 1])
     latency, quality = find_latency(recorded[:, 1], marker_start, rate)
@@ -283,6 +287,11 @@ def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=No
             problems.append("the pedal's B input clipped: lower the pedal's Level or the input gain")
         if expect_signal and b_peak < SILENT_DBFS:
             problems.append("the pedal's B channel is silent: check Output B's cable")
+        elif outputs_differ and not bypass and pedal_peak >= SILENT_DBFS:
+            same = float(np.corrcoef(recorded[body_start:, 0], recorded[body_start:, 2])[0, 1])
+            if same > SAME_AB:
+                problems.append(f"Outputs A and B are the same (correlation {same:.3f}): "
+                                f"{outputs_differ}")
     if bypass:
         start = body_start + latency
         quiet = [recorded[start + int(a * rate):start + int(b * rate), 0]
@@ -298,7 +307,7 @@ def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=No
     }, problems
 
 
-def record_take(engine, rig, session, name, spec, extra):
+def record_take(engine, rig, session, name, spec, extra, outputs_differ=None):
     played, marker_start, body_start = signals.build(spec, engine.rate, rig["ref_dbfs"])
     pedal_played = None
     if extra.get("marker_to_pedal", True) is False:
@@ -308,7 +317,7 @@ def record_take(engine, rig, session, name, spec, extra):
         pedal_played[:body_start] = 0.0
     recorded, xruns = engine.play_record(played, pedal_played)
     measured, problems = check_take(recorded, marker_start, body_start, spec, engine.rate,
-                                    extra.get("bypass", False), played)
+                                    extra.get("bypass", False), played, outputs_differ)
     if xruns:
         problems.append(f"{xruns} xrun(s) during the take: redo it, or raise the quantum")
     (session / "played").mkdir(exist_ok=True)
@@ -671,7 +680,8 @@ def cmd_run(args):
                          "settings": take.get("settings", {}), "note": take.get("note", "")}
                 if not take.get("marker_to_pedal", plan.get("marker_to_pedal", True)):
                     extra["marker_to_pedal"] = False
-                problems = record_take(engine, rig, session, name, take["signal"], extra)
+                problems = record_take(engine, rig, session, name, take["signal"], extra,
+                                       take.get("outputs_differ", plan.get("outputs_differ")))
                 prompt = "  Enter = keep, r = redo: " if problems else "  Enter = next, r = redo: "
                 if ask(prompt, {"", "r"}) == "":
                     break

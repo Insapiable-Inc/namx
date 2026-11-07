@@ -206,7 +206,10 @@ session (`captures/boss/PEDAL/DATE-reamp`, ports and calibration from the rig, O
 recorded for the stereo pedals: CE-5, RV-6, RT-2) and runs `plans/PEDAL-reamp.json`: a bypass
 reference, the main setting with every segment, then 2–5 extra settings with the segments
 that show them (11–19 min of audio a pedal). Plans for the twelve pedals with a NAM-X model,
-generated together so they share one layout.
+generated together so they share one layout. The main setting's first take is music (the noise
+comes last), so a check on it can catch a wrong setting before the rest of the run: the RT-2's
+plan sets `outputs_differ`, and `run` flags a take with the effect on whose Outputs A and B come
+out the same.
 
 ## Sessions and file formats
 
@@ -346,3 +349,11 @@ From the CS-3:
   listing's "(changed)" marks).
 - **A compressor needs time in the signal:** 1.5 s steps settle the static curve; a
   4 s jump each way shows attack and a release of up to ~0.8 s.
+
+From the RT-2:
+
+- **A knob with two functions keeps both values, and the toggle that picks one is easy to
+  leave on the wrong side.** The reamp ran twice with the Drive Knob toggle on BALANCE, so
+  every "Drive 7:00" take was Balance 7:00: the drum alone. Give a reset its own steps in the
+  note, and have the data check it: a plan's `outputs_differ` (the text to show) makes `run`
+  flag a take with the effect on whose Outputs A and B correlate over 0.99.

@@ -20,21 +20,6 @@
       "note": "Effect off: the bypass reference. Output A on input 2."
     },
     {
-      "name": "1200-noise",
-      "settings": {
-        "Level": "12:00",
-        "Tone": "12:00",
-        "Attack": "12:00",
-        "Sustain": "12:00"
-      },
-      "signal": {
-        "type": "file",
-        "path": "captures/di/noise.wav",
-        "tail": 1.0
-      },
-      "note": "Effect on."
-    },
-    {
       "name": "1200-notes",
       "settings": {
         "Level": "12:00",
@@ -46,7 +31,8 @@
         "type": "file",
         "path": "captures/di/notes.wav",
         "tail": 1.0
-      }
+      },
+      "note": "Effect on."
     },
     {
       "name": "1200-dynamics",
@@ -143,6 +129,20 @@
       "signal": {
         "type": "file",
         "path": "captures/di/neck.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "1200-noise",
+      "settings": {
+        "Level": "12:00",
+        "Tone": "12:00",
+        "Attack": "12:00",
+        "Sustain": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/noise.wav",
         "tail": 1.0
       }
     },
