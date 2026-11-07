@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Reamps a pedal with the guitar DI dataset (captures/di/: see README.md, Reamp takes).
 
-  tools/capture/reamp.py di [--redo NAME ...]       record the dataset's missing segments, in order (and redo
-                                                    the named ones); after each, Enter keeps it, r retakes it
+  tools/capture/reamp.py di                         record the DI dataset, in order: Enter keeps a segment
+                                                    already recorded, r records it again; resumes after Ctrl+C
   tools/capture/reamp.py PEDAL [--date YYYY-MM-DD]  reamp a pedal
 
 Creates the day's session on first use — captures/boss/PEDAL/DATE-reamp, from the rig as calibrated
@@ -33,13 +33,13 @@ DATASET = [
 ]
 
 
-def record_dataset(capture, redo=()):
-    """The dataset's missing files (and the ones named in `redo`), in order, each through the calibrated
-    rig; after each, Enter keeps it and r records it again."""
+def record_dataset(capture):
+    """The dataset in order, each segment through the calibrated rig: one already recorded is kept
+    unless you ask to record it again; after each recording, Enter keeps it and r retakes it.
+    Every recording is saved as soon as it ends, so a run stopped with Ctrl+C resumes here."""
     for name, seconds, bpm, what in DATASET:
         out = REPOSITORY / "captures/di" / f"{name}.wav"
-        if out.exists() and name not in redo:
-            print(f"{name}: already recorded ({out.relative_to(REPOSITORY)}); --redo {name} records it again.")
+        if out.exists() and input(f"{name}: recorded already. Enter = keep, r = record again: ").strip().lower() != "r":
             continue
         while True:
             for old in (out, out.with_suffix(".json")):
@@ -49,7 +49,7 @@ def record_dataset(capture, redo=()):
             extra = ["--click", str(bpm)] if bpm else []
             subprocess.run(capture + ["di", str(RIG_FROM), str(out), "--seconds", str(seconds), "--note", what] + extra,
                            check=True)
-            if input(f"{name}: Enter = keep, r = retake: ").strip().lower() != "r":
+            if input(f"{name}: saved. Enter = keep, r = retake: ").strip().lower() != "r":
                 break
 
 
@@ -57,14 +57,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     ap.add_argument("pedal", choices=PEDALS + ["di"])
     ap.add_argument("--date", default=datetime.date.today().isoformat())
-    ap.add_argument("--redo", nargs="+", default=[], choices=[name for name, *_ in DATASET],
-                    help="with di: record these segments again, though they exist")
     args = ap.parse_args()
     session = REPOSITORY / "captures/boss" / args.pedal / f"{args.date}-reamp"
     plan = HERE / "plans" / f"{args.pedal}-reamp.json"
     capture = [sys.executable, str(HERE / "capture.py")]
     if args.pedal == "di":
-        record_dataset(capture, set(args.redo))
+        record_dataset(capture)
         return
     if not (session / "rig.json").exists():
         stereo = args.pedal in STEREO
