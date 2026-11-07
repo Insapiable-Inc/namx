@@ -251,7 +251,7 @@
         "level_db": -6,
         "tail": 1
       },
-      "note": "Hold the footswitch down until the LED changes colour (green = rotors slow, red = rotors fast); leave the Rise/Fall toggle alone. Give the rotors ~10 s to settle before Enter."
+      "note": "Step on the RT-2's own pedal and hold it until the LED changes colour (green = rotors slow, red = rotors fast); leave the Rise/Fall toggle alone. Give the rotors ~10 s to settle before Enter."
     },
     {
       "name": "m1-fast-noise",
@@ -731,7 +731,7 @@
         "level_db": -6,
         "tail": 1
       },
-      "note": "Ring back to 12:00 (Balance centre); leave the toggle on BALANCE. Starts with the LED red. About 5 s after recording starts, hold the footswitch until the LED turns green; about 20 s later hold it again until it turns red. Note roughly when you pressed (the log keeps it if you type it at the redo prompt)."
+      "note": "Ring back to 12:00 (Balance centre); leave the toggle on BALANCE. Starts with the LED red. About 5 s after recording starts, step on the RT-2's pedal and hold it until the LED turns green; about 20 s later step and hold it again until it turns red. Note roughly when you pressed (the log keeps it if you type it at the redo prompt)."
     },
     {
       "name": "m1-ramp-riseslow-chord",
@@ -763,7 +763,7 @@
         "level_db": -6,
         "tail": 1
       },
-      "note": "Starts with the LED red. About 5 s after recording starts, hold the footswitch until the LED turns green; about 35 s later hold it again until it turns red."
+      "note": "Starts with the LED red. About 5 s after recording starts, step on the RT-2's pedal and hold it until the LED turns green; about 35 s later step and hold it again until it turns red."
     },
     {
       "name": "m1-slow-0900-chord",
@@ -795,7 +795,7 @@
         "level_db": -6,
         "tail": 1
       },
-      "note": "Rise/Fall toggle back to FAST. Then hold the footswitch until the LED turns green; give the rotors ~10 s to settle before Enter."
+      "note": "Rise/Fall toggle back to FAST. Then step on the RT-2's pedal and hold it until the LED turns green; give the rotors ~10 s to settle before Enter."
     },
     {
       "name": "m1-slow-0700-chord",
@@ -1323,7 +1323,7 @@
         "level_db": -6,
         "tail": 1
       },
-      "note": "Hold the footswitch down until the LED changes colour (green = rotors slow, red = rotors fast); leave the Rise/Fall toggle alone. Give the rotors ~10 s to settle before Enter."
+      "note": "Step on the RT-2's own pedal and hold it until the LED changes colour (green = rotors slow, red = rotors fast); leave the Rise/Fall toggle alone. Give the rotors ~10 s to settle before Enter."
     },
     {
       "name": "m3-fast-clicks",
@@ -1459,7 +1459,7 @@
         "level_db": -6,
         "tail": 1
       },
-      "note": "Hold the footswitch down until the LED changes colour (green = rotors slow, red = rotors fast); leave the Rise/Fall toggle alone. Give the rotors ~10 s to settle before Enter."
+      "note": "Step on the RT-2's own pedal and hold it until the LED changes colour (green = rotors slow, red = rotors fast); leave the Rise/Fall toggle alone. Give the rotors ~10 s to settle before Enter."
     },
     {
       "name": "m2-slow-noise",
