@@ -36,14 +36,10 @@ of its cycle ~0.5 dB high at full Depth, and a drained battery won't boot the DD
 
 **The missing items (plans written 2026-10-29), one capture day with the OC-5 (`plans/oc-5.json`) and the AW-3:**
 
-1. **A guitar DI**, recorded once: `capture.py di` (what to play: `tools/capture/README.md`,
-   *Reamp takes*) → `captures/di/phrases.wav`. Make it **long, 15–30 min** (every string,
-   single notes across the neck, chords, soft and hard picking, notes left to die, bends):
-   the OC-5 showed that test tones and a 50 s clip hide what a real guitar does, and the same
-   file serves every reamp. The session for its OC-5 reamp is already initialised
-   (`oc-5/2026-10-29-reamp`, plan `oc-5-reamp.json`). Meanwhile `captures/di/lowe-chromatic.wav`
-   (50 s, the low E string, chromatic, re-picked; its level unknown, peak set to the reference)
-   was reamped through the OC-5 (`oc-5/2026-10-29-reamp-lowe`).
+1. **The guitar DI dataset** (2026-11-07): seven short files in `captures/di/` (noise, notes, dynamics, chords,
+   riffs, lead, neck; ~6.5 min — what to play: `tools/capture/README.md`, *Reamp takes*), then
+   `tools/capture/reamp.py PEDAL` for each of the twelve pedals with a NAM-X model (plans `*-reamp.json`,
+   11–19 min of audio a pedal). It replaces the single `phrases.wav` the older plans waited for.
 2. **CS-3 follow-up** (`plans/cs-3-followup.json`, 4.8 min): pairs of re-picked notes 50 /
    100 / 200 / 500 ms apart at Sustain 9:00 / 12:00 / 3:00 × Attack 7:00 / 5:00 — the
    second note's attack and the gain it has recovered, which the staircase and the

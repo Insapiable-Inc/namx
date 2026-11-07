@@ -1,6 +1,6 @@
 {
-  "pedal": "Boss OC-5 Octave (mono: Input -> Output)",
-  "comment": "Reamp: the same recorded guitar (captures/di/phrases.wav, `capture.py di`, played as hard as it was played) through the OC-5 at six blends, for a by-ear A/B against a NAM-X octave. GUITAR/BASS on GUITAR. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal.",
+  "pedal": "Boss OC-5 Octave — reamps of the guitar DI dataset (mono: Output A)",
+  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, riffs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
   "quiet_dbfs": -60,
   "knobs": [
     "Mode",
@@ -11,47 +11,123 @@
   ],
   "takes": [
     {
-      "name": "bypass-di",
+      "name": "bypass-dynamics",
       "bypass": true,
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
+        "path": "captures/di/dynamics.wav",
+        "tail": 1.0
       },
-      "note": "Input -> Output; GUITAR/BASS on GUITAR."
+      "note": "Effect off: the bypass reference. Output A on input 2."
     },
     {
-      "name": "di-poly-range-0700",
+      "name": "poly-1200-noise",
       "settings": {
         "Mode": "Poly",
         "Direct Level": "12:00",
         "+1 OCT Level": "7:00",
         "-1 OCT Level": "12:00",
-        "-2 OCT/Range": "7:00"
+        "-2 OCT/Range": "12:00"
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
-      }
+        "path": "captures/di/noise.wav",
+        "tail": 1.0
+      },
+      "note": "Effect on."
     },
     {
-      "name": "di-poly-range-0500",
+      "name": "poly-1200-notes",
       "settings": {
         "Mode": "Poly",
         "Direct Level": "12:00",
         "+1 OCT Level": "7:00",
         "-1 OCT Level": "12:00",
-        "-2 OCT/Range": "5:00"
+        "-2 OCT/Range": "12:00"
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
+        "path": "captures/di/notes.wav",
+        "tail": 1.0
       }
     },
     {
-      "name": "di-poly-organ",
+      "name": "poly-1200-dynamics",
+      "settings": {
+        "Mode": "Poly",
+        "Direct Level": "12:00",
+        "+1 OCT Level": "7:00",
+        "-1 OCT Level": "12:00",
+        "-2 OCT/Range": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/dynamics.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "poly-1200-chords",
+      "settings": {
+        "Mode": "Poly",
+        "Direct Level": "12:00",
+        "+1 OCT Level": "7:00",
+        "-1 OCT Level": "12:00",
+        "-2 OCT/Range": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/chords.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "poly-1200-riffs",
+      "settings": {
+        "Mode": "Poly",
+        "Direct Level": "12:00",
+        "+1 OCT Level": "7:00",
+        "-1 OCT Level": "12:00",
+        "-2 OCT/Range": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/riffs.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "poly-1200-lead",
+      "settings": {
+        "Mode": "Poly",
+        "Direct Level": "12:00",
+        "+1 OCT Level": "7:00",
+        "-1 OCT Level": "12:00",
+        "-2 OCT/Range": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/lead.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "poly-1200-neck",
+      "settings": {
+        "Mode": "Poly",
+        "Direct Level": "12:00",
+        "+1 OCT Level": "7:00",
+        "-1 OCT Level": "12:00",
+        "-2 OCT/Range": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/neck.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "poly-organ-chords",
       "settings": {
         "Mode": "Poly",
         "Direct Level": "12:00",
@@ -61,42 +137,27 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
+        "path": "captures/di/chords.wav",
+        "tail": 1.0
       }
     },
     {
-      "name": "di-vintage-organ",
+      "name": "poly-organ-lead",
       "settings": {
-        "Mode": "Vintage",
+        "Mode": "Poly",
         "Direct Level": "12:00",
         "+1 OCT Level": "12:00",
         "-1 OCT Level": "12:00",
-        "-2 OCT/Range": "7:00"
+        "-2 OCT/Range": "5:00"
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
+        "path": "captures/di/lead.wav",
+        "tail": 1.0
       }
     },
     {
-      "name": "di-vintage-down1",
-      "settings": {
-        "Mode": "Vintage",
-        "Direct Level": "12:00",
-        "+1 OCT Level": "7:00",
-        "-1 OCT Level": "12:00",
-        "-2 OCT/Range": "7:00"
-      },
-      "signal": {
-        "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
-      }
-    },
-    {
-      "name": "di-vintage-down1-down2",
+      "name": "vintage-down1-down2-notes",
       "settings": {
         "Mode": "Vintage",
         "Direct Level": "12:00",
@@ -106,8 +167,68 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
+        "path": "captures/di/notes.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "vintage-down1-down2-riffs",
+      "settings": {
+        "Mode": "Vintage",
+        "Direct Level": "12:00",
+        "+1 OCT Level": "7:00",
+        "-1 OCT Level": "12:00",
+        "-2 OCT/Range": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/riffs.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "vintage-down1-notes",
+      "settings": {
+        "Mode": "Vintage",
+        "Direct Level": "12:00",
+        "+1 OCT Level": "7:00",
+        "-1 OCT Level": "12:00",
+        "-2 OCT/Range": "7:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/notes.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "vintage-down1-lead",
+      "settings": {
+        "Mode": "Vintage",
+        "Direct Level": "12:00",
+        "+1 OCT Level": "7:00",
+        "-1 OCT Level": "12:00",
+        "-2 OCT/Range": "7:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/lead.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "vintage-down1-riffs",
+      "settings": {
+        "Mode": "Vintage",
+        "Direct Level": "12:00",
+        "+1 OCT Level": "7:00",
+        "-1 OCT Level": "12:00",
+        "-2 OCT/Range": "7:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/riffs.wav",
+        "tail": 1.0
       }
     }
   ]

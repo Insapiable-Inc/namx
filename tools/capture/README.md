@@ -176,18 +176,32 @@ headroom (and an analog LFO's speed) between takes. The TR-2 session ran on a ba
 
 ### Reamp takes (guitar DI)
 
-For a by-ear A/B between a pedal and NAM-X's type of it, every pedal gets the same real
-guitar: `capture.py di SESSION captures/di/phrases.wav --seconds 45 --note "..."` records
-the guitar through the bypassed pedal (as it reaches a pedal's input), scaled so 1.0 is
-the rig's reference, and a `"file"` signal plays it back into each pedal exactly as hard as
-it was played. The plans `*-reamp.json` (and the reamp half of `cs-3-followup.json`,
-`bf-3-followup.json`) use `captures/di/phrases.wav`. The WAV is git-ignored like every
-capture (back it up: the A/B needs this very file); its `.json` is committed.
+For a by-ear A/B between a pedal and NAM-X's model of it, and for checking a model against
+real playing, every pedal gets the same guitar: **the DI dataset**, seven short files in
+`captures/di/`, recorded once (2026-11-07 on) and played into each pedal exactly as hard as
+they were played. `capture.py di SESSION captures/di/NAME.wav --seconds N --note "..."`
+records the guitar through a bypassed pedal (as it reaches a pedal's input), scaled so 1.0
+is the rig's reference. The WAVs are git-ignored like every capture — **back them up**: every
+A/B needs these very files; their `.json` are committed.
 
-What to play, ~40 s, the bridge humbucker as in the calibration: a palm-muted riff (~8 s),
-chords strummed and let ring out (~8 s), a single-note line (~8 s), short staccato chops,
-one note held until it dies, then ~4 s of the guitar untouched (its hum and hiss, for the
-NS-2). Start after a second of silence.
+| File | Seconds | What to play (bridge humbucker unless said, as in the calibration) |
+|---|---|---|
+| `noise` | 10 | guitar volume up, hands off the strings: its hum and hiss (the gate) |
+| `notes` | 90 | each string, low to high: open, 5th, 7th, 12th fret, picked medium, each left to ring ~3 s |
+| `dynamics` | 40 | one note in three registers (low E 3rd fret, D 7th, high E 12th), picked very soft to very hard in six steps, ~2 s apart |
+| `chords` | 60 | open chords (E, A, D, G, C, Em) strummed and let ring ~4 s each, then the same arpeggiated |
+| `riffs` | 60 | a palm-muted power-chord riff with stops, funk 16ths with muted scratches, single stabs with ~2 s of silence after |
+| `lead` | 60 | a single-note line across the neck: bends, vibrato, slides, a fast run, a held note at the end |
+| `neck` | 60 | the neck pickup: chords, then a lead line |
+
+Each recording starts on Enter; start playing after a second of silence.
+
+`tools/capture/reamp.py PEDAL` then plays the dataset into a pedal: it creates the day's
+session (`captures/boss/PEDAL/DATE-reamp`, ports and calibration from the rig, Output B
+recorded for the stereo pedals: CE-5, RV-6, RT-2) and runs `plans/PEDAL-reamp.json`: a bypass
+reference, the main setting with every segment, then 2–5 extra settings with the segments
+that show them (11–19 min of audio a pedal). Plans for the twelve pedals with a NAM-X model,
+generated together so they share one layout.
 
 ## Sessions and file formats
 

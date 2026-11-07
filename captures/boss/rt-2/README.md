@@ -128,7 +128,7 @@ level within 0.2 dB; Mode III's filters are scaled −4.6 dB back to Drive 7:00.
 
 ## Next
 
-- The by-ear A/B: the guitar DI and reamps (`plans/rt-2-followup-reamp.json`).
+- The by-ear A/B: the guitar DI dataset through the pedal (`tools/capture/reamp.py rt-2`).
 - A Drive block with the rotors stopped, the toggle used toggle-first.
 - More of the horn: the ceiling is ~5 dB better than the model.
 - The stop ↔ 10 Hz take for the inertia laws.

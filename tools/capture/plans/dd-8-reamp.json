@@ -1,6 +1,7 @@
 {
-  "pedal": "Boss DD-8 Digital Delay (mono: Input A -> Output A)",
-  "comment": "Reamp: the same recorded guitar (captures/di/phrases.wav, `capture.py di`, played as hard as it was played) through the pedal at a few settings, for a by-ear A/B against NAM-X's type with the same DI and settings. One setting per voicing in NAM-X (Standard, Analog, Tape, Warm, Mod), then Standard with long repeats. 4 s tails for the repeats. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal.",
+  "pedal": "Boss DD-8 Digital Delay — reamps of the guitar DI dataset (mono: Output A)",
+  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, riffs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
+  "quiet_dbfs": -60,
   "knobs": [
     "Mode",
     "Level",
@@ -9,16 +10,17 @@
   ],
   "takes": [
     {
-      "name": "bypass-di",
+      "name": "bypass-dynamics",
       "bypass": true,
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 4
-      }
+        "path": "captures/di/dynamics.wav",
+        "tail": 4.0
+      },
+      "note": "Effect off: the bypass reference. Output A on input 2."
     },
     {
-      "name": "di-standard",
+      "name": "standard-noise",
       "settings": {
         "Mode": "Standard",
         "Level": "12:00",
@@ -27,68 +29,97 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 4
-      }
+        "path": "captures/di/noise.wav",
+        "tail": 4.0
+      },
+      "note": "Effect on."
     },
     {
-      "name": "di-analog",
+      "name": "standard-notes",
       "settings": {
-        "Mode": "Analog",
+        "Mode": "Standard",
         "Level": "12:00",
         "Feedback": "12:00",
         "Time": "12:00"
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 4
+        "path": "captures/di/notes.wav",
+        "tail": 4.0
       }
     },
     {
-      "name": "di-tape",
+      "name": "standard-dynamics",
       "settings": {
-        "Mode": "Tape",
+        "Mode": "Standard",
         "Level": "12:00",
         "Feedback": "12:00",
         "Time": "12:00"
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 4
+        "path": "captures/di/dynamics.wav",
+        "tail": 4.0
       }
     },
     {
-      "name": "di-warm",
+      "name": "standard-chords",
       "settings": {
-        "Mode": "Warm",
+        "Mode": "Standard",
         "Level": "12:00",
         "Feedback": "12:00",
         "Time": "12:00"
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 4
+        "path": "captures/di/chords.wav",
+        "tail": 4.0
       }
     },
     {
-      "name": "di-mod",
+      "name": "standard-riffs",
       "settings": {
-        "Mode": "Mod",
+        "Mode": "Standard",
         "Level": "12:00",
         "Feedback": "12:00",
         "Time": "12:00"
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 4
+        "path": "captures/di/riffs.wav",
+        "tail": 4.0
       }
     },
     {
-      "name": "di-standard-feedback-0300-time-0900",
+      "name": "standard-lead",
+      "settings": {
+        "Mode": "Standard",
+        "Level": "12:00",
+        "Feedback": "12:00",
+        "Time": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/lead.wav",
+        "tail": 4.0
+      }
+    },
+    {
+      "name": "standard-neck",
+      "settings": {
+        "Mode": "Standard",
+        "Level": "12:00",
+        "Feedback": "12:00",
+        "Time": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/neck.wav",
+        "tail": 4.0
+      }
+    },
+    {
+      "name": "standard-feedback-0300-time-0900-riffs",
       "settings": {
         "Mode": "Standard",
         "Level": "12:00",
@@ -97,8 +128,120 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 4
+        "path": "captures/di/riffs.wav",
+        "tail": 4.0
+      }
+    },
+    {
+      "name": "analog-riffs",
+      "settings": {
+        "Mode": "Analog",
+        "Level": "12:00",
+        "Feedback": "12:00",
+        "Time": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/riffs.wav",
+        "tail": 4.0
+      }
+    },
+    {
+      "name": "analog-lead",
+      "settings": {
+        "Mode": "Analog",
+        "Level": "12:00",
+        "Feedback": "12:00",
+        "Time": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/lead.wav",
+        "tail": 4.0
+      }
+    },
+    {
+      "name": "tape-riffs",
+      "settings": {
+        "Mode": "Tape",
+        "Level": "12:00",
+        "Feedback": "12:00",
+        "Time": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/riffs.wav",
+        "tail": 4.0
+      }
+    },
+    {
+      "name": "tape-lead",
+      "settings": {
+        "Mode": "Tape",
+        "Level": "12:00",
+        "Feedback": "12:00",
+        "Time": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/lead.wav",
+        "tail": 4.0
+      }
+    },
+    {
+      "name": "warm-riffs",
+      "settings": {
+        "Mode": "Warm",
+        "Level": "12:00",
+        "Feedback": "12:00",
+        "Time": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/riffs.wav",
+        "tail": 4.0
+      }
+    },
+    {
+      "name": "warm-lead",
+      "settings": {
+        "Mode": "Warm",
+        "Level": "12:00",
+        "Feedback": "12:00",
+        "Time": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/lead.wav",
+        "tail": 4.0
+      }
+    },
+    {
+      "name": "mod-chords",
+      "settings": {
+        "Mode": "Mod",
+        "Level": "12:00",
+        "Feedback": "12:00",
+        "Time": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/chords.wav",
+        "tail": 4.0
+      }
+    },
+    {
+      "name": "mod-lead",
+      "settings": {
+        "Mode": "Mod",
+        "Level": "12:00",
+        "Feedback": "12:00",
+        "Time": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/lead.wav",
+        "tail": 4.0
       }
     }
   ]
