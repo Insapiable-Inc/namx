@@ -38,7 +38,7 @@
         "path": "captures/di/noise.wav",
         "tail": 1.0
       },
-      "note": "Effect on. Drive/Balance is the outer ring of knob 1: flip the Drive Knob toggle to DRIVE first, then turn the ring. LED green = rotors slow, red = fast: hold the RT-2's own pedal to change it, then give the rotors ~10 s."
+      "note": "Effect on. Set the outer ring of knob 1 twice: Drive Knob toggle to BALANCE, ring to 12:00 (Balance centre); then toggle to DRIVE, ring to 7:00 (no Drive). Leave the toggle on DRIVE for the whole run. LED green = rotors slow, red = fast: hold the RT-2's own pedal to change it, then give the rotors ~10 s."
     },
     {
       "name": "m1-slow-notes",
@@ -191,7 +191,8 @@
         "type": "file",
         "path": "captures/di/chugs.wav",
         "tail": 1.0
-      }
+      },
+      "note": "The toggle stays on DRIVE: just turn the ring to 3:00."
     },
     {
       "name": "m1-slow-drive-0300-chords",
@@ -225,7 +226,8 @@
         "type": "file",
         "path": "captures/di/chords.wav",
         "tail": 1.0
-      }
+      },
+      "note": "Ring back to 7:00 (toggle still on DRIVE). Then hold the pedal until the LED turns red; ~10 s for the rotors."
     },
     {
       "name": "m1-fast-lead",

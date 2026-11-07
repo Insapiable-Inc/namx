@@ -3,7 +3,8 @@
 
   tools/capture/reamp.py di                         record the DI dataset, in order: Enter keeps a segment
                                                     already recorded, r records it again; resumes after Ctrl+C
-  tools/capture/reamp.py PEDAL [--date YYYY-MM-DD]  reamp a pedal
+  tools/capture/reamp.py PEDAL [--date YYYY-MM-DD] [--session NAME]   reamp a pedal (NAME: a folder of
+                                                    its own, e.g. a redo; default DATE-reamp)
 
 Creates the day's session on first use — captures/boss/PEDAL/DATE-reamp, from the rig as calibrated
 (same interface, cables, input gains and pads), recording Output B on input 1 for the stereo pedals
@@ -59,8 +60,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     ap.add_argument("pedal", choices=PEDALS + ["di"])
     ap.add_argument("--date", default=datetime.date.today().isoformat())
+    ap.add_argument("--session", help="the session folder's name (default DATE-reamp)")
     args = ap.parse_args()
-    session = REPOSITORY / "captures/boss" / args.pedal / f"{args.date}-reamp"
+    session = REPOSITORY / "captures/boss" / args.pedal / (args.session or f"{args.date}-reamp")
     plan = HERE / "plans" / f"{args.pedal}-reamp.json"
     capture = [sys.executable, str(HERE / "capture.py")]
     if args.pedal == "di":

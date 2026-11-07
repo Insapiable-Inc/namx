@@ -126,6 +126,17 @@ ring was turned before the toggle was flipped to BALANCE (take 4), storing Drive
 The isolated-rotor takes' geometry is unaffected; Modes I and II match the first session's
 level within 0.2 dB; Mode III's filters are scaled −4.6 dB back to Drive 7:00.
 
+## Reamps
+
+[`2026-11-07-reamp/`](2026-11-07-reamp/) — the guitar DI dataset through the pedal — **ran with the Drive Knob
+toggle on BALANCE**: the ring set Balance, not Drive. The takes marked `DRIVE 7:00` are really
+**Balance 7:00, the drum alone** (A and B identical, the highs ~35 dB down), the two `drive-0300` ones
+**Balance 3:00 with Drive at 7:00**. Rendered at those settings the model matches them in level (−0.1 and
+−0.8 dB) and in tone within ±1 dB (the drum, 100 Hz–1 kHz) and ±3 dB (up to 1.6 kHz) — but **its horn is
+too dull above 3 kHz** (−12 dB at 4 kHz, −21 dB at 6.3 kHz): the least-squares fit shrinks what it can't
+place in phase. Redone with the ring reset (toggle to BALANCE, ring 12:00; toggle to DRIVE, ring 7:00)
+in its own session.
+
 ## Next
 
 - The by-ear A/B: the guitar DI dataset through the pedal (`tools/capture/reamp.py rt-2`).
