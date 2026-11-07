@@ -1,0 +1,121 @@
+{
+  "pedal": "Boss RT-2 Rotary Ensemble, reamps of the guitar DI (captures/di/phrases.wav)",
+  "comment": "For the by-ear A/B against NAM-X's model: the DI through each Mode at both speeds and one driven setting. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise. Knob 1: Level (inner), Drive/Balance (outer; the Drive Knob toggle on top picks which stored value the ring sets; both act all the time). Knob 2: Fast (inner), Slow (outer). Toggles on top: Mode, Rise/Fall, Drive Knob. LED green = rotors slow, red = fast; change it by holding the RT-2's own pedal. Takes ordered for the fewest knob turns.",
+  "quiet_dbfs": -60,
+  "knobs": [
+    "Mode",
+    "Rise/Fall",
+    "LED",
+    "Level",
+    "Drive/Balance",
+    "Fast",
+    "Slow"
+  ],
+  "takes": [
+    {
+      "name": "m1-slow-reamp-phrases",
+      "settings": {
+        "Mode": "I",
+        "Rise/Fall": "FAST",
+        "LED": "green",
+        "Level": "12:00",
+        "Drive/Balance": "DRIVE 7:00",
+        "Fast": "12:00",
+        "Slow": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/phrases.wav",
+        "tail": 2
+      },
+      "note": "Rotors running again: Mode I, Slow 12:00, Fast 12:00, Drive 7:00; LED green."
+    },
+    {
+      "name": "m1-slow-drive0300-reamp-phrases",
+      "settings": {
+        "Mode": "I",
+        "Rise/Fall": "FAST",
+        "LED": "green",
+        "Level": "12:00",
+        "Drive/Balance": "DRIVE 3:00",
+        "Fast": "12:00",
+        "Slow": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/phrases.wav",
+        "tail": 2
+      }
+    },
+    {
+      "name": "m1-fast-reamp-phrases",
+      "settings": {
+        "Mode": "I",
+        "Rise/Fall": "FAST",
+        "LED": "red",
+        "Level": "12:00",
+        "Drive/Balance": "DRIVE 7:00",
+        "Fast": "12:00",
+        "Slow": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/phrases.wav",
+        "tail": 2
+      },
+      "note": "Drive back to 7:00. Hold the pedal until the LED turns red; ~10 s to settle."
+    },
+    {
+      "name": "m2-fast-reamp-phrases",
+      "settings": {
+        "Mode": "II",
+        "Rise/Fall": "FAST",
+        "LED": "red",
+        "Level": "12:00",
+        "Drive/Balance": "DRIVE 7:00",
+        "Fast": "12:00",
+        "Slow": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/phrases.wav",
+        "tail": 2
+      }
+    },
+    {
+      "name": "m3-fast-reamp-phrases",
+      "settings": {
+        "Mode": "III",
+        "Rise/Fall": "FAST",
+        "LED": "red",
+        "Level": "12:00",
+        "Drive/Balance": "DRIVE 7:00",
+        "Fast": "12:00",
+        "Slow": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/phrases.wav",
+        "tail": 2
+      }
+    },
+    {
+      "name": "m3-slow-reamp-phrases",
+      "settings": {
+        "Mode": "III",
+        "Rise/Fall": "FAST",
+        "LED": "green",
+        "Level": "12:00",
+        "Drive/Balance": "DRIVE 7:00",
+        "Fast": "12:00",
+        "Slow": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/phrases.wav",
+        "tail": 2
+      },
+      "note": "Hold the pedal until the LED turns green; ~10 s to settle."
+    }
+  ]
+}
