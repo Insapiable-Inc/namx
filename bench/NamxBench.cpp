@@ -39,6 +39,7 @@
 #include "OutputLimiter.h"
 #include "PhaserProcessor.h"
 #include "ReverbProcessor.h"
+#include "RotaryProcessor.h"
 #include "TransposeProcessor.h"
 #include "TremoloProcessor.h"
 #include "TunerProcessor.h"
@@ -189,6 +190,7 @@ int run(int argc, char** argv) {
     NamProcessor nam;
     EQProcessor eq;
     ChorusProcessor chorus;
+    RotaryProcessor rotary;
     TremoloProcessor tremolo;
     DelayProcessor delay;
     ReverbProcessor reverb;
@@ -210,14 +212,15 @@ int run(int argc, char** argv) {
     reverb.set_stereo_mode(true);
 
     vector<Stage> chain = {
-        {"Tuner", &tuner, {}},     {"Transpose", &transpose, {}},
-        {"Gate", &gate, {}},       {"Compressor", &comp, {}},
-        {"Wah", &wah, {}},         {"Flanger", &flanger, {}},
-        {"Phaser", &phaser, {}},   {"Drive", &drive, {}},
-        {"Amp", &nam, {}},         {"Volume", &volume, {}},
-        {"EQ", &eq, {}},           {"Chorus", &chorus, {}},
-        {"Tremolo", &tremolo, {}}, {"Delay", &delay, {}},
-        {"Reverb", &reverb, {}},   {"Cab", &cab, {}},
+        {"Tuner", &tuner, {}},   {"Transpose", &transpose, {}},
+        {"Gate", &gate, {}},     {"Compressor", &comp, {}},
+        {"Wah", &wah, {}},       {"Flanger", &flanger, {}},
+        {"Phaser", &phaser, {}}, {"Drive", &drive, {}},
+        {"Amp", &nam, {}},       {"Volume", &volume, {}},
+        {"EQ", &eq, {}},         {"Chorus", &chorus, {}},
+        {"Rotary", &rotary, {}}, {"Tremolo", &tremolo, {}},
+        {"Delay", &delay, {}},   {"Reverb", &reverb, {}},
+        {"Cab", &cab, {}},
     };
 
     for (auto& s : chain) {

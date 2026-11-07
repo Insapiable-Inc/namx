@@ -294,12 +294,15 @@ static unique_ptr<OctaveProcessor> make_octave(int mode, float down2) {
     return fx;
 }
 
-// The rotary speaker: slow in stereo (both microphones), and fast in mono (the Doppler at its
-// widest).
-static unique_ptr<RotaryProcessor> make_rotary(bool fast, bool stereo) {
+// The rotary speaker (the RT-2): Mode I slow in stereo (both microphones) and fast in mono
+// (the Doppler at its widest), and Mode III with Drive at 12:00 (the clipper) in stereo.
+static unique_ptr<RotaryProcessor>
+make_rotary(bool fast, bool stereo, int type = RotaryProcessor::MODE_I, float drive = 0.0f) {
     auto fx = make_unique<RotaryProcessor>();
     fx->set_fast(fast);
     fx->set_stereo_mode(stereo);
+    fx->set_type(type);
+    fx->set_drive_pct(drive);
     return fx;
 }
 
@@ -526,6 +529,9 @@ void DspGoldenTest::initTestCase() {
     });
     both("rotary-fast", [] {
         return make_rotary(true, false);
+    });
+    both("rotary-m3-drive", [] {
+        return make_rotary(false, true, RotaryProcessor::MODE_III, 50.0f);
     });
     both("drive", &make_drive);
     both("eq-ge7", &make_eq_ge7);
