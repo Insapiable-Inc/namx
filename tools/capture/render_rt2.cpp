@@ -9,7 +9,7 @@
 // hold). Input: raw float32 mono at 48 kHz in NAM-X's scale (the guitar's peak at −6 dBFS);
 // output: raw float32 stereo, Outputs A and B, 256-frame blocks. Overrides: drive= (0–1 of the
 // knob), horn= drum= (Balance's gains, linear), level= (linear), rate=HZ (input and output at
-// another rate).
+// another rate), fast=1 (the Fast switch on: HORN_HZ is the fast speed, the drum's fast ratio).
 // Build from the repository root:
 //
 //   g++ -std=c++23 -O2 -Isrc/dsp tools/capture/render_rt2.cpp src/dsp/Rt2Rotary.cpp -o render_rt2
@@ -48,13 +48,16 @@ int main(int argc, char** argv) {
             s.level = v;
         } else if (name == "rate") {
             rate = v;
+        } else if (name == "fast") {
+            s.fast = v != 0.0f;
         }
     }
     namx::rt2::Engine engine;
     engine.prepare(rate);
     engine.set_rotors(std::strtod(argv[4], nullptr), std::strtod(argv[5], nullptr), horn_hz, drum_hz);
-    // The drum's own target: the horn's over the slow ratio; render at the drum's measured speed.
+    // The speed knobs' targets are the given speeds, so the rotors hold them.
     s.slow_hz = horn_hz;
+    s.fast_hz = horn_hz;
     std::vector<float> in;
     float buf[4096];
     size_t got;

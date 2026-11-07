@@ -86,6 +86,25 @@ The ceiling for any model that follows the horn's angle alone, per-bin responses
 bins, is −10.4 dB on the same data: the paths' curves and the reflections not found leave
 ~5 dB on the table. The C++ engine matches the fitted model to −50 dB at 48 kHz.
 
+**Its tone** (third-octave power re the pedal, held-out; `fit_rt2.py check`): the horn 1–3 dB
+under the pedal from 630 Hz to 6.3 kHz in Modes I and II — what least squares leaves out at
+−4.8 dB of error (it keeps 1 − 10^−0.48 of the power: −1.75 dB) — and Mode III's also −3.5 to
+−7.5 dB from 6.3 kHz up; Mode I's top (10–12.5 kHz), where the pedal falls away fast, 2–11 dB
+loud. Alone, the model's horn leaks low end the pedal's crossover removes: −19…−23 dB re its
+1 kHz band at 100–250 Hz (Mode I; −14…−17 Mode III) where the pedal's is −42…−65 — the 48-tap
+reflection filters can't follow a crossover; at Balance 12:00 the drum covers it (within
+1.5 dB). The drum is within 0.5 dB up to 630 Hz (−1.5 at 1 kHz); above 2.5 kHz, where the
+pedal's drum is 50–70 dB down, the model's is 7–18 dB louder.
+
+**The sessions' top ends differ.** Mode I's horn alone (Balance 5:00) measured brighter in the
+first session than in the follow-up the model is fitted on — +1 dB at 3.15 kHz, +2 at 5 kHz,
++3.8 at 6.3 kHz, +7.5 at 10 kHz — at the same Mode, Level and input; Balance is a plain gain in
+both (5:00 − 12:00 = 5.8–6.5 dB in every band from 1 kHz up) and the speed doesn't matter (the
+first session's slow and fast agree). Against the first session (Slow 12:00 and Fast 12:00,
+Drive 7:00) the engine is −2 to −3 dB at 1.6–3.15 kHz and −3.4 to −6.3 dB at 4–10 kHz. Which
+top end is the pedal's at Drive 7:00 — the follow-up's stored Drive is in doubt (see *Drive*)
+— the redone reamps tell.
+
 ## Level and Balance
 
 From the chord's 11 tones (fast, Mode I), dB re 12:00:
@@ -129,17 +148,28 @@ level within 0.2 dB; Mode III's filters are scaled −4.6 dB back to Drive 7:00.
 ## Reamps
 
 [`2026-11-07-reamp/`](2026-11-07-reamp/) — the guitar DI dataset through the pedal — **ran with the Drive Knob
-toggle on BALANCE**: the ring set Balance, not Drive. The takes marked `DRIVE 7:00` are really
-**Balance 7:00, the drum alone** (A and B identical, the highs ~35 dB down), the two `drive-0300` ones
-**Balance 3:00 with Drive at 7:00**. Rendered at those settings the model matches them in level (−0.1 and
-−0.8 dB) and in tone within ±1 dB (the drum, 100 Hz–1 kHz) and ±3 dB (up to 1.6 kHz) — but **its horn is
-too dull above 3 kHz** (−12 dB at 4 kHz, −21 dB at 6.3 kHz): the least-squares fit shrinks what it can't
-place in phase. Redone with the ring reset (toggle to BALANCE, ring 12:00; toggle to DRIVE, ring 7:00)
-in its own session.
+toggle on BALANCE and Drive at 5:00**, left there by the follow-up's last take
+(`m2-stop-drive0500-noisesteps`): the ring set Balance, not Drive. The takes marked `DRIVE 7:00` are
+really **Balance 7:00, the drum alone** (A and B identical), the two `drive-0300` ones **Balance
+3:00** — all at Drive 5:00. The guitar's own hum and hiss (the `noise` take, small enough for the
+clipper to stay linear) comes out 5–5.6 dB over the model at Drive 7:00 and within 1 dB of it at
+Drive 5:00 (soft-note gain +4.5); and the Balance 3:00 takes carry more 3–5 kHz than the DI itself
+(chords +10 dB, chugs up to +21), which only the clipper adds. Rendered at Drive 5:00 the model
+follows the drum-alone takes within 0–3 dB up to 3.15 kHz, and the Balance 3:00 ones within 2 dB
+from 250 Hz to 1 kHz (+3.5 at 100 Hz: the horn's low-end leak), 2–3 dB dull at 1.6–2.5 kHz, 3–7 at
+3–5 kHz, 8.5 at 6.3 kHz — most of it the model's own top end (*Fit quality*: −2 to −5 dB there), the
+rest the clipper's harmonics. The clipper does sit before the rotors: the clean model followed by it
+puts 16–36 dB too much 1.6–5 kHz into the drum-alone takes. (Read first as Drive 7:00, these takes
+made the model look 12–21 dB dull at 4–6 kHz: that was the distortion.) Redone with the ring reset
+(toggle to BALANCE, ring 12:00; toggle to DRIVE, ring 7:00) in its own session.
 
 ## Next
 
 - The by-ear A/B: the guitar DI dataset through the pedal (`tools/capture/reamp.py rt-2`).
 - A Drive block with the rotors stopped, the toggle used toggle-first.
 - More of the horn: the ceiling is ~5 dB better than the model.
+- The horn's top end: which session's is the pedal at Drive 7:00 (the redone reamps); then a fixed
+  tone on each output's horn for what's left (least squares' −2 dB included).
+- The horn's low end: a crossover high-pass ahead of the horn (the pedal's: −25 dB at 400 Hz, −42
+  at 250 re 1 kHz) instead of the filters' leak.
 - The stop ↔ 10 Hz take for the inertia laws.

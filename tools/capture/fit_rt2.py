@@ -11,7 +11,8 @@ for mode m1, m2, m3 (Mode I, II, III).
                               → captures/boss/rt-2/2026-11-07-followup/fit/paths-MODE.json
   fit_rt2.py filters MODE     the filters: least squares over the paths' angle components, ridge,
                               low rank → fit/filters-MODE.npz (~25 min a Mode)
-  fit_rt2.py check MODE       the exported model's held-out error per output and band
+  fit_rt2.py check MODE       the exported model's held-out error per output and band, and its tone
+                              (third-octave power re the pedal's)
   fit_rt2.py --write          src/dsp/Rt2RotaryData.h from the fit/ files (and clang-format)
 
 The model, per rotor and output: moving taps, each with a delay curve d(θ) over the rotor's angle θ
@@ -193,6 +194,17 @@ def nmse_db(y, yhat, bands=((None, None), (None, 400), (400, 2000), (2000, 6000)
             a, b = scipy.signal.sosfiltfilt(sos, a), scipy.signal.sosfiltfilt(sos, b)
         out.append(10 * np.log10(np.sum((a - b) ** 2) / np.sum(a ** 2)))
     return np.round(np.array(out), 1)
+
+
+TONE_BANDS = (100, 250, 630, 1000, 1600, 2500, 4000, 6300, 10000)
+
+
+def tone_db(y, yhat):
+    """The model's power re the pedal's per third octave (dB): the tone the fit leaves."""
+    f, p = scipy.signal.welch(y, FS, nperseg=8192)
+    q = scipy.signal.welch(yhat, FS, nperseg=8192)[1]
+    sel = [(f >= b / 2 ** (1 / 6)) & (f < b * 2 ** (1 / 6)) for b in TONE_BANDS]
+    return np.round(np.array([10 * np.log10(q[s].mean() / p[s].mean()) for s in sel]), 1)
 
 
 # --- the paths -------------------------------------------------------------------------------------
@@ -388,7 +400,9 @@ def cmd_check(mode):
         lo, cut, hi = split(tk)
         for o in "AB":
             m = model[o] if kind == "horn" else model
-            print(f"{mode} {kind} {o}: held-out [all, <400, 400-2k, 2k-6k, >6k] {nmse_db(tk[o][cut:hi], m.render(tk['x'], theta, cut, hi))}")
+            yhat = m.render(tk["x"], theta, cut, hi)
+            print(f"{mode} {kind} {o}: held-out [all, <400, 400-2k, 2k-6k, >6k] {nmse_db(tk[o][cut:hi], yhat)}")
+            print(f"{mode} {kind} {o}: tone re the pedal at {', '.join(map(str, TONE_BANDS))} Hz: {tone_db(tk[o][cut:hi], yhat)}")
 
 
 # --- NAM-X's tables -------------------------------------------------------------------------------
