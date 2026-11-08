@@ -22,7 +22,9 @@ reverse.
 Fit: `tools/capture/fit_rt2.py` (paths, filters, tone, `--write` → `src/dsp/Rt2RotaryData.h`;
 its results in [`2026-11-07-isolated/fit/`](2026-11-07-isolated/fit/); the follow-up's
 `fit/` is the first model's). The C++ engine (`src/dsp/Rt2Rotary.h`) rendered offline:
-`tools/capture/render_rt2.cpp`.
+`tools/capture/render_rt2.cpp`. The analyses behind the numbers below: `tools/capture/rt2/` (the rates:
+`rotor_rates.py`; Level and Balance: `balance_modes.py`; Drive: `drive_harmonics.py`, `drive_fit.py`; the engine:
+`check_engine.py`; the reamps and the first session: `reamp_ab.py`, `session1_modes.py`).
 
 ## The model
 
@@ -169,7 +171,7 @@ and III. Its stopped-rotor Drive block is unusable too.
 ## Reamps
 
 The guitar DI dataset (`captures/di/`, `tools/capture/README.md`) through the pedal, the
-model rendered from each take's played signal at its settings (`build-rt2/fit/ab.py`):
+model rendered from each take's played signal at its settings (`tools/capture/rt2/reamp_ab.py`):
 
 - [`2026-11-07-reamp/`](2026-11-07-reamp/): the Drive Knob toggle on BALANCE and Drive at 5:00
   (left by the follow-up's last take): its `DRIVE 7:00` takes are the drum alone (Balance 7:00),
@@ -195,7 +197,7 @@ Against reamp3 (model − pedal, third octaves, both outputs):
 - Over 6 kHz the guitar takes are within 3–20 dB of the pedal's own hiss (some 90 dB under the
   music): no tone to compare; on noise (the first session) the model is within ±1 dB to 10 kHz.
 
-WAV pairs (pedal, model) for listening: `2026-11-07-reamp3/ab/` (git-ignored; `ab.py` makes
+WAV pairs (pedal, model) for listening: `2026-11-07-reamp3/ab/` (git-ignored; `reamp_ab.py` makes
 them).
 
 ## Next

@@ -36,19 +36,19 @@ of its cycle ~0.5 dB high at full Depth, and a drained battery won't boot the DD
 
 **The missing items (plans written 2026-10-29), one capture day with the OC-5 (`plans/oc-5.json`) and the AW-3:**
 
-1. **The guitar DI dataset** (2026-11-07): seven short files in `captures/di/` (noise, notes, dynamics, chords,
-   riffs, lead, neck; ~6.5 min — what to play: `tools/capture/README.md`, *Reamp takes*), then
-   `tools/capture/reamp.py PEDAL` for each of the twelve pedals with a NAM-X model (plans `*-reamp.json`,
-   11–19 min of audio a pedal). It replaces the single `phrases.wav` the older plans waited for.
+1. **Reamps with the guitar DI dataset**: the dataset is recorded (2026-11-07, `captures/di/`: noise, notes,
+   dynamics, chords, chugs, funk, stabs, lead, neck; the WAVs off git — keep a backup) and the RT-2 is done
+   (`boss/rt-2/2026-11-07-reamp3`). Next: `tools/capture/reamp.py PEDAL` for the other eleven pedals with a
+   NAM-X model (plans `*-reamp.json`, 11–19 min of audio a pedal), over several sittings. It replaces the
+   single `phrases.wav` the older plans waited for.
 2. **CS-3 follow-up** (`plans/cs-3-followup.json`, 4.8 min): pairs of re-picked notes 50 /
    100 / 200 / 500 ms apart at Sustain 9:00 / 12:00 / 3:00 × Attack 7:00 / 5:00 — the
    second note's attack and the gain it has recovered, which the staircase and the
    isolated plucks can't show; then the reamp.
 3. **BF-3 follow-up** (`plans/bf-3-followup.json`): Rate 5:00 with clicks every 21.3 ms
    (the study's 25 ms clicks saw its ~10 Hz sweep at four phases only), and the reamp.
-4. **Reamps** for every pedal with a NAM-X type: `tr-2-reamp`, `ge-7-reamp`,
-   `dd-8-reamp` (one take per voicing), `ce-5-reamp`, `ns-2-reamp`, `oc-5-reamp` — ~25 min of audio
-   in all. One session per pedal (`<date>-reamp`, `init --from` an earlier session).
+4. **Reamps** for every pedal with a NAM-X type: item 1 (the plans were regenerated for the DI dataset;
+   `reamp.py` makes each pedal's session).
 
 Then: each NAM-X type run over the same played files at the same settings, against the
 pedal (by ear, and over the existing takes' played signals for the numbers).
