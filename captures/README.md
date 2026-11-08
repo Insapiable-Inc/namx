@@ -25,6 +25,7 @@ The collection: 17 Boss pedals and a JOYO R-07 Aquarius, on a Focusrite Scarlett
 | **RV-6** Reverb | reverb | **Measured** 2026-10-31, two sessions (39 + 31 takes), stereo (Output B on input 1): Modulate, Spring, Plate, Hall, Room, Shimmer (Dynamic, +Delay left out). The dry is the analog bypass (unity, no delay), the wet digital and added; Level a wet gain ≈ knob² (7:00 off, noon −12 dB re 5:00); Tone one tilt filter after the tank (bass up/treble down below noon, a +9–10 dB treble shelf above); Time the decay by a five-point law (7:00→9:00 barely moves, 9:00→3:00 most) with the wet's energy held constant (the first ~100 ms only rescaled). **Room, Hall, Plate, Spring are time-invariant** (repeat across sessions); at noon RT60 at 1 kHz 1.3 / 3.7 / 3.0 / 2.7 s, onsets 58 / 26 (a slow swell to 245 ms) / 57 / 75 ms, decorrelated A/B (Spring half); Spring a dispersive multi-spring model (group-delay peak ~3.7 kHz, band edges decaying in ~1 s at any Time); Modulate one 1.35 Hz LFO, ±0.45 ms; Shimmer the same LFO plus octave-up feedback (octave at the fundamental's level). **In NAM-X** (branch `dsp/reverb-rv6`): six Reverb types, RV-6 Modulate … Shimmer (FDNs, a dispersive spring, an octave-up shifter; Mix/Decay/Damping = Level/Time/Tone), fitted with `fit_rv6.py` — decay at all five Time positions, energy, level and colour; not approved by ear yet | [`boss/rv-6/README.md`](boss/rv-6/README.md) |
 | **OC-5** Octave | pitch | **Measured** 2026-10-29 (mono, GUITAR): digital (dry 1.00 ms, +0.3 dB at Direct 12:00, flat; a hard clip at −8.1 dB re the guitar's peak, before Direct — a hard pick's attack loses ~8 dB); **Vintage** = a divider: square subs (−1 locks in 3–10 ms, −2 in 9–52), monophonic, the OC-2's warble on chords, tracking to 659 Hz; **Poly** = a polyphonic shifter (both notes, 7–84 ms to lock); **Range** 7:00 = lowest note only (a clean near-sine sub), above it a ceiling (~500 Hz at 12:00, ~1 kHz at 5:00); one audio taper for the knobs. In NAM-X 2026-10-29 as the Octave effect (branch `dsp/octave-oc5`): **by ear "still not there"**, parked by the user. A reamp of the user's low-E DI (`2026-10-29-reamp-lowe`) puts levels within ~2 dB of the pedal and its octaves much cleaner than the model's; the open items (Vintage's structure, a dark Poly −1, a long DI) are in the study | [`boss/oc-5/README.md`](boss/oc-5/README.md) |
 | **AC-3** Acoustic Simulator | filters | **First look** 2026-10-31, 24 takes: modelable — per-mode fixed filters (a 200 Hz body peak, a 1.5–3 kHz scoop, +25–36 dB treble), Body/Top as two path levels, an output ceiling near the guitar's peak, a short room reverb (RT60 0.7–1.2 s). A modelling session needs −48 dB signals (the plan's −24 dB ones hit the ceiling in the treble); no NAM-X counterpart | [`boss/ac-3/README.md`](boss/ac-3/README.md) |
+| **RT-2** Rotary Ensemble | modulation (rotary speaker) | **Measured** 2026-11-07 (first session 62 takes; the isolated rotors, clean, 10; the follow-up's 34 ran at Drive 5:00 from its 2nd take), stereo: digital; a crossover (horn above ~500 Hz, drum below ~2.7 kHz), the horn's direct path a V over each turn (A and B two microphones ~60° apart), ~28 room reflections as moving taps, the drum one V-shaped path (mono); speeds on the knobs' curves (Slow 7:00 stops; Fast 2.5–10 Hz; the drum 1.087/1.027 slower), Rise/Fall inertia (the drum coasts down), Level and Balance laws, the input clip (+2.25 dB), Drive a level-compensated clipper (Mode III hotter; the pedal's clipper harder than the model's). Held-out NMSE horn −4 to −5 dB, drum −11 to −15 dB; against the clean guitar reamp Mode I within ±1.5 dB 80 Hz–3 kHz, Mode II ±2 dB to 5 kHz, Mode III short at 3–5 kHz (Drive). **In NAM-X** (branch `dsp/rotary-rt2`): the Rotary's Mode I/II/III, replacing the classic; not heard yet | [`boss/rt-2/README.md`](boss/rt-2/README.md) |
 | TU-3 Tuner | | nothing to capture | |
 | **JOYO R-07 Aquarius** (multi delay + looper) | delay | **Low Bit measured** 2026-11-02 (25 takes, mono): "Low Bit" is a low sample rate, not a low bit depth — the repeats held at 5512.5 Hz (44.1 kHz ÷ 8) with no anti-alias filter, inside a first-order pre-/de-emphasis (~1.2 kHz) that makes the aliases ~15 dB louder; no audible quantization. Dry digital (0.94 ms, flat), the whole pedal inverts; Time 46 ms–2.0 s; Feedback flat per pass, 5:00 = unity hold; Level and Feedback one taper. The model reproduces the low-E DI's repeats to −24.5 dB (whole output 0.26 dB rms per third octave). Other modes not measured; no NAM-X implementation | [`joyo/aquarius/README.md`](joyo/aquarius/README.md) |
 
@@ -35,23 +36,19 @@ of its cycle ~0.5 dB high at full Depth, and a drained battery won't boot the DD
 
 **The missing items (plans written 2026-10-29), one capture day with the OC-5 (`plans/oc-5.json`) and the AW-3:**
 
-1. **A guitar DI**, recorded once: `capture.py di` (what to play: `tools/capture/README.md`,
-   *Reamp takes*) → `captures/di/phrases.wav`. Make it **long, 15–30 min** (every string,
-   single notes across the neck, chords, soft and hard picking, notes left to die, bends):
-   the OC-5 showed that test tones and a 50 s clip hide what a real guitar does, and the same
-   file serves every reamp. The session for its OC-5 reamp is already initialised
-   (`oc-5/2026-10-29-reamp`, plan `oc-5-reamp.json`). Meanwhile `captures/di/lowe-chromatic.wav`
-   (50 s, the low E string, chromatic, re-picked; its level unknown, peak set to the reference)
-   was reamped through the OC-5 (`oc-5/2026-10-29-reamp-lowe`).
+1. **Reamps with the guitar DI dataset**: the dataset is recorded (2026-11-07, `captures/di/`: noise, notes,
+   dynamics, chords, chugs, funk, stabs, lead, neck; the WAVs off git — keep a backup) and the RT-2 is done
+   (`boss/rt-2/2026-11-07-reamp3`). Next: `tools/capture/reamp.py PEDAL` for the other eleven pedals with a
+   NAM-X model (plans `*-reamp.json`, 11–19 min of audio a pedal), over several sittings. It replaces the
+   single `phrases.wav` the older plans waited for.
 2. **CS-3 follow-up** (`plans/cs-3-followup.json`, 4.8 min): pairs of re-picked notes 50 /
    100 / 200 / 500 ms apart at Sustain 9:00 / 12:00 / 3:00 × Attack 7:00 / 5:00 — the
    second note's attack and the gain it has recovered, which the staircase and the
    isolated plucks can't show; then the reamp.
 3. **BF-3 follow-up** (`plans/bf-3-followup.json`): Rate 5:00 with clicks every 21.3 ms
    (the study's 25 ms clicks saw its ~10 Hz sweep at four phases only), and the reamp.
-4. **Reamps** for every pedal with a NAM-X type: `tr-2-reamp`, `ge-7-reamp`,
-   `dd-8-reamp` (one take per voicing), `ce-5-reamp`, `ns-2-reamp`, `oc-5-reamp` — ~25 min of audio
-   in all. One session per pedal (`<date>-reamp`, `init --from` an earlier session).
+4. **Reamps** for every pedal with a NAM-X type: item 1 (the plans were regenerated for the DI dataset;
+   `reamp.py` makes each pedal's session).
 
 Then: each NAM-X type run over the same played files at the same settings, against the
 pedal (by ear, and over the existing takes' played signals for the numbers).

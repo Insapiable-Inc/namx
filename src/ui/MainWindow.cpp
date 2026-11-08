@@ -1612,37 +1612,103 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_chorus()] = col;
     }
 
-    // Rotary speaker
+    // Rotary speaker: the Boss RT-2 (Rt2Rotary.h); the knobs carry the pedal's names
     {
         RotaryProcessor& rot = engine->get_rotary();
-        KnobWidget* mix = late_knob("rotary", "mix", new KnobWidget("Mix", 0.0, 100.0, 100.0, "%"),
-                                    [&rot](double v) {
-                                        rot.set_mix_pct(static_cast<float>(v));
-                                    });
-        mix->setToolTip("The speaker against the dry signal (100 % = the speaker only)");
+        auto speed = [](const std::array<float, 5>& curve) {
+            return [curve](double pct) {
+                const float hz = rt2::knob_law(curve, static_cast<float>(pct / 100.0));
+                if (hz <= 0.0f) {
+                    return QString("Stop");
+                }
+                return QString("%1 Hz").arg(hz, 0, 'f', hz < 1.0f ? 2 : 1);
+            };
+        };
+        KnobWidget* slow = late_knob(
+            "rotary", "slowSpeed", new KnobWidget("Slow", 0.0, 100.0, 50.0, "%"), [&rot](double v) {
+                rot.set_slow_pct(static_cast<float>(v));
+            });
+        slow->set_value_formatter(speed(rt2::SLOW_HZ));
+        slow->setToolTip("The RT-2's Slow: the horn's speed with Fast off (the drum turns a "
+                         "little slower). 7:00 stops the rotors; 12:00 about 0.8 turns a second");
+        KnobWidget* fast_knob = late_knob(
+            "rotary", "fastSpeed", new KnobWidget("Fast", 0.0, 100.0, 50.0, "%"), [&rot](double v) {
+                rot.set_fast_pct(static_cast<float>(v));
+            });
+        fast_knob->set_value_formatter(speed(rt2::FAST_HZ));
+        fast_knob->setToolTip("The RT-2's Fast: the horn's speed with Fast on, 2.5–10 turns a "
+                              "second (the drum a little slower)");
+        KnobWidget* drive = late_knob(
+            "rotary", "drive", new KnobWidget("Drive", 0.0, 100.0, 0.0, "%"), [&rot](double v) {
+                rot.set_drive_pct(static_cast<float>(v));
+            });
+        drive->set_value_formatter(clock_position);
+        drive->setToolTip("The RT-2's Drive: the amp's distortion, the volume held about even. At "
+                          "7:00 clean (Mode III always has a little)");
+        KnobWidget* level = late_knob(
+            "rotary", "level", new KnobWidget("Level", 0.0, 100.0, 50.0, "%"), [&rot](double v) {
+                rot.set_level_pct(static_cast<float>(v));
+            });
+        level->set_value_formatter(clock_position);
+        level->setToolTip("The RT-2's Level: the output volume (7:00 mutes)");
+        knob_rotary_type =
+            late_knob("rotary", "type",
+                      new KnobWidget("Mode", RotaryProcessor::FIRST_TYPE,
+                                     RotaryProcessor::LAST_TYPE, RotaryProcessor::MODE_I, ""),
+                      [&rot](double v) {
+                          rot.set_type(static_cast<int>(std::lround(v)));
+                      });
+        knob_rotary_type->set_snap(1.0);
+        knob_rotary_type->set_scroll_step(1.0);
+        knob_rotary_type->set_value_formatter([](double v) {
+            switch (std::lround(v)) {
+                case RotaryProcessor::MODE_II:
+                    return QString("II");
+                case RotaryProcessor::MODE_III:
+                    return QString("III");
+                default:
+                    return QString("I");
+            }
+        });
+        knob_rotary_type->setToolTip(
+            "A model of a Boss RT-2 Rotary Ensemble, measured from the real pedal. Its Mode: I, a "
+            "Leslie 122 as standard · II, the same with a wider range (a closer, cleaner horn) · "
+            "III, a strong sense of rotation and more distortion, drier and more present");
         KnobWidget* balance =
             late_knob("rotary", "balance", new KnobWidget("Balance", 0.0, 100.0, 50.0, "%"),
                       [&rot](double v) {
                           rot.set_balance_pct(static_cast<float>(v));
                       });
-        balance->setToolTip("Drum (bass rotor) against horn (treble rotor): 0 % = the drum only, "
-                            "50 % = both, 100 % = the horn only");
-        KnobWidget* width = late_knob(
-            "rotary", "width", new KnobWidget("Width", 0.0, 100.0, 70.0, "%"), [&rot](double v) {
-                rot.set_width_pct(static_cast<float>(v));
+        balance->set_value_formatter(clock_position);
+        balance->setToolTip("The RT-2's Balance (its Drive knob with the toggle on BALANCE): the "
+                            "bass rotor against the treble horn. 7:00 the drum alone, 12:00 both, "
+                            "5:00 the horn alone");
+        KnobWidget* rise = late_knob(
+            "rotary", "riseFall", new KnobWidget("Rise/Fall", 0.0, 1.0, 0.0, ""), [&rot](double v) {
+                rot.set_slow_ramps(std::lround(v) == 1);
             });
-        width->setToolTip("With Stereo on: how far apart the two microphones stand around the "
-                          "cabinet (100 % = either side)");
-        for (KnobWidget* k : {mix, balance, width}) {
+        rise->set_snap(1.0);
+        rise->set_scroll_step(1.0);
+        rise->set_value_formatter([](double v) {
+            return std::lround(v) == 1 ? QString("Slow") : QString("Fast");
+        });
+        rise->setToolTip("The RT-2's Rise/Fall Time switch: how the rotors change speed. Fast: "
+                         "the horn in about a quarter second, the drum in a second or two · "
+                         "Slow: the horn in a few seconds, the heavy drum coasting down for "
+                         "twenty and taking half a minute to get back up");
+        for (KnobWidget* k : {slow, fast_knob, drive, level, balance}) {
             k->set_scroll_step(1.0);
         }
-        QWidget* col =
-            make_effect_row("Rotary", sw_rotary_enable, {mix, balance, width}, &sw_rotary_stereo);
+        QWidget* col = make_effect_row("Rotary", sw_rotary_enable, {slow, fast_knob, drive, level},
+                                       &sw_rotary_stereo);
+        append_to_row(col, knob_rotary_type);
+        add_detail_row(col, {balance, rise});
         sw_rotary_fast = new ToggleSwitch;
         sw_rotary_fast->setCheckable(true);
         sw_rotary_fast->setToolTip(
-            "Fast: the rotors speed up to tremolo (the horn in about a second, the heavy drum "
-            "takes longer) · off: slow, chorale. Map it to a footswitch in MIDI → Mappings…");
+            "Fast: the rotors at the Fast speed (the RT-2's LED red) · off: at the Slow speed "
+            "(green), changing with the Rise/Fall time. Map it to a footswitch in MIDI → "
+            "Mappings…");
         put_in_sync_column(col, make_caption_switch(sw_rotary_fast, "Fast"));
         Theme::tag_card(col, "rotary");
         fx_cols[&rot] = col;

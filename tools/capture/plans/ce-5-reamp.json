@@ -1,6 +1,6 @@
 {
-  "pedal": "Boss CE-5 Chorus Ensemble (mono: Output A alone)",
-  "comment": "Reamp: the same recorded guitar (captures/di/phrases.wav, `capture.py di`, played as hard as it was played) through the pedal at a few settings, for a by-ear A/B against NAM-X's type with the same DI and settings. Output A alone (nothing in B): dry + chorus. Filters fully open (5:00) as in the study's defaults, except the last take. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal.",
+  "pedal": "Boss CE-5 Chorus Ensemble — reamps of the guitar DI dataset (stereo: Output A and B)",
+  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, chugs, funk, stabs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
   "quiet_dbfs": -60,
   "knobs": [
     "E.Level",
@@ -11,16 +11,17 @@
   ],
   "takes": [
     {
-      "name": "bypass-di",
+      "name": "bypass-dynamics",
       "bypass": true,
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
-      }
+        "path": "captures/di/dynamics.wav",
+        "tail": 1.0
+      },
+      "note": "Effect off: the bypass reference. Both outputs (A on input 2, B on input 1)."
     },
     {
-      "name": "di-1200",
+      "name": "1200-notes",
       "settings": {
         "E.Level": "12:00",
         "Rate": "12:00",
@@ -30,12 +31,133 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
+        "path": "captures/di/notes.wav",
+        "tail": 1.0
+      },
+      "note": "Effect on."
+    },
+    {
+      "name": "1200-dynamics",
+      "settings": {
+        "E.Level": "12:00",
+        "Rate": "12:00",
+        "Depth": "12:00",
+        "Low": "5:00",
+        "High": "5:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/dynamics.wav",
+        "tail": 1.0
       }
     },
     {
-      "name": "di-elevel-0500-rate-0900-depth-0300",
+      "name": "1200-chords",
+      "settings": {
+        "E.Level": "12:00",
+        "Rate": "12:00",
+        "Depth": "12:00",
+        "Low": "5:00",
+        "High": "5:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/chords.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "1200-chugs",
+      "settings": {
+        "E.Level": "12:00",
+        "Rate": "12:00",
+        "Depth": "12:00",
+        "Low": "5:00",
+        "High": "5:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/chugs.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "1200-funk",
+      "settings": {
+        "E.Level": "12:00",
+        "Rate": "12:00",
+        "Depth": "12:00",
+        "Low": "5:00",
+        "High": "5:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/funk.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "1200-stabs",
+      "settings": {
+        "E.Level": "12:00",
+        "Rate": "12:00",
+        "Depth": "12:00",
+        "Low": "5:00",
+        "High": "5:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/stabs.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "1200-lead",
+      "settings": {
+        "E.Level": "12:00",
+        "Rate": "12:00",
+        "Depth": "12:00",
+        "Low": "5:00",
+        "High": "5:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/lead.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "1200-neck",
+      "settings": {
+        "E.Level": "12:00",
+        "Rate": "12:00",
+        "Depth": "12:00",
+        "Low": "5:00",
+        "High": "5:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/neck.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "1200-noise",
+      "settings": {
+        "E.Level": "12:00",
+        "Rate": "12:00",
+        "Depth": "12:00",
+        "Low": "5:00",
+        "High": "5:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/noise.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "elevel-0500-rate-0900-depth-0300-chords",
       "settings": {
         "E.Level": "5:00",
         "Rate": "9:00",
@@ -45,12 +167,27 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
+        "path": "captures/di/chords.wav",
+        "tail": 1.0
       }
     },
     {
-      "name": "di-elevel-0300-rate-0300-filters-1200",
+      "name": "elevel-0500-rate-0900-depth-0300-lead",
+      "settings": {
+        "E.Level": "5:00",
+        "Rate": "9:00",
+        "Depth": "3:00",
+        "Low": "5:00",
+        "High": "5:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/lead.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "elevel-0300-rate-0300-filters-1200-chords",
       "settings": {
         "E.Level": "3:00",
         "Rate": "3:00",
@@ -60,8 +197,23 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
+        "path": "captures/di/chords.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "elevel-0300-rate-0300-filters-1200-neck",
+      "settings": {
+        "E.Level": "3:00",
+        "Rate": "3:00",
+        "Depth": "12:00",
+        "Low": "12:00",
+        "High": "12:00"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/neck.wav",
+        "tail": 1.0
       }
     }
   ]

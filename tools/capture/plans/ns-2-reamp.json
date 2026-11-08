@@ -1,6 +1,7 @@
 {
-  "pedal": "Boss NS-2 Noise Suppressor (Input -> Output)",
-  "comment": "Reamp: the same recorded guitar (captures/di/phrases.wav, `capture.py di`, played as hard as it was played) through the pedal at a few settings, for a by-ear A/B against NAM-X's type with the same DI and settings. Reduction mode; Send and Return empty, as in plans/ns-2.json. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal.",
+  "pedal": "Boss NS-2 Noise Suppressor — reamps of the guitar DI dataset (mono: Output A)",
+  "comment": "The guitar DI dataset (captures/di/: noise, notes, dynamics, chords, chugs, funk, stabs, lead, neck; see tools/capture/README.md, Reamp takes) through the pedal: the main setting with every segment, the extra settings with the segments that show them. For the by-ear A/B and the numbers against NAM-X's model. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise; 9:00 and 3:00 pointer horizontal. Takes ordered for the fewest knob turns.",
+  "quiet_dbfs": -60,
   "knobs": [
     "Threshold",
     "Decay",
@@ -8,16 +9,135 @@
   ],
   "takes": [
     {
-      "name": "bypass-di",
+      "name": "bypass-dynamics",
       "bypass": true,
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
+        "path": "captures/di/dynamics.wav",
+        "tail": 1.0
+      },
+      "note": "Effect off: the bypass reference. Output A on input 2."
+    },
+    {
+      "name": "threshold-1200-notes",
+      "settings": {
+        "Threshold": "12:00",
+        "Decay": "12:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/notes.wav",
+        "tail": 1.0
+      },
+      "note": "Effect on."
+    },
+    {
+      "name": "threshold-1200-dynamics",
+      "settings": {
+        "Threshold": "12:00",
+        "Decay": "12:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/dynamics.wav",
+        "tail": 1.0
       }
     },
     {
-      "name": "di-threshold-0900",
+      "name": "threshold-1200-chords",
+      "settings": {
+        "Threshold": "12:00",
+        "Decay": "12:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/chords.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "threshold-1200-chugs",
+      "settings": {
+        "Threshold": "12:00",
+        "Decay": "12:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/chugs.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "threshold-1200-funk",
+      "settings": {
+        "Threshold": "12:00",
+        "Decay": "12:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/funk.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "threshold-1200-stabs",
+      "settings": {
+        "Threshold": "12:00",
+        "Decay": "12:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/stabs.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "threshold-1200-lead",
+      "settings": {
+        "Threshold": "12:00",
+        "Decay": "12:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/lead.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "threshold-1200-neck",
+      "settings": {
+        "Threshold": "12:00",
+        "Decay": "12:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/neck.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "threshold-1200-noise",
+      "settings": {
+        "Threshold": "12:00",
+        "Decay": "12:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/noise.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "threshold-0900-noise",
       "settings": {
         "Threshold": "9:00",
         "Decay": "12:00",
@@ -25,25 +145,38 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
+        "path": "captures/di/noise.wav",
+        "tail": 1.0
       }
     },
     {
-      "name": "di-threshold-1200",
+      "name": "threshold-0900-notes",
       "settings": {
-        "Threshold": "12:00",
+        "Threshold": "9:00",
         "Decay": "12:00",
         "Mode": "Reduction"
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
+        "path": "captures/di/notes.wav",
+        "tail": 1.0
       }
     },
     {
-      "name": "di-threshold-0300",
+      "name": "threshold-0900-chugs",
+      "settings": {
+        "Threshold": "9:00",
+        "Decay": "12:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/chugs.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "threshold-0300-noise",
       "settings": {
         "Threshold": "3:00",
         "Decay": "12:00",
@@ -51,21 +184,60 @@
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
+        "path": "captures/di/noise.wav",
+        "tail": 1.0
       }
     },
     {
-      "name": "di-threshold-1200-decay-0300",
+      "name": "threshold-0300-notes",
       "settings": {
-        "Threshold": "12:00",
+        "Threshold": "3:00",
+        "Decay": "12:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/notes.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "threshold-0300-chugs",
+      "settings": {
+        "Threshold": "3:00",
+        "Decay": "12:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/chugs.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "threshold-0300-decay-0300-notes",
+      "settings": {
+        "Threshold": "3:00",
         "Decay": "3:00",
         "Mode": "Reduction"
       },
       "signal": {
         "type": "file",
-        "path": "captures/di/phrases.wav",
-        "tail": 2
+        "path": "captures/di/notes.wav",
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "threshold-0300-decay-0300-chugs",
+      "settings": {
+        "Threshold": "3:00",
+        "Decay": "3:00",
+        "Mode": "Reduction"
+      },
+      "signal": {
+        "type": "file",
+        "path": "captures/di/chugs.wav",
+        "tail": 1.0
       }
     }
   ]

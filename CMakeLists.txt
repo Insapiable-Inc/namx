@@ -125,6 +125,8 @@ set(GUI_SOURCES
     src/dsp/ChorusProcessor.h
     src/dsp/RotaryProcessor.cpp
     src/dsp/RotaryProcessor.h
+    src/dsp/Rt2Rotary.cpp
+    src/dsp/Rt2Rotary.h
     src/dsp/FlangerProcessor.cpp
     src/dsp/FlangerProcessor.h
     src/dsp/PhaserProcessor.cpp

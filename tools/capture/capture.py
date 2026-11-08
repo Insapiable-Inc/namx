@@ -53,6 +53,9 @@ QUIET_DBFS = -75.0  # the pedal input's peak, per 0.1 s, counted as silent (nois
 # a take's for a setting that raises the hiss (the GE-7 with every slider up)
 QUIET_HOLD_S = 0.5
 QUIET_WAIT_S = 30.0
+SAME_AB = 0.99  # Outputs A and B this correlated are the same (a plan's "outputs_differ")
+OCTAVES_HZ = (125, 250, 500, 1000, 2000, 4000, 8000)  # a take's "expect" checks
+REPOSITORY = pathlib.Path(__file__).resolve().parents[2]
 
 
 def dbfs(x):
@@ -73,7 +76,7 @@ class Engine:
     the loopback, and a stereo pedal's second output when the rig has `pedal_in_b`),
     play-and-record. Recorded channels: pedal, loopback[, pedal B]."""
 
-    def __init__(self, rig=None):
+    def __init__(self, rig=None, monitor=None):
         jack = import_jack()
         try:
             self.client = jack.Client(CLIENT_NAME, no_start_server=True)
@@ -81,6 +84,9 @@ class Engine:
             sys.exit("No JACK server (is PipeWire running? is pipewire-jack installed?)")
         self.rate = self.client.samplerate
         self.outs = [self.client.outports.register(n) for n in ("pedal_out", "loop_out")]
+        # Optional: two ports to the monitoring (the interface's headphones), for a click.
+        self.monitor_ports = [self.client.outports.register(n) for n in ("monitor_l", "monitor_r")] if monitor else []
+        self.monitor_played = np.zeros(0, np.float32)
         names = ["pedal_in", "loop_in"] + (["pedal_in_b"] if rig and rig.get("pedal_in_b") else [])
         self.ins = [self.client.inports.register(n) for n in names]
         self.played = np.zeros(0, np.float32)
@@ -95,6 +101,11 @@ class Engine:
         self.client.activate()
         if rig:
             self.connect(rig)
+        for port, destination in zip(self.monitor_ports, monitor or []):
+            try:
+                self.client.connect(port, destination)
+            except Exception as error:
+                print(f"No click: can't connect to {destination}: {error}")
 
     def connect(self, rig):
         pairs = [(self.outs[0], rig["pedal_out"]), (self.outs[1], rig["loop_out"]),
@@ -122,8 +133,9 @@ class Engine:
 
     def process(self, frames):
         outs = [port.get_array() for port in self.outs]
+        monitors = [port.get_array() for port in self.monitor_ports]
         if not self.active:
-            for buffer in outs:
+            for buffer in outs + monitors:
                 buffer.fill(0)
             return
         count = min(frames, len(self.played) - self.pos)
@@ -131,6 +143,10 @@ class Engine:
         for buffer, source in zip(outs, (self.pedal_played, self.played)):
             buffer[:count] = source[span]
             buffer[count:] = 0
+        for buffer in monitors:
+            clicks = self.monitor_played[span] if len(self.monitor_played) else np.zeros(count, np.float32)
+            buffer[:len(clicks)] = clicks
+            buffer[len(clicks):] = 0
         for channel, port in enumerate(self.ins):
             self.recorded[span, channel] = port.get_array()[:count]
         self.pos += count
@@ -138,9 +154,10 @@ class Engine:
             self.active = False
             self.done.set()
 
-    def start(self, played, pedal_played=None):
+    def start(self, played, pedal_played=None, monitor_played=None):
         self.played = played
         self.pedal_played = played if pedal_played is None else pedal_played
+        self.monitor_played = np.zeros(0, np.float32) if monitor_played is None else monitor_played
         self.recorded = np.zeros((len(played), len(self.ins)), np.float32)
         self.pos = 0
         self.xruns = 0
@@ -234,11 +251,74 @@ def find_slips(loop, played, latency, rate, window=0.5, search=300):
     return offsets
 
 
-def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=None):
+def octave_gains(recorded, played, latency, start, rate):
+    """Each pedal output's power gain per octave band over the signal: recorded / played, dB."""
+    n = min(len(played), len(recorded) - latency)
+    freqs, sent = scipy.signal.welch(played[start:n], rate, nperseg=8192)
+    bands = [(freqs >= hz / np.sqrt(2)) & (freqs < hz * np.sqrt(2)) for hz in OCTAVES_HZ]
+    gains = []
+    for channel in [0] + ([2] if recorded.shape[1] > 2 else []):
+        _, got = scipy.signal.welch(recorded[latency + start:latency + n, channel], rate,
+                                    nperseg=8192)
+        gains.append(np.array([10 * np.log10(got[b].sum() / sent[b].sum()) for b in bands]))
+    return gains
+
+
+def take_gains(take):
+    """octave_gains of an earlier take: SESSION/TAKE, from the repository root."""
+    path = REPOSITORY / take
+    meta = load_json(path.parent / f"{path.name}.json")
+    recorded, rate = soundfile.read(path.parent / f"{path.name}.wav", dtype="float32")
+    played, _ = soundfile.read(path.parent / "played" / f"{path.name}.wav", dtype="float32")
+    return octave_gains(recorded, played, meta["latency_samples"], meta["signal_start"], rate)
+
+
+def check_expect(expect, recorded, played, latency, start, rate):
+    """A plan take's "expect": what its settings must sound like, so a control set wrong (a
+    toggle on the wrong side) is caught at the take, not weeks later in the analysis:
+      "like": [TAKE, DB]     every octave band within DB of an earlier take's (SESSION/TAKE
+                             from the repository root; its bands 40 dB under its loudest skipped)
+      "below": [HZ, RE, DB]  the octave at HZ at least DB under the one at RE (a rotor alone:
+                             the other one's band empty)
+      "same": true           Outputs A and B the same (the RT-2's drum alone)
+    and "hint": what to do when one fails."""
+    gains = octave_gains(recorded, played, latency, start, rate)
+    failed = []
+    if "like" in expect:
+        take, tolerance = expect["like"]
+        for output, got, ref in zip("AB", gains, take_gains(take)):
+            off = [f"{hz} Hz {g - r:+.1f} dB" for hz, g, r in zip(OCTAVES_HZ, got, ref)
+                   if r > ref.max() - 40 and abs(g - r) > tolerance]
+            if off:
+                failed.append(f"Output {output} isn't like {pathlib.Path(take).name} "
+                              f"({', '.join(off)})")
+    if "below" in expect:
+        hz, re_hz, db = expect["below"]
+        i, j = OCTAVES_HZ.index(hz), OCTAVES_HZ.index(re_hz)
+        for output, got in zip("AB", gains):
+            under = got[j] - got[i]
+            if under < db:
+                failed.append(f"Output {output}'s {hz} Hz octave is {abs(under):.0f} dB "
+                              f"{'under' if under >= 0 else 'over'} its {re_hz} Hz one, not "
+                              f"{db}+ under")
+    if expect.get("same") and recorded.shape[1] > 2:
+        n = min(len(played), len(recorded) - latency)
+        same = float(np.corrcoef(recorded[latency + start:latency + n, 0],
+                                 recorded[latency + start:latency + n, 2])[0, 1])
+        if same <= SAME_AB:
+            failed.append(f"Outputs A and B differ (correlation {same:.3f})")
+    return [f"{text}: {expect.get('hint', 'check the settings')}" for text in failed]
+
+
+def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=None,
+               outputs_differ=None, expect=None):
     """Measurements for the sidecar, and the problems worth redoing a take for. Peaks are
     over the signal and tail, after the marker, which always plays at the reference. A
     bypass take must fall silent once the signal ends: anything there is the pedal's own
-    repeats or tail (a DD-8 left on once spoiled a reference take that way)."""
+    repeats or tail (a DD-8 left on once spoiled a reference take that way). A stereo
+    pedal's plan can say its outputs must differ with the effect on (`outputs_differ`: what
+    it means when they don't — the RT-2's horn off, a toggle on the wrong side, twice), and a
+    take what it must sound like (`expect`: check_expect)."""
     expect_signal = spec["type"] != "silence"
     pedal_peak, loop_peak = dbfs(recorded[body_start:, 0]), dbfs(recorded[body_start:, 1])
     latency, quality = find_latency(recorded[:, 1], marker_start, rate)
@@ -269,6 +349,13 @@ def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=No
             problems.append("the pedal's B input clipped: lower the pedal's Level or the input gain")
         if expect_signal and b_peak < SILENT_DBFS:
             problems.append("the pedal's B channel is silent: check Output B's cable")
+        elif outputs_differ and not bypass and pedal_peak >= SILENT_DBFS:
+            same = float(np.corrcoef(recorded[body_start:, 0], recorded[body_start:, 2])[0, 1])
+            if same > SAME_AB:
+                problems.append(f"Outputs A and B are the same (correlation {same:.3f}): "
+                                f"{outputs_differ}")
+    if expect and played is not None and not bypass and pedal_peak >= SILENT_DBFS:
+        problems += check_expect(expect, recorded, played, latency, body_start, rate)
     if bypass:
         start = body_start + latency
         quiet = [recorded[start + int(a * rate):start + int(b * rate), 0]
@@ -284,7 +371,7 @@ def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=No
     }, problems
 
 
-def record_take(engine, rig, session, name, spec, extra):
+def record_take(engine, rig, session, name, spec, extra, outputs_differ=None, expect=None):
     played, marker_start, body_start = signals.build(spec, engine.rate, rig["ref_dbfs"])
     pedal_played = None
     if extra.get("marker_to_pedal", True) is False:
@@ -294,7 +381,7 @@ def record_take(engine, rig, session, name, spec, extra):
         pedal_played[:body_start] = 0.0
     recorded, xruns = engine.play_record(played, pedal_played)
     measured, problems = check_take(recorded, marker_start, body_start, spec, engine.rate,
-                                    extra.get("bypass", False), played)
+                                    extra.get("bypass", False), played, outputs_differ, expect)
     if xruns:
         problems.append(f"{xruns} xrun(s) during the take: redo it, or raise the quantum")
     (session / "played").mkdir(exist_ok=True)
@@ -415,10 +502,16 @@ def cmd_di(args):
     out = pathlib.Path(args.out)
     if out.exists():
         sys.exit(f"{out} already exists")
-    engine = Engine(rig)
+    monitor = None
+    if args.click:
+        # The interface's first two playback channels: the headphones (never one of the inputs).
+        device = rig["pedal_out"].split(":")[0]
+        monitor = rig.get("monitor", [f"{device}:playback_AUX0", f"{device}:playback_AUX1"])
+    engine = Engine(rig, monitor)
     check_rate(engine)
     input("Guitar into the bypassed pedal; Enter starts the recording, then play: ")
-    engine.start(np.zeros(int(args.seconds * engine.rate), np.float32))
+    length = int(args.seconds * engine.rate)
+    engine.start(np.zeros(length, np.float32), monitor_played=click_track(args.click, length, engine.rate) if args.click else None)
     shown = 0
     while not engine.done.wait(0.25):
         now = engine.pos
@@ -438,6 +531,22 @@ def cmd_di(args):
         "recorded_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "tool_commit": tool_commit(), "rig": rig})
     print(f"Wrote {out} (and its .json); play it with {{\"type\": \"file\", \"path\": ...}}")
+
+
+def click_track(bpm, length, rate):
+    """A metronome for the headphones: a short 1 kHz tick per beat, 1.5 kHz and louder on the
+    first of every four."""
+    out = np.zeros(length, np.float32)
+    tick = int(0.02 * rate)
+    t = np.arange(tick) / rate
+    shape = np.exp(-t / 0.004)
+    beat = 0
+    for start in np.arange(0, length, 60.0 / bpm * rate).astype(int):
+        accent = beat % 4 == 0
+        n = min(tick, length - start)
+        out[start:start + n] = (0.25 if accent else 0.12) * np.sin(2 * np.pi * (1500 if accent else 1000) * t[:n]) * shape[:n]
+        beat += 1
+    return out
 
 
 def steady_peak(x, rate):
@@ -515,6 +624,11 @@ def load_plan(path):
             settings = take.get("settings", {})
             if set(settings) != set(knobs):
                 sys.exit(f"{path}: take {name!r} must set exactly these knobs: {', '.join(knobs)}")
+        expect = take.get("expect", {})
+        if "like" in expect and not (REPOSITORY / f"{expect['like'][0]}.wav").exists():
+            sys.exit(f"{path}: take {name!r}: its reference {expect['like'][0]} isn't on this machine")
+        if "below" in expect and not set(expect["below"][:2]) <= set(OCTAVES_HZ):
+            sys.exit(f"{path}: take {name!r}: 'below' takes octave bands: {OCTAVES_HZ}")
     return plan
 
 
@@ -635,7 +749,9 @@ def cmd_run(args):
                          "settings": take.get("settings", {}), "note": take.get("note", "")}
                 if not take.get("marker_to_pedal", plan.get("marker_to_pedal", True)):
                     extra["marker_to_pedal"] = False
-                problems = record_take(engine, rig, session, name, take["signal"], extra)
+                problems = record_take(engine, rig, session, name, take["signal"], extra,
+                                       take.get("outputs_differ", plan.get("outputs_differ")),
+                                       take.get("expect"))
                 prompt = "  Enter = keep, r = redo: " if problems else "  Enter = next, r = redo: "
                 if ask(prompt, {"", "r"}) == "":
                     break
@@ -686,6 +802,9 @@ def main():
     di.add_argument("out", help="the WAV to write (git-ignored under captures/)")
     di.add_argument("--seconds", type=float, default=60.0)
     di.add_argument("--note", help="free text: guitar, pickup, what was played")
+    di.add_argument("--click", type=float, metavar="BPM",
+                    help="a metronome in the headphones (the interface's first two playback channels, or the rig's "
+                         "\"monitor\" ports): never recorded")
     di.set_defaults(func=cmd_di)
 
     plan = commands.add_parser("plan", help="list a plan's takes")

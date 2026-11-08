@@ -28,6 +28,9 @@ collection of Boss pedals. Done so far: the TR-2 tremolo, the DD-8 delay, the CE
 | `fit_rv6_decay.py` | Fits the RV-6 tails' finer shape (`Rv6Reverb.h`'s DECAYS block: a second, slower tank under the first, the tank's own low and high RT ratios and a broad band of its own) for Room, Hall and Modulate by simulation (Plate keeps one tank): the octave bands' Schroeder curves (125 Hz–4 kHz, the pedal's noise taken off) after the measured start, at every Time position the sweeps have, against NAM-X through `render_rv6` (`decay.*=` overrides); `--held` adds the held notes' decay (from the IRs) to the targets; the plucks' notes reported; `--write`, `--evaluate`, `--report` |
 | `render_rv6.cpp` | One RV-6 mode through `rv6::Engine` offline, the dry plus Outputs A and B, Shimmer's shape and voicing overridable (`name=value`), for `fit_rv6_shimmer.py`; build command in its header |
 | `fit_rv6_shimmer.py` | Fits the RV-6 Shimmer (the SHIMMER block and its VOICINGS entry) by simulation: renders the Shimmer session's played files through `render_rv6`, measures them with `analyze_rv6.py`'s own line code against the pedal's (steady levels, decays, the 82 Hz pluck, the chord's and the fifth's lines, third-octave spectra held and in the tail, the octaves' spread), one fit per shifter grain (or block) and forward delay; `--write`, `--report`, `--figure`, `--evaluate` |
+| `fit_rt2.py` | The RT-2 Rotary Ensemble: from the isolated session's takes (each rotor alone, clean), the paths (each output's direct path tracked per angle bin, the room's reflections by a ridge search, the drum's V), their filters (multi-input least squares over angle components, ridge, low rank) and `--write` → `src/dsp/Rt2RotaryData.h`; `check MODE` scores the exported model |
+| `render_rt2.cpp` | The RT-2 engine (`rt2::Engine`) offline from a capture's played signal, the rotors started where the capture's were; build command in its header |
+| `rt2/` | The RT-2 study's analyses (run from the repository root; most render with `build-rt2/bin/render_rt2`): `reamp_ab.py` the reamps against the model (tone per output, level, stereo; WAV pairs in the session's `ab/`), `session1_modes.py` the first session's takes against it, `check_engine.py` the C++ engine against the Python model and the pedal, `balance_modes.py` each rotor alone against both (the Balance offsets), `rotor_rates.py` the noise takes' rotor rates, `drive_harmonics.py` + `drive_fit.py` the Drive's clipper from the 441 Hz steps |
 | `plans/*.json` | One plan per pedal: the takes, their knob settings and signals |
 
 Needs Python with numpy, scipy, soundfile and matplotlib, plus the JACK client for Python
@@ -174,18 +177,40 @@ headroom (and an analog LFO's speed) between takes. The TR-2 session ran on a ba
 
 ### Reamp takes (guitar DI)
 
-For a by-ear A/B between a pedal and NAM-X's type of it, every pedal gets the same real
-guitar: `capture.py di SESSION captures/di/phrases.wav --seconds 45 --note "..."` records
-the guitar through the bypassed pedal (as it reaches a pedal's input), scaled so 1.0 is
-the rig's reference, and a `"file"` signal plays it back into each pedal exactly as hard as
-it was played. The plans `*-reamp.json` (and the reamp half of `cs-3-followup.json`,
-`bf-3-followup.json`) use `captures/di/phrases.wav`. The WAV is git-ignored like every
-capture (back it up: the A/B needs this very file); its `.json` is committed.
+For a by-ear A/B between a pedal and NAM-X's model of it, and for checking a model against
+real playing, every pedal gets the same guitar: **the DI dataset**, nine short files in
+`captures/di/`, recorded once (2026-11-07 on) and played into each pedal exactly as hard as
+they were played. `capture.py di SESSION captures/di/NAME.wav --seconds N --note "..."`
+records the guitar through a bypassed pedal (as it reaches a pedal's input), scaled so 1.0
+is the rig's reference. The WAVs are git-ignored like every capture — **back them up**: every
+A/B needs these very files; their `.json` are committed.
 
-What to play, ~40 s, the bridge humbucker as in the calibration: a palm-muted riff (~8 s),
-chords strummed and let ring out (~8 s), a single-note line (~8 s), short staccato chops,
-one note held until it dies, then ~4 s of the guitar untouched (its hum and hiss, for the
-NS-2). Start after a second of silence.
+| File | Seconds | What to play (bridge humbucker unless said, as in the calibration) |
+|---|---|---|
+| `noise` | 10 | guitar volume up, hands off the strings: its hum and hiss (the gate) |
+| `notes` | 90 | each string, low to high: open, 5th, 7th, 12th fret, picked medium, each left to ring ~3 s |
+| `dynamics` | 40 | one note in three registers (low E 3rd fret, D 7th, high E 12th), picked very soft to very hard in six steps, ~2 s apart |
+| `chords` | 60 | open chords (E, A, D, G, C, Em) strummed and let ring ~4 s each, then the same arpeggiated |
+| `chugs` | 25 | an E5 power chord: palm-muted 8th-note chugs for two bars, one open hit, silence; repeat |
+| `funk` | 25 | 16th-note strumming on one chord, mostly muted scratches |
+| `stabs` | 25 | one short chord stab on each bar's first click, muted at once; silence for the rest |
+| `lead` | 60 | a lead line across the neck; end on a held note |
+| `neck` | 40 | the neck pickup: the six open chords strummed, one every 4 clicks |
+
+`tools/capture/reamp.py di` walks through them in this order, saying what to play before each (with a
+click in the headphones); after each recording, and for one already recorded, Enter keeps it and r
+records it again. Every recording is saved as it ends: a run stopped with Ctrl+C resumes. Each recording starts on Enter; start playing after a second of
+silence.
+
+`tools/capture/reamp.py PEDAL` then plays the dataset into a pedal: it creates the day's
+session (`captures/boss/PEDAL/DATE-reamp`, ports and calibration from the rig, Output B
+recorded for the stereo pedals: CE-5, RV-6, RT-2) and runs `plans/PEDAL-reamp.json`: a bypass
+reference, the main setting with every segment, then 2–5 extra settings with the segments
+that show them (11–19 min of audio a pedal). Plans for the twelve pedals with a NAM-X model,
+generated together so they share one layout. The main setting's first take is music (the noise
+comes last), so a check on it can catch a wrong setting before the rest of the run: the RT-2's
+plan sets `outputs_differ`, and `run` flags a take with the effect on whose Outputs A and B come
+out the same.
 
 ## Sessions and file formats
 
@@ -325,3 +350,17 @@ From the CS-3:
   listing's "(changed)" marks).
 - **A compressor needs time in the signal:** 1.5 s steps settle the static curve; a
   4 s jump each way shows attack and a release of up to ~0.8 s.
+
+From the RT-2:
+
+- **A knob with two functions keeps both values, and the toggle that picks one is easy to
+  leave on the wrong side.** The reamp ran twice with the Drive Knob toggle on BALANCE, so
+  every "Drive 7:00" take was Balance 7:00: the drum alone. Give a reset its own steps in the
+  note, and have the data check it: a plan's `outputs_differ` (the text to show) makes `run`
+  flag a take with the effect on whose Outputs A and B correlate over 0.99.
+- **A take can say what it must sound like** (`expect`, see `check_expect`): within N dB per
+  octave of an earlier clean take (`like`), one octave at least N dB under another (`below`:
+  a rotor alone), the outputs the same (`same`), plus a `hint`. The follow-up's isolated-rotor
+  takes ran at Drive 5:00 unnoticed — the ring moved Drive at its second take, so Mode II's
+  "horn alone" was both rotors — and were recorded again with these checks
+  (`plans/rt-2-isolated.json`).
