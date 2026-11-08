@@ -50,23 +50,20 @@ The guitar DI dataset through the pedal and through NAM-X's own processor
 (`tools/capture/render_ns2.cpp` runs `NoiseGateProcessor` as the app does;
 `tools/capture/ns2/reamp_ab.py` compares them and writes listening pairs to `2026-11-08-reamp/ab/`).
 The gain is the output re the open path (the bypass take's chain applied to the played signal), in
-10 ms windows, both high-passed at 20 Hz, the rig's floor added to the model; windows whose open path
-isn't 6 dB over the floor are left out.
+20 ms windows, every side through one 60 Hz high-pass run forward only, the rig's floor
+(−110.6 dBFS) added to the model; scored where the open path is 12 dB over the floor, away from
+level jumps and the pedal's clicks.
 
-- **While the input is over the threshold** — nearly all of the playing at 12:00 and 3:00 — the model
-  is the pedal: median +0.0 to +0.2 dB, 95 % of windows within 0.6 dB, none 3 dB off, in all 18
-  playing takes. The whole takes' energy within +0.1 to +0.2 dB.
-- **At Threshold 5:00 the model turns down too little.** A note dying through the threshold: the pedal
-  starts sliding a few dB under it and ends 10–20 dB down; the model holds until its hysteresis lets
-  go, 0.3–1 s later, and ends 5–10 dB down (the study's "closes ~1 s late", now in playing). Soft
-  notes that never reach the threshold: the pedal 13–24 dB down, the model 5–10. Over the windows
-  under the threshold: p95 |model − pedal| 7.8 dB (notes), 8.1 (dynamics), a quarter more than
-  3 dB off, all but a few with the model the louder. Palm-muted chugs at 5:00 match (p95 0.5 dB).
-  At 3:00 (Decay 7:00, 12:00, 3:00) the few windows under the threshold are within ~1 dB but the
-  stabs' (p95 6.9 dB, 3 windows).
-- **At 12:00 the gating can't be seen:** the threshold sits at the guitar's own hum (the noise
-  segment reaches the pedal at about −85 dBFS, under the rig's floor), so the noise takes read the
-  floor (flagged silent by `run`, as expected).
+- **Over the threshold** — most of the playing at 12:00 and 3:00 — the model is the pedal: median
+  +0.0 to +0.2 dB, 95 % of windows within 0.3 dB, in all 18 playing takes; the whole takes' energy
+  within +0.1 to +0.2 dB.
+- **Under the threshold the pedal turns down a little more.** Note tails, the lead and the hiss
+  after stabs at 12:00: a median ~2.5 dB. Dying notes at 5:00: median +0.2 dB but p95 ~5 dB — the
+  pedal starts sliding a few dB under the threshold and falls faster, the model ends a note's last
+  second 3–7 dB higher. Muted funk scratches at 3:00, Decay 7:00: ~7 dB. Per take a median 0.75 dB
+  rms (worst the 3:00 / Decay 7:00 stabs, 7.5 dB).
+- **The detector hears bass less:** a dying note starts closing 3–7 dB under the threshold at
+  110–220 Hz, 7–12 dB under at 390–660 Hz, ~9 dB at the 1 kHz staircase (5:00).
 - **The open path is flat in playing:** with the same file, on re bypass +0.55 dB at 80 Hz, +0.31 at
   2 kHz, +0.39 at 8 kHz, +0.44 at 12.5 kHz (35 dB over the floor at 8 kHz). The model's high shelf
   (−1.2 dB at 8 kHz, −2.5 at 12.5, from the −12 dB sweeps above) makes it 1.5 dB darker at 8 kHz and
@@ -74,10 +71,41 @@ isn't 6 dB over the floor are left out.
   octaves are far hotter than a guitar's, and the open path already distorts near the peak (the
   3 kHz fundamental 7 dB down at 0 dB) — slew limiting, not a filter. Not changed: the model's sound
   was liked by ear (2026-11-03); an A/B first.
-- **Each switch steps the pedal's DC level:** through the interface's input coupling a ~1 Hz swing,
-  its peak −36 to −48 dB re the take's (bypass: −75 dB), sub-audio; not modelled.
+- **Each switch steps the pedal's DC level:** through the interface's input coupling a ~1 Hz swing
+  (its peak −36 to −48 dB re the take's; bypass −75 dB), and its edge a click — up to −68 dBFS,
+  ~30 dB over the input, when it switches on small sounds before a stab. Not modelled.
 - The distortion at the guitar's full peak isn't reached: the DI segments peak 4.6–12.4 dB under
   the reference.
+- Measuring a gate on music, two traps (both fell into here first, and the first report
+  overstated the 5:00 gap): a two-way high-pass carries each switch's DC step back before the
+  switch, and a floor read from a filtered stretch next to the marker came out 37 dB high (it
+  inflated the model wherever the pedal had cut deep); 10 ms windows of hiss 6 dB over the floor
+  scatter by several dB.
+
+### Refit, 2026-11-08: nothing closer on guitar
+
+`tools/capture/ns2/refit.py` (with `dataset.py`, `weighting.py`) scores a control law on every
+recording at once — the 48 older takes, the 10-30 history probes, the reamp; each set weighing
+alike — at a 1 ms control rate (within 0.04 dB of the processor; `refit.py check`). Tried: the six
+constants refitted; the switch holding fully open (the 5:00 staircase stays open 4.7 and 8.7 dB
+under the threshold, where the model already cuts); a ceiling on the cut (~35 dB); per-knob
+threshold corrections for the switch and the slope term; a bass cut before the detector (first and
+second order, 100–600 Hz; the older takes are tones, so for them a constant); an averaging
+detector (attack 0.25–4 ms); and the reduction per band (the same in every band: a plain gain, no
+closing low-pass). Median rms per take (`refit.py sweep`):
+
+| | older | history (mean) | reamp | reamp 5:00 notes / dynamics |
+|---|---|---|---|---|
+| NAM-X | 1.82 | 0.40 (2.56) | 0.75 | 1.93 / 1.89 |
+| extended law + threshold corrections, refitted | 1.69 | 0.33 (1.02) | 0.70 | 1.98 / 2.03 |
+| NAM-X's law, detector bass cut (1st order, 150 Hz) | 1.79 | 0.40 (2.56) | 0.61 | 1.72 / 1.68 |
+| NAM-X's law, detector attack 1 ms | 1.82 | 0.40 (2.56) | 0.66 | 1.65 / 1.88 |
+
+The refits mend the history probes (the creep up after quiet) and leave the playing as it was —
+the 5:00 takes a little worse; a detector change alone helps the playing by 0.15–0.2 dB, too little
+to hear. NAM-X's model stays. What it misses in playing is under the threshold, a few dB, which an
+amp's gain makes audible only in the tails and in the hiss between notes; the history probes'
+creep is still the clearest structural gap.
 
 ## Send and Return
 
