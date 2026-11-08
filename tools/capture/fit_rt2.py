@@ -1,16 +1,19 @@
 """The Boss RT-2 Rotary Ensemble: the rotors' linear model, fitted per Mode, and NAM-X's tables
 (src/dsp/Rt2RotaryData.h). The study is captures/boss/rt-2/README.md.
 
-Data: the follow-up session's isolated takes at Slow 9:00 (the horn at 0.24447 turns/s, the
-drum 1.0270 slower), white noise at −12 dB re the guitar's peak:
+Data: the isolated session's takes (2026-11-07-isolated: the follow-up's recorded again clean — its
+Drive was at 5:00) at Slow 9:00 (the horn at 0.25665 turns/s, the drum 1.0270 slower), white noise at
+−12 dB re the guitar's peak:
   {mode}-horn-noise   Balance 5:00: the horn alone      {mode}-drum-noise   Balance 7:00: the drum alone
 for mode m1, m2, m3 (Mode I, II, III).
 
   fit_rt2.py paths MODE       the paths: each output's direct path (its delay over a turn), the room's
                               reflections (shared by both outputs), the drum's path
-                              → captures/boss/rt-2/2026-11-07-followup/fit/paths-MODE.json
+                              → captures/boss/rt-2/2026-11-07-isolated/fit/paths-MODE.json
   fit_rt2.py filters MODE     the filters: least squares over the paths' angle components, ridge,
                               low rank → fit/filters-MODE.npz (~25 min a Mode)
+  fit_rt2.py tone MODE        the horn's shelf per output (after the fit: what least squares leaves
+                              out of its top), on the held-out part → fit/tone-MODE.json
   fit_rt2.py check MODE       the exported model's held-out error per output and band, and its tone
                               (third-octave power re the pedal's)
   fit_rt2.py --write          src/dsp/Rt2RotaryData.h from the fit/ files (and clang-format)
@@ -35,11 +38,11 @@ import signals
 
 FS = 48000
 REPOSITORY = pathlib.Path(__file__).resolve().parents[2]
-SESSION = REPOSITORY / "captures/boss/rt-2/2026-11-07-followup"
+SESSION = REPOSITORY / "captures/boss/rt-2/2026-11-07-isolated"
 FIT = SESSION / "fit"
 HEADER = REPOSITORY / "src/dsp/Rt2RotaryData.h"
 
-HORN_HZ = 0.24447                 # Slow 9:00 in the follow-up (the noise takes' periodicity)
+HORN_HZ = 0.25665                 # Slow 9:00 in this session (the noise takes' periodicity, every Mode)
 DRUM_HZ = HORN_HZ / 1.0270        # the drum's measured ratio at slow
 TRAIN_S = 20.0
 RIDGE = 0.01
@@ -49,12 +52,12 @@ DIRECT = dict(order=3, L=128, lag0=-24)
 REFLECTION = dict(order=1, L=48, lag0=-12)
 DRUM = dict(order=3, L=384, lag0=-96)
 STATIC = (600, 0)
-# Scales for NAM-X: the rig (recorded / played through the bypassed pedal, follow-up session), each
-# rotor's take re Balance 12:00, and Mode III's takes, recorded 4.6 dB hot with Drive up (power gain
-# against the first session's Drive 7:00 take).
+# Scales for NAM-X: the rig (recorded / played through the bypassed pedal), and each rotor's take re
+# Balance 12:00 (the both-rotor take is the power sum of the horn's −6.2 dB and the drum's −5.8 dB,
+# within 0.3 dB per octave in every Mode).
 CHAIN_DB = -8.89
-HORN_REF_DB, DRUM_REF_DB = 5.9, 7.3
-MODE_DB = {"m1": 0.0, "m2": 0.0, "m3": -4.6}
+HORN_REF_DB, DRUM_REF_DB = 6.2, 5.8
+MODE_DB = {"m1": 0.0, "m2": 0.0, "m3": 0.0}
 
 
 # --- data -----------------------------------------------------------------------------------------
@@ -227,24 +230,46 @@ def envelope(H, lo=None, hi=None):
     return np.abs(scipy.signal.hilbert(scipy.signal.sosfiltfilt(sos, H, axis=1), axis=1))
 
 
-def track_direct(env, tau, order=8):
-    """The direct path's arrival per bin (the strongest early peak, then re-tracked near the curve)."""
+def direct_shape(p, theta):
+    """The direct path's delay: a point on a circle passing a microphone (a V: pre + the distance, rmin
+    nearest at φ, rmax opposite) plus a gentle correction (cos, sin up to the 3rd harmonic)."""
+    pre, rmin, rmax, phi = p[:4]
+    P, Q = (rmax ** 2 + rmin ** 2) / 2, (rmax ** 2 - rmin ** 2) / 2
+    d = pre + np.sqrt(np.maximum(P - Q * np.cos(2 * np.pi * (theta - phi)), 0))
+    for m in range(1, 4):
+        d = d + p[2 + 2 * m] * np.cos(2 * np.pi * m * theta) + p[3 + 2 * m] * np.sin(2 * np.pi * m * theta)
+    return d
+
+
+def track_direct(env, tau, order=24):
+    """The direct path's arrival per bin: the strongest early peak, then re-picked near the curve in
+    narrowing windows, each time fitting direct_shape weighted by the peak's power (a free Fourier
+    series rang around the V's tip, where the path is strongest, and wandered on the weak far side).
+    Returned as a Fourier series of `order` (the C++ table samples it)."""
     bins = env.shape[0]
     theta = (np.arange(bins) + 0.5) / bins
     early = (tau > 0.4) & (tau < 2.8)
     pk = scipy.ndimage.median_filter(np.array([tau[early][np.argmax(env[b, early])] for b in range(bins)]), size=9, mode="wrap")
     w = np.array([env[b, early].max() for b in range(bins)])
-    c = fourier_fit(theta, pk, w ** 2, 4)
-    for win, o in ((0.15, 6), (0.1, order), (0.06, order)):
-        curve = fourier(c, theta)
-        pts, ww = [], []
-        for b in range(bins):
-            sel = np.where(np.abs(tau - curve[b]) < win)[0]
-            k = sel[np.argmax(env[b, sel])]
-            y0, y1, y2 = env[b, k - 1], env[b, k], env[b, k + 1]
-            pts.append(tau[k] + 0.5 * (y0 - y2) / (y0 - 2 * y1 + y2) * (tau[1] - tau[0])); ww.append(y1)
-        c = fourier_fit(theta, np.array(pts), np.array(ww) ** 2, o)
-    return c
+    near = theta[np.argmax(w)]
+    lo, hi = np.percentile(pk, 5), np.percentile(pk, 95)
+    p = np.array([lo - 0.05, 0.05, hi - lo + 0.05, near] + [0.0] * 6)
+    pts, ww = pk, w
+    for win in (None, 0.25, 0.12, 0.06):
+        if win is not None:
+            curve = direct_shape(p, theta)
+            pts, ww = [], []
+            for b in range(bins):
+                sel = np.where(np.abs(tau - curve[b]) < win)[0]
+                k = sel[np.argmax(env[b, sel])]
+                y0, y1, y2 = env[b, k - 1], env[b, k], env[b, k + 1]
+                pts.append(tau[k] + 0.5 * (y0 - y2) / (y0 - 2 * y1 + y2) * (tau[1] - tau[0])); ww.append(y1)
+            pts, ww = np.array(pts), np.array(ww)
+        sw = ww / ww.max()
+        res = lambda q: np.r_[(direct_shape(q, theta) - pts) * sw, 0.3 * q[4:]]   # a light ridge on the correction
+        p = scipy.optimize.least_squares(res, p, bounds=([0.0, 0.0, 0.1, -1.0] + [-0.5] * 6, [3.0, 1.0, 3.0, 2.0] + [0.5] * 6)).x
+    th = (np.arange(1024) + 0.5) / 1024
+    return fourier_fit(th, direct_shape(p, th), np.ones_like(th), order)
 
 
 def search_ridges(env, tau, count, blank=0.22):
@@ -324,7 +349,7 @@ def cmd_paths(mode):
     theta = angles(dk, DRUM_HZ)
     lo, cut, hi = split(dk)
     best = None
-    for S in (0.8, 1.0, 1.2):
+    for S in (0.4, 0.6, 0.8, 1.0):
         for phi in np.arange(0, 1, 1 / 16):
             m = Model([dict(coef=v_curve(S, phi), phi=phi, **DRUM)])
             m.solve(*m.normal_equations(dk["x"], dk["A"], theta, lo, cut))
@@ -359,21 +384,23 @@ def cmd_filters(mode):
     hk = load(f"{mode}-horn-noise")
     theta = angles(hk, HORN_HZ)
     lo, cut, hi = split(hk)
+    xh = rotor_input(hk["x"], mode, "horn")
     for o in "AB":
         m = horn_model(paths, o)
-        m.solve(*m.normal_equations(hk["x"], hk[o], theta, lo, cut))
+        m.solve(*m.normal_equations(xh, hk[o], theta, lo, cut))
         out[f"direct_gains_{o}"], out[f"direct_basis_{o}"] = low_rank(m.firs[:7], RANK["direct"])
         out[f"reflection_gains_{o}"], out[f"reflection_basis_{o}"] = low_rank(m.firs[7:7 + 3 * R], RANK["reflection"])
         out[f"horn_static_{o}"] = m.firs[-1]
-        print(f"{mode} horn {o}: held-out {nmse_db(hk[o][cut:hi], m.render(hk['x'], theta, cut, hi))}", flush=True)
+        print(f"{mode} horn {o}: held-out {nmse_db(hk[o][cut:hi], m.render(xh, theta, cut, hi))}", flush=True)
     dk = load(f"{mode}-drum-noise")
     theta = angles(dk, DRUM_HZ)
     lo, cut, hi = split(dk)
     m = drum_model(paths)
-    m.solve(*m.normal_equations(dk["x"], dk["A"], theta, lo, cut), ridge=1e-6)
+    xd = rotor_input(dk["x"], mode, "drum")
+    m.solve(*m.normal_equations(xd, dk["A"], theta, lo, cut), ridge=1e-6)
     out["drum_gains"], out["drum_basis"] = low_rank(m.firs[:7], RANK["drum"])
     out["drum_static"] = m.firs[-1]
-    print(f"{mode} drum: held-out {nmse_db(dk['A'][cut:hi], m.render(dk['x'], theta, cut, hi))}", flush=True)
+    print(f"{mode} drum: held-out {nmse_db(dk['A'][cut:hi], m.render(xd, theta, cut, hi))}", flush=True)
     np.savez_compressed(FIT / f"filters-{mode}.npz", **out)
 
 
@@ -400,9 +427,93 @@ def cmd_check(mode):
         lo, cut, hi = split(tk)
         for o in "AB":
             m = model[o] if kind == "horn" else model
-            yhat = m.render(tk["x"], theta, cut, hi)
+            yhat = m.render(rotor_input(tk["x"], mode, kind), theta, cut, hi)
+            tone_path = FIT / f"tone-{mode}.json"
+            if kind == "horn" and tone_path.exists():
+                yhat = scipy.signal.sosfilt(shelf_sos(json.loads(tone_path.read_text())["horn"][o]), yhat)
             print(f"{mode} {kind} {o}: held-out [all, <400, 400-2k, 2k-6k, >6k] {nmse_db(tk[o][cut:hi], yhat)}")
             print(f"{mode} {kind} {o}: tone re the pedal at {', '.join(map(str, TONE_BANDS))} Hz: {tone_db(tk[o][cut:hi], yhat)}")
+
+
+# --- the crossover and the horn's shelf ---------------------------------------------------------------
+# Each rotor hears the input through the pedal's crossover: the horn has almost nothing under 300 Hz
+# (−57 dB at 125 Hz re 1 kHz), the drum almost nothing over 3 kHz. The model puts a crossover ahead
+# of each rotor, in the fit and in the engine (its phase in the band is the filters' to absorb): the
+# horn's moving paths' short filters leaked −15 to −20 dB of low end without it, the drum's filters
+# treble. A 4th-order Butterworth each, the corners fitted once as filters after the unfiltered
+# model (the leak brought under the pedal's level, the band kept): the horn's high-pass the mean of
+# its two outputs'. After the horn, a high shelf per output for what least squares leaves out of
+# its top (fit_rt2.py tone). RBJ designs, as src/dsp/BiquadChain.h.
+
+CROSSOVER = {"m1": (482.6, 2752.5), "m2": (532.5, 2513.1), "m3": (471.6, 2906.4)}   # horn high-pass, drum low-pass (Hz)
+BUTTER4_Q = (0.54119610, 1.3065630)
+SHELF_Q = 0.7071
+TONE_FINE = (80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000,
+             6300, 8000, 10000, 12500)
+
+
+def rbj(kind, hz, fs, q, gain_db=0.0):
+    """One biquad as BiquadChain.h designs it, as an sos row (b0, b1, b2, 1, a1, a2)."""
+    w = 2 * np.pi * hz / fs
+    c, alpha, a = np.cos(w), np.sin(w) / (2 * q), 10 ** (gain_db / 40)
+    if kind == "lp":
+        b, d = [(1 - c) / 2, 1 - c, (1 - c) / 2], [1 + alpha, -2 * c, 1 - alpha]
+    elif kind == "hp":
+        b, d = [(1 + c) / 2, -(1 + c), (1 + c) / 2], [1 + alpha, -2 * c, 1 - alpha]
+    else:  # high shelf
+        r = 2 * np.sqrt(a) * alpha
+        b = [a * ((a + 1) + (a - 1) * c + r), -2 * a * ((a - 1) + (a + 1) * c), a * ((a + 1) + (a - 1) * c - r)]
+        d = [(a + 1) - (a - 1) * c + r, 2 * ((a - 1) - (a + 1) * c), (a + 1) - (a - 1) * c - r]
+    return np.r_[b, d] / d[0]
+
+
+def crossover_sos(mode, kind, fs=FS):
+    hz = CROSSOVER[mode][0 if kind == "horn" else 1]
+    return np.array([rbj("hp" if kind == "horn" else "lp", hz, fs, q) for q in BUTTER4_Q])
+
+
+def rotor_input(x, mode, kind):
+    """The input as the rotor hears it: through its side of the crossover."""
+    return scipy.signal.sosfilt(crossover_sos(mode, kind), x)
+
+
+def shelf_sos(t, fs=FS):
+    return np.array([rbj("shelf", t["shelf_hz"], fs, SHELF_Q, t["shelf_db"])])
+
+
+def bands_db(y, bands=TONE_FINE):
+    f, p = scipy.signal.welch(y, FS, nperseg=8192)
+    return np.array([10 * np.log10(p[(f >= b / 2 ** (1 / 6)) & (f < b * 2 ** (1 / 6))].mean() + 1e-30) for b in bands])
+
+
+def sos_db(sos, bands=TONE_FINE):
+    return 20 * np.log10(np.abs(scipy.signal.sosfreqz(sos, worN=np.asarray(bands, float), fs=FS)[1]) + 1e-12)
+
+
+def cmd_tone(mode):
+    """The horn's shelf per output, on the horn take's held-out part, from 630 Hz up (under it the
+    drum covers the horn at every Balance but 5:00) → fit/tone-MODE.json."""
+    horn, _ = exported(mode)
+    out = {"horn": {}}
+    tk = load(f"{mode}-horn-noise")
+    theta = angles(tk, HORN_HZ)
+    lo, cut, hi = split(tk)
+    f = np.asarray(TONE_FINE, float)
+    x = rotor_input(tk["x"], mode, "horn")
+    for o in "AB":
+        yhat = horn[o].render(x, theta, cut, hi)
+        target = bands_db(tk[o][cut:hi]) - bands_db(yhat)
+        def res(p):
+            return np.where(f >= 630, sos_db(shelf_sos(dict(shelf_hz=p[0], shelf_db=p[1]))) - target, 0.0)
+        p = scipy.optimize.least_squares(res, [2000.0, 2.0], bounds=([400, -6], [8000, 9])).x
+        t = dict(shelf_hz=round(float(p[0]), 1), shelf_db=round(float(p[1]), 2))
+        out["horn"][o] = t
+        after = bands_db(tk[o][cut:hi]) - bands_db(scipy.signal.sosfilt(shelf_sos(t), yhat))
+        print(f"{mode} horn {o}: {t}")
+        print(f"   model − pedal before {' '.join(f'{v:+.1f}' for v in -target)}")
+        print(f"   model − pedal after  {' '.join(f'{-v:+.1f}' for v in after)}", flush=True)
+    print(f"   bands {' '.join(map(str, TONE_FINE))}")
+    (FIT / f"tone-{mode}.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
 # --- NAM-X's tables -------------------------------------------------------------------------------
@@ -425,6 +536,7 @@ def cmd_write():
     for mode in ("m1", "m2", "m3"):
         paths = json.loads((FIT / f"paths-{mode}.json").read_text())
         f = np.load(FIT / f"filters-{mode}.npz")
+        tone = json.loads((FIT / f"tone-{mode}.json").read_text())
         P, R = mode.upper(), len(paths["reflections"])
         g_h = 10 ** ((-CHAIN_DB - HORN_REF_DB + MODE_DB[mode]) / 20)
         g_d = 10 ** ((-CHAIN_DB - DRUM_REF_DB + MODE_DB[mode]) / 20)
@@ -451,7 +563,9 @@ def cmd_write():
             f"{{{bank('REFLECTION_GAINS_A', 'REFLECTION_BASIS_A', RANK['reflection'])}, "
             f"{bank('REFLECTION_GAINS_B', 'REFLECTION_BASIS_B', RANK['reflection'])}}}, "
             f"{bank('DRUM_GAINS', 'DRUM_BASIS', RANK['drum'])}, "
-            f"{{{P}_HORN_STATIC_A.data(), {P}_HORN_STATIC_B.data()}}, {P}_DRUM_STATIC.data()}}")
+            f"{{{P}_HORN_STATIC_A.data(), {P}_HORN_STATIC_B.data()}}, {P}_DRUM_STATIC.data(), "
+            f"{CROSSOVER[mode][0]}f, {CROSSOVER[mode][1]}f, "
+            f"{{{{" + ", ".join(f"{{{tone['horn'][o]['shelf_hz']}f, {tone['horn'][o]['shelf_db']}f}}" for o in "AB") + "}}}")
     out.append("// clang-format on\n\n")
     out.append("inline constexpr std::array<ModeTables, 3> MODES{{\n" + ",\n".join(rows) + "}};\n")
     out.append("// END GENERATED\n\n} // namespace namx::rt2\n")
@@ -462,13 +576,13 @@ def cmd_write():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("command", nargs="?", choices=("paths", "filters", "check"))
+    ap.add_argument("command", nargs="?", choices=("paths", "filters", "tone", "check"))
     ap.add_argument("mode", nargs="?", choices=("m1", "m2", "m3"))
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
     if args.write:
         cmd_write()
     elif args.command and args.mode:
-        {"paths": cmd_paths, "filters": cmd_filters, "check": cmd_check}[args.command](args.mode)
+        {"paths": cmd_paths, "filters": cmd_filters, "tone": cmd_tone, "check": cmd_check}[args.command](args.mode)
     else:
         ap.print_help()

@@ -9,6 +9,7 @@
 #include <span>
 #include <vector>
 
+#include "BiquadChain.h"
 #include "Rt2RotaryData.h"
 
 namespace namx::rt2
@@ -19,13 +20,15 @@ namespace namx::rt2
 // microphones in a room:
 //
 //   input → hard clip (the input's ceiling) → Drive (a level-compensated clipper) →
+//   crossover (high-pass to the horn, low-pass to the drum) →
 //     horn:  the microphone's own direct path, its delay a V over one turn (the microphone
 //            almost touches the horn's circle), plus the room's reflections, each a moving
 //            delay d(θ) = T − S·cos 2π(θ − φ) of its own;
 //     drum:  one moving path;
 //   each path read at its delay, split into angle components (1, cos, sin of θ − φ …), each
-//   component through its own measured filter, plus a fixed filter for what doesn't move
-//   (Rt2RotaryData.h, fitted by tools/capture/fit_rt2.py) → Balance → Level.
+//   component through its own measured filter, plus a fixed filter per rotor for what doesn't
+//   move (Rt2RotaryData.h, fitted by tools/capture/fit_rt2.py) → the horn's high shelf →
+//   Balance → Level.
 //
 // Output A is one microphone (also the pedal's mono output), B the other, 0.17 turn (62°)
 // round the horn from it. The rotors turn at the Slow or Fast knob's speed, the drum a fixed
@@ -41,9 +44,11 @@ inline constexpr float DRUM_RATIO_SLOW = 1.0270f;
 inline constexpr float DRUM_RATIO_FAST = 1.0871f;
 // Level (dB re 12:00): 7:00 mutes, the rest a plain gain, flat within 0.1 dB.
 inline constexpr std::array<float, 5> LEVEL_DB{-120.0f, -10.51f, 0.0f, 5.25f, 6.74f};
-// Balance (dB re 12:00): each rotor's gain; 7:00 the drum alone, 5:00 the horn alone.
-inline constexpr std::array<float, 5> BALANCE_HORN_DB{-120.0f, -10.3f, 0.0f, 4.3f, 5.9f};
-inline constexpr std::array<float, 5> BALANCE_DRUM_DB{7.3f, 5.8f, 0.0f, -8.1f, -120.0f};
+// Balance (dB re 12:00): each rotor's gain; 7:00 the drum alone, 5:00 the horn alone. The first
+// session's chord tones per position, re the isolated session's 12:00 (the model's): its ends
+// from noise (horn +6.2, drum +5.8); the first session's 12:00 had 1.5 dB less drum, 0.3 more horn.
+inline constexpr std::array<float, 5> BALANCE_HORN_DB{-120.0f, -10.0f, 0.0f, 4.6f, 6.2f};
+inline constexpr std::array<float, 5> BALANCE_DRUM_DB{5.8f, 4.3f, 0.0f, -9.6f, -120.0f};
 
 // The input clips (hard) at +2.25 dB re the guitar's peak: clean at 0 dB, ~3 % THD at +3 dB.
 // NAM-X's signal puts the guitar's peak at REFERENCE_DBFS.
@@ -193,6 +198,9 @@ private:
         size_t rows = 0; // components per sample, all paths
         Filter horn_static[2], drum_static;
         size_t static_length = 0;
+        // The crossover ahead of each rotor, and the horn's shelf after it per output.
+        BiquadChain<2> horn_cross, drum_cross;
+        std::array<BiquadChain<1>, 2> horn_shelf;
     };
 
     static Filter resample(std::span<const float> taps48, int lag0, double rate, size_t advance);
@@ -202,14 +210,14 @@ private:
     void turn_rotors(const Settings& s, size_t n);
     void prepare_drive(const Settings& s);
     float drive_sample(float x) const;
-    void mix_statics(const Mode& m, const Settings& s);
 
     double fs = 48000.0;
     std::array<Mode, 3> modes;
     int active = -1;
 
-    // The input after the clip and Drive: a power-of-two ring for the paths' reads.
-    std::vector<float> line;
+    // The input after the clip, Drive and each side of the crossover: power-of-two rings for the
+    // horn's and the drum's paths' reads.
+    std::vector<float> horn_line, drum_line;
     size_t mask = 0, write = 0;
 
     // Per bank and rank: its last (length − 1) sums, then this chunk's.
@@ -217,11 +225,12 @@ private:
     // This chunk's components, path by path: rows × CHUNK.
     std::vector<float> comps;
 
-    // The fixed filters: the processed input's history, and the horn's and drum's filters
-    // mixed for the current Balance (per output).
-    std::vector<float> plain;
-    std::array<std::vector<float>, 2> statics;
-    float statics_horn = -1.0f, statics_drum = -1.0f;
+    // The fixed filters' inputs: each side of the crossover's history, then this chunk's.
+    std::vector<float> horn_plain, drum_plain;
+
+    // The crossover's and the horn's shelves' state.
+    BiquadChainState<2> horn_cross_state, drum_cross_state;
+    std::array<BiquadChainState<1>, 2> shelf_state;
 
     // Drive, per block.
     float drive_into = 0.0f, drive_soft = 1.0f, drive_bias = 0.0f, drive_norm = 1.0f;

@@ -23,6 +23,10 @@ float lagrange(float p0, float p1, float p2, float p3, float f) {
     return a * p0 + b * p1 + c * p2 + d * p3;
 }
 
+// The crossover (4th-order Butterworth pairs) and the horn's shelf (S = 1), as fit_rt2.py.
+constexpr std::array<float, 2> BUTTER4_Q{0.54119610f, 1.3065630f};
+constexpr float SHELF_Q = 0.7071f;
+
 size_t round_up8(size_t n) {
     return (n + 7) / 8 * 8;
 }
@@ -168,6 +172,20 @@ void Engine::build(size_t index, const ModeTables& t) {
     }
     m.drum_static = resample({t.drum_static, STATIC_TAPS}, 0, fs, advance_for(0, fs));
     m.static_length = m.drum_static.taps.size();
+    // The crossover ahead of each rotor (on its line in process(); folded into its fixed filter
+    // here) and the horn's shelf after it. The chains keep their absolute response.
+    m.horn_cross.design({{{FilterKind::HIGH_PASS, t.horn_hp_hz, BUTTER4_Q[0]},
+                          {FilterKind::HIGH_PASS, t.horn_hp_hz, BUTTER4_Q[1]}}},
+                        fs);
+    m.drum_cross.design({{{FilterKind::LOW_PASS, t.drum_lp_hz, BUTTER4_Q[0]},
+                          {FilterKind::LOW_PASS, t.drum_lp_hz, BUTTER4_Q[1]}}},
+                        fs);
+    m.horn_cross.gain = m.drum_cross.gain = 1.0f;
+    for (size_t o = 0; o < 2; ++o) {
+        const HornTone& h = t.horn_tone[o];
+        m.horn_shelf[o].design({{{FilterKind::HIGH_SHELF, h.shelf_hz, SHELF_Q, h.shelf_db}}}, fs);
+        m.horn_shelf[o].gain = 1.0f;
+    }
 }
 
 void Engine::prepare(double rate) {
@@ -190,26 +208,31 @@ void Engine::prepare(double rate) {
         rows = std::max(rows, m.rows);
     }
     comps.assign(rows * CHUNK, 0.0f);
-    plain.assign(static_length - 1 + CHUNK, 0.0f);
-    for (auto& s : statics) {
-        s.assign(static_length, 0.0f);
-    }
-    statics_horn = statics_drum = -1.0f;
+    horn_plain.assign(static_length - 1 + CHUNK, 0.0f);
+    drum_plain.assign(static_length - 1 + CHUNK, 0.0f);
     // The input line: the longest read (reflections reach ~17 ms) plus the read-ahead.
     const auto need = static_cast<size_t>(std::ceil(25.0 * fs / 1000.0)) + 256;
     size_t size = 1;
     while (size < need) {
         size <<= 1;
     }
-    line.assign(size, 0.0f);
+    horn_line.assign(size, 0.0f);
+    drum_line.assign(size, 0.0f);
     mask = size - 1;
     reset();
 }
 
 void Engine::reset() {
-    std::fill(line.begin(), line.end(), 0.0f);
+    std::fill(horn_line.begin(), horn_line.end(), 0.0f);
+    std::fill(drum_line.begin(), drum_line.end(), 0.0f);
     std::fill(sums.begin(), sums.end(), 0.0f);
-    std::fill(plain.begin(), plain.end(), 0.0f);
+    std::fill(horn_plain.begin(), horn_plain.end(), 0.0f);
+    std::fill(drum_plain.begin(), drum_plain.end(), 0.0f);
+    horn_cross_state.reset();
+    drum_cross_state.reset();
+    for (auto& h : shelf_state) {
+        h.reset();
+    }
     write = 0;
 }
 
@@ -278,36 +301,24 @@ float Engine::drive_sample(float x) const {
     return u * REFERENCE;
 }
 
-void Engine::mix_statics(const Mode& m, const Settings& s) {
-    if (s.horn_gain == statics_horn && s.drum_gain == statics_drum) {
-        return;
-    }
-    statics_horn = s.horn_gain;
-    statics_drum = s.drum_gain;
-    const size_t len = m.static_length;
-    for (size_t o = 0; o < 2; ++o) {
-        for (size_t i = 0; i < len; ++i) {
-            statics[o][i] =
-                s.horn_gain * m.horn_static[o].taps[i] + s.drum_gain * m.drum_static.taps[i];
-        }
-    }
-}
-
 void Engine::process(const float* in, float* a, float* b, size_t n, const Settings& s) {
     // audio thread
-    if (line.empty()) {
+    if (horn_line.empty()) {
         return;
     }
     if (s.mode != active) {
         active = s.mode;
         std::fill(sums.begin(), sums.end(), 0.0f);
-        statics_horn = statics_drum = -1.0f;
+        horn_cross_state.reset();
+        drum_cross_state.reset();
+        for (auto& h : shelf_state) {
+            h.reset();
+        }
     }
     Mode& m = modes[static_cast<size_t>(active)];
     const size_t outputs = b ? 2 : 1;
     const auto rate_ms = static_cast<float>(fs / 1000.0);
     prepare_drive(s);
-    mix_statics(m, s);
     const size_t static_len = m.static_length;
     for (size_t done = 0; done < n;) {
         const size_t count = std::min(CHUNK, n - done);
@@ -327,7 +338,12 @@ void Engine::process(const float* in, float* a, float* b, size_t n, const Settin
         // Each path's components for the whole chunk (the line fills as it goes): row c of
         // `comps` is component c, sample by sample.
         for (size_t i = 0; i < count; ++i) {
-            line[write] = x_chunk[i];
+            const float to_horn = horn_cross_state.process(x_chunk[i], m.horn_cross);
+            const float to_drum = drum_cross_state.process(x_chunk[i], m.drum_cross);
+            horn_line[write] = to_horn;
+            drum_line[write] = to_drum;
+            horn_plain[static_len - 1 + i] = to_horn;
+            drum_plain[static_len - 1 + i] = to_drum;
             size_t row = 0;
             for (size_t k = 0; k < m.paths.size(); ++k) {
                 const Path& p = m.paths[k];
@@ -346,6 +362,7 @@ void Engine::process(const float* in, float* a, float* b, size_t n, const Settin
                 const float frac = delay - static_cast<float>(whole);
                 // Newest at write; the read sits between `whole` and `whole + 1` samples back.
                 const size_t at = write - whole;
+                const std::vector<float>& line = p.horn ? horn_line : drum_line;
                 const float v = lagrange(line[(at + 1) & mask], line[at & mask],
                                          line[(at - 1) & mask], line[(at - 2) & mask], frac);
                 float* col = &comps[row * CHUNK + i];
@@ -364,7 +381,6 @@ void Engine::process(const float* in, float* a, float* b, size_t n, const Settin
                 }
                 row += 2 * p.order + 1;
             }
-            plain[static_len - 1 + i] = x_chunk[i];
             write = (write + 1) & mask;
         }
         // Each bank's rank sums: its gains (rank × its components) times the components.
@@ -413,13 +429,20 @@ void Engine::process(const float* in, float* a, float* b, size_t n, const Settin
                 }
             }
         }
+        // Each rotor's fixed filter on its side of the crossover (the drum's is the same on both
+        // outputs); the horn's shelf on its whole sound, per output.
+        std::array<float, CHUNK> drum_all{};
+        for (size_t i = 0; i < count; ++i) {
+            drum_all[i] =
+                drum[0][i] + dot(m.drum_static.taps.data(), drum_plain.data() + i, static_len);
+        }
         std::array<float*, 2> outs{a, b};
         for (size_t o = 0; o < outputs; ++o) {
-            const float* taps = statics[o].data();
+            const float* taps = m.horn_static[o].taps.data();
             for (size_t i = 0; i < count; ++i) {
-                const float fixed = dot(taps, plain.data() + i, static_len);
-                outs[o][done + i] =
-                    s.level * (s.horn_gain * horn[o][i] + s.drum_gain * drum[o][i] + fixed);
+                const float horn_all = shelf_state[o].process(
+                    horn[o][i] + dot(taps, horn_plain.data() + i, static_len), m.horn_shelf[o]);
+                outs[o][done + i] = s.level * (s.horn_gain * horn_all + s.drum_gain * drum_all[i]);
             }
         }
         // Keep each buffer's last (length − 1) values for the next chunk.
@@ -430,7 +453,10 @@ void Engine::process(const float* in, float* a, float* b, size_t n, const Settin
                 std::memmove(row, row + count, (bank.length - 1) * sizeof(float));
             }
         }
-        std::memmove(plain.data(), plain.data() + count, (static_len - 1) * sizeof(float));
+        std::memmove(horn_plain.data(), horn_plain.data() + count,
+                     (static_len - 1) * sizeof(float));
+        std::memmove(drum_plain.data(), drum_plain.data() + count,
+                     (static_len - 1) * sizeof(float));
         done += count;
     }
 }

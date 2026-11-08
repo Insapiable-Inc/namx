@@ -44,6 +44,14 @@ struct Bank
     size_t rank;
 };
 
+// The high shelf after the horn, per output: what least squares leaves out of its top (fit_rt2.py
+// tone). An RBJ biquad (BiquadChain.h), S = 1.
+struct HornTone
+{
+    float shelf_hz;
+    float shelf_db;
+};
+
 // One Mode's measurements. The direct paths and the reflections per output (A, B); the drum
 // is the same on both (measured: within 0.1 dB), as are the drum's fixed filter.
 struct ModeTables
@@ -59,6 +67,11 @@ struct ModeTables
     Bank drum;
     std::array<const float*, 2> horn_static;
     const float* drum_static;
+    // The crossover ahead of the rotors (the filters were fitted to its output): a 4th-order
+    // Butterworth high-pass to the horn, low-pass to the drum.
+    float horn_hp_hz;
+    float drum_lp_hz;
+    std::array<HornTone, 2> horn_tone;
 };
 
 } // namespace namx::rt2
