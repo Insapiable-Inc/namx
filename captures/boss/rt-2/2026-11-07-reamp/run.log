@@ -1,5 +1,5 @@
 
-=== 2026-11-07T17:22:54 · run /home/silvercobraa/Git/namx/tools/capture/plans/rt-2-reamp.json · tool 349ac9c22dca0896d35b40d09f7abfd66720790b
+=== 2026-11-07T17:22:54 · run tools/capture/plans/rt-2-reamp.json · tool 349ac9c22dca0896d35b40d09f7abfd66720790b
 
 [1/19] bypass-dynamics: captures/di/dynamics.wav, 40.0 s
   pedal OFF (bypassed)
@@ -142,4 +142,4 @@
   pedal peak -25.4 dBFS · B -25.3 dBFS · loopback -25.2 dBFS · latency 449 samples (9.35 ms) · xruns 0
   Enter = next, r = redo: (Enter)
 
-All 19 takes are in /home/silvercobraa/Git/namx/captures/boss/rt-2/2026-11-07-reamp.
+All 19 takes are in captures/boss/rt-2/2026-11-07-reamp.

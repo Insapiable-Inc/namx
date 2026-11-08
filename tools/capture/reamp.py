@@ -82,7 +82,9 @@ def main():
             rig.pop("pedal_in_b", None)
         rig_path.write_text(json.dumps(rig, indent=2) + "\n")
         print(f"Session {session.relative_to(REPOSITORY)} ({'stereo' if stereo else 'mono'}).")
-    os.execv(sys.executable, capture + ["run", str(session), str(plan)])
+    # Paths from the repository root: run.log records them, and it's committed.
+    os.chdir(REPOSITORY)
+    os.execv(sys.executable, capture + ["run", str(session.relative_to(REPOSITORY)), str(plan.relative_to(REPOSITORY))])
 
 
 if __name__ == "__main__":
