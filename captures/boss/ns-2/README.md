@@ -107,6 +107,8 @@ to hear. NAM-X's model stays. What it misses in playing is under the threshold, 
 amp's gain makes audible only in the tails and in the hiss between notes; the history probes'
 creep is still the clearest structural gap.
 
+The attempts, the evidence for a new law and how to continue: [`HANDOFF.md`](HANDOFF.md).
+
 ## Send and Return
 
 The NS-2's detector listens to Input; Output is Return gated by it. Put a noisy pedal (or
