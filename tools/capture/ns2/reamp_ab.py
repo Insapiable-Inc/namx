@@ -1,13 +1,15 @@
 """The NS-2 reamps against NAM-X's Noise Gate (the NS-2 model): NAM-X's own processor rendered from
 each take's played signal at the take's settings (render_ns2), then compared with the pedal as a gain
 over time — the output re what the open path would give (the bypass take's chain applied to the played
-signal), in 10 ms windows, everything high-passed at 20 Hz: each time the pedal's gate switches, its DC
-level steps, and the interface's input coupling turns the step into a ~1 Hz swing (up to ~-65 dBFS, sub-audio,
-reported apart as "wobble"), which would otherwise hide the gating. The rig's floor (the pedal channel before the marker) is added to the
-model's output, so both read the floor where the gate has pushed the signal under it; windows whose
-open-path level isn't 6 dB over the floor are left out (nothing there to see). Writes WAV pairs
-(pedal, model, the pedal's unfiltered) for listening in SESSION/ab/, and the gain traces per take
-(input level, pedal and model gain, windows seen; 10 ms) in build-ns2/reamp-traces.npz.
+signal), in 20 ms windows, everything through one 60 Hz high-pass run forward only. Each time the pedal's
+gate switches, its DC level steps: the interface's input coupling turns the step into a ~1 Hz swing (reported
+apart as "wobble") and its edge is a click up to ~30 dB over the input; a two-way filter would carry both back
+before the switch. The rig's floor (the pedal channel before the marker, through the same filter) is added to
+the model's output, so both read the floor where the gate has pushed the signal under it. Left out: windows
+whose open path isn't 12 dB over the floor, windows next to a level jump of 6 dB (a one-window slip there is
+tens of dB), and windows where the pedal is louder than the open path (a click, not a gain). Writes WAV pairs
+(pedal unfiltered, model) for listening in SESSION/ab/, and the gain traces per take (input level, pedal and
+model gain, windows scored; 20 ms) in build-ns2/reamp-traces.npz.
 
   reamp_ab.py [SESSION]   (default captures/boss/ns-2/2026-11-08-reamp)
 
@@ -21,9 +23,10 @@ OUT = SESSION / "ab"
 RATE = 48000
 REF_NAMX_DBFS = -6.0
 CLOCKS = ["7:00", "9:00", "12:00", "3:00", "5:00"]
-WINDOW = 480                      # 10 ms
-OVER_FLOOR_DB = 6.0
-HIGH_PASS = scipy.signal.butter(4, 20, "highpass", fs=48000, output="sos")
+WINDOW = 960                      # 20 ms
+OVER_FLOOR_DB = 12.0
+JUMP_DB = 6.0
+HIGH_PASS = scipy.signal.butter(4, 60, "highpass", fs=48000, output="sos")
 WOBBLE = scipy.signal.butter(4, 10, "lowpass", fs=48000, output="sos")
 BANDS = [80, 125, 200, 315, 500, 800, 1250, 2000, 3150, 5000, 8000, 12500]
 
@@ -57,13 +60,16 @@ def load(name):
     played, _ = soundfile.read(SESSION / "played" / f"{name}.wav", dtype="float64")
     lat = meta["latency_samples"]
     n = min(len(played), len(recorded) - lat)
-    pedal = scipy.signal.sosfiltfilt(HIGH_PASS, recorded[:, 0])
-    return meta, pedal[lat:lat + n], played[:n], pedal[:meta["marker_start"]], recorded[lat:lat + n, 0]
+    pedal = scipy.signal.sosfilt(HIGH_PASS, recorded[:, 0])
+    # The floor: the stretch before the marker, through the same filter once it has settled (100 ms).
+    return meta, pedal[lat:lat + n], played[:n], pedal[RATE // 10:meta["marker_start"]], recorded[lat:lat + n, 0]
 
 
 def chain_filter():
-    """The played → recorded response through the bypassed pedal (a 512-tap FIR, centred)."""
-    meta, pedal, played, _, _ = load("bypass-dynamics")
+    """The played → recorded response through the bypassed pedal (a 512-tap FIR, centred), from the
+    unfiltered recording (the high-pass is applied once, to every side, afterwards)."""
+    meta, _, played, _, raw = load("bypass-dynamics")
+    pedal = raw - raw.mean()
     f, pxy = scipy.signal.csd(played, pedal, RATE, nperseg=8192)
     _, pxx = scipy.signal.welch(played, RATE, nperseg=8192)
     h = np.fft.irfft(pxy / np.maximum(pxx, 1e-30 * pxx.max()))
@@ -72,7 +78,7 @@ def chain_filter():
 
 
 def through(h, x):
-    return scipy.signal.sosfiltfilt(HIGH_PASS, np.convolve(x, h)[256:256 + len(x)])
+    return scipy.signal.sosfilt(HIGH_PASS, np.convolve(x, h)[256:256 + len(x)])
 
 
 def render(played, meta):
@@ -104,7 +110,11 @@ def main():
         p_model_floor = p_model + floor
         ref_played = 10 ** (meta["ref_dbfs"] / 20)
         level_in = db(window_power(played[a:])) - 20 * np.log10(ref_played) + 3.0   # sine rms → peak, roughly
-        seen = db(p_open) > db(floor) + OVER_FLOOR_DB
+        open_db = db(p_open)
+        jump = np.abs(np.diff(open_db, prepend=open_db[0])) > JUMP_DB
+        jump = jump | np.r_[jump[1:], False] | np.r_[False, jump[:-1]]
+        click = p_pedal > p_open * 10 ** (3 / 10)
+        seen = (open_db > db(floor) + OVER_FLOOR_DB) & ~jump & ~click
         gain_pedal = db(p_pedal) - db(p_open)
         gain_model = db(p_model_floor) - db(p_open)
         d = gain_model - gain_pedal
@@ -128,7 +138,7 @@ def main():
     np.savez_compressed("build-ns2/reamp-traces.npz", **{f"{k}.{i}": v for k, t in traces.items()
                                                 for i, v in enumerate(t[:4])},
                         **{f"{k}.opens": t[4] for k, t in traces.items()})
-    print("gain = output re the open path, 10 ms windows where that is 6 dB over the rig's floor; "
+    print("gain = output re the open path, 20 ms windows where that is 12 dB over the rig's floor (no level jump or click); "
           "d = model − pedal (dB)")
     print(f"{'take':34s} energy │ input over threshold: share  med d  p95|d|  >3dB │ under: share  med d  p95|d|  >3dB │ wobble")
     for name, energy, stats, _, wobble in rows:
