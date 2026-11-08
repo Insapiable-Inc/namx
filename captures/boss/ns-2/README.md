@@ -9,6 +9,7 @@ Reduction unless a take says otherwise:
 | [`2026-10-27-dynamics/`](2026-10-27-dynamics/) | notes that decay like a real string per Threshold and Decay position, light picking, a phrase, a slow staircase at three Decay positions, Decay at Threshold 5:00 |
 | [`2026-10-30-threshold-locator/`](2026-10-30-threshold-locator/) | true bypass and 2 dB steps at Threshold 3:00; partial-opening trajectories above the coherent noise estimate |
 | [`2026-10-30-history/`](2026-10-30-history/) | matched quiet/loud history at −56/−54/−44 dB, both Decay extremes, and a closing true-bypass check |
+| [`2026-11-08-reamp/`](2026-11-08-reamp/) | the guitar DI dataset through the pedal (22 takes): every segment at Threshold and Decay 12:00, then Threshold 5:00 and 3:00 with Decay 7:00, 12:00, 3:00 — NAM-X's model against it below |
 
 Same rig and playback level as the other pedals ([`tools/capture/README.md`](../../../tools/capture/README.md)).
 Plans: `tools/capture/plans/ns-2.json` (36 takes), `ns-2-dynamics.json` (25). Analysis:
@@ -42,6 +43,41 @@ contains equations, rejected parameter sets and reproducible validation results.
 No additional captures are requested.
 
 ![NS-2: staircases per Threshold, the model against the pedal](2026-10-27/fit/ns-2.svg)
+
+## The reamp against NAM-X (2026-11-08)
+
+The guitar DI dataset through the pedal and through NAM-X's own processor
+(`tools/capture/render_ns2.cpp` runs `NoiseGateProcessor` as the app does;
+`tools/capture/ns2/reamp_ab.py` compares them and writes listening pairs to `2026-11-08-reamp/ab/`).
+The gain is the output re the open path (the bypass take's chain applied to the played signal), in
+10 ms windows, both high-passed at 20 Hz, the rig's floor added to the model; windows whose open path
+isn't 6 dB over the floor are left out.
+
+- **While the input is over the threshold** — nearly all of the playing at 12:00 and 3:00 — the model
+  is the pedal: median +0.0 to +0.2 dB, 95 % of windows within 0.6 dB, none 3 dB off, in all 18
+  playing takes. The whole takes' energy within +0.1 to +0.2 dB.
+- **At Threshold 5:00 the model turns down too little.** A note dying through the threshold: the pedal
+  starts sliding a few dB under it and ends 10–20 dB down; the model holds until its hysteresis lets
+  go, 0.3–1 s later, and ends 5–10 dB down (the study's "closes ~1 s late", now in playing). Soft
+  notes that never reach the threshold: the pedal 13–24 dB down, the model 5–10. Over the windows
+  under the threshold: p95 |model − pedal| 7.8 dB (notes), 8.1 (dynamics), a quarter more than
+  3 dB off, all but a few with the model the louder. Palm-muted chugs at 5:00 match (p95 0.5 dB).
+  At 3:00 (Decay 7:00, 12:00, 3:00) the few windows under the threshold are within ~1 dB but the
+  stabs' (p95 6.9 dB, 3 windows).
+- **At 12:00 the gating can't be seen:** the threshold sits at the guitar's own hum (the noise
+  segment reaches the pedal at about −85 dBFS, under the rig's floor), so the noise takes read the
+  floor (flagged silent by `run`, as expected).
+- **The open path is flat in playing:** with the same file, on re bypass +0.55 dB at 80 Hz, +0.31 at
+  2 kHz, +0.39 at 8 kHz, +0.44 at 12.5 kHz (35 dB over the floor at 8 kHz). The model's high shelf
+  (−1.2 dB at 8 kHz, −2.5 at 12.5, from the −12 dB sweeps above) makes it 1.5 dB darker at 8 kHz and
+  3–5 dB at 12.5 kHz. Likely the sweeps' level: at −12 dB re the guitar's peak a sweep's top
+  octaves are far hotter than a guitar's, and the open path already distorts near the peak (the
+  3 kHz fundamental 7 dB down at 0 dB) — slew limiting, not a filter. Not changed: the model's sound
+  was liked by ear (2026-11-03); an A/B first.
+- **Each switch steps the pedal's DC level:** through the interface's input coupling a ~1 Hz swing,
+  its peak −36 to −48 dB re the take's (bypass: −75 dB), sub-audio; not modelled.
+- The distortion at the guitar's full peak isn't reached: the DI segments peak 4.6–12.4 dB under
+  the reference.
 
 ## Send and Return
 
