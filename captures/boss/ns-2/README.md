@@ -109,6 +109,74 @@ creep is still the clearest structural gap.
 
 The attempts, the evidence for a new law and how to continue: [`HANDOFF.md`](HANDOFF.md).
 
+### Offline control candidate: rectified average (2026-11-08)
+
+An A/B candidate is ready for listening; the application's default is unchanged. The user supplied
+the [NS-2 schematic](https://schematicsonline.com/wp-content/uploads/2022/11/Boss-NS-2-Noise-Supressor.pdf).
+Its rectifier, C19 charging/discharging network and linear-control VCA motivated examining the
+rectified waveform as well as its peak. The
+[Mitsubishi databook](https://bitsavers.trailing-edge.com/components/mitsubishi/_dataBooks/1995_Mitsubishi_Sound_Processor_ICs.pdf),
+M5207L01 section, printed pages 4-204–4-213, confirms the VCA's linear amplitude control.
+This candidate is an empirical reduction, **not a simulation of that circuit**. Initial fits of a
+latched expander and two reduced diode/capacitor laws failed the older-take and 5:00 guitar limits.
+
+The candidate retains the current peak, fast and slow followers, knob maps, open gain and output
+shelf. It adds a 20 ms causal mean-absolute follower, `M`. With `P` the existing peak follower:
+
+```
+C = max(0, 20 log10(P / M) - 6)        # excess peak/mean ratio, dB
+if E > T + 1.29:       G = 0
+elif E - 2 C < T - 9.18:
+                      G approaches -7.56 dB with tau = 4.42 * Decay
+otherwise:            G holds its present value
+gain = +0.6 dB + G - 0.889 * max(0, T - V)
+```
+
+There is no binary latch in this closing control: a brief crossing causes only the reduction
+accumulated during that crossing. Strong peaks still open immediately. A first version that
+latched after a crest-dependent crossing had larger audio-rate/surrogate differences and was
+rejected. The 20 ms / 6 dB / 2 constants come from a coarse neighborhood screen, not component
+values; nearby settings also improve the 5:00 takes. No thresholds were refitted.
+
+`python3 tools/capture/ns2/refit.py score candidate` reproduces the scores, and
+`python3 tools/capture/ns2/verify_candidate.py` checks the handoff's numerical gates (requiring
+both 5:00 takes below 1.8 dB to make “clearly under 1.9” concrete):
+
+| RMS error, dB | current | candidate |
+|---|---:|---:|
+| older median | 1.815 | 1.767 |
+| history median / mean | 0.400 / 2.559 | 0.400 / 2.559 |
+| reamp median | 0.750 | 0.713 |
+| 5:00 notes | 1.934 | 1.445 |
+| 5:00 dynamics | 1.892 | 1.561 |
+| 12:00 stabs | 4.303 | 3.820 |
+| 3:00, Decay 7:00 funk | 3.361 | 3.329 |
+
+No older take or history group gets worse (apart from floating-point rounding). The largest
+reamp take regression is 0.002 dB. These are scores on the measured set used for selection, not
+an independent holdout. The history creep remains unresolved, and the fast-Decay funk barely
+changes; the clearest improvement is in the 5:00 notes and dynamics.
+
+The scratch C++ processor matches the 1 ms law's per-take RMS **scores** within 0.045 dB on
+the reamp, 0.037 dB on older takes, and 0.032 dB on the two complete history takes. On the reamp,
+the largest median absolute window difference is 0.0013 dB; the largest RMS window difference
+is 0.096 dB, so this is not a claim that every window agrees within 0.05 dB. Reset, block
+partitioning, stereo independence and finite output pass at 44.1/48/96 kHz; the proposed
+processor's default path is identical to the original in those checks. The unchanged app passes
+87 golden tests. A scratch `namx-bench` comparison at 48 kHz / 128 frames gives 1.32 microseconds
+per block for the candidate and 1.14 for the current gate.
+
+Listening triples are local, under `2026-11-08-reamp/ab/control-candidate/`: `pedal`, `namx` and
+`candidate` for 5:00 notes, 12:00 stabs, and 3:00 / Decay 7:00 funk. Each triple uses one common
+gain. Every side has the same causal 60 Hz high-pass; both C++ model outputs go through the
+bypass-chain FIR and retain the original shelf. `manifest.json` records gains and file hashes.
+
+The C++ integration is prepared in `build-ns2/dsp-candidate.patch`, with its checked source in
+`build-ns2/proposed/`. It has **not** been applied to `src/`: the checkout remains on
+`captures/reamps`, pending the branch-switch permission required by the handoff. Detailed local
+records: `build-ns2/candidate-validation.json`, `conduction-check.json`, `candidate-smoke.log`,
+`candidate-bench.log`, `golden-test.log`, and `sweep-reproduced.log`.
+
 ## Send and Return
 
 The NS-2's detector listens to Input; Output is Return gated by it. Put a noisy pedal (or
