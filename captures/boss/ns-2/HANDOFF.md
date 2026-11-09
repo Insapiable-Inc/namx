@@ -8,6 +8,114 @@ model does — by the numbers below — without getting worse on the older measu
 an A/B candidate for the user to judge by ear. Not a replacement: the user liked the current model
 by ear (2026-11-03), so it stays the default until they choose otherwise.
 
+## 0. Latest session: documented and stopped (2026-11-08)
+
+**Read this section before the original handoff below.** The user asked to document the state and
+stop this session. Do not continue fitting or integrate the candidate without a new request.
+The recommendation discussed was to stop adding complexity and judge the existing candidate by
+ear. No approval to switch branches, replace the default, or add a UI selector was received.
+
+**Checkout:** still `captures/reamps`; no branch was created or switched, no commit or merge was
+made, and `src/` is unchanged. A tested C++ integration patch is prepared but unapplied. The
+shipping model remains the default. Preserve unrelated untracked files; do not blanket-add or
+clean the checkout.
+
+### Result to retain
+
+An offline candidate adds a **20 ms mean-absolute detector** alongside the existing 50 ms peak
+follower. Above a 6 dB peak/mean ratio, twice the excess is subtracted from the fast level **for
+the closing decision only**. Strong peaks retain immediate opening. The binary latch is replaced
+by continuous closing control: `G` moves toward −7.56 dB only while the closing condition holds,
+otherwise retains its value, and resets to zero on opening. The old fast/slow followers, slow
+expander term, Threshold/Decay maps, open gain and output shelf are retained. The study's
+“Offline control candidate: rectified average” section gives the equation and qualifications.
+
+| RMS error, dB | current | candidate |
+|---|---:|---:|
+| older median | 1.8151 | 1.7669 |
+| history median / mean | 0.4005 / 2.5594 | 0.4005 / 2.5594 |
+| reamp median | 0.7498 | 0.7132 |
+| 5:00 notes | 1.9341 | 1.4453 |
+| 5:00 dynamics | 1.8922 | 1.5612 |
+| 12:00 stabs | 4.3034 | 3.8199 |
+| 3:00, Decay 7:00 funk | 3.3608 | 3.3291 |
+
+No older take or history group worsens; the largest reamp take increase is 0.002 dB. The audit
+passes all numerical scoring gates, with both 5:00 takes required below 1.8 dB. These are selection
+scores on the available recordings, not an independent holdout. The history creep is unresolved
+and the fast-Decay funk barely improves. No further complexity is justified by these results
+alone; a remaining audible mismatch would be the reason to revisit it.
+
+**C++ agreement:** maximum per-take RMS **score** differences are 0.045 dB on reamp, 0.037 on
+older, and 0.032 on the two complete history takes. Reamp maximum median absolute window
+difference is 0.0013 dB, but maximum RMS window difference is 0.096 dB. Do not describe this as
+every window agreeing within 0.05 dB. The candidate's state/reset, block partitioning, stereo
+independence and finite output checks pass at 44.1/48/96 kHz; its proposed default path is exactly
+the original in those checks. The unchanged application passes 87 golden tests. A scratch
+`namx-bench` comparison at 48 kHz / 128 frames gives 1.32 microseconds/block for the candidate,
+1.14 for the current gate. These checks do not constitute testing an applied integration patch.
+
+### Files and commands for resuming
+
+Repository changes, all uncommitted:
+
+- `tools/capture/ns2/refit.py`: moved CLI dispatch after `Setup` so `sweep` runs; added the
+  candidate law and `score candidate`. The original `score` and `sweep` tables were reproduced.
+- `tools/capture/ns2/rectified.py`: causal peak/mean feature calculation from played audio;
+  local cache `build-ns2/rectified-mean-20ms.npz`, invalidated by source file size/mtime.
+- `tools/capture/ns2/verify_candidate.py`: per-take acceptance audit, including every history
+  group; writes `build-ns2/candidate-validation.json`.
+- This handoff, the study `README.md`, and the listening manifest under the folder below.
+
+```sh
+python3 tools/capture/ns2/refit.py score
+python3 tools/capture/ns2/refit.py score candidate
+python3 tools/capture/ns2/verify_candidate.py
+```
+
+Local artifacts are in git-ignored `build-ns2/`; **retain this folder**, which currently contains
+the only saved C++ candidate and proposed integration:
+
+- `dsp-candidate.patch`: adds `src/dsp/Ns2ControlCandidate.h` and an opt-in
+  `set_control_candidate(bool)` path to `NoiseGateProcessor`; default is false, no UI changes.
+  `git apply --check build-ns2/dsp-candidate.patch` passed. The proposed source is in `proposed/`.
+- `Ns2ControlCandidate.h`, `Ns2GateTrialProcessor.{h,cpp}`: the compiled scratch implementation;
+  the trial processor has a distinct name so it can coexist with the shipping one.
+- `render_ns2_candidate.cpp` / `render_ns2_candidate`: full audio rendering, same threshold and
+  decay arguments as `render_ns2`, candidate enabled. `render_candidate_control.cpp` / `render_duty`:
+  gain-only rendering using that same candidate control header, arguments T in dB re peak and
+  Decay in ms. The `render_duty` name is historical; it now renders the final continuous law.
+- `check_duty.py`: compares the C++ control with the final 1 ms law on all three sets; uses
+  `crest_trial.py` and `control_trial.py`. Results: `conduction-check.{json,log}`.
+- `listen_candidate.py`: regenerates the three listening triples using the full C++ candidate
+  renderer and the baseline `build-ns2/render_ns2`.
+- `candidate_smoke.cpp` / `candidate_smoke`, `candidate-smoke.log`; `NamxBenchCandidate.cpp`,
+  `namx-bench-candidate`, `candidate-bench.log`; `golden-test.log`; `sweep-reproduced.log`.
+- `conduction-grid.{json,log}`: coarse sensitivity screen; final setting is 20 ms / weight 2 /
+  knee 6 dB. Earlier `vca`, `diode`, `series`, `crest` and latched `duty` trials are rejected
+  experiments, not alternative accepted coefficients.
+
+**Listening:** `captures/boss/ns-2/2026-11-08-reamp/ab/control-candidate/` contains pedal / NAM-X /
+candidate WAV triples for `threshold-0500-notes`, `threshold-1200-stabs`, and
+`threshold-0300-decay-0700-funk`. One common gain per triple; one causal 60 Hz high-pass on every
+side; both model outputs through the measured bypass FIR, retaining the old output shelf and
++0.6 dB open gain. `manifest.json` records processing, gains and WAV hashes. The audio is local.
+
+**The schematic is now available** (supersedes the missing-schematic suggestion in §6):
+[user-supplied PDF](https://schematicsonline.com/wp-content/uploads/2022/11/Boss-NS-2-Noise-Supressor.pdf),
+saved as `build-ns2/Boss-NS-2-Noise-Supressor.pdf`. The
+[Mitsubishi databook](https://bitsavers.trailing-edge.com/components/mitsubishi/_dataBooks/1995_Mitsubishi_Sound_Processor_ICs.pdf)
+is `build-ns2/Mitsubishi-Sound-Processor-ICs.pdf`; M5207L01 printed pages 4-204–4-213 describe the
+linear-control VCA. The candidate uses the rectifier insight but is **not a circuit simulation**.
+The separate attenuation-state and reduced diode/capacitor fits failed regressions; do not
+restart those searches as though they were untried.
+
+If the user later requests integration, confirm the existing branch permission state, create a
+DSP branch from `pedals/all` as §7 requires, and apply/review the prepared patch while preserving
+the analysis changes. Then wire reproducible renderer/benchmark selection and rerun checks on
+the actual integrated processor. `refit.py check` currently checks only the shipping baseline.
+The current render/benchmark candidate selection is scratch-only; app/UI exposure is undecided.
+
 ## 1. The current model (what NAM-X ships)
 
 `src/dsp/Ns2Gate.h` (constants, knob tables) and `src/dsp/NoiseGateProcessor.cpp` (per sample, per

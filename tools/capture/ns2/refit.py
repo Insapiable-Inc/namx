@@ -3,6 +3,7 @@ probes and the 11-08 reamp — so a law that fits one set can't quietly break an
 control rate on the detector's level (NAM-X runs per sample; check_engine compares the two).
 
   refit.py score [LAW]        the law's error per set and per take (default: baseline, NAM-X's model)
+                              candidate = peak + rectified mean, continuous closing control
   refit.py check              the baseline law here against NAM-X's own processor (render_ns2) on the reamp
   refit.py sweep              the 2026-11-08 search: NAM-X's law and the extended law (refitted, with per-knob
                               threshold corrections) with no detector change, a 150 Hz bass cut, a 1 ms attack
@@ -56,7 +57,39 @@ def baseline(levels, threshold, decay, gain0, p):
 
 
 BASELINE_P = np.array([7.56, 1.29, 10.47, 4.42, 0.889, 7.94])
-LAWS = {"baseline": (baseline, BASELINE_P)}
+
+
+@numba.njit(cache=True)
+def candidate(levels, threshold, decay, gain0, p):
+    """levels[:, 0] = peak dB, levels[:, 1] = peak/mean ratio dB.
+
+    Strong peaks open at once. The closing control accumulates only while the
+    peak/mean-dependent closing condition holds; otherwise it retains its value.
+    This removes the binary latch, so a brief crossing cannot start an entire
+    closing trajectory. The deeper-tail envelope keeps the shipping law.
+    """
+    weight, knee = p
+    fast = slow = -140.0
+    control = -7.56
+    out = np.empty(len(levels))
+    af = -np.expm1(-DT / decay)
+    av = -np.expm1(-DT / (decay * 7.94))
+    ag = -np.expm1(-DT / (decay * 4.42))
+    for i in range(len(levels)):
+        level = levels[i, 0]
+        crest = max(0.0, levels[i, 1] - knee)
+        fast = max(level, fast + (level - fast) * af)
+        slow = max(level, slow + (level - slow) * av)
+        if fast > threshold + 1.29:
+            control = 0.0
+        elif fast - weight * crest < threshold + 1.29 - 10.47:
+            control += (-7.56 - control) * ag
+        out[i] = gain0 + max(-140.0, control - 0.889 * max(0.0, threshold - slow))
+    return out
+
+
+CANDIDATE_P = np.array([2.0, 6.0])
+LAWS = {"baseline": (baseline, BASELINE_P), "candidate": (candidate, CANDIDATE_P)}
 
 
 # ---- scoring -----------------------------------------------------------------------------------------
@@ -72,7 +105,11 @@ def knob_maps(p_map=None):
 
 def predict(take, law, p, th):
     gain0 = take.get("gain0", REAMP_GAIN0)
-    return law(take["levels"], th[take["threshold"]], DECAY_S[take["decay"]], gain0, p)
+    levels = take["levels"]
+    if law is candidate:
+        from rectified import ratios
+        levels = np.column_stack((levels, ratios(sets())[take["name"]]))
+    return law(levels, th[take["threshold"]], DECAY_S[take["decay"]], gain0, p)
 
 
 WINDOW_MS = 20          # a 20 ms window of hiss 12 dB over the floor reads within ~1 dB; 10 ms at 6 dB didn't
@@ -182,17 +219,6 @@ def sweep():
         q = s.fit(s.start(), label=f"extended refit, {label}")
         print("   ", dict(zip(EXT_NAMES, np.round(q[:8], 3))), "switch Δ", np.round(q[8:13], 1), "slope Δ",
               np.round(q[13:18], 1), flush=True)
-
-
-if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "score"
-    if cmd == "check":
-        check()
-    elif cmd == "sweep":
-        sweep()
-    else:
-        law, p = LAWS[sys.argv[2] if len(sys.argv) > 2 else "baseline"]
-        score(law, p, verbose=True)
 
 
 # ---- fitting -----------------------------------------------------------------------------------------
@@ -381,3 +407,14 @@ class Setup:
         q = full(r.x)
         self.report(q, label)
         return q
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "score"
+    if cmd == "check":
+        check()
+    elif cmd == "sweep":
+        sweep()
+    else:
+        law, p = LAWS[sys.argv[2] if len(sys.argv) > 2 else "baseline"]
+        score(law, p, verbose=True)

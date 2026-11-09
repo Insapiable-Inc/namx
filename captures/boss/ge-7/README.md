@@ -141,7 +141,7 @@ The EQ's GE-7 type (`src/dsp/Ge7Eq.h`, branch `dsp/eq-ge7`); since 2026-11-03 th
 equalizer in NAM-X (the parametric EQ and the Type knob are gone): the 100–800 Hz sliders in
 the Equalizer card's main row, 1.6k–6.4k and Level in its first detail row (▾), on the
 pedal's printed scale, −15…+15, each mapped to the fitted wiper between the marks (Level to
-its measured dB).
+its measured dB) — until 2026-11-09, see "The controls" below.
 The circuit above is solved per sample: each branch is a zero-delay-feedback filter (a
 state-variable band-pass, the shelf a one-pole), so the shared loop through the op-amp
 closes in closed form and the bands interact as in the pedal. Against the fitted circuit:
@@ -151,3 +151,27 @@ with mixed settings, up to ~1.4 dB at 8–12 kHz (the digital filters' skirts ne
 the guitar's peak (re an assumed −6 dBFS post-amp peak) after each stage. Low Cut and High
 Cut follow it (the second detail row). The user, 2026-11-03: "despite not being 100 %
 accurate, all effects sound very good".
+
+### The controls: dB, ±15 on every band, movable frequencies (2026-11-09)
+
+The pedal's panel is not NAM-X's (the user: its imperfections aren't ours). The circuit is the
+measured one; what a knob means changed:
+
+- **A band's knob is in dB**: what the band does at its own frequency (the shelf: far above it;
+  half of it at 6.4 kHz) with the other bands at 0. `ge7::design` finds the wiper that gives it
+  (the gain rises with the wiper and mirrors about the centre: a bisection). Checked on the
+  digital filters: within 0.03 dB at every band's frequency from −15 to +15.
+- **Every band reaches ±15 dB.** The pedal's reach 12.5 (the shelf) to 15.6 (100 Hz) with the
+  others centred. Each branch's series resistance is set so its end of travel gives 15 (`rs`
+  beside `pedal_rs` in `Ge7Eq.h`): that changes a band only near the end — up to ±12 dB it is
+  within 0.1 dB of the pedal's circuit at every frequency (a mixed setting: 0.11 dB), and at
+  the very end the 800 Hz band's Q goes from 3.4 to 4.2. (Scaling each branch's coupling
+  instead moved every setting by up to 1.4 dB: not used.)
+- **Each band's frequency moves an octave either way** (a knob under its gain; the pedal's by
+  default: 91, 196, 370, 729, 1529, 3281 Hz and the shelf), its sqrt(L / C) kept, so the same Q.
+- **Level is its gain in dB** (the pedal's slider: most of its range next to the centre).
+
+Keys: `eq/gain1` … `eq/gain7`, `eq/level`, `eq/freq1` … `eq/freq7`. A preset or session saved
+on the printed scale (`eq/ge7Hz100` … `eq/ge7Level`) is converted on load to the dB its marks
+gave (`ge7::printed_mark_db`, `PresetSerializer::upgrade`): the same sound, but for the 0.1 dB
+above.

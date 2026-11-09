@@ -5,6 +5,8 @@
                                                     already recorded, r records it again; resumes after Ctrl+C
   tools/capture/reamp.py PEDAL [--date YYYY-MM-DD] [--session NAME]   reamp a pedal (NAME: a folder of
                                                     its own, e.g. a redo; default DATE-reamp)
+  tools/capture/reamp.py PEDAL --plan focused       the pedal's focused plan (plans/PEDAL-focused.json:
+                                                    excerpts chosen for the fit), session DATE-focused
 
 Creates the day's session on first use — captures/boss/PEDAL/DATE-reamp, from the rig as calibrated
 (same interface, cables, input gains and pads), recording Output B on input 1 for the stereo pedals
@@ -61,9 +63,12 @@ def main():
     ap.add_argument("pedal", choices=PEDALS + ["di"])
     ap.add_argument("--date", default=datetime.date.today().isoformat())
     ap.add_argument("--session", help="the session folder's name (default DATE-reamp)")
+    ap.add_argument("--plan", default="reamp", help="which of the pedal's plans: plans/PEDAL-PLAN.json")
     args = ap.parse_args()
-    session = REPOSITORY / "captures/boss" / args.pedal / (args.session or f"{args.date}-reamp")
-    plan = HERE / "plans" / f"{args.pedal}-reamp.json"
+    session = REPOSITORY / "captures/boss" / args.pedal / (args.session or f"{args.date}-{args.plan}")
+    plan = HERE / "plans" / f"{args.pedal}-{args.plan}.json"
+    if args.pedal != "di" and not plan.exists():
+        sys.exit(f"no plan {plan.relative_to(REPOSITORY)}")
     capture = [sys.executable, str(HERE / "capture.py")]
     if args.pedal == "di":
         record_dataset(capture)

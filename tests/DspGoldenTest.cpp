@@ -316,13 +316,16 @@ static unique_ptr<DriveProcessor> make_drive() {
     return fx;
 }
 
-// The GE-7: a mixed setting (boosts, cuts, the top shelf up, Level up) and the Low Cut.
+// The GE-7: a mixed setting (boosts, cuts, the top shelf down, Level up, two bands moved) and
+// the Low Cut.
 static unique_ptr<EQProcessor> make_eq_ge7() {
     auto fx = make_unique<EQProcessor>();
     const std::array<double, 8> sliders{-5.0, 10.0, 0.0, -10.0, 5.0, 15.0, -15.0, 5.0};
     for (size_t i = 0; i < sliders.size(); ++i) {
         fx->set_slider(i, sliders[i]);
     }
+    fx->set_frequency(1, 250.0);
+    fx->set_frequency(4, 1100.0);
     fx->set_cut(EQProcessor::Cut::LOW, 80.0);
     return fx;
 }
