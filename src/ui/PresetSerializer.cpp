@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include <QJsonArray>
 #include <QJsonValue>
@@ -9,6 +10,7 @@
 #include "AudioEngine.h"
 #include "Common.h"
 #include "Constants.h"
+#include "Ge7Eq.h"
 #include "KnobWidget.h"
 #include "TempoSync.h"
 #include "ToggleSwitch.h"
@@ -148,8 +150,35 @@ static void upgrade_reverb_type(QJsonObject& obj) {
     }
 }
 
+// The Equalizer's sliders were on the GE-7's printed scale until 2026-11-09 (the marks
+// aren't the dB they say): each becomes the dB its mark gave.
+static QJsonObject upgrade_eq(QJsonObject obj) {
+    QJsonObject eq = obj["eq"].toObject();
+    bool changed = false;
+    for (size_t i = 0; i < EQ_PRINTED_KEYS.size(); ++i) {
+        if (!eq.contains(EQ_PRINTED_KEYS[i])) {
+            continue;
+        }
+        const QString key = eq_slider_key(i);
+        if (!eq.contains(key)) {
+            eq[key] = ge7::printed_mark_db(i, eq[EQ_PRINTED_KEYS[i]].toDouble(0.0));
+        }
+        eq.remove(EQ_PRINTED_KEYS[i]);
+        changed = true;
+    }
+    if (changed) {
+        obj["eq"] = eq;
+    }
+    return obj;
+}
+
+QString eq_slider_key(size_t slider) {
+    return slider < ge7::BAND_COUNT ? QString("gain%1").arg(slider + 1) : QString("level");
+}
+
 QJsonObject upgrade(QJsonObject obj) {
     upgrade_reverb_type(obj);
+    obj = upgrade_eq(std::move(obj));
     QJsonObject delay = obj["delay"].toObject();
     if (!delay.contains("rightRatio")) {
         return obj;

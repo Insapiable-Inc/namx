@@ -4,7 +4,9 @@
 //
 //   render_ge7 HZ100 HZ200 HZ400 HZ800 HZ1600 HZ3200 HZ6400 LEVEL < mono.f32 > mono.f32
 //
-// The eight sliders on the pedal's printed scale (−15…+15); the Low and High Cut stay off. Input
+// The eight sliders on the pedal's printed scale (−15…+15), as set on the pedal for a capture: each
+// is given to the model as the dB its mark gives (ge7::printed_mark_db), the bands at the pedal's
+// frequencies; the Low and High Cut stay off. Input
 // and output: raw float32 mono at 48 kHz in NAM-X's scale, processed in 256-frame blocks. Build
 // from the repository root:
 //
@@ -25,7 +27,7 @@ int main(int argc, char** argv) {
     eq.set_sample_rate(48000.0);
     eq.set_enabled(true);
     for (size_t slider = 0; slider < 8; ++slider) {
-        eq.set_slider(slider, std::strtod(argv[slider + 1], nullptr));
+        eq.set_slider(slider, namx::ge7::printed_mark_db(slider, std::strtod(argv[slider + 1], nullptr)));
     }
     std::vector<float> in;
     float buf[4096];

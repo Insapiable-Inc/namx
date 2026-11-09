@@ -1368,42 +1368,59 @@ void MainWindow::setup_ui() {
     // EQ: the Boss GE-7 (Ge7Eq.h), then the Low and High Cut
     {
         using namespace NAMConstants;
-        // The sliders (keys stay: preset data): the bands, then Level.
-        static const std::array<std::pair<const char*, const char*>, ge7::SLIDER_COUNT> GE7{{
-            {"ge7Hz100", "100"},
-            {"ge7Hz200", "200"},
-            {"ge7Hz400", "400"},
-            {"ge7Hz800", "800"},
-            {"ge7Hz1600", "1.6k"},
-            {"ge7Hz3200", "3.2k"},
-            {"ge7Hz6400", "6.4k"},
-            {"ge7Level", "Level"},
-        }};
-        QList<KnobWidget*> sliders;
-        for (size_t i = 0; i < GE7.size(); ++i) {
-            KnobWidget* k =
-                late_knob("eq", GE7[i].first,
-                          new KnobWidget(GE7[i].second, ge7::SLIDER_MIN, ge7::SLIDER_MAX, 0.0, ""),
+        // The bands' names: their frequencies as measured on the pedal (its panel says 100,
+        // 200, 400, 800, 1.6k, 3.2k, 6.4k); the last is a shelf.
+        static const std::array<const char*, ge7::BAND_COUNT> BANDS{
+            "91", "196", "370", "729", "1.5k", "3.3k", "6.4k",
+        };
+        QList<KnobWidget*> gains, freqs;
+        for (size_t i = 0; i < ge7::BAND_COUNT; ++i) {
+            const bool shelf = i == ge7::SHELF;
+            KnobWidget* gain =
+                late_knob("eq", QString("gain%1").arg(i + 1),
+                          new KnobWidget(BANDS[i], ge7::SLIDER_MIN, ge7::SLIDER_MAX, 0.0, "dB"),
                           [this, i](double v) {
                               engine->get_eq().set_slider(i, v);
                           });
-            k->set_scroll_step(1.0);
-            k->setToolTip(i + 1 < GE7.size()
-                              ? QString("A model of a Boss GE-7 Equalizer, measured from the real "
-                                        "pedal: its %1 Hz slider, on the printed scale (-15 to "
-                                        "+15; the marks give a little less or more than they "
-                                        "say, and the bands interact and narrow as they're "
-                                        "pushed, as on the real pedal)%2")
-                                    .arg(GE7[i].second)
-                                    .arg(i == 6 ? " — a shelf: everything above it" : "")
-                              : QString("The GE-7's Level slider, on its printed scale (-15 to "
-                                        "+15 dB; most of its range is near the centre, as on the "
-                                        "real pedal)"));
-            sliders.push_back(k);
+            gain->set_scroll_step(0.5);
+            gain->setToolTip(
+                shelf ? QString("The top band of a Boss GE-7 Equalizer, measured from the real "
+                                "pedal: a shelf, in dB — what everything far above its frequency "
+                                "gets (half of it at the frequency itself)")
+                      : QString("A band of a Boss GE-7 Equalizer, measured from the real pedal, "
+                                "in dB: what it does at its own frequency with the other bands "
+                                "at 0. As on the pedal, the bands narrow as they're pushed and "
+                                "neighbours add up"));
+            gains.push_back(gain);
+            KnobWidget* freq = late_knob("eq", QString("freq%1").arg(i + 1),
+                                         new KnobWidget(QString("%1 Freq").arg(BANDS[i]),
+                                                        ge7::BAND_HZ[i] / ge7::FREQUENCY_SPAN,
+                                                        ge7::BAND_HZ[i] * ge7::FREQUENCY_SPAN,
+                                                        ge7::BAND_HZ[i], "Hz"),
+                                         [this, i](double v) {
+                                             engine->get_eq().set_frequency(i, v);
+                                         });
+            freq->set_log_taper(true);
+            freq->set_value_formatter(hz_label());
+            freq->setToolTip(QString("Where the band above sits: the pedal's own frequency by "
+                                     "default, an octave either way%1")
+                                 .arg(shelf ? " (the shelf reaches half its dB here)" : ""));
+            freqs.push_back(freq);
         }
-        QWidget* col = make_effect_row("Equalizer", sw_eq_enable,
-                                       {sliders[0], sliders[1], sliders[2], sliders[3]});
-        add_detail_row(col, {sliders[4], sliders[5], sliders[6], sliders[7]});
+        KnobWidget* level = late_knob(
+            "eq", "level", new KnobWidget("Level", ge7::SLIDER_MIN, ge7::SLIDER_MAX, 0.0, "dB"),
+            [this](double v) {
+                engine->get_eq().set_slider(ge7::BAND_COUNT, v);
+            });
+        level->set_scroll_step(0.5);
+        level->setToolTip("The Equalizer's output level, in dB. Like the pedal, it clips a "
+                          "little over the guitar's peak: big boosts need Level down");
+        // Each band's frequency sits under its gain.
+        QWidget* col =
+            make_effect_row("Equalizer", sw_eq_enable, {gains[0], gains[1], gains[2], gains[3]});
+        add_detail_row(col, {freqs[0], freqs[1], freqs[2], freqs[3]});
+        add_detail_row(col, {gains[4], gains[5], gains[6], level});
+        add_detail_row(col, {freqs[4], freqs[5], freqs[6]});
         add_detail_row(
             col,
             {
@@ -3293,6 +3310,22 @@ void MainWindow::restore_session_state() {
                    PresetSerializer::upgrade(QJsonObject{{"reverb", reverb}})["reverb"]
                        .toObject()["type"]
                        .toDouble());
+    }
+    // The same for the Equalizer's sliders saved on the GE-7's printed scale.
+    {
+        QJsonObject eq;
+        for (const char* key : PresetSerializer::EQ_PRINTED_KEYS) {
+            if (s.contains(QString("eq/") + key)) {
+                eq[key] = s.value(QString("eq/") + key).toDouble();
+                s.remove(QString("eq/") + key);
+            }
+        }
+        eq = PresetSerializer::upgrade(QJsonObject{{"eq", eq}})["eq"].toObject();
+        for (auto it = eq.begin(); it != eq.end(); ++it) {
+            if (!s.contains("eq/" + it.key())) {
+                s.setValue("eq/" + it.key(), it.value().toDouble());
+            }
+        }
     }
     for (const auto& p : params) {
         const QString path = p.group.isEmpty() ? p.key : p.group + "/" + p.key;

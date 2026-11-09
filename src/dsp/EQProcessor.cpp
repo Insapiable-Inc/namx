@@ -12,6 +12,9 @@ namespace namx
 EQProcessor::EQProcessor() {
     cut_hz[std::to_underlying(Cut::LOW)].store(20.0);
     cut_hz[std::to_underlying(Cut::HIGH)].store(20000.0);
+    for (size_t band = 0; band < ge7::BAND_COUNT; ++band) {
+        frequency[band].store(ge7::BAND_HZ[band]);
+    }
 }
 
 void EQProcessor::on_sample_rate_changed(double) {
@@ -26,12 +29,22 @@ void EQProcessor::set_cut(Cut c, double hz) {
     version.fetch_add(1, std::memory_order_release);
 }
 
-void EQProcessor::set_slider(size_t index, double mark) {
+void EQProcessor::set_slider(size_t index, double db) {
     if (index >= ge7::SLIDER_COUNT) {
         return;
     }
-    slider[index].store(std::clamp(mark, ge7::SLIDER_MIN, ge7::SLIDER_MAX),
+    slider[index].store(std::clamp(db, ge7::SLIDER_MIN, ge7::SLIDER_MAX),
                         std::memory_order_relaxed);
+    version.fetch_add(1, std::memory_order_release);
+}
+
+void EQProcessor::set_frequency(size_t band, double hz) {
+    if (band >= ge7::BAND_COUNT) {
+        return;
+    }
+    frequency[band].store(std::clamp(hz, ge7::BAND_HZ[band] / ge7::FREQUENCY_SPAN,
+                                     ge7::BAND_HZ[band] * ge7::FREQUENCY_SPAN),
+                          std::memory_order_relaxed);
     version.fetch_add(1, std::memory_order_release);
 }
 
@@ -43,11 +56,15 @@ void EQProcessor::apply_changes() {
     const unsigned v = version.load(std::memory_order_acquire);
     if (v != applied_version) {
         applied_version = v;
-        array<double, ge7::SLIDER_COUNT> marks{};
-        for (size_t i = 0; i < marks.size(); ++i) {
-            marks[i] = slider[i].load(std::memory_order_relaxed);
+        array<double, ge7::SLIDER_COUNT> sliders{};
+        for (size_t i = 0; i < sliders.size(); ++i) {
+            sliders[i] = slider[i].load(std::memory_order_relaxed);
         }
-        coeffs = ge7::design(marks, sample_rate);
+        array<double, ge7::BAND_COUNT> hz{};
+        for (size_t i = 0; i < hz.size(); ++i) {
+            hz[i] = frequency[i].load(std::memory_order_relaxed);
+        }
+        coeffs = ge7::design(sliders, hz, sample_rate);
         for (size_t i = 0; i < CUTS; ++i) {
             const Cut c = static_cast<Cut>(i);
             const double f = cut_hz[i].load(std::memory_order_relaxed);
