@@ -1091,7 +1091,7 @@ void MainWindow::setup_ui() {
                           [this, i](double v) {
                               engine->get_eq().set_slider(i, v);
                           });
-            gain->set_scroll_step(0.5);
+            gain->set_scroll_step(0.1);
             gain->setToolTip(
                 shelf ? QString("The top band of a Boss GE-7 Equalizer, measured from the real "
                                 "pedal: a shelf, in dB — what everything far above its frequency "
@@ -1121,7 +1121,7 @@ void MainWindow::setup_ui() {
             [this](double v) {
                 engine->get_eq().set_slider(ge7::BAND_COUNT, v);
             });
-        level->set_scroll_step(0.5);
+        level->set_scroll_step(0.1);
         level->setToolTip("The Equalizer's output level, in dB. Like the pedal, it clips a "
                           "little over the guitar's peak: big boosts need Level down");
         // Each band's frequency sits under its gain.
