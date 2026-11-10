@@ -114,7 +114,7 @@ private:
     {
         const dd8::Voicing* voicing;
         const dd8::Coefficients* k;
-        float fb, level, ceiling;
+        float fb, level, ceiling, line_limit;
         float lfo_inc, lfo_depth, flutter_inc, flutter_depth; // per sample, samples
         float hp_a, lp_k;
         float del_l, del_r; // samples
@@ -128,6 +128,7 @@ private:
     float cuts(Line& l, float x, const Block& b) const; // feedback-loop cuts
     float modulation(const Block& b); // advances the LFOs
     Tap tap(Line& l, float read_delay, const Block& b) const;
+    float heard(Line& l, float r, const Block& b) const; // a repeat: clip, out chain, Level
     void type_edge(int current_type);
 
     atomic<float> time_ms{250.0f};

@@ -17,23 +17,32 @@ namespace namx
 // table). Per line:
 //
 //   r    = loop chain( line read at the delay time (± the voicing's LFO) )
-//   wet  = Level · out chain(r)                    Level: the DD-8's taper + repeat gain
-//   line ← clip( input + Feedback · feedback chain( loop low-pass(r) ) )
+//   wet  = Level · out chain( clip(r) )            Level: the DD-8's taper + repeat gain
+//   line ← limit( input + Feedback · feedback chain( loop low-pass(r) ) )
 //   out  = dry + wet                               the dry path is untouched (analog)
 //
-// The loop chain acts on every pass, the first repeat included (Analog's resonant
-// low-pass, each repeat darker); the out chain only shapes what is heard (Standard's
-// 10 kHz wall, Tape's low cut, Warm's tilt); the feedback chain and the loop low-pass
-// (the small extra high cut per pass measured in Standard) act from the second repeat on
-// (Analog's bass loss per pass, Tape's narrowing). Analog's and Tape's were refitted
-// 2026-11-10 from the first repeat and the passes after it (tools/capture/dd8/refit.py)
-// and checked on guitar; Warm's tilt sits on the output, its placement unmeasured.
+// The loop chain acts on every pass, the first repeat included; the out chain only shapes
+// what is heard, after the clip; the feedback chain and the loop low-pass (the small extra
+// high cut per pass measured in Standard) act from the second repeat on. Analog's and
+// Tape's were refitted 2026-11-10 from the first repeat and the passes after it
+// (tools/capture/dd8/refit.py) and checked on guitar; Warm's tilt sits on the output, its
+// placement unmeasured.
 //
-// The clip is before the line, as in the pedal (before Level, after the feedback sum):
-// fitted to the repeats' gain loss against the input level (0.1–0.2 dB); a static curve
-// can't also match the pedal's third harmonic, which it overstates by 3–6 dB. Its
-// ceiling is relative to REFERENCE_DBFS, which stands for the hard guitar peak the pedal
-// was measured against. Mono and allocation-free; the caller keeps the filter state.
+// The clip is on the way out, not in the loop (2026-11-10, from the focused session's marker
+// chirp at the reference level, in every mode): the first repeat is squashed by the clip
+// and the second is not its copy a Feedback lower but louder (Tape: −2.2 dB where Feedback
+// is −6.7; Standard −5.8 for −7.4; Analog −5.5 for −7.9) — the line holds the signal whole
+// and each repeat is clipped as it leaves. Until then the clip sat before the line. Its
+// curve is fitted to the first repeat's gain loss against the input level (0.1–0.2 dB); a
+// static curve can't also match the pedal's third harmonic, which it overstates by 3–6 dB.
+// Its ceiling is relative to REFERENCE_DBFS, which stands for the hard guitar peak the
+// pedal was measured against. The line has its own hard limit on the way in (line_db, also
+// re REFERENCE_DBFS), a little over the clip: it is what holds the loop at Feedback 5:00,
+// and how much louder than the first the second repeat of an overloaded note comes out
+// reads it — −2.6 dB in Standard, Tape and Mod (so one limit, the pedal's converter
+// presumably; Warm's clip is about that limit itself), −4.6 dB in Analog; the repeat-to-
+// repeat steps of the chirp then within 0.5 dB in every mode. Mono and allocation-free; the
+// caller keeps the filter state.
 namespace dd8
 {
 
@@ -56,6 +65,7 @@ struct Voicing
     float repeat_db = 0.0f; // the first repeat over the dry at Level 5:00
     float ceiling_db = 0.0f; // the clip, re REFERENCE_DBFS
     float knee = 0.0f; // 0: hard; else the soft clip's exponent n (x / (1 + |x/c|^n)^(1/n))
+    float line_db = -2.6f; // the line's hard limit on the way in, re REFERENCE_DBFS
     std::array<float, 4> feedback_db{}; // per repeat at 1 kHz, at KNOB_AT
     Chain loop{}; // on every pass
     Chain out{}; // on the output only
@@ -71,12 +81,18 @@ struct Voicing
 // 1.6 kHz, −4.6 dB at 2.5 kHz, −19 dB at 4 kHz, −38 dB at 6.3 kHz (within 0.14 dB from 60 Hz
 // to 5 kHz), and the same again on every pass. With the hump in the loop the mids outlast the
 // rest at high Feedback, as on the pedal; the Feedback map below is at 1 kHz, 1.1 dB under it.
+// The clip sits inside that filter: the shelf and the resonant section ahead of it, the
+// other low-pass after it (ANALOG_AFTER: on the output, and on the way back) — the pedal's
+// first repeat of a clipped chirp keeps harmonics at 4–9 kHz that the whole filter after the
+// clip would remove (21 dB short at 6–9 kHz) and the whole filter before it would leave
+// 9 dB too strong; this split is within 5 dB.
 constexpr Chain ANALOG_LOOP{{
     {FilterKind::LOW_SHELF, 2773.0f, 0.5f, 2.01f},
-    {FilterKind::LOW_PASS, 2987.6f, 0.7675f, 0.0f},
     {FilterKind::LOW_PASS, 2005.8f, 1.2808f, 0.0f},
     {},
+    {},
 }};
+constexpr FilterSection ANALOG_AFTER{FilterKind::LOW_PASS, 2987.6f, 0.7675f, 0.0f};
 
 // The first repeat's tone, re 1 kHz: flat to 4 kHz, −2.2 dB at 8 kHz, −28.9 dB at 16 kHz,
 // +1.9 dB at 63 Hz (within 0.07 dB per third octave). The voicings' chains were refitted
@@ -108,9 +124,11 @@ constexpr Voicing ANALOG{
     .repeat_db = 6.03f,
     .ceiling_db = -6.12f,
     .knee = 26.9f,
+    .line_db = -4.6f,
     .feedback_db = {-12.0f, -7.9f, -1.10f, 0.4f},
     .loop = ANALOG_LOOP,
-    .feedback = {{{FilterKind::HIGH_PASS_1, 102.7f, 0.707f, 0.0f}, {}, {}, {}}},
+    .out = {{ANALOG_AFTER, {}, {}, {}}},
+    .feedback = {{ANALOG_AFTER, {FilterKind::HIGH_PASS_1, 102.7f, 0.707f, 0.0f}, {}, {}}},
 };
 
 // A band: the first repeat −14.2 / −8.4 / −1.9 dB at 63 / 100 / 200 Hz, flat to 2 kHz,

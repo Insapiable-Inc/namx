@@ -77,6 +77,7 @@ DelayProcessor::Block DelayProcessor::block_settings() const {
     }
     b.level = dd8::knob_gain(level_db, mix_pct.load() / 100.0f);
     b.ceiling = dd8::db_to_gain(dd8::REFERENCE_DBFS + v.ceiling_db);
+    b.line_limit = dd8::db_to_gain(dd8::REFERENCE_DBFS + v.line_db);
     b.lfo_inc = v.lfo_hz / fs;
     b.lfo_depth = v.lfo_ms * fs / 1000.0f;
     b.flutter_inc = v.flutter_hz / fs;
@@ -132,12 +133,17 @@ float DelayProcessor::modulation(const Block& b) {
     return mod;
 }
 
+float DelayProcessor::heard(Line& l, float r, const Block& b) const {
+    // A repeat on its way out: clipped as it leaves the line (the line holds it whole).
+    return b.level * l.out_chain.process(dd8::clip(r, b.ceiling, b.voicing->knee), b.k->out);
+}
+
 DelayProcessor::Tap DelayProcessor::tap(Line& l, float read_delay, const Block& b) const {
-    // The loop chain and the user's cuts act on every pass; the out chain on what is heard.
+    // The loop chain and the user's cuts act on every pass; the clip and the out chain on
+    // what is heard.
     const float r = cuts(l, l.loop_chain.process(l.read(read_delay), b.k->loop), b);
     l.loop_lp += b.k->loop_low_pass * (r - l.loop_lp);
-    return {b.level * l.out_chain.process(r, b.k->out),
-            l.feedback_chain.process(l.loop_lp, b.k->feedback)};
+    return {heard(l, r, b), l.feedback_chain.process(l.loop_lp, b.k->feedback)};
 }
 
 void DelayProcessor::process_block_mono(float* buf, size_t nframes) {
@@ -146,12 +152,11 @@ void DelayProcessor::process_block_mono(float* buf, size_t nframes) {
     }
     type_edge(type.load());
     const Block b = block_settings();
-    const dd8::Voicing& v = *b.voicing;
     Line& l = lines[0];
     for (size_t i = 0; i < nframes; ++i) {
         const float rd = glide(0, b.del_l) + modulation(b);
         const Tap t = tap(l, rd, b);
-        l.push(dd8::clip(buf[i] + b.fb * t.back, b.ceiling, v.knee));
+        l.push(std::clamp(buf[i] + b.fb * t.back, -b.line_limit, b.line_limit));
         buf[i] += t.wet;
     }
 }
@@ -163,13 +168,12 @@ void DelayProcessor::process_block_dual(float* l, float* r, size_t nframes) {
     }
     type_edge(type.load());
     const Block b = block_settings();
-    const dd8::Voicing& v = *b.voicing;
     for (size_t i = 0; i < nframes; ++i) {
         const float mod = modulation(b);
         const Tap t_l = tap(lines[0], glide(0, b.del_l) + mod, b);
         const Tap t_r = tap(lines[1], glide(1, b.del_r) - mod, b);
-        lines[0].push(dd8::clip(l[i] + b.fb * t_l.back, b.ceiling, v.knee));
-        lines[1].push(dd8::clip(r[i] + b.fb * t_r.back, b.ceiling, v.knee));
+        lines[0].push(std::clamp(l[i] + b.fb * t_l.back, -b.line_limit, b.line_limit));
+        lines[1].push(std::clamp(r[i] + b.fb * t_r.back, -b.line_limit, b.line_limit));
         l[i] += t_l.wet;
         r[i] += t_r.wet;
     }
@@ -178,7 +182,7 @@ void DelayProcessor::process_block_dual(float* l, float* r, size_t nframes) {
 void DelayProcessor::process_block_stereo_out(float* l, float* r, size_t nframes) {
     // The DD-8 with both outputs connected: one loop, heard twice. A repeat comes on the left
     // Time after the input and on the right R Time after it — the same repeat, the same level
-    // and tone — and the later of the two is what Feedback sends back through the clip, so the
+    // and tone — and the later of the two is what Feedback sends back, so the
     // loop is as long as the longer time. R Time = twice Time is the pedal (left, right, left…
     // evenly); equal times repeat on both sides together.
     if (lines[0].samples.empty()) {
@@ -186,7 +190,6 @@ void DelayProcessor::process_block_stereo_out(float* l, float* r, size_t nframes
     }
     type_edge(type.load());
     const Block b = block_settings();
-    const dd8::Voicing& v = *b.voicing;
     Line& loop = lines[0]; // the one line; lines[1] only lends the right tap its filters
     Line& right = lines[1];
     const bool right_last = b.del_r >= b.del_l;
@@ -199,10 +202,10 @@ void DelayProcessor::process_block_stereo_out(float* l, float* r, size_t nframes
         const float on_right =
             cuts(right, right.loop_chain.process(loop.read(glide(1, b.del_r) - mod), b.k->loop), b);
         loop.loop_lp += b.k->loop_low_pass * ((right_last ? on_right : on_left) - loop.loop_lp);
-        loop.push(dd8::clip(x + b.fb * loop.feedback_chain.process(loop.loop_lp, b.k->feedback),
-                            b.ceiling, v.knee));
-        l[i] = x + b.level * loop.out_chain.process(on_left, b.k->out);
-        r[i] = r[i] + b.level * right.out_chain.process(on_right, b.k->out);
+        loop.push(std::clamp(x + b.fb * loop.feedback_chain.process(loop.loop_lp, b.k->feedback),
+                             -b.line_limit, b.line_limit));
+        l[i] = x + heard(loop, on_left, b);
+        r[i] = r[i] + heard(right, on_right, b);
     }
 }
 

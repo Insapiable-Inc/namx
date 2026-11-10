@@ -465,6 +465,33 @@ pedal's over 24 repeats (250 Hz – 3.2 kHz). The map's 3:00 point is −1.10 no
 3:00 points each come from their own October session and carry the same doubt; Standard's is the
 one checked.
 
+**Where the clip sits, corrected the same day** (the user, on the listening pairs: the model's
+pulse starts warmer than the pedal's, and the pairs didn't fix it). Read on the wet alone (the
+take minus the bypass chain's dry) on the marker chirp, which is at the reference level and so
+over every mode's ceiling:
+
+- **The second repeat is louder than Feedback under the first** — Tape −3.9 dB where Feedback is
+  −6.8, Standard −6.5 for −7.5, Analog −6.4 for −7.5, Mod −6.5, Warm −7.3 (500 Hz – 2.6 kHz).
+  With the clip before the line (the model until now) the second repeat is the clipped first
+  one a Feedback lower: −7.1 to −7.6 in every mode. So the line holds more than the clip lets
+  out: **each repeat is clipped as it leaves the line**, and the line has its own hard limit on
+  the way in. That limit, read from those steps: −2.6 dB re the reference in Standard, Tape and
+  Mod (one limit: the converter's, presumably; Warm's clip, −2.46, is about that limit itself),
+  −4.6 dB in Analog. The steps then agree within 0.3 dB rms over seven takes (1.1 before).
+- **Analog's first repeat carries the clip's harmonics**: −56.9 dB at 4–6 kHz and −68.8 at
+  6–9 kHz where the model, its whole low-pass after the clip, had −67.3 and −89.8 (warmer). The
+  clip is inside the filter: the shelf and the resonant section before it, the other low-pass
+  after. Now −62.2 and −77.2: 5 and 8 dB short, from 10 and 21.
+
+`Dd8Delay.h` / `DelayProcessor` follow: the line limits on the way in (`line_db`), the clip and
+the out chain are on each repeat as it is heard, Feedback takes the unclipped signal. This moves
+all five modes whenever the input passes the ceiling (the golden signatures re-recorded); under
+it nothing changes. The scorecard on the guitar takes is unchanged or better (Analog at Feedback
+3:00: 3.8 → 2.9 dB rms). Open: in the stereo session the pedal's first pair is *not* louder than
+Feedback allows (Standard −7.4 dB to the second pair, the model now −6.4; Tape −6.5, the model
+−4.6): the ping-pong may stage its levels differently. And the listening pairs (`ab.py`) set the
+model's Level and Feedback to what the pedal did, so a pair compares the same setting.
+
 What is left in Analog is one flat offset, +1.7 dB on every repeat and band (the hand on the
 Level knob, like Standard's +1.1). The two modes now score like Standard, Warm and Mod (2.0, 1.7,
 1.6). Open in Tape: at full level the pedal's repeats keep ~1 dB more top per pass at 2.5–4 kHz
