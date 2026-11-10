@@ -467,6 +467,13 @@ the same tone too (0.1–0.7 dB at 5–9 kHz), and Analog and Tape darken per pa
 at 2.5–5 kHz from one pair to the next), Standard and Warm don't: the loop's filters act once per
 round. Stereo in stays a line per channel (the pedal's isn't known).
 
+Against the pedal's own stereo takes (`tools/capture/dd8/stereo.py`: the marker's repeats on each
+side re the dry, NAM-X rendered with R Time = twice the take's delay): the same sides, the same
+pairs, the levels within 0.2–0.8 dB in Standard at Time 9:00, 12:00 and 3:00 and at Feedback
+3:00, in Analog, Mod and Tape, 1.2 dB in Warm — e.g. Standard, pedal A −11.0, B −10.8, A −18.4,
+B −18.3, A −25.8, B −25.7; NAM-X left −10.6, right −10.6, −17.8, −17.8, −25.0, −25.0 (the same
+0.4–0.8 dB of level and Feedback knob as in mono).
+
 Not read yet: each repeat's tone per side (the noise bursts), Mod's sweep per side in detail, the
 guitar takes, Time 9:00 and 3:00 beyond the delay itself. **A lesson for every delay and reverb
 plan: set `marker_to_pedal: false`** — the marker's repeats land on the takes (here they were the
