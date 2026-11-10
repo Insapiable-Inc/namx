@@ -301,6 +301,37 @@ with s·v clamped to ±40 to keep e^x finite), the follower and a one-pole high-
 follower and the high-pass keep state per channel (and per LFO for the auto-pan). Knob
 positions map to G, D and T by interpolating the tables above.
 
+## On guitar: the focused reamp (2026-11-09)
+
+Session [`2026-11-09-focused/`](2026-11-09-focused/) (22 takes, the adapter; plan
+`tools/capture/plans/tr-2-focused.json`): excerpts of the guitar DI dataset over a probe, a steady
+9 kHz sine 30 dB under the guitar's peak, from which the pedal's gain is read at every moment
+(the pedal channel's 9 kHz line over the played one's, re the bypass take's; steady to 0.0014 of
+full gain in bypass). Six settings, each with the probe alone and with guitar over it; knob
+positions 9:00 and 3:00 this time (the pointer horizontal: 20 and 80 % of the travel), which the
+model reaches by interpolating its maps. `tools/capture/tr2/focused.py` and `knobs.py`; the model
+is the frozen one, rendered by `tools/capture/render_tr2.cpp`. Nothing was changed.
+
+- **The gain doesn't care what is played.** Each guitar take's gain cycle against its setting's
+  probe-alone cycle: 0.0001–0.0006 of full gain, on chords, on the funk excerpt at −12 dB and at
+  full level, on the lead. So the study's fit on one 1 kHz sine at one level carries over to
+  guitar whole: the TR-2 is a gain driven by its LFO and nothing else.
+- **The model's cycle against the pedal's**, rms (largest) in units of full gain: 12:00 · 12:00 ·
+  12:00 0.012 (0.033); Depth 5:00 0.007 (0.017); Wave 7:00 0.016 (0.033); Rate 3:00 · Wave 7:00
+  0.023 (0.046); Wave 5:00 0.019 (0.073); Rate 9:00 · Wave 5:00 · Depth 3:00 0.031 (0.11). The
+  same size as the fit above (median 0.013); the worst are the square settings, at their edges
+  (open question 3).
+- **The knobs were where the plan says**: Depth and Wave fitted per setting land within 1.1 % of
+  the travel, but for Rate 3:00 · Wave 7:00 (Depth 96 % instead of 100: 0.023 → 0.010). What
+  remains is the model's shape, not the hand.
+- **The scorecard on the guitar takes** (the model's LFO placed on the pedal's, its rate the
+  take's; model − pedal per third-octave band in 50 ms windows): 0.16–0.22 dB rms at Wave 12:00,
+  0.35–0.38 at Wave 7:00, 0.8–1.2 at Wave 5:00, 2.6 at Rate 9:00 · Wave 5:00 · Depth 3:00 — in dB
+  the square settings' edges and their near-silent halves weigh most. Level within 0.2 dB.
+- **Rates**: 12:00 → 5.01 Hz (5.18 with Wave at 5:00), 3:00 → 9.81 Hz, 9:00 → 2.33 Hz.
+- **The on path** (Depth 7:00 against bypass, the same excerpt): +0.43 dB flat from 1 kHz up,
+  −2.5 dB at 80 Hz; the model +0.33 dB and −2.0 dB.
+
 ## Open questions
 
 What the model still misses, all at 0.01–0.02 of full gain (≈ 0.1–0.2 dB, or a fraction

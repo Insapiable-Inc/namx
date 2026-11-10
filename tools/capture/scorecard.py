@@ -31,23 +31,65 @@ def db(power):
     return 10 * np.log10(power + 1e-30)
 
 
+def slips(loop, played, start, block=RATE // 4, search=6):
+    """Where the recording slips against the played signal, from the loopback: a list of (sample,
+    samples slipped from there on). PipeWire now and then drops or repeats a sample in the middle of
+    a take without an xrun (one sample, about one take in six on 2026-11-09; capture.py flags the
+    47-sample ones); both recorded channels slip together. Read under 3 kHz (a probe's sine matches
+    itself a period away); blocks too quiet there to place are skipped."""
+    low = scipy.signal.butter(4, 3000, "lowpass", fs=RATE, output="sos")
+    loop, played = scipy.signal.sosfiltfilt(low, loop), scipy.signal.sosfiltfilt(low, played)
+    lags, at = [], []
+    for i in range(start, len(played) - block - search, block):
+        x = played[i + search:i + block - search]
+        if np.sqrt(np.mean(x ** 2)) < 1e-4:
+            continue
+        c = [np.dot(x, loop[i + search + k:i + block - search + k]) for k in range(-search, search + 1)]
+        k = int(np.argmax(c))
+        if 0 < k < 2 * search:
+            lags.append(k - search + 0.5 * (c[k - 1] - c[k + 1]) / (c[k - 1] - 2 * c[k] + c[k + 1]))
+            at.append(i)
+    if len(lags) < 4:
+        return []
+    steps = np.round(np.array(lags) - np.median(lags[:4])).astype(int)
+    found, current = [], 0
+    for i, step in zip(at, steps):
+        # A step counts once the next block agrees (one odd block is a bad match, not a slip).
+        if step != current and np.sum(steps[np.array(at) >= i][:2] == step) == 2:
+            found.append((i, int(step)))
+            current = step
+    return found
+
+
 def load(session, name):
-    """A take: its sidecar, and the played signal, the pedal channel and the loopback aligned to it."""
+    """A take: its sidecar, the played signal, the pedal channel aligned to it — any slip in the
+    recording undone (`slips`; the sidecar's "slips" lists them) — and the pedal channel before the
+    marker."""
     session = pathlib.Path(session)
     meta = json.loads((session / f"{name}.json").read_text())
     recorded, _ = soundfile.read(session / f"{name}.wav", dtype="float64")
     played, _ = soundfile.read(session / "played" / f"{name}.wav", dtype="float64")
     lat = meta["latency_samples"]
-    n = min(len(played), len(recorded) - lat)
-    return meta, played[:n], recorded[lat:lat + n, 0], recorded[:meta["marker_start"], 0]
+    n = min(len(played), len(recorded) - lat) - 16
+    pedal = recorded[lat:lat + n, 0].copy()
+    meta["slips"] = slips(recorded[lat:lat + n + 16, 1], played[:n + 16], meta["signal_start"])
+    for i, step in meta["slips"]:
+        pedal[i:] = recorded[lat + i + step:lat + n + step, 0]
+    return meta, played[:n], pedal, recorded[:meta["marker_start"], 0]
 
 
 def chain_filter(played, pedal):
-    """The played -> recorded response through the bypassed pedal: a 512-tap FIR, centred."""
+    """The played -> recorded response through the bypassed pedal: a 512-tap FIR, centred. Read only
+    where the played signal has energy (within 60 dB of its strongest bin) and drawn straight between
+    those bins: a guitar excerpt is nearly empty above 5 kHz."""
     pedal = pedal - pedal.mean()
-    _, pxy = scipy.signal.csd(played, pedal, RATE, nperseg=8192)
+    f, pxy = scipy.signal.csd(played, pedal, RATE, nperseg=8192)
     _, pxx = scipy.signal.welch(played, RATE, nperseg=8192)
-    h = np.fft.irfft(pxy / np.maximum(pxx, 1e-30 * pxx.max()))
+    known = pxx > pxx.max() * 1e-6
+    response = pxy[known] / pxx[known]
+    magnitude = np.interp(f, f[known], np.abs(response))
+    phase = np.interp(f, f[known], np.unwrap(np.angle(response)))
+    h = np.fft.irfft(magnitude * np.exp(1j * phase))
     return np.roll(h, 256)[:512] * np.hanning(512)
 
 

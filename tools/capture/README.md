@@ -32,6 +32,7 @@ collection of Boss pedals. Done so far: the TR-2 tremolo, the DD-8 delay, the CE
 | `render_rt2.cpp` | The RT-2 engine (`rt2::Engine`) offline from a capture's played signal, the rotors started where the capture's were; build command in its header |
 | `rt2/` | The RT-2 study's analyses (run from the repository root; most render with `build-rt2/bin/render_rt2`): `reamp_ab.py` the reamps against the model (tone per output, level, stereo; WAV pairs in the session's `ab/`), `session1_modes.py` the first session's takes against it, `check_engine.py` the C++ engine against the Python model and the pedal, `balance_modes.py` each rotor alone against both (the Balance offsets), `rotor_rates.py` the noise takes' rotor rates, `drive_harmonics.py` + `drive_fit.py` the Drive's clipper from the 441 Hz steps |
 | `scorecard.py` | The one comparison of a model with its pedal, the same for every pedal (see Focused reamps): third-octave bands in 50 ms windows over the floor, the waveform's residual, the pedal against itself as the floor |
+| `render_tr2.cpp`, `tr2/` | The Tremolo (`TremoloProcessor`) offline; `tr2/focused.py` reads the pedal's gain cycle from the probe, compares it with itself under guitar and with the model's, and scores the guitar takes with the model's LFO placed on the pedal's; `tr2/knobs.py` fits Depth and Wave per setting |
 | `render_ge7.cpp`, `ge7/` | The Equalizer (`EQProcessor`) offline at a capture's printed marks; `ge7/focused.py` scores a GE-7 focused session with the scorecard, `ge7/sliders.py` fits the slider positions per setting (how much of an error is the hand on the sliders) |
 | `plans/*.json` | One plan per pedal: the takes, their knob settings and signals |
 
@@ -243,8 +244,10 @@ user's rule (2026-11-09): which pedal needs work is decided by these numbers, no
 (80 Hz–10 kHz), the level per band in 50 ms windows compared wherever either side is 12 dB over
 the rig's floor in that band; `d` = model − pedal in dB. Reported per take: `rms` (the headline),
 `p95`, `level` (one gain off), `tone` per band (a filter off), `residual` (the waveform's error
-after sub-sample alignment; time-invariant pedals only — a one-sample slip in a take spoils it,
-the band numbers don't notice). The model's render goes through the bypass take's chain (a
+after sub-sample alignment; time-invariant pedals only). `scorecard.load` undoes the one-sample
+slips PipeWire makes in the middle of about one take in six (found on the loopback channel; the
+sidecar it returns lists them under `slips`): a slip in the bypass take made the chain's estimate
+1.6 dB low at 9 kHz before that. The model's render goes through the bypass take's chain (a
 512-tap FIR) first. Each pedal needs an offline render of NAM-X's own processor (`render_*.cpp`)
 and a small script that feeds the scorecard (`ge7/focused.py` is the pattern).
 
@@ -258,7 +261,7 @@ scores, the sidecars committed on `captures/reamps`, then merged into `pedals/al
 | Pedal | Focused session | Result |
 |---|---|---|
 | GE-7 | done: `2026-11-09-focused` (battery, 8.45 V), `2026-11-09-focused-psu` (adapter, 9.33 V) | the linear model at the pedal's own floor on guitar (0.1–0.3 dB rms with the slider positions fitted, the pedal twice 0.14–0.17; hand-set sliders alone cost 0.3–1.1 dB). The Equalizer's controls then became ours (dB, ±15 on every band, movable frequencies) and its clip was removed; frozen (see the GE-7 study) |
-| TR-2 | plan written (`plans/tr-2-focused.json`, 22 takes, 7.1 min, the probe) | frozen by ear since 2026-10-26: measure only, ask before any change. Needs `render_tr2` with the LFO's rate and phase fitted per take (it runs free), the gain's cycle read from the probe, alone and under guitar |
+| TR-2 | done: `2026-11-09-focused` (adapter; the probe) | the gain doesn't depend on what is played (each guitar take's gain cycle within 0.0006 of full gain of the probe-alone one), so the test-tone fit carries over whole; the model's cycle 0.007–0.031 rms of full gain from the pedal's (the study's own fit: median 0.013), worst on the square settings' edges; the knobs within 1 % of the plan; guitar bands 0.16–0.38 dB rms but for the square settings (0.8–2.6). Frozen, nothing changed (the TR-2 study, On guitar) |
 | DD-8, CE-5, BF-3, PH-3 | not planned yet | modulation ones need the probe for the sweep's phase |
 | CS-3, AW-3 | not planned yet | the probe reads the gain / the filter under playing |
 | RV-6 | not planned yet | |
