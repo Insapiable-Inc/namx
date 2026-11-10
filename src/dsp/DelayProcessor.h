@@ -16,9 +16,11 @@ namespace namx
 // Stereo delay: models of a Boss DD-8's Standard, Analog, Tape, Warm and Mod modes
 // (Dd8Delay.h), the pedal's clip, filters, Feedback map and LFO on NAM-X's two lines.
 // Mono in + mono mode: one delay line.
-// Mono in + stereo mode: two lines — left at Time, right at R Time — with Cross-feed
-//   blending the repeats across: 0 % (the default; the UI has no knob) = two independent
-//   echoes, 100 % = ping-pong (left → right → left …).
+// Mono in + stereo mode: the DD-8's own stereo (measured 2026-11-10, captures/boss/dd-8,
+//   Stereo): one loop through both lines. The left repeats Time after the input, the right
+//   gets that very repeat R Time later (the same level and tone), and only then do Feedback,
+//   the loop's filters and the clip act, once per round — so the repeats alternate sides in
+//   equal pairs and last about twice as long as in mono. R Time = Time is the pedal.
 // Stereo in: each channel through its own line — L/R times in stereo mode, both at
 //   Time in mono mode (R Time is only used in stereo mode).
 // Mix is the pedal's Level (an audio taper, the dry stays at unity), Feedback 0–90 % is the
@@ -58,9 +60,6 @@ public:
     // The right line's own delay (stereo mode, stereo input); the mono line uses Time.
     void set_right_time(float ms) {
         right_ms.store(ms);
-    }
-    void set_cross_feed(float pct) {
-        cross_pct.store(pct);
     }
     void set_low_cut(float hz) {
         low_cut_hz.store(hz);
@@ -116,7 +115,7 @@ private:
         const dd8::Coefficients* k;
         float fb, level, ceiling;
         float lfo_inc, lfo_depth, flutter_inc, flutter_depth; // per sample, samples
-        float hp_a, lp_k, cross;
+        float hp_a, lp_k;
         float del_l, del_r; // samples
     };
     // One line's tap: the wet it adds to the output and what goes back into the loop.
@@ -134,7 +133,6 @@ private:
     atomic<float> feedback_pct{40.0f};
     atomic<float> mix_pct{30.0f};
     atomic<float> right_ms{375.0f};
-    atomic<float> cross_pct{0.0f};
     atomic<float> low_cut_hz{20.0f};
     atomic<float> high_cut_hz{20000.0f};
     atomic<int> type{DD8_STANDARD};
