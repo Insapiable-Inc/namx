@@ -64,7 +64,9 @@ private:
     atomic<float> low_pct{100.0f};
     atomic<float> high_pct{100.0f};
 
-    float lfo_phase{0.0f};
+    // Double: a float's steps near 1 are 6e-8, 1 % of a slow sweep's increment per sample (the
+    // rate came out that far off).
+    double lfo_phase{0.0};
     DelayLine line_l, line_r;
     ce5::Tone tone;
     ce5::ToneState tone_state[2];
@@ -76,7 +78,8 @@ private:
     struct Block
     {
         ce5::Sweep sweep;
-        float level, input_ceiling, wet_ceiling, dry_gain, ph_inc, fs;
+        float level, input_ceiling, wet_ceiling, dry_gain, fs;
+        double ph_inc;
     };
     Block block_settings();
     // One channel's sample: the dry (after the input clip) and the wet.

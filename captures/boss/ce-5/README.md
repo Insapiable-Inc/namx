@@ -295,7 +295,7 @@ microsecond, guitar or not; its level is the chorus's response at 8 kHz as the d
 Every guitar take, the chorus alone, the model placed on the pedal's own sweep (rate and phase
 from the probe) and its level set to the pedal's (E.Level is set by hand): the waveform's
 residual under 5 kHz (model − pedal re the pedal), the level per third octave and 50 ms, the
-sweep's error. `was`: NAM-X's Chorus as it stood; `now`: the candidate below.
+sweep's error. `was`: NAM-X's Chorus as it stood; `now`: the refit below.
 
 | Takes (two-output session) | residual, dB: was → now | bands, dB rms: was → now | sweep, µs rms: was → now |
 |---|---|---|---|
@@ -309,9 +309,9 @@ The mono session gives the same once the model's dry is taken off its output (�
 E.Level 12:00, where what is left of the dry limits it; −31 to −36 at 5:00). Plots per take:
 `2026-11-10-focused/fit/focused-TAKE.png` (the sweep's error, the band-level difference for both
 models, the waveforms). Listening files (the mono mix: pedal, `was`, `now`, the probe notched
-out, the model's E.Level matched): `2026-11-10-focused-mono/ab/`.
+out, the model's E.Level matched): `2026-11-10-focused-mono/ab/`. Two mono takes (`static-chords`, `rate-0500-depth-0500-lead`) have one of PipeWire's one-sample slips in the recording: undone to within a quarter second of where it happened, which leaves a spike and a stretch of badly subtracted dry in their plots — the recording, not the pedal.
 
-**The candidate** (`src/dsp/Ce5Chorus.h`, `ChorusProcessor`; not committed until heard):
+**The refit**, in NAM-X since the same day (`src/dsp/Ce5Chorus.h`, `ChorusProcessor`; the user, on the plots: "I don't even need to hear this"):
 
 1. the sweep law above with its tables (the rate's effect from the Depth 12:00 curves up to
    12:00, moving to the 5:00 ones above it);
