@@ -107,12 +107,14 @@ constexpr double DELAY_TIME_DEFAULT = 250.0;
 constexpr double DELAY_RIGHT_TIME_DEFAULT = 500.0; // twice Time: the DD-8's even ping-pong
 
 constexpr double DELAY_FEEDBACK_MIN = 0.0;
-constexpr double DELAY_FEEDBACK_MAX = 90.0;
+constexpr double DELAY_FEEDBACK_MAX = 100.0; // the gain per round: 100 % holds
 constexpr double DELAY_FEEDBACK_DEFAULT = 40.0;
 
-constexpr double DELAY_MIX_MIN = 0.0;
-constexpr double DELAY_MIX_MAX = 100.0;
-constexpr double DELAY_MIX_DEFAULT = 30.0;
+// The first repeat re the dry, dB (the DD-8's E.Level reaches −29 to +4.5 … +7.9 by mode);
+// the lowest setting is off.
+constexpr double DELAY_LEVEL_MIN = -36.0;
+constexpr double DELAY_LEVEL_MAX = 6.0;
+constexpr double DELAY_LEVEL_DEFAULT = -12.0;
 
 // Reverb
 constexpr double REVERB_ROOM_MIN = 0.0;

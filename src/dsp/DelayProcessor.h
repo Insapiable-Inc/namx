@@ -56,8 +56,8 @@ public:
     void set_feedback_pct(float pct) {
         feedback_pct.store(pct);
     }
-    void set_mix_pct(float pct) {
-        mix_pct.store(pct);
+    void set_level_db(float db) {
+        level_db.store(db);
     }
     // The right line's own delay (stereo mode, stereo input); the mono line uses Time.
     void set_right_time(float ms) {
@@ -82,8 +82,8 @@ public:
     float get_feedback_pct() const {
         return feedback_pct.load();
     }
-    float get_mix_pct() const {
-        return mix_pct.load();
+    float get_level_db() const {
+        return level_db.load();
     }
 
 protected:
@@ -147,7 +147,7 @@ private:
 
     atomic<float> time_ms{250.0f};
     atomic<float> feedback_pct{40.0f};
-    atomic<float> mix_pct{30.0f};
+    atomic<float> level_db{static_cast<float>(NAMConstants::DELAY_LEVEL_DEFAULT)};
     atomic<float> right_ms{375.0f};
     atomic<float> low_cut_hz{20.0f};
     atomic<float> high_cut_hz{20000.0f};

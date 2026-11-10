@@ -10,6 +10,7 @@
 #include "AudioEngine.h"
 #include "Common.h"
 #include "Constants.h"
+#include "Dd8Delay.h"
 #include "Ge7Eq.h"
 #include "KnobWidget.h"
 #include "TempoSync.h"
@@ -199,10 +200,38 @@ static QJsonObject upgrade_tremolo(QJsonObject obj) {
     return obj;
 }
 
+// Until preset version 4 the Delay's Feedback (0–90 %) and Mix (0–100 %) were positions on
+// the DD-8's F.Back and E.Level knobs (7:00–5:00): each becomes the value that sounds the
+// same on today's plain curves, in the preset's own mode (Feedback as the gain per round,
+// which stops at 100 %: the pedal's top, a little over, is a hold now; Mix as the repeats'
+// level in dB).
+static QJsonObject upgrade_delay_knobs(QJsonObject obj) {
+    if (obj["version"].toDouble(1.0) >= 4.0 || !obj.contains("delay")) {
+        return obj;
+    }
+    using namespace NAMConstants;
+    QJsonObject delay = obj["delay"].toObject();
+    const int type = std::clamp(static_cast<int>(delay["type"].toDouble(1.0)), 1,
+                                static_cast<int>(dd8::VOICINGS.size()));
+    const dd8::Voicing& voicing = *dd8::VOICINGS[static_cast<size_t>(type - 1)];
+    if (delay.contains("feedback")) {
+        const float position = static_cast<float>(delay["feedback"].toDouble() / 90.0);
+        delay["feedback"] = static_cast<double>(dd8::feedback_pct_from_pedal(voicing, position));
+    }
+    if (delay.contains("mix")) {
+        const float position = static_cast<float>(delay["mix"].toDouble() / 100.0);
+        delay["mix"] = std::clamp(static_cast<double>(dd8::level_db_from_pedal(voicing, position)),
+                                  DELAY_LEVEL_MIN, DELAY_LEVEL_MAX);
+    }
+    obj["delay"] = delay;
+    return obj;
+}
+
 QJsonObject upgrade(QJsonObject obj) {
     upgrade_reverb_type(obj);
     obj = upgrade_eq(std::move(obj));
     obj = upgrade_tremolo(std::move(obj));
+    obj = upgrade_delay_knobs(std::move(obj));
     QJsonObject delay = obj["delay"].toObject();
     if (!delay.contains("rightRatio")) {
         return obj;

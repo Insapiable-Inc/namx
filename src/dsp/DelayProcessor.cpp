@@ -9,9 +9,7 @@
 namespace namx
 {
 
-// The voicings in Type order, from FIRST_TYPE.
-static constexpr std::array<const dd8::Voicing*, 5> VOICINGS{&dd8::STANDARD, &dd8::ANALOG,
-                                                             &dd8::TAPE, &dd8::WARM, &dd8::MOD};
+using dd8::VOICINGS;
 static_assert(VOICINGS.size() == DelayProcessor::LAST_TYPE - DelayProcessor::FIRST_TYPE + 1);
 
 void DelayProcessor::on_sample_rate_changed(double sr) {
@@ -78,11 +76,14 @@ DelayProcessor::Block DelayProcessor::block_settings() const {
     Block b;
     b.voicing = &v;
     b.k = &coefficients[index];
-    // Feedback 0–90 % is the pedal's knob, 7:00–5:00; Mix 0–100 % its Level.
-    b.fb = dd8::knob_gain(v.feedback_db, feedback_pct.load() /
-                                             static_cast<float>(NAMConstants::DELAY_FEEDBACK_MAX));
-    b.level = dd8::knob_gain(dd8::LEVEL_DB, mix_pct.load() / 100.0f);
+    // Feedback: the gain per round at the loop's loudest frequency (100 %: it holds). Level:
+    // the first repeat re the dry at 1 kHz; its lowest setting is off.
+    b.fb = std::clamp(feedback_pct.load() / 100.0f, 0.0f, 1.0f) / b.k->loop_peak;
     b.repeat = dd8::db_to_gain(v.repeat_db);
+    const float level = level_db.load();
+    b.level = level <= static_cast<float>(NAMConstants::DELAY_LEVEL_MIN)
+                  ? 0.0f
+                  : dd8::db_to_gain(level) / b.repeat;
     b.ceiling = dd8::db_to_gain(dd8::REFERENCE_DBFS + dd8::OUT_CEILING_DB);
     b.line_limit = dd8::db_to_gain(dd8::REFERENCE_DBFS + v.line_db);
     b.lfo_inc = v.lfo_hz / fs;

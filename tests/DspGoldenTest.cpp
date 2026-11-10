@@ -352,8 +352,8 @@ static unique_ptr<DelayProcessor> make_delay_dd8(int type, bool stereo) {
     fx->set_stereo_mode(stereo);
     fx->set_time(180.0f);
     fx->set_right_time(270.0f);
-    fx->set_feedback_pct(70.0f);
-    fx->set_mix_pct(80.0f);
+    fx->set_feedback_pct(65.0f);
+    fx->set_level_db(0.0f);
     return fx;
 }
 

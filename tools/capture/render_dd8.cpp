@@ -10,8 +10,8 @@
 //
 // TYPE 1–5: Standard, Analog, Tape, Warm, Mod. TIME_MS: the delay as measured on the take (the
 // pedal's Time knob isn't mapped: NAM-X's is in ms). LEVEL_POSITION and FEEDBACK_POSITION: the
-// pedal's knobs, 0–1 of their rotation (7:00–5:00), as NAM-X's Mix (0–100 %) and Feedback
-// (0–90 %) follow them. Input and output: raw float32 mono at 48 kHz in NAM-X's scale, processed
+// pedal's knobs, 0–1 of their rotation (7:00–5:00), turned into NAM-X's Level (dB) and Feedback
+// (% of gain per round, which stops at 100: the pedal's 5:00, a little over, is a hold here). Input and output: raw float32 mono at 48 kHz in NAM-X's scale, processed
 // in 256-frame blocks. Build from the repository root:
 //
 //   g++ -std=c++23 -O2 -Isrc/dsp tools/capture/render_dd8.cpp src/dsp/DelayProcessor.cpp -o build-dd8/render_dd8
@@ -39,9 +39,14 @@ int main(int argc, char** argv) {
     }
     delay.set_type(std::atoi(argv[1]));
     delay.set_time(std::strtof(argv[2], nullptr));
-    delay.set_mix_pct(100.0f * std::strtof(argv[3], nullptr));
-    delay.set_feedback_pct(static_cast<float>(namx::NAMConstants::DELAY_FEEDBACK_MAX) *
-                           std::strtof(argv[4], nullptr));
+    // The pedal's positions as NAM-X's knobs: the level in dB, the gain per round in %.
+    const namx::dd8::Voicing& voicing =
+        *namx::dd8::VOICINGS[static_cast<size_t>(std::clamp(std::atoi(argv[1]), 1, 5) - 1)];
+    const float level_position = std::strtof(argv[3], nullptr);
+    delay.set_level_db(level_position <= 0.0f
+                           ? static_cast<float>(namx::NAMConstants::DELAY_LEVEL_MIN)
+                           : namx::dd8::level_db_from_pedal(voicing, level_position));
+    delay.set_feedback_pct(namx::dd8::feedback_pct_from_pedal(voicing, std::strtof(argv[4], nullptr)));
     std::vector<float> in;
     float buf[4096];
     size_t got;

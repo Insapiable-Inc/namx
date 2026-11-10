@@ -264,6 +264,7 @@ struct Coefficients
     BiquadChain<CHAIN> feedback;
     BiquadChain<CHAIN> post;
     float loop_low_pass = 1.0f; // one-pole coefficient (1: pass-through)
+    float loop_peak = 1.0f; // the loop's gain at its loudest frequency, re 1 kHz
 
     void prepare(const Voicing& v, double sr) {
         loop.design(v.loop, sr);
@@ -274,8 +275,38 @@ struct Coefficients
                             ? static_cast<float>(
                                   1.0 - std::exp(-2.0 * std::numbers::pi * v.loop_low_pass_hz / sr))
                             : 1.0f;
+        // Where the loop is loudest (Analog's hump, Tape's mid peak; the lows elsewhere):
+        // Feedback is the gain per round there, so 100 % holds and nothing grows.
+        double peak = 0.0;
+        for (double hz = 30.0; hz < 0.45 * sr; hz *= 1.02) {
+            const double w = 2.0 * std::numbers::pi * hz / sr;
+            const double pole = 1.0 - loop_low_pass;
+            const double one_pole =
+                loop_low_pass / std::sqrt(1.0 - 2.0 * pole * std::cos(w) + pole * pole);
+            peak = std::max(peak, loop.magnitude(hz, sr) * feedback.magnitude(hz, sr) * one_pole);
+        }
+        loop_peak = static_cast<float>(peak);
     }
 };
+
+// The DD-8's knobs as NAM-X's (for captures, and for presets saved when NAM-X's knobs were
+// the pedal's positions, 0–1 = 7:00–5:00). NAM-X's are plain curves over the pedal's range:
+// Level is the first repeat re the dry at 1 kHz, in dB (the pedal's pot runs 20 dB between
+// 9:00 and 12:00); Feedback is the gain per round at the loop's loudest frequency, in %,
+// the same in every mode — 100 % holds; the pedal's last stretch over unity (a burst
+// growing into the line's limit, Tape and Analog ringing up) is left out.
+inline float level_db_from_pedal(const Voicing& v, float fraction) {
+    return 20.0f * std::log10(std::max(knob_gain(LEVEL_DB, fraction), 1e-6f)) + v.repeat_db;
+}
+
+inline float feedback_pct_from_pedal(const Voicing& v, float fraction, double sr = 48000.0) {
+    Coefficients k;
+    k.prepare(v, sr);
+    return std::min(100.0f, 100.0f * knob_gain(v.feedback_db, fraction) * k.loop_peak);
+}
+
+// The voicings in Type order (the Delay's Type 1–5).
+inline constexpr std::array<const Voicing*, 5> VOICINGS{&STANDARD, &ANALOG, &TAPE, &WARM, &MOD};
 
 } // namespace dd8
 
