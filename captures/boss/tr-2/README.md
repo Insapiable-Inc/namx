@@ -372,7 +372,22 @@ Tried and dropped: letting the control sink under silence before the follower (a
 approach to silence: with the top right the fit sets it to nothing — the slow fall near silence in
 open question 3 was the Wave gain, not the follower); Wave as a blend of the triangle with a
 square (the fitted pair still moves with the rate). Why the top falls with the rate isn't known:
-the law is a description. Not in NAM-X: the Tremolo is frozen, the candidate waits for the user.
+the law is a description.
+
+Two shapes the user saw in the figures, both real, neither modelled:
+
+- **The valley with Wave up and Depth down is a shark fin pointing right**: after the fall the gain
+  keeps sinking, 0.39 → 0.353 → 0.343 → 0.337 over the valley's last 20 ms (about an 11 ms time
+  constant toward ~0.33), then turns up sharply; the candidate's floor is flat at 0.379 (0.04 high
+  at the deepest point, about 1 dB for a moment). A softer rail (sharpness 6.9 instead of 32) makes
+  the fin and takes those two takes from 0.022 / 0.018 to 0.020 / 0.017, but it reaches the
+  triangle's trough at Wave 12:00 · Depth 12:00, which sits at the rail's level, and costs those
+  settings 0.0007: no gain overall (median 0.0138 → 0.0140). Not used.
+- **The flat top arrives at a sharp corner, a little high** (Wave 12:00 · Depth 12:00: 1.072 at the
+  corner, sagging to 1.065 over 70 ms; the model rounds into it over 30 ms). This is open question
+  1 below. Putting the top clamp after the follower (a ceiling the control may pass before the
+  follower, the clip after it) was fitted with the rest: the fit sets it back to the frozen
+  arrangement. Still open. Not in NAM-X: the Tremolo is frozen, the candidate waits for the user.
 
 ## Open questions
 
