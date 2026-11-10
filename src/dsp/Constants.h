@@ -70,10 +70,11 @@ constexpr double FLANGER_RATE_DEFAULT = 0.3;
 
 constexpr double FLANGER_DEPTH_MIN = 0.0;
 constexpr double FLANGER_DEPTH_MAX = 100.0;
-constexpr double FLANGER_DEPTH_DEFAULT = 50.0;
+constexpr double FLANGER_DEPTH_DEFAULT = 34.0; // the BF-3's Depth at 12:00
 
-constexpr double FLANGER_FEEDBACK_MIN = 0.0; // the BF-3's Res
-constexpr double FLANGER_FEEDBACK_MAX = 99.0;
+constexpr double FLANGER_FEEDBACK_MIN =
+    0.0; // the BF-3's Res, as the gain per pass round its loop, %
+constexpr double FLANGER_FEEDBACK_MAX = 89.0;
 constexpr double FLANGER_FEEDBACK_DEFAULT = 0.0;
 
 // Phaser
@@ -188,7 +189,9 @@ constexpr double HIGH_CUT_MIN = 2000.0, HIGH_CUT_MAX = 20000.0,
 // Phase 17: Reverb
 
 // Phase 17: modulation modes / ranges
-constexpr double FLANGER_RANGE_MIN = 0.0, FLANGER_RANGE_MAX = 100.0, FLANGER_RANGE_DEFAULT = 100.0;
+// The BF-3's Manual: the flanged copy's delay with Depth at 0, ms (bf3::MANUAL_MS's ends).
+constexpr double FLANGER_MANUAL_MIN = 0.447, FLANGER_MANUAL_MAX = 14.673,
+                 FLANGER_MANUAL_DEFAULT = 14.673;
 constexpr double WAH_POSITION_MIN = 0.0, WAH_POSITION_MAX = 100.0, WAH_POSITION_DEFAULT = 50.0;
 
 } // namespace NAMConstants

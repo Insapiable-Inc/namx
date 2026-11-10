@@ -283,10 +283,14 @@ the loop.
 still uses Standard's tone). The refit's tone alone mends the bass but not the residual
 (−12 to −15 dB): its three taps need their own timing and levels checked. Open.
 
-**The candidate** (in the working tree, not committed until the user decides): the sweep's
-numbers above, Res's top, the LFO's phase in double precision (a float lost up to 5 % of the
-slowest rate). Not yet: Standard replaced by the refit, a Stereo mode (the pedal's: the second
-side an eighth of a cycle ahead), Ultra.
+**In NAM-X since the same day** (the user's decisions): Standard is the refit (the first
+Standard is gone; a preset's type 3 loads as Standard); the sweep's numbers above, Res's top and
+the LFO's phase in double precision (a float lost up to 5 % of the slowest rate); a Stereo
+switch: the pedal's two outputs, the right side an eighth of a cycle ahead (a stereo input still
+runs the mono pedal per channel); the knobs in real units on plain curves — Manual the copy's
+delay with Depth at 0 in ms (0.447–14.673, log), Depth linear in the swing, Feedback the gain
+per pass (0–89 %) — with presets and sessions from before version 7 converted. Through the new
+knobs the scores above are unchanged. Ultra: one more attempt, then it is dropped (the user).
 
 ## ULTRA (first look)
 

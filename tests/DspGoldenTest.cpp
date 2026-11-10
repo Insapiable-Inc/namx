@@ -255,17 +255,19 @@ static unique_ptr<DynamicWahProcessor> make_wah_aw3(int type) {
     return fx;
 }
 
-// The BF-3 types: Standard at its defaults with Res up; Ultra with Manual long, Depth and Res
-// high and a fast Rate (the smoothing at work); the test signal reaches the clip.
+// The BF-3 types: Standard at the pedal's 12:00 Depth with Res up; Ultra with Manual long, Depth
+// and Res high and a fast Rate (the smoothing at work); the test signal reaches the clip. The
+// knobs at pedal positions, through the conversions.
 static unique_ptr<FlangerProcessor> make_flanger_bf3(int type, bool fast) {
     auto fx = make_unique<FlangerProcessor>();
     fx->set_type(type);
-    fx->set_feedback_pct(80.0f);
+    fx->set_depth_pct(100.0f * bf3::depth_from_pedal(0.5f));
+    fx->set_feedback_pct(100.0f * bf3::feedback_from_pedal(80.0f / 99.0f));
     if (fast) {
         fx->set_rate_hz(2.0f);
-        fx->set_depth_pct(90.0f);
-        fx->set_range_pct(80.0f);
-        fx->set_feedback_pct(95.0f);
+        fx->set_depth_pct(100.0f * bf3::depth_from_pedal(0.9f));
+        fx->set_manual_ms(bf3::manual_ms_from_pedal(0.2f));
+        fx->set_feedback_pct(100.0f * bf3::feedback_from_pedal(95.0f / 99.0f));
     }
     return fx;
 }
@@ -504,8 +506,10 @@ void DspGoldenTest::initTestCase() {
     both("flanger-bf3-ultra-fast", [] {
         return make_flanger_bf3(FlangerProcessor::BF3_ULTRA, true);
     });
-    both("flanger-bf3-standard-refit", [] {
-        return make_flanger_bf3(FlangerProcessor::BF3_STANDARD_REFIT, false);
+    both("flanger-bf3-stereo", [] {
+        auto fx = make_flanger_bf3(FlangerProcessor::BF3_STANDARD, true);
+        fx->set_stereo_mode(true);
+        return fx;
     });
     both("phaser-ph3-8-res", [] {
         return make_phaser_ph3(PhaserProcessor::PH3_8_STAGE, false);

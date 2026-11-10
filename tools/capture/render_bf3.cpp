@@ -4,8 +4,8 @@
 //
 //   render_bf3 TYPE MANUAL RES DEPTH RATE_HZ < mono.f32 > mono.f32
 //
-// TYPE 1–3: Standard, Ultra, Standard (refit). MANUAL, RES, DEPTH: the pedal's knobs, 0–1 of
-// their rotation (7:00–5:00). RATE_HZ: the sweep's rate as measured on the take (NAM-X's Rate
+// TYPE 1–2: Standard, Ultra. MANUAL, RES, DEPTH: the pedal's knobs, 0–1 of their rotation
+// (7:00–5:00), turned into NAM-X's Manual (ms), Feedback (%) and Depth (%). RATE_HZ: the sweep's rate as measured on the take (NAM-X's Rate
 // is in Hz). The sweep starts at its bottom (the shortest delay) with the first sample: put
 // silence before the signal to place it. Input and output: raw float32 mono at 48 kHz in
 // NAM-X's scale, 256-frame blocks. Build from the repository root:
@@ -26,10 +26,9 @@ int main(int argc, char** argv) {
     }
     namx::FlangerProcessor flanger;
     flanger.set_type(std::atoi(argv[1]));
-    flanger.set_range_pct(100.0f * (1.0f - std::strtof(argv[2], nullptr)));
-    flanger.set_feedback_pct(static_cast<float>(namx::NAMConstants::FLANGER_FEEDBACK_MAX) *
-                             std::strtof(argv[3], nullptr));
-    flanger.set_depth_pct(100.0f * std::strtof(argv[4], nullptr));
+    flanger.set_manual_ms(namx::bf3::manual_ms_from_pedal(std::strtof(argv[2], nullptr)));
+    flanger.set_feedback_pct(100.0f * namx::bf3::feedback_from_pedal(std::strtof(argv[3], nullptr)));
+    flanger.set_depth_pct(100.0f * namx::bf3::depth_from_pedal(std::strtof(argv[4], nullptr)));
     flanger.set_rate_hz(std::strtof(argv[5], nullptr));
     flanger.set_sample_rate(48000.0);
     flanger.set_enabled(true);

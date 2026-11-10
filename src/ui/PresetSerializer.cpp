@@ -8,6 +8,7 @@
 #include <QJsonValue>
 
 #include "AudioEngine.h"
+#include "Bf3Flanger.h"
 #include "Ce5Chorus.h"
 #include "Common.h"
 #include "Constants.h"
@@ -264,12 +265,44 @@ static QJsonObject upgrade_chorus_knobs(QJsonObject obj) {
     return obj;
 }
 
+// Until preset version 7 the Flanger's Range (0–100 %, 100 = the long end), Depth (0–100 %) and
+// Feedback (0–99 %) were positions on the BF-3's Manual, Depth and Res knobs: each becomes the
+// value that sounds the same on today's plain curves (Manual's delay in ms, Depth along the
+// sweep's width, Feedback as the gain per pass in %). Type 3, the refit beside the first
+// Standard, is Standard since 2026-11-10 (any version).
+static QJsonObject upgrade_flanger(QJsonObject obj) {
+    if (!obj.contains("flanger")) {
+        return obj;
+    }
+    QJsonObject flanger = obj["flanger"].toObject();
+    if (static_cast<int>(flanger["type"].toDouble(1.0)) == 3) {
+        flanger["type"] = 1.0;
+    }
+    if (obj["version"].toDouble(1.0) < 7.0) {
+        if (flanger.contains("range")) {
+            const float position = 1.0f - static_cast<float>(flanger["range"].toDouble() / 100.0);
+            flanger["range"] = static_cast<double>(bf3::manual_ms_from_pedal(position));
+        }
+        if (flanger.contains("depth")) {
+            const float position = static_cast<float>(flanger["depth"].toDouble() / 100.0);
+            flanger["depth"] = 100.0 * static_cast<double>(bf3::depth_from_pedal(position));
+        }
+        if (flanger.contains("feedback")) {
+            const float position = static_cast<float>(flanger["feedback"].toDouble() / 99.0);
+            flanger["feedback"] = 100.0 * static_cast<double>(bf3::feedback_from_pedal(position));
+        }
+    }
+    obj["flanger"] = flanger;
+    return obj;
+}
+
 QJsonObject upgrade(QJsonObject obj) {
     upgrade_reverb_type(obj);
     obj = upgrade_eq(std::move(obj));
     obj = upgrade_tremolo(std::move(obj));
     obj = upgrade_delay_knobs(std::move(obj));
     obj = upgrade_chorus_knobs(std::move(obj));
+    obj = upgrade_flanger(std::move(obj));
     QJsonObject delay = obj["delay"].toObject();
     if (!delay.contains("rightRatio")) {
         return obj;
