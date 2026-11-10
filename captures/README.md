@@ -34,6 +34,14 @@ of its cycle ~0.5 dB high at full Depth, and a drained battery won't boot the DD
 
 ## Next
 
+**Now (2026-11-09 on): focused reamps, pedal by pedal, easiest to hardest.** The method, the
+scorecard, the order and each pedal's state are in
+[`tools/capture/README.md` → Focused reamps](../tools/capture/README.md#focused-reamps-2026-11-09-on).
+Done: the GE-7 (two sessions; the Equalizer changed and frozen). Next: the TR-2
+(`tools/capture/reamp.py tr-2 --plan focused`, on its adapter), then DD-8, CE-5, BF-3, PH-3, CS-3,
+AW-3, RV-6, and the two known gaps (NS-2 under the threshold, RT-2 Mode III). The OC-5 is dropped.
+The list below is older and stays for its plans.
+
 **The missing items (plans written 2026-10-29), one capture day with the OC-5 (`plans/oc-5.json`) and the AW-3:**
 
 1. **Reamps with the guitar DI dataset**: the dataset is recorded (2026-11-07, `captures/di/`: noise, notes,

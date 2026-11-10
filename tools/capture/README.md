@@ -31,6 +31,8 @@ collection of Boss pedals. Done so far: the TR-2 tremolo, the DD-8 delay, the CE
 | `fit_rt2.py` | The RT-2 Rotary Ensemble: from the isolated session's takes (each rotor alone, clean), the paths (each output's direct path tracked per angle bin, the room's reflections by a ridge search, the drum's V), their filters (multi-input least squares over angle components, ridge, low rank) and `--write` → `src/dsp/Rt2RotaryData.h`; `check MODE` scores the exported model |
 | `render_rt2.cpp` | The RT-2 engine (`rt2::Engine`) offline from a capture's played signal, the rotors started where the capture's were; build command in its header |
 | `rt2/` | The RT-2 study's analyses (run from the repository root; most render with `build-rt2/bin/render_rt2`): `reamp_ab.py` the reamps against the model (tone per output, level, stereo; WAV pairs in the session's `ab/`), `session1_modes.py` the first session's takes against it, `check_engine.py` the C++ engine against the Python model and the pedal, `balance_modes.py` each rotor alone against both (the Balance offsets), `rotor_rates.py` the noise takes' rotor rates, `drive_harmonics.py` + `drive_fit.py` the Drive's clipper from the 441 Hz steps |
+| `scorecard.py` | The one comparison of a model with its pedal, the same for every pedal (see Focused reamps): third-octave bands in 50 ms windows over the floor, the waveform's residual, the pedal against itself as the floor |
+| `render_ge7.cpp`, `ge7/` | The Equalizer (`EQProcessor`) offline at a capture's printed marks; `ge7/focused.py` scores a GE-7 focused session with the scorecard, `ge7/sliders.py` fits the slider positions per setting (how much of an error is the hand on the sliders) |
 | `plans/*.json` | One plan per pedal: the takes, their knob settings and signals |
 
 Needs Python with numpy, scipy, soundfile and matplotlib, plus the JACK client for Python
@@ -211,6 +213,64 @@ generated together so they share one layout. The main setting's first take is mu
 comes last), so a check on it can catch a wrong setting before the rest of the run: the RT-2's
 plan sets `outputs_differ`, and `run` flags a take with the effect on whose Outputs A and B come
 out the same.
+
+### Focused reamps (2026-11-09 on)
+
+The plain reamps say *that* a model is off, not *which part*: every model here was fitted and
+checked on test signals (sweeps, steps, plucks), and the first guitar through the NS-2, the RT-2
+and the RV-6's Shimmer showed errors those fits had hidden. A focused reamp is a short session of
+guitar excerpts arranged so each take shows one thing, scored the same way for every pedal. The
+user's rule (2026-11-09): which pedal needs work is decided by these numbers, not by ear.
+
+`tools/capture/reamp.py PEDAL --plan focused` runs `plans/PEDAL-focused.json` into the session
+`DATE-focused` (`--session NAME` for another folder, e.g. a redo). What a plan is made of:
+
+- **Excerpts** of the DI dataset, 10–25 s (`"start"`, `"seconds"` on a file signal): chords 0–25 s
+  (strummed: the widest spectrum, sustained), funk 0–12 s (the dataset's hottest peaks), chugs
+  0–10 s (the low strings), lead 2–22 s.
+- **A level ladder** (`"level_db"`: −24 / −12 / 0): what scales with the level is linear, what
+  doesn't is a clip, a threshold or a detector.
+- **The same take twice**: the pedal against itself, the floor under which a model's error can't
+  be told from the pedal's own.
+- **Held-out takes** (the lead excerpts): never used in a fit, only for the final number.
+- **A probe** for pedals whose gain or sweep runs free or follows the playing (`"probe": {"freq":
+  9000, "level_db": -30}` on a file signal: a steady sine under the guitar, at that level re the
+  reference whatever the file's own level): the pedal's gain is read from it at every moment,
+  guitar or not, also where a note has died into the noise. Each setting gets the probe alone
+  too. Where a pedal has a detector, one probe-only take must show it ignores the probe.
+
+**The scorecard** (`scorecard.py`): pedal and model through one causal third-octave bank
+(80 Hz–10 kHz), the level per band in 50 ms windows compared wherever either side is 12 dB over
+the rig's floor in that band; `d` = model − pedal in dB. Reported per take: `rms` (the headline),
+`p95`, `level` (one gain off), `tone` per band (a filter off), `residual` (the waveform's error
+after sub-sample alignment; time-invariant pedals only — a one-sample slip in a take spoils it,
+the band numbers don't notice). The model's render goes through the bypass take's chain (a
+512-tap FIR) first. Each pedal needs an offline render of NAM-X's own processor (`render_*.cpp`)
+and a small script that feeds the scorecard (`ge7/focused.py` is the pattern).
+
+**Before a session**: the pedal on its **adapter** (the GE-7's first focused session ran on a
+battery by mistake: its ceiling sat 1.7 dB lower); the interface on the capture profile; the take
+count said out loud. **After**: the interface restored, the takes checked (xruns, slips), the
+scores, the sidecars committed on `captures/reamps`, then merged into `pedals/all`.
+
+**The order** (the user: easiest to hardest) and where each stands, 2026-11-09:
+
+| Pedal | Focused session | Result |
+|---|---|---|
+| GE-7 | done: `2026-11-09-focused` (battery, 8.45 V), `2026-11-09-focused-psu` (adapter, 9.33 V) | the linear model at the pedal's own floor on guitar (0.1–0.3 dB rms with the slider positions fitted, the pedal twice 0.14–0.17; hand-set sliders alone cost 0.3–1.1 dB). The Equalizer's controls then became ours (dB, ±15 on every band, movable frequencies) and its clip was removed; frozen (see the GE-7 study) |
+| TR-2 | plan written (`plans/tr-2-focused.json`, 22 takes, 7.1 min, the probe) | frozen by ear since 2026-10-26: measure only, ask before any change. Needs `render_tr2` with the LFO's rate and phase fitted per take (it runs free), the gain's cycle read from the probe, alone and under guitar |
+| DD-8, CE-5, BF-3, PH-3 | not planned yet | modulation ones need the probe for the sweep's phase |
+| CS-3, AW-3 | not planned yet | the probe reads the gain / the filter under playing |
+| RV-6 | not planned yet | |
+| NS-2 | not planned yet | the known gap: under the threshold (1.9–4.3 dB rms on the worst plain-reamp takes); a candidate control law waits to be heard (the NS-2 handoff) |
+| RT-2 | not planned yet | the known gap: Mode III's Drive, 7–17 dB short at 3–5 kHz on guitar: a level ladder |
+| OC-5 | dropped (the user, 2026-11-09) | |
+
+**Headroom clips**: the user's stance (2026-11-09) is that a pedal clipping a little over a
+guitar's peak is a limit of its 9 V hardware, not its sound. The Equalizer's is gone. The
+BF-3's output clip, the CE-5's input and wet clips, the DD-8's input clip and the OC-5's are to
+be decided as each pedal's session comes up — ask then; the CS-3's ceiling and the RT-2's Drive
+are the effect and stay.
 
 ## Sessions and file formats
 
