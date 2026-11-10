@@ -121,7 +121,7 @@ constexpr double TREMOLO_DEPTH_DEFAULT = 50.0;
 constexpr double DELAY_TIME_MIN = 20.0;
 constexpr double DELAY_TIME_MAX = 3000.0;
 constexpr double DELAY_TIME_DEFAULT = 250.0;
-constexpr double DELAY_RIGHT_TIME_DEFAULT = 250.0; // R Time = Time: the DD-8's even ping-pong
+constexpr double DELAY_RIGHT_TIME_DEFAULT = 500.0; // twice Time: the DD-8's even ping-pong
 
 constexpr double DELAY_FEEDBACK_MIN = 0.0;
 constexpr double DELAY_FEEDBACK_MAX = 90.0;

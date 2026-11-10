@@ -172,29 +172,32 @@ void DelayProcessor::process_block_dual(float* l, float* r, size_t nframes) {
 }
 
 void DelayProcessor::process_block_stereo_out(float* l, float* r, size_t nframes) {
-    // The DD-8 with both outputs connected: one loop through both lines. The left line's
-    // repeat — through the loop chain and the cuts, once per round — is heard on the left and
-    // goes on, as it is, into the right line; the right line's output is heard on the right
-    // and is what Feedback sends back to the start, through the clip.
+    // The DD-8 with both outputs connected: one loop, heard twice. A repeat comes on the left
+    // Time after the input and on the right R Time after it — the same repeat, the same level
+    // and tone — and the later of the two is what Feedback sends back through the clip, so the
+    // loop is as long as the longer time. R Time = twice Time is the pedal (left, right, left…
+    // evenly); equal times repeat on both sides together.
     if (lines[0].samples.empty()) {
         return;
     }
     type_edge(type.load());
     const Block b = block_settings();
     const dd8::Voicing& v = *b.voicing;
-    Line& left = lines[0];
+    Line& loop = lines[0]; // the one line; lines[1] only lends the right tap its filters
     Line& right = lines[1];
+    const bool right_last = b.del_r >= b.del_l;
     for (size_t i = 0; i < nframes; ++i) {
         const float x = l[i];
         const float mod = modulation(b);
-        const float repeat =
-            cuts(left, left.loop_chain.process(left.read(glide(0, b.del_l) + mod), b.k->loop), b);
-        const float later = right.read(glide(1, b.del_r) - mod);
-        left.loop_lp += b.k->loop_low_pass * (later - left.loop_lp);
-        left.push(dd8::clip(x + b.fb * left.loop_lp, b.ceiling, v.knee));
-        right.push(repeat);
-        l[i] = x + b.level * left.out_chain.process(repeat, b.k->out);
-        r[i] = r[i] + b.level * right.out_chain.process(later, b.k->out);
+        // The loop chain and the cuts on each tap: the same filters on the same signal.
+        const float on_left =
+            cuts(loop, loop.loop_chain.process(loop.read(glide(0, b.del_l) + mod), b.k->loop), b);
+        const float on_right =
+            cuts(right, right.loop_chain.process(loop.read(glide(1, b.del_r) - mod), b.k->loop), b);
+        loop.loop_lp += b.k->loop_low_pass * ((right_last ? on_right : on_left) - loop.loop_lp);
+        loop.push(dd8::clip(x + b.fb * loop.loop_lp, b.ceiling, v.knee));
+        l[i] = x + b.level * loop.out_chain.process(on_left, b.k->out);
+        r[i] = r[i] + b.level * right.out_chain.process(on_right, b.k->out);
     }
 }
 

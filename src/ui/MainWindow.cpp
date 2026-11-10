@@ -1272,15 +1272,15 @@ void MainWindow::setup_ui() {
         knob_del_feedback->set_scroll_step(1.0);
         knob_del_mix->set_scroll_step(1.0);
 
-        // R Time: how long after the left's repeat the right's comes (Stereo on); synced by the
-        // row's Sync switch too; beside Time.
+        // R Time: when the right repeats (Stereo on); synced by the row's Sync switch too;
+        // beside Time.
         knob_del_right_time = new KnobWidget("R Time", DELAY_TIME_MIN, DELAY_TIME_MAX,
                                              DELAY_RIGHT_TIME_DEFAULT, "ms");
         knob_del_right_time->set_scroll_step(1.0);
         knob_del_right_time->setToolTip(
-            "Stereo on: each repeat lands on the left after Time, then the same repeat on the "
-            "right this much later, and so on round. Equal to Time it is the DD-8's own "
-            "ping-pong; another value makes the bounce uneven");
+            "Stereo on: when the right side repeats, as L/Mono Time is when the left does. Twice "
+            "L/Mono Time is the DD-8's own ping-pong (left, right, left… evenly); equal to it, "
+            "both sides repeat together");
         knob_del_mix->setToolTip("The DD-8's Level: how loud the repeats are; the dry stays at "
                                  "full level");
         knob_del_feedback->setToolTip("The DD-8's Feedback: how many repeats; at maximum they "
