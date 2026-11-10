@@ -396,16 +396,18 @@ behind the left, the feedback once round. Two independent lines can't make it (t
 repeat every T, not every 2T).
 
 **In NAM-X since 2026-11-10** (the user: mono in with Stereo on should behave like INPUT A with
-both outputs; branch `dsp/delay-dd8`): `DelayProcessor::process_block_stereo_out` is that loop.
-The left line's repeat, through the loop chain and the cuts, is heard on the left and pushed as
-it is into the right line; the right line's output is heard on the right and is what Feedback
-sends back through the clip. Checked with a burst (Time = R Time = 378 ms, Feedback 45 %): left at
+both outputs; branch `dsp/delay-dd8`): `DelayProcessor::process_block_stereo_out` is that loop —
+one line read twice: at Time for the left and at R Time for the right (the loop chain and the
+cuts on each read: the same filters on the same signal), the later read being what Feedback
+sends back through the clip. Each knob says when its side repeats (the user: R Time as the
+right's lag behind the left was unintuitive): R Time = twice Time, the default, is the pedal;
+equal times repeat on both sides together. Checked with a burst (Time 378 ms, R Time 756 ms,
+Feedback 45 %): left at
 378, 1134, 1890 ms and right at 756, 1512, 2268 ms, equal in each pair in level and tone, −7.5 dB
 per pair (the pedal: −7.4), Analog darker pair by pair. Within a pair the pedal's two sides have
 the same tone too (0.1–0.7 dB at 5–9 kHz), and Analog and Tape darken per pair (Analog: −14.6 dB
 at 2.5–5 kHz from one pair to the next), Standard and Warm don't: the loop's filters act once per
-round. R Time is the right side's lag behind the left (its default now Time's: the pedal's even
-bounce); stereo in stays a line per channel (the pedal's isn't known).
+round. Stereo in stays a line per channel (the pedal's isn't known).
 
 Not read yet: each repeat's tone per side (the noise bursts), Mod's sweep per side in detail, the
 guitar takes, Time 9:00 and 3:00 beyond the delay itself. **A lesson for every delay and reverb

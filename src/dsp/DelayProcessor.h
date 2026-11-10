@@ -17,10 +17,11 @@ namespace namx
 // (Dd8Delay.h), the pedal's clip, filters, Feedback map and LFO on NAM-X's two lines.
 // Mono in + mono mode: one delay line.
 // Mono in + stereo mode: the DD-8's own stereo (measured 2026-11-10, captures/boss/dd-8,
-//   Stereo): one loop through both lines. The left repeats Time after the input, the right
-//   gets that very repeat R Time later (the same level and tone), and only then do Feedback,
-//   the loop's filters and the clip act, once per round — so the repeats alternate sides in
-//   equal pairs and last about twice as long as in mono. R Time = Time is the pedal.
+//   Stereo): one loop, heard twice. A repeat comes on the left Time after the input and on
+//   the right R Time after it (the same repeat: the same level and tone); Feedback, the
+//   loop's filters and the clip act once per round, the round as long as the longer time.
+//   R Time = twice Time is the pedal: the repeats alternate sides in equal pairs and last
+//   about twice as long as in mono. Equal times repeat on both sides together.
 // Stereo in: each channel through its own line — L/R times in stereo mode, both at
 //   Time in mono mode (R Time is only used in stereo mode).
 // Mix is the pedal's Level (an audio taper, the dry stays at unity), Feedback 0–90 % is the
