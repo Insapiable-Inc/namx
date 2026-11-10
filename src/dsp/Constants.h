@@ -171,14 +171,10 @@ constexpr double VOLUME_MID_MIN = -40.0;
 constexpr double VOLUME_MID_MAX = 0.0;
 constexpr double VOLUME_MID_DEFAULT = -12.0;
 
-// Phase 17: the cuts (EQ; Delay and Reverb widen them below)
+// Phase 17: the cuts (EQ)
 constexpr double LOW_CUT_MIN = 20.0, LOW_CUT_MAX = 500.0, LOW_CUT_DEFAULT = 20.0; // 20 = off
 constexpr double HIGH_CUT_MIN = 2000.0, HIGH_CUT_MAX = 20000.0,
                  HIGH_CUT_DEFAULT = 20000.0; // 20k = off
-
-// Phase 17: Delay
-constexpr double DELAY_LOW_CUT_MAX = 1000.0;
-constexpr double DELAY_HIGH_CUT_MIN = 1000.0;
 
 // Phase 17: Reverb
 

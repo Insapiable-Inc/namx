@@ -1745,31 +1745,6 @@ void MainWindow::setup_ui() {
                 engine->get_delay().set_right_time(static_cast<float>(v));
             },
             sync_of(knob_del_time).sync);
-        KnobWidget* low_cut = late_knob(
-            "delay", "lowCut",
-            new KnobWidget("Low Cut", LOW_CUT_MIN, DELAY_LOW_CUT_MAX, LOW_CUT_DEFAULT, "Hz"),
-            [this](double v) {
-                engine->get_delay().set_low_cut(static_cast<float>(v));
-            });
-        low_cut->set_log_taper(true);
-        low_cut->set_value_formatter(hz_label(LOW_CUT_MIN + 0.5));
-        low_cut->setToolTip(
-            "Removes bass from the repeats (inside the feedback, so each repeat gets thinner): "
-            "keeps them from muddying your playing. All the way down is Off");
-        KnobWidget* high_cut = late_knob(
-            "delay", "highCut",
-            new KnobWidget("High Cut", DELAY_HIGH_CUT_MIN, HIGH_CUT_MAX, HIGH_CUT_DEFAULT, "Hz"),
-            [this](double v) {
-                engine->get_delay().set_high_cut(static_cast<float>(v));
-            });
-        high_cut->set_log_taper(true);
-        high_cut->set_value_formatter(hz_label(-(HIGH_CUT_MAX - 1.0)));
-        high_cut->setToolTip("Darkens the repeats (inside the feedback, so each repeat gets "
-                             "darker, like an analog or tape echo). All the way up is Off");
-        add_detail_row(col, {
-                                low_cut,
-                                high_cut,
-                            });
         sw_delay_stereo->setChecked(true);
         connect(sw_delay_stereo, &ToggleSwitch::toggled, this,
                 &MainWindow::update_inactive_controls);

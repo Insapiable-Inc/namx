@@ -30,9 +30,6 @@ void DelayProcessor::sync_right_channel() {
     if (!lines[0].samples.empty()) {
         lines[1].samples.copy_from(lines[0].samples);
     }
-    lines[1].hp_x = lines[0].hp_x;
-    lines[1].hp_y = lines[0].hp_y;
-    lines[1].lp = lines[0].lp;
     lines[1].loop_chain = lines[0].loop_chain;
     lines[1].out_chain = lines[0].out_chain;
     lines[1].post_chain = lines[0].post_chain;
@@ -46,7 +43,6 @@ void DelayProcessor::sync_right_channel() {
 void DelayProcessor::reset() {
     for (auto& l : lines) {
         l.samples.clear();
-        l.hp_x = l.hp_y = l.lp = 0.0f;
         l.loop_chain.reset();
         l.out_chain.reset();
         l.post_chain.reset();
@@ -90,11 +86,6 @@ DelayProcessor::Block DelayProcessor::block_settings() const {
     b.lfo_depth = v.lfo_ms * fs / 1000.0f;
     b.flutter_inc = v.flutter_hz / fs;
     b.flutter_depth = v.flutter_ms * fs / 1000.0f;
-    b.hp_a = std::exp(
-        -(2.0f * std::numbers::pi_v<float>)*std::clamp(low_cut_hz.load(), 20.0f, 2000.0f) / fs);
-    b.lp_k = 1.0f - std::exp(-(2.0f * std::numbers::pi_v<float>)*std::clamp(high_cut_hz.load(),
-                                                                            500.0f, 0.45f * fs) /
-                             fs);
     // The reads stay inside the line with the voicing's LFO on top.
     b.wander_tick = v.wander ? static_cast<int>(std::lround(dd8::WANDER_TICK_S * fs)) : 0;
     b.wander_edge = 1.0f - std::exp(-1000.0f / (dd8::WANDER_EDGE_MS * fs));
@@ -117,14 +108,6 @@ DelayProcessor::Block DelayProcessor::block_settings() const {
         b.del_r = std::round(b.del_r);
     }
     return b;
-}
-
-float DelayProcessor::cuts(Line& l, float x, const Block& b) const {
-    const float hp = b.hp_a * (l.hp_y + x - l.hp_x);
-    l.hp_x = x;
-    l.hp_y = hp;
-    l.lp += b.lp_k * (hp - l.lp);
-    return l.lp;
 }
 
 void DelayProcessor::type_edge(int current_type) {
@@ -190,9 +173,9 @@ float DelayProcessor::heard(Line& l, float r, const Block& b) const {
 }
 
 DelayProcessor::Tap DelayProcessor::tap(Line& l, float read_delay, const Block& b) const {
-    // The loop chain and the user's cuts act on every pass; the clip and the out chain on
+    // The loop chain acts on every pass; the clip and the out chain on
     // what is heard.
-    const float r = cuts(l, l.loop_chain.process(l.read(read_delay), b.k->loop), b);
+    const float r = l.loop_chain.process(l.read(read_delay), b.k->loop);
     l.loop_lp += b.k->loop_low_pass * (r - l.loop_lp);
     return {heard(l, r, b),
             l.delayed(l.feedback_chain.process(l.loop_lp, b.k->feedback), b.back_delay)};
@@ -248,11 +231,11 @@ void DelayProcessor::process_block_stereo_out(float* l, float* r, size_t nframes
     for (size_t i = 0; i < nframes; ++i) {
         const float x = l[i];
         const float mod = modulation(b);
-        // The loop chain and the cuts on each tap: the same filters on the same signal.
+        // The loop chain on each tap: the same filter on the same signal.
         const float on_left =
-            cuts(loop, loop.loop_chain.process(loop.read(glide(0, b.del_l) + mod), b.k->loop), b);
+            loop.loop_chain.process(loop.read(glide(0, b.del_l) + mod), b.k->loop);
         const float on_right =
-            cuts(right, right.loop_chain.process(loop.read(glide(1, b.del_r) - mod), b.k->loop), b);
+            right.loop_chain.process(loop.read(glide(1, b.del_r) - mod), b.k->loop);
         loop.loop_lp += b.k->loop_low_pass * ((right_last ? on_right : on_left) - loop.loop_lp);
         const float back =
             loop.delayed(loop.feedback_chain.process(loop.loop_lp, b.k->feedback), b.back_delay);
