@@ -330,8 +330,8 @@ static unique_ptr<ChorusProcessor> make_chorus_ce5(bool stereo) {
     if (stereo) {
         fx->set_rate_hz(2.0f);
         fx->set_depth_pct(100.0f * ce5::depth_from_pedal(0.8f));
-        fx->set_low_pct(50.0f);
-        fx->set_high_pct(40.0f);
+        fx->set_low_cut_hz(ce5::low_hz_from_pedal(0.5f));
+        fx->set_high_cut_hz(ce5::high_hz_from_pedal(0.4f));
     }
     return fx;
 }

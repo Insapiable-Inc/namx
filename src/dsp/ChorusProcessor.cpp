@@ -49,8 +49,8 @@ ChorusProcessor::Block ChorusProcessor::block_settings() {
     b.input_ceiling = ce5::db_to_gain(ce5::REFERENCE_DBFS + ce5::INPUT_CEILING_DB);
     b.wet_ceiling = ce5::db_to_gain(ce5::REFERENCE_DBFS + ce5::WET_CEILING_DB);
     b.dry_gain = ce5::db_to_gain(ce5::DRY_GAIN_DB);
-    tone.set_knobs(std::clamp(low_pct.load(), 0.0f, 100.0f) / 100.0f,
-                   std::clamp(high_pct.load(), 0.0f, 100.0f) / 100.0f, sample_rate);
+    tone.set_knobs(ce5::low_position(low_cut_hz.load()), ce5::high_position(high_cut_hz.load()),
+                   sample_rate);
     return b;
 }
 

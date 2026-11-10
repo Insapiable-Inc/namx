@@ -55,6 +55,12 @@ constexpr double CHORUS_DEPTH_DEFAULT = 58.0; // the CE-5's Depth at 12:00
 constexpr double CHORUS_LEVEL_MIN = -24.0;
 constexpr double CHORUS_LEVEL_MAX = 2.4;
 constexpr double CHORUS_LEVEL_DEFAULT = -10.8; // the CE-5's E.Level at 12:00, the knob's centre
+// The CE-5's Low and High filters (on the chorus only), as cut frequencies: where the chorus is
+// 3 dB down (ce5::LOW_CUT_HZ, HIGH_HZ). The ends away from the cut are Off.
+constexpr double CHORUS_LOW_CUT_MIN = 50.0, CHORUS_LOW_CUT_MAX = 771.0,
+                 CHORUS_LOW_CUT_DEFAULT = 50.0;
+constexpr double CHORUS_HIGH_CUT_MIN = 640.0, CHORUS_HIGH_CUT_MAX = 20000.0,
+                 CHORUS_HIGH_CUT_DEFAULT = 20000.0;
 
 // Flanger
 // Flanging is a slow sweep; beyond ~2 Hz it turns into warbly vibrato.

@@ -166,6 +166,56 @@ inline float pedal_depth(float depth) {
     return KNOB_AT[i] + t * (KNOB_AT[i + 1] - KNOB_AT[i]);
 }
 
+// Low and High as cut frequencies (Hz), plain log curves; the pedal's positions on them.
+// Low: where the chorus's bass is 3 dB down, per position of the pedal's knob (from the
+// shelf above). From 5:00 to 3:00 the pedal's cut is a shelf at 103 Hz that only deepens (0 to
+// −6 dB): that stretch runs from 50 Hz (Off) to 103 Hz here.
+constexpr std::array<float, 9> LOW_CUT_AT{0.0f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 1.0f};
+constexpr std::array<float, 9> LOW_CUT_HZ{771.0f, 726.0f, 547.0f, 412.0f, 312.0f,
+                                          214.0f, 150.0f, 103.0f, 50.0f};
+constexpr float HIGH_OFF_HZ = 20000.0f; // from here up the High filter is open
+
+// y at x on a table of points, x through `fx` (the tables are monotonic either way).
+template <size_t N, typename F>
+inline float table_at(const std::array<float, N>& xs, const std::array<float, N>& ys, float x,
+                      F fx) {
+    const bool rising = xs.back() > xs.front();
+    size_t i = 0;
+    while (i + 2 < N && (rising ? x > xs[i + 1] : x < xs[i + 1])) {
+        ++i;
+    }
+    const float t = std::clamp((fx(x) - fx(xs[i])) / (fx(xs[i + 1]) - fx(xs[i])), 0.0f, 1.0f);
+    return ys[i] + t * (ys[i + 1] - ys[i]);
+}
+
+inline float log_of(float v) {
+    return std::log(v);
+}
+
+// The pedal's Low position (0–1 of its rotation) for a low cut at `hz`, and back.
+inline float low_position(float hz) {
+    return table_at(LOW_CUT_HZ, LOW_CUT_AT, std::clamp(hz, LOW_CUT_HZ.back(), LOW_CUT_HZ.front()),
+                    log_of);
+}
+inline float low_hz_from_pedal(float position) {
+    std::array<float, 9> logs{};
+    std::transform(LOW_CUT_HZ.begin(), LOW_CUT_HZ.end(), logs.begin(), log_of);
+    return std::exp(table_at(LOW_CUT_AT, logs, std::clamp(position, 0.0f, 1.0f), [](float v) {
+        return v;
+    }));
+}
+
+// The pedal's High position for a high cut at `hz` (HIGH_OFF_HZ and up: open), and back.
+inline float high_position(float hz) {
+    if (hz >= HIGH_OFF_HZ) {
+        return 1.0f;
+    }
+    return table_at(HIGH_HZ, KNOB_AT, std::max(hz, HIGH_HZ.front()), log_of);
+}
+inline float high_hz_from_pedal(float position) {
+    return std::min(HIGH_OFF_HZ, knob_map_log(HIGH_HZ, position));
+}
+
 inline float level_db_from_pedal(float position) {
     return knob_map(ELEVEL_DB, position) - DRY_GAIN_DB;
 }

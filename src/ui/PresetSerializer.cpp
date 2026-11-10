@@ -229,14 +229,28 @@ static QJsonObject upgrade_delay_knobs(QJsonObject obj) {
 }
 
 // Until preset version 5 the Chorus's Depth and Mix (0–100 %) were positions on the CE-5's
-// Depth and E.Level knobs (7:00–5:00): each becomes the value that sounds the same on today's
-// plain curves (Depth along the sweep's width, Mix as the chorus's level in dB).
+// Depth and E.Level knobs (7:00–5:00), until version 6 its Low and High too: each becomes the
+// value that sounds the same on today's plain curves (Depth along the sweep's width, Mix as the
+// chorus's level in dB, Low and High as cut frequencies).
 static QJsonObject upgrade_chorus_knobs(QJsonObject obj) {
-    if (obj["version"].toDouble(1.0) >= 5.0 || !obj.contains("chorus")) {
+    const double version = obj["version"].toDouble(1.0);
+    if (version >= 6.0 || !obj.contains("chorus")) {
         return obj;
     }
     using namespace NAMConstants;
     QJsonObject chorus = obj["chorus"].toObject();
+    if (chorus.contains("ce5Low")) {
+        const float position = static_cast<float>(chorus["ce5Low"].toDouble() / 100.0);
+        chorus["ce5Low"] = static_cast<double>(ce5::low_hz_from_pedal(position));
+    }
+    if (chorus.contains("ce5High")) {
+        const float position = static_cast<float>(chorus["ce5High"].toDouble() / 100.0);
+        chorus["ce5High"] = static_cast<double>(ce5::high_hz_from_pedal(position));
+    }
+    if (version >= 5.0) {
+        obj["chorus"] = chorus;
+        return obj;
+    }
     if (chorus.contains("depth")) {
         const float position = static_cast<float>(chorus["depth"].toDouble() / 100.0);
         chorus["depth"] = 100.0 * static_cast<double>(ce5::depth_from_pedal(position));
