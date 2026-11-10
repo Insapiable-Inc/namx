@@ -35,11 +35,20 @@ of its cycle ~0.5 dB high at full Depth, and a drained battery won't boot the DD
 ## Next
 
 **Now (2026-11-09 on): focused reamps, pedal by pedal, easiest to hardest.** The method, the
-scorecard, the order and each pedal's state are in
+scorecard, the knob-curve rule, the order and each pedal's state are in
 [`tools/capture/README.md` → Focused reamps](../tools/capture/README.md#focused-reamps-2026-11-09-on).
-Done: the GE-7 (two sessions; the Equalizer changed and frozen). Next: the TR-2
-(`tools/capture/reamp.py tr-2 --plan focused`, on its adapter), then DD-8, CE-5, BF-3, PH-3, CS-3,
-AW-3, RV-6, and the two known gaps (NS-2 under the threshold, RT-2 Mode III). The OC-5 is dropped.
+Done on 2026-11-09:
+
+- **GE-7** (two sessions, a battery one by mistake and the adapter's): the linear model is at the
+  pedal's own floor on guitar. In NAM-X the Equalizer's knobs are now dB with ±15 on every band
+  and a frequency per band, and its clip is gone.
+- **TR-2** (the focused reamp with a probe tone, then a tone-only session on the square
+  settings): the gain doesn't depend on what is played; with Wave up and Depth down the pedal's
+  dip has a floor the model lacked, and its squareness falls with the rate. Both are in NAM-X's
+  Tremolo now, with Depth and Wave as plain curves over the pedal's range.
+
+Next: the DD-8's focused plan, then CE-5, BF-3, PH-3, CS-3, AW-3, RV-6, and the two known gaps
+(NS-2 under the threshold, RT-2 Mode III). The OC-5 is dropped.
 The list below is older and stays for its plans.
 
 **The missing items (plans written 2026-10-29), one capture day with the OC-5 (`plans/oc-5.json`) and the AW-3:**
