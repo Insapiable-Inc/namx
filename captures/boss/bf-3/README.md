@@ -279,9 +279,27 @@ dry). With the sweep moving what is left is the sweep's shape: 30–75 µs on sw
 a little lower and narrower), not yet in the law. With Res up that error is multiplied round
 the loop.
 
-**ULTRA** on the same takes: −11 to −13 dB with the delay standing still (bass 5–8 dB low: it
-still uses Standard's tone). The refit's tone alone mends the bass but not the residual
-(−12 to −15 dB): its three taps need their own timing and levels checked. Open.
+**ULTRA is two flangers in series** (the same day; `tools/capture/bf3/ultra.py`). On the same
+takes the three-tap model below reached −11 to −13 dB with the delay standing still, and the
+refit's tone alone didn't mend it. October's own ULTRA sweeps, read again:
+
+- three free taps (level and time each) fit to −16.7 / −18.3 dB (Manual 12:00 / 7:00), with the
+  third tap **56–60 µs later than three times the first** at both — a constant, the tone
+  filter's own delay;
+- `(a + b·T·z^(−d/2)) · (a + b·T·z^(−d))`, two of STANDARD's stages one after the other, fits to
+  −19.4 / −21.0 dB with one number fewer: its product is the dry and copies at d/2, d and
+  3d/2, the last through the tone twice (later and duller, as measured);
+- **Res is a loop in each stage**: with it the fit stays at the Res-minimum floor at every
+  position (−20.6, −20.3, −19.8, −19.2 dB for 9:00 … 5:00); a loop on the d stage alone
+  (October's reading) falls to −13.8 at 5:00, on the d/2 stage to −11.5, one round both to
+  −13.8. The loops' gain: 0.109, 0.293, 0.512, 0.674 — 0.755 of STANDARD's at each position.
+
+In NAM-X: the two stages (each dry −0.50 dB, wet −0.56 dB; the d/2 stage 6 µs short of half
+of d), the loops, STANDARD's sweep on d, one clip on the output. On guitar: **−23.4 dB** with
+the delay standing still, **−26.0** with Res at 3:00 (bands within 0.5–0.9 dB rms), and about
+**−20 dB** with the sweep moving (the first 11 s of the chords; its phase, Depth and Manual
+found on the take itself, the probe's path being no circle with three copies). No new
+captures were needed.
 
 **In NAM-X since the same day** (the user's decisions): Standard is the refit (the first
 Standard is gone; a preset's type 3 loads as Standard); the sweep's numbers above, Res's top and
@@ -290,9 +308,12 @@ switch: the pedal's two outputs, the right side an eighth of a cycle ahead (a st
 runs the mono pedal per channel); the knobs in real units on plain curves — Manual the copy's
 delay with Depth at 0 in ms (0.447–14.673, log), Depth linear in the swing, Feedback the gain
 per pass (0–89 %) — with presets and sessions from before version 7 converted. Through the new
-knobs the scores above are unchanged. Ultra: one more attempt, then it is dropped (the user).
+knobs the scores above are unchanged.
 
 ## ULTRA (first look)
+
+*(October's reading, kept as the record: three taps and a loop on the middle one. Superseded
+2026-11-10 — it is two flangers in series; see* On guitar *above.)*
 
 **Three taps instead of one.** At Res minimum the wet is three copies of the input at
 **d/2, d and 3d/2** after the dry, where d is STANDARD's delay for the same knobs (Manual

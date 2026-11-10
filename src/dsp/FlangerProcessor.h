@@ -86,8 +86,8 @@ private:
 
     int last_type = BF3_STANDARD; // audio thread
     DelayLine line_l, line_r;
-    BiquadChain<bf3::TONE_SECTIONS> tone; // ULTRA's
-    BiquadChain<bf3::TONE_SECTIONS> refit_tone; // STANDARD's, REFIT_TONE_DB included
+    DelayLine second_l, second_r; // ULTRA's second stage
+    BiquadChain<bf3::TONE_SECTIONS> refit_tone; // the wet's tone, REFIT_TONE_DB included
     float smoothing_k = 0.0f;
     float glide_k = 0.0f; // knob changes glide over ~20 ms
     bf3::Lfo lfo;
@@ -99,13 +99,12 @@ private:
 
     struct Channel
     {
-        BiquadChainState<bf3::TONE_SECTIONS> out_tone, loop_tone;
-        float fb = 0.0f; // the loop's last output
+        BiquadChainState<bf3::TONE_SECTIONS> out_tone; // the stage at d
+        BiquadChainState<bf3::TONE_SECTIONS> second_tone; // ULTRA's stage at d/2
 
         void reset() {
             out_tone.reset();
-            loop_tone.reset();
-            fb = 0.0f;
+            second_tone.reset();
         }
     };
     Channel channels[2];
@@ -118,14 +117,17 @@ private:
         double phase_step = 0.0;
         float ceiling = 1.0f;
         float dry = 1.0f;
-        float wet = 1.0f; // STANDARD
-        float res = 0.0f; // STANDARD's per pass, ULTRA's loop (re the dry)
-        float taps[3] = {}; // ULTRA's d/2, d, 3d/2 levels with Res's trim
+        float wet = 1.0f;
+        float res = 0.0f; // the loop's gain per pass (each of ULTRA's two)
+        float half_trim = 0.0f; // samples: what ULTRA's d/2 stage reads short of half of d
         bool ultra = false;
     };
     Block block_settings() const;
     float next_delay_ms(const Block& b);
-    float process_sample(DelayLine& line, Channel& ch, float x, float delay_ms,
+    // One flanger stage: the wet read `d` samples back (this sample's wet feeds the loop).
+    float stage(DelayLine& line, BiquadChainState<bf3::TONE_SECTIONS>& state, float x, float d,
+                const Block& b) const;
+    float process_sample(DelayLine& line, DelayLine& second, Channel& ch, float x, float delay_ms,
                          const Block& b) const;
     void type_edge(int current_type);
 };
