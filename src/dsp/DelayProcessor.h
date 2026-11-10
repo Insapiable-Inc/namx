@@ -56,18 +56,12 @@ public:
     void set_feedback_pct(float pct) {
         feedback_pct.store(pct);
     }
-    void set_mix_pct(float pct) {
-        mix_pct.store(pct);
+    void set_level_db(float db) {
+        level_db.store(db);
     }
     // The right line's own delay (stereo mode, stereo input); the mono line uses Time.
     void set_right_time(float ms) {
         right_ms.store(ms);
-    }
-    void set_low_cut(float hz) {
-        low_cut_hz.store(hz);
-    }
-    void set_high_cut(float hz) {
-        high_cut_hz.store(hz);
     }
     void set_type(int new_type) {
         type.store(std::clamp(new_type, FIRST_TYPE, LAST_TYPE));
@@ -82,8 +76,8 @@ public:
     float get_feedback_pct() const {
         return feedback_pct.load();
     }
-    float get_mix_pct() const {
-        return mix_pct.load();
+    float get_level_db() const {
+        return level_db.load();
     }
 
 protected:
@@ -96,7 +90,6 @@ private:
     struct Line
     {
         DelayLine samples;
-        float hp_x = 0.0f, hp_y = 0.0f, lp = 0.0f; // the user's cuts
         // The voicing's chains and loop low-pass.
         BiquadChainState<dd8::CHAIN> loop_chain, out_chain, post_chain, feedback_chain;
         float loop_lp = 0.0f;
@@ -128,7 +121,6 @@ private:
         float lfo_inc, lfo_depth, flutter_inc, flutter_depth; // per sample, samples
         int wander_tick; // samples (0: no wander)
         float wander_edge, wander_max; // one-pole coefficient, samples
-        float hp_a, lp_k;
         float del_l, del_r; // samples
         size_t back_delay; // samples
     };
@@ -138,7 +130,6 @@ private:
         float wet, back;
     };
     Block block_settings() const;
-    float cuts(Line& l, float x, const Block& b) const; // feedback-loop cuts
     float modulation(const Block& b); // advances the LFOs
     Tap tap(Line& l, float read_delay, const Block& b) const;
     float heard(Line& l, float r, const Block& b) const; // a repeat: clip, out chain, Level
@@ -147,10 +138,8 @@ private:
 
     atomic<float> time_ms{250.0f};
     atomic<float> feedback_pct{40.0f};
-    atomic<float> mix_pct{30.0f};
+    atomic<float> level_db{static_cast<float>(NAMConstants::DELAY_LEVEL_DEFAULT)};
     atomic<float> right_ms{375.0f};
-    atomic<float> low_cut_hz{20.0f};
-    atomic<float> high_cut_hz{20000.0f};
     atomic<int> type{DD8_STANDARD};
     int last_type = DD8_STANDARD; // audio thread
     std::array<dd8::Coefficients, LAST_TYPE - FIRST_TYPE + 1> coefficients{}; // per type

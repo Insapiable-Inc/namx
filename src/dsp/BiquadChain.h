@@ -156,6 +156,15 @@ struct BiquadChain
         }
         gain = static_cast<float>(1.0 / magnitude);
     }
+
+    // |H| of the whole chain at `hz`.
+    double magnitude(double hz, double sr) const {
+        double m = gain;
+        for (size_t i = 0; i < count; ++i) {
+            m *= sections[i].magnitude(hz, sr);
+        }
+        return m;
+    }
 };
 
 // A chain's state (transposed direct form II, one per section).

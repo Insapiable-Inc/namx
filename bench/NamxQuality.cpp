@@ -364,7 +364,7 @@ void delay_modulation() {
         d.set_enabled(true);
         d.set_time(250.0f);
         d.set_feedback_pct(0.0f);
-        d.set_mix_pct(100.0f);
+        d.set_level_db(0.0f);
         const double f = on_bin(1000.0);
         const vector<float> y = render(
             size_t(3 * SR),

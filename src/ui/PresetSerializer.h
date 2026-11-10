@@ -44,7 +44,7 @@ struct Applied
 // Newest schema this build reads and writes.
 // 3 (2026-11-09): the Tremolo's Depth and Wave are plain curves over the TR-2's range; until
 // then they were positions on its knobs (`upgrade` converts).
-inline constexpr int VERSION = 3;
+inline constexpr int VERSION = 4;
 
 // Checks that `obj` is a preset this build can apply, before anything changes:
 // a supported `version` (absent = v1), at least one known setting, and the right

@@ -845,11 +845,14 @@ void MainWindow::describe_controls() {
 
     // Delay (DD-8)
     new_name |= describe(knob_del_mix, "E.Level",
-                         "The DD-8's E.Level: how loud the repeats are. Your dry signal always "
-                         "stays at full level");
+                         "The DD-8's E.Level: how loud the first repeat is against your dry "
+                         "signal, in dB (the same in every mode; all the way down is Off). The "
+                         "dry always stays at full level");
     new_name |= describe(knob_del_feedback, "F.Back",
-                         "The DD-8's F.Back: how many repeats. Fully up (90 %, the pedal's 5:00) "
-                         "they never fade; in Analog they slowly build up");
+                         "The DD-8's F.Back: how much of each repeat comes back — 50 % halves "
+                         "every repeat (about ten until they are gone), 75 % gives about 24, "
+                         "100 % never fades. The same in every mode, so switching modes shows "
+                         "what each does to the repeats");
     new_name |= describe(knob_del_time, sw_delay_stereo->isChecked() ? "L/Mono Time" : "Time",
                          "The DD-8's Time: the gap between repeats. With Stereo on, when the "
                          "left side repeats (R Time is when the right does): with R Time at "
@@ -1693,7 +1696,11 @@ void MainWindow::setup_ui() {
             new KnobWidget("L/Mono Time", DELAY_TIME_MIN, DELAY_TIME_MAX, DELAY_TIME_DEFAULT, "ms");
         knob_del_feedback = new KnobWidget("Feedback", DELAY_FEEDBACK_MIN, DELAY_FEEDBACK_MAX,
                                            DELAY_FEEDBACK_DEFAULT, "%");
-        knob_del_mix = new KnobWidget("Mix", DELAY_MIX_MIN, DELAY_MIX_MAX, DELAY_MIX_DEFAULT, "%");
+        knob_del_mix =
+            new KnobWidget("Level", DELAY_LEVEL_MIN, DELAY_LEVEL_MAX, DELAY_LEVEL_DEFAULT, "dB");
+        knob_del_mix->set_value_formatter([](double v) {
+            return v <= DELAY_LEVEL_MIN ? QString("Off") : QString("%1 dB").arg(v, 0, 'f', 1);
+        });
         knob_del_time->set_scroll_step(1.0);
         knob_del_feedback->set_scroll_step(1.0);
         knob_del_mix->set_scroll_step(1.0);
@@ -1738,31 +1745,6 @@ void MainWindow::setup_ui() {
                 engine->get_delay().set_right_time(static_cast<float>(v));
             },
             sync_of(knob_del_time).sync);
-        KnobWidget* low_cut = late_knob(
-            "delay", "lowCut",
-            new KnobWidget("Low Cut", LOW_CUT_MIN, DELAY_LOW_CUT_MAX, LOW_CUT_DEFAULT, "Hz"),
-            [this](double v) {
-                engine->get_delay().set_low_cut(static_cast<float>(v));
-            });
-        low_cut->set_log_taper(true);
-        low_cut->set_value_formatter(hz_label(LOW_CUT_MIN + 0.5));
-        low_cut->setToolTip(
-            "Removes bass from the repeats (inside the feedback, so each repeat gets thinner): "
-            "keeps them from muddying your playing. All the way down is Off");
-        KnobWidget* high_cut = late_knob(
-            "delay", "highCut",
-            new KnobWidget("High Cut", DELAY_HIGH_CUT_MIN, HIGH_CUT_MAX, HIGH_CUT_DEFAULT, "Hz"),
-            [this](double v) {
-                engine->get_delay().set_high_cut(static_cast<float>(v));
-            });
-        high_cut->set_log_taper(true);
-        high_cut->set_value_formatter(hz_label(-(HIGH_CUT_MAX - 1.0)));
-        high_cut->setToolTip("Darkens the repeats (inside the feedback, so each repeat gets "
-                             "darker, like an analog or tape echo). All the way up is Off");
-        add_detail_row(col, {
-                                low_cut,
-                                high_cut,
-                            });
         sw_delay_stereo->setChecked(true);
         connect(sw_delay_stereo, &ToggleSwitch::toggled, this,
                 &MainWindow::update_inactive_controls);
@@ -3207,6 +3189,23 @@ void MainWindow::restore_session_state() {
     s.beginGroup("session");
     // A session from before preset version 3: the Tremolo's Depth and Wave were positions on
     // the TR-2's knobs.
+    // … and from before version 4 the Delay's Feedback and Mix were positions on the DD-8's.
+    if (s.value("version", 2).toInt() < 4 &&
+        (s.contains("delay/feedback") || s.contains("delay/mix"))) {
+        QJsonObject delay;
+        for (const char* key : {"feedback", "mix", "type"}) {
+            if (s.contains(QString("delay/") + key)) {
+                delay[key] = s.value(QString("delay/") + key).toDouble();
+            }
+        }
+        delay = PresetSerializer::upgrade(QJsonObject{{"version", 3}, {"delay", delay}})["delay"]
+                    .toObject();
+        for (const char* key : {"feedback", "mix"}) {
+            if (delay.contains(key)) {
+                s.setValue(QString("delay/") + key, delay[key].toDouble());
+            }
+        }
+    }
     if (s.value("version", 2).toInt() < 3 && s.contains("tremolo/depth")) {
         QJsonObject tremolo;
         for (const char* key : {"depth", "wave", "rate"}) {
@@ -3475,7 +3474,7 @@ void MainWindow::register_parameters() {
         e->get_delay().set_feedback_pct(static_cast<float>(v));
     });
     knob_param("delay", "mix", knob_del_mix, [e](double v) {
-        e->get_delay().set_mix_pct(static_cast<float>(v));
+        e->get_delay().set_level_db(static_cast<float>(v));
     });
 
     toggle_param("reverb", "enabled", sw_reverb_enable, [e](bool b) {

@@ -629,6 +629,30 @@ grit above 4 kHz while a loud stab plays over the ringing repeats (−40 dB re t
 −12 dB, not in Standard); Mod's sweep has that trace of second harmonic; changing Mode clears
 the pedal's line (NAM-X keeps the repeats).
 
+## NAM-X's Delay knobs (2026-11-11)
+
+Plain curves over the pedal's range, not its pots (the user; the rule in
+`tools/capture/README.md`):
+
+- **Level** (the card's old Mix; key `delay/mix`): the first repeat re the dry at 1 kHz, in dB,
+  −36 (Off) to +6, the same in every mode (the pedal's pot runs 20 dB between 9:00 and 12:00, and
+  its modes differ by up to 5 dB at one setting; each mode still clips where the pedal's does).
+- **Feedback**: the gain per round at the loop's loudest frequency, 0–100 %, the same in every
+  mode, so switching modes shows what each does to the repeats: 50 % is 10 repeats to −60 dB,
+  75 % 24, 90 % 65, 100 % holds. Nothing grows: the pedal's stretch over unity (Standard +0.07 dB
+  at 5:00, Tape +0.9, Analog's hump +0.8) is left out on purpose (the user doesn't want
+  self-oscillation). The old knob followed the pot: its 75 % was 92.6 % of gain, a 33 s tail at
+  386 ms.
+- Older presets and sessions are converted on load (preset version 4): e.g. Standard's old
+  Feedback 40 / 55 / 75 % → 38.3 / 56.3 / 92.6 %, its Mix 30 / 50 / 100 % → −22.9 / −10.3 /
+  +4.5 dB; `render_dd8` still takes the pedal's positions and converts the same way (the
+  session's takes give the same numbers through it).
+
+- The card's Low and High Cut (NAM-X's own, inside the loop) are gone (the user: are they needed
+  now?): the modes shape the repeats, and the two one-poles cost treble on every pass even wide
+  open (20 kHz: −0.17 dB at 4 kHz a pass — the model's tail at Feedback 3:00 was that much
+  faster than the pedal's up there).
+
 ## Stereo: a first look (2026-11-10)
 
 Sessions [`2026-11-10-stereo/`](2026-11-10-stereo/) (24 takes: INPUT A fed, OUTPUT A on input 2 and
