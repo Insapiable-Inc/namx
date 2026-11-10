@@ -322,6 +322,18 @@ out, the model's E.Level matched): `2026-11-10-focused-mono/ab/`. Two mono takes
 5. the LFO's phase in double precision: as a float its step per sample lost up to 1 % of a
    slow sweep's rate.
 
+**The knobs and the stereo, the same day** (the user). Depth and Level are plain curves over the
+pedal's range, not its knobs' positions: Depth 0–100 %, linear in the sweep's width (0.03 to
+2.38 ms at Rate 12:00), the minimum and the bend following along the pedal's path (the pedal's
+12:00 is 58 %); Level is the chorus re the dry in dB, −24 (Off) to +2.4 (the pedal: −21.2 at
+7:00, where it still sounds, to +2.35), −10.8 at the centre (the pedal's 12:00). Presets and
+sessions from before version 5 are converted (`ce5::depth_from_pedal`, `level_db_from_pedal`;
+`render_ce5` takes the pedal's positions through the same functions, and the scores above are
+unchanged through it). The clips stay. **Stereo is no longer the pedal's**: its chorus on one
+side and dry on the other is lopsided and only a chorus once two speakers mix in the room;
+NAM-X's is the mono pedal on each side, the right side's sweep half a cycle behind. Mono is the
+pedal's mono output, one chorus voice.
+
 Left as it is: E.Level 12:00 reads 0.34 dB under the model in the two-output session and equal
 in the mono one (the knob, set twice by hand).
 

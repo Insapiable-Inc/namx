@@ -19,7 +19,10 @@ namespace namx
 //   dry  = DRY_GAIN · x'                            +0.35 dB over bypass
 //   wet  = LOW_CUT( clip_wet( High · Low · TOP( E(E.Level) · x'(t − d(t)) ) ) )
 //   d(t) = low + swing · (e^(bend·v) − 1) / (e^bend − 1)    v: a 0–1 triangle, its sides rounded a little
-//   mono out = dry + wet;  stereo out = wet | dry   (the pedal's Output A | Output B)
+//   mono out = dry + wet   (the pedal's Output A alone)
+//   stereo out = dry + wet | dry + wet', wet' on a sweep half a cycle behind: ours (the user,
+//   2026-11-10), each side alone the mono pedal. The pedal's own stereo is wet | dry (its
+//   Output A | Output B), a chorus only once two speakers mix in the room.
 //
 // The delay's minimum, swing and bend come from Depth (measured at Rate 12:00); Rate scales
 // the swing and the bend and shifts the minimum (two measured curves, at Depth 12:00 and
@@ -142,6 +145,31 @@ inline float knob_map_log(const std::array<float, 5>& map, float fraction) {
     return std::exp(knob_map(logs, fraction));
 }
 
+// NAM-X's knobs are plain curves over the pedal's range, not its knobs' positions (the user,
+// 2026-11-10; tools/capture/README.md, Knob curves). Depth: 0–1, linear in the sweep's swing
+// at Rate 12:00 (0.03 to 2.4 ms), the minimum and the bend following along the pedal's own
+// path. Level: the chorus re the dry in dB. These convert between the two scales (captures,
+// and settings saved before preset version 5).
+inline float depth_from_pedal(float position) {
+    return (knob_map(SWING_MS, position) - SWING_MS.front()) / (SWING_MS.back() - SWING_MS.front());
+}
+
+// The pedal's Depth position (0–1 of its rotation) that gives NAM-X's `depth` (0–1).
+inline float pedal_depth(float depth) {
+    const float swing =
+        SWING_MS.front() + std::clamp(depth, 0.0f, 1.0f) * (SWING_MS.back() - SWING_MS.front());
+    size_t i = 0;
+    while (i + 2 < SWING_MS.size() && swing > SWING_MS[i + 1]) {
+        ++i;
+    }
+    const float t = (swing - SWING_MS[i]) / (SWING_MS[i + 1] - SWING_MS[i]);
+    return KNOB_AT[i] + t * (KNOB_AT[i + 1] - KNOB_AT[i]);
+}
+
+inline float level_db_from_pedal(float position) {
+    return knob_map(ELEVEL_DB, position) - DRY_GAIN_DB;
+}
+
 // A curve given at RATE_HZ, at `rate_hz` (log-Hz interpolation, flat outside).
 inline float rate_map(const std::array<float, 5>& map, float rate_hz) {
     const float x = std::log(std::max(rate_hz, 1e-3f));
@@ -166,6 +194,7 @@ struct Sweep
     float bend_norm = 1.0f; // 1 / (e^bend − 1)
     float duty = 0.5f; // the share of the cycle the delay falls for
 
+    // `depth_fraction`: the pedal's Depth position (pedal_depth() of NAM-X's knob).
     void set(float depth_fraction, float rate_hz) {
         // Above Depth 12:00 the rate's effect moves from the 12:00 curves to the 5:00 ones.
         const float full = std::clamp((depth_fraction - 0.5f) / 0.5f, 0.0f, 1.0f);

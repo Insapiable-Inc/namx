@@ -4,17 +4,20 @@
 
 #include "Ce5Chorus.h"
 #include "Common.h"
+#include "Constants.h"
 #include "DelayLine.h"
 #include "EffectBase.h"
 
 namespace namx
 {
 
-// Chorus: a model of a Boss CE-5 Chorus Ensemble (Ce5Chorus.h). Mix is the pedal's E.Level
-// (the dry stays, 2.3 dB up, and the chorus never fully mutes), Depth its knob, Rate its Rate
-// in Hz (the knob follows the pedal's curve, ce5::RATE_HZ), Low and High its filter knobs.
-// Stereo mode is the pedal's two outputs: the chorus left, the dry right. A stereo input
-// runs the mono pedal on each channel, with one LFO.
+// Chorus: a model of a Boss CE-5 Chorus Ensemble (Ce5Chorus.h). Level is the chorus re the
+// dry in dB (the pedal's E.Level range, with Off at the bottom; the dry always stays), Depth
+// the sweep's width on a plain curve over the pedal's range, Rate its Rate in Hz (the knob
+// follows the pedal's curve, ce5::RATE_HZ), Low and High its filter knobs. Mono is the
+// pedal's mono output: the dry and one chorus. Stereo mode: the mono pedal on each side, the
+// right side's sweep half a cycle behind the left's (one delay line, read twice). A stereo
+// input runs the mono pedal on each channel, with one LFO.
 class ChorusProcessor : public EffectBase
 {
 public:
@@ -30,8 +33,8 @@ public:
     void set_depth_pct(float pct) {
         depth_pct.store(pct);
     }
-    void set_mix_pct(float pct) {
-        mix_pct.store(pct);
+    void set_level_db(float db) {
+        level_db.store(db);
     }
     // The filter knobs, 0–100 % of the rotation (100 = fully clockwise, open).
     void set_low_pct(float pct) {
@@ -47,8 +50,8 @@ public:
     float get_depth_pct() const {
         return depth_pct.load();
     }
-    float get_mix_pct() const {
-        return mix_pct.load();
+    float get_level_db() const {
+        return level_db.load();
     }
 
 protected:
@@ -59,8 +62,8 @@ protected:
 
 private:
     atomic<float> rate_hz{1.0f};
-    atomic<float> depth_pct{50.0f};
-    atomic<float> mix_pct{50.0f};
+    atomic<float> depth_pct{static_cast<float>(NAMConstants::CHORUS_DEPTH_DEFAULT)};
+    atomic<float> level_db{static_cast<float>(NAMConstants::CHORUS_LEVEL_DEFAULT)};
     atomic<float> low_pct{100.0f};
     atomic<float> high_pct{100.0f};
 
@@ -70,6 +73,8 @@ private:
     DelayLine line_l, line_r;
     ce5::Tone tone;
     ce5::ToneState tone_state[2];
+    // The right side's filters haven't run (mono blocks): they start from the left's.
+    bool right_stale = false;
 
     // The longest delay the sweep reads, with room: the deepest swing's top is ~8.1 ms.
     static constexpr float MAX_DELAY_MS = 30.0f;
@@ -89,6 +94,8 @@ private:
     };
     Output process_sample(DelayLine& line, ce5::ToneState& state, float x, float phase,
                           const Block& b);
+    // The chorus read from `line` at `phase`, through one side's filters and the wet clip.
+    float read_wet(const DelayLine& line, ce5::ToneState& state, float phase, const Block& b);
     void advance_lfo(const Block& b);
 };
 
