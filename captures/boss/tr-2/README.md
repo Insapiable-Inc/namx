@@ -29,13 +29,21 @@ y(t) = g(t) · HP70(x(t))
 
 1. **LFO phase:** φ(t) = frac(f·t), f = the rate in Hz.
 2. **Triangle:** tri(φ) = 1 − 4·min(φ, 1 − φ) — +1 at φ = 0, −1 at φ = ½.
-3. **Control signal:**
+3. **Wave: the squared wave, with a floor** (the floor since 2026-11-09):
 
    ```
-   v = u0 + D · ( G · (tri + β) − κ )
+   s  = G · (tri + β)
+   s' = rail + ln(1 + e^(r·(s − rail))) / r          ≈ max(s, rail), a rounded corner
    ```
 
-   G from the Wave knob, D from the Depth knob, u0, β, κ constants.
+   G from the Wave knob and the rate (below), β, rail, r constants.
+3b. **Control signal:**
+
+   ```
+   v = u0 + D · ( s' − κ )
+   ```
+
+   D from the Depth knob, u0, κ constants.
 4. **Soft clamp to [0, 1]:**
 
    ```
@@ -53,12 +61,38 @@ y(t) = g(t) · HP70(x(t))
 6. **Gain:** T · g, T (the level at the top of the cycle) from the Depth knob.
 7. **Tone, outside the LFO:** a first-order high-pass at ~70 Hz on the audio.
 
+**The knobs, as NAM-X has them since 2026-11-09** (x = the knob, 0–1; plain curves over the
+pedal's range, not positions on its pots — see The square settings):
+
+```
+G_top(f) = top_gain / (1 + f / f_c)                  how square Wave gets at rate f
+G        = G_min · (G_top(f) / G_min)^x_wave         Wave: log from the least square to the most
+D        = D_min + x_depth · (1 − D_min)             Depth: linear
+T        = the pedal's path T(D): straight lines through (D, T) at its five positions
+```
+
+**A position p on the pedal's own knob** (0–1 of its rotation: 7:00, 9:30, 12:00, 2:30, 5:00 at
+0, ¼, ½, ¾, 1), for captures and for settings saved before:
+
+```
+Wave:   p ≤ ½:  G = the table's 7:00, 9:30, 12:00 values, straight lines between
+        p > ½:  G = G(12:00) + h(p) · (G_top(f) − G(12:00)),   h(¾) = share,  h(1) = 1, straight lines
+        x_wave = ln(G / G_min) / ln(G_top(f) / G_min)
+Depth:  D = the table's values, straight lines between;   x_depth = (D − D_min) / (1 − D_min)
+```
+
 How the knobs work, in words:
 
 - **Wave is a plain gain on an offset triangle.** A small G keeps the triangle mostly
   inside the clamp's window: the gain follows it, a triangle (Wave 7:00). A large G
   overshoots both edges: the clamp flattens the top and the bottom into a square (Wave
-  5:00). There is no separate shaping circuit in the model; the clamp does it all.
+  5:00). How large G gets at the top falls with the rate (6.2 at 1.1 Hz, 4.2 at 5 Hz, 2.4 at
+  13.6 Hz): slow squares have steeper edges than a gain read at one rate would give.
+- **The rail keeps the squared wave from sinking without limit**, before Depth scales it:
+  with Wave up and Depth short of full the dip stops at a floor (0.34 of full gain at Depth
+  12:00) instead of reaching silence. At full Depth the clamp's bottom comes first, and at
+  Wave 12:00 and below the triangle's trough only just touches the rail's corner (under 0.01
+  of full gain).
 - **Depth pulls the whole swing towards a rest point above the clamp's top** (u0 > 1).
   At low Depth the control barely dips below 1: the gain hardly moves. At full Depth it
   dives below 0: the gain reaches silence for part of every cycle. The offset β makes
@@ -81,6 +115,16 @@ How the knobs work, in words:
 | s | 32.387 | 18.439 | clamp sharpness |
 | τ_down | 3.52 ms | 3.46 ms | follower time constant while the gain falls |
 | τ_up | 9.21 ms | 8.67 ms | follower time constant while the gain rises |
+| rail | −0.8342 | n/a | the squared wave's floor, before Depth (2026-11-09) |
+| r | 32 | n/a | the rail's corner sharpness (fixed, as sharp as the clamp's) |
+| top_gain | 7.224 | n/a | G at Wave's top as the rate goes to 0 (2026-11-09) |
+| f_c | 6.964 Hz | n/a | the rate at which that top has halved |
+| share | 0.585 | n/a | the pedal's Wave at 2:30: this far from its 12:00 value to the top |
+| G_min, D_min | 0.6086, 0.0278 | n/a | the bottoms of NAM-X's Wave and Depth curves: the pedal's 7:00 |
+
+The last five rows and the rail replace the supply column's Wave values at 2:30 and 5:00 in the
+table below (2.9215 and 3.5130: one value each, read at 5 Hz); the battery column is October's
+fit as it was.
 
 | Knob map, supply (battery) | 7:00 | 9:30 | 12:00 | 2:30 | 5:00 |
 |---|---|---|---|---|---|
@@ -262,10 +306,12 @@ Written by `fit_tr2.py` into each session's `fit/` (links: supply session):
 
 **In NAM-X:** the Tremolo is the TR-2 (`src/dsp/Tr2Tremolo.h`, used by `TremoloProcessor`;
 preset key `tremolo/wave`; the sine tremolo and its Type knob were removed on 2026-11-03),
-voiced by the **supply session's fit** — frozen since 2026-10-26 (branch `dsp/tremolo-tr2`). Depth and
-Wave are the pedal's knobs as 0–100 % of their rotation (7:00–5:00) through the maps
-above; Rate stays in Hz (the TR-2 spans 1.09–13.6 Hz of the Tremolo's 0.5–15). So Depth
-0 % keeps the pedal's small ripple, as the real one does. Stereo is the Tremolo's usual
+voiced by the **supply session's fit** (2026-10-26) with the 2026-11-09 refit of its square
+settings (branch `dsp/tremolo-tr2`; frozen in that state). Depth and Wave are plain curves over
+the pedal's range, 0–100 % (The model, the knobs; until 2026-11-09 they were the pedal's knobs
+as % of their rotation through the maps above, and presets saved then are converted); Rate
+stays in Hz (the TR-2 spans 1.09–13.6 Hz of the Tremolo's 0.5–15). So Depth 0 % keeps the
+pedal's small ripple, as the real one does. Stereo is the Tremolo's usual
 auto-pan: a second gain 180° apart with its own follower. DspGoldenTest guards it
 (`tremolo-tr2`, `tremolo-tr2-stereo`).
 
@@ -299,7 +345,8 @@ Everything runs per sample and is cheap (~0.1 % of a core): a phase accumulator,
 triangle, the soft clamp (one exp and one log: ln((1 + e^(s·v)) / (1 + e^(s·v − s))) / s,
 with s·v clamped to ±40 to keep e^x finite), the follower and a one-pole high-pass. The
 follower and the high-pass keep state per channel (and per LFO for the auto-pan). Knob
-positions map to G, D and T by interpolating the tables above.
+set G, D and T by the curves in The model (one pow per block for Wave); the rail adds one
+exp and one log per sample.
 
 ## On guitar: the focused reamp (2026-11-09)
 

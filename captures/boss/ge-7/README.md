@@ -179,6 +179,44 @@ measured one; what a knob means changed:
   pedal peaks at +2.2 to +2.6 / −3.0 to −3.1 dB re the guitar's peak on the adapter, 1.7 dB
   lower on the battery; the +1.8 dB above was read on steady sines.
 
+**The model as NAM-X runs it** (`src/dsp/Ge7Eq.h`; impedances relative to the slider pot):
+
+```
+         1 + R · Σ x_k · B_k(s)
+H(s) = ───────────────────────────────          R = 0.336477
+         1 + R · Σ (1 − x_k) · B_k(s)
+
+B_k(s) = 1 / ( Z_k(s) + x_k (1 − x_k) )          x_k = band k's wiper: 0 cut, ½ flat, 1 boost
+
+bands 1–6:  Z_k(s) = rs_k + z0_k · (s/ω_k + ω_k/s)        ω_k = 2π f_k
+band 7:     Z_7(s) = rs_7 + 2π · 323.428 · (f_7 / 6400) / s        the shelf's RC
+Q_k = z0_k / (rs_k + x_k (1 − x_k))                        a band narrows as it is pushed
+```
+
+| Band | 1 | 2 | 3 | 4 | 5 | 6 | 7 (shelf) |
+|---|---|---|---|---|---|---|---|
+| f_k by default (Hz) | 91.073 | 195.793 | 369.663 | 728.969 | 1529.48 | 3280.54 | 6400 |
+| z0_k | 0.103959 | 0.104971 | 0.114781 | 0.123768 | 0.100821 | 0.121532 | n/a |
+| rs_k (every band reaches ±15 dB) | 0.0377153 | 0.0319805 | 0.0298748 | 0.0291675 | 0.0299833 | 0.0326445 | 0.0727768 |
+| rs_k as fitted to the pedal | 0.0350521 | 0.0354248 | 0.0355095 | 0.0368241 | 0.0355075 | 0.0375891 | 0.0831582 |
+
+The knobs:
+
+```
+gain g_k (dB, −15…+15):   x_k solves
+    20·log10 | (A_k + R·x·b) / (A_k + R·(1 − x)·b) | = |g_k|,     b = 1 / (rs_k + x(1 − x)),  x in [½, 1]
+    A_k = 1 + Σ_{j≠k} ½·R / ( Z_j(i·2π f_k) + ¼ )                 the other bands, centred, at f_k
+    (band 7: A = 1 — its dB is the shelf's level far above every band);   g_k < 0:  x_k → 1 − x_k
+frequency f_k:            the default, an octave either way (z0 kept: the same Q)
+Level L (dB, −15…+15):    y = LP( 10^(L/20) · H·x ),   LP one pole at 105.543 kHz / max(1, 10^(L/20))
+```
+
+then the Low Cut and High Cut (2nd-order Butterworth; 20 Hz and 20 kHz = off). No clip. In
+digital form each band is a zero-delay state-variable band-pass (Simper's), the shelf a one-pole,
+and the shared loop is solved exactly per sample. The pedal's printed marks, for a capture or a
+setting saved before: mark → wiper by the table in The sliders' law, then the dB that wiper gives
+in the pedal's circuit (the fitted rs row) with the others centred — `ge7::printed_mark_db`.
+
 Keys: `eq/gain1` … `eq/gain7`, `eq/level`, `eq/freq1` … `eq/freq7`. A preset or session saved
 on the printed scale (`eq/ge7Hz100` … `eq/ge7Level`) is converted on load to the dB its marks
 gave (`ge7::printed_mark_db`, `PresetSerializer::upgrade`): the same sound, but for the 0.1 dB

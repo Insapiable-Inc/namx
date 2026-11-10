@@ -260,7 +260,7 @@ scores, the sidecars committed on `captures/reamps`, then merged into `pedals/al
 
 | Pedal | Focused session | Result |
 |---|---|---|
-| GE-7 | done: `2026-11-09-focused` (battery, 8.45 V), `2026-11-09-focused-psu` (adapter, 9.33 V) | the linear model at the pedal's own floor on guitar (0.1–0.3 dB rms with the slider positions fitted, the pedal twice 0.14–0.17; hand-set sliders alone cost 0.3–1.1 dB). The Equalizer's controls then became ours (dB, ±15 on every band, movable frequencies) and its clip was removed; frozen (see the GE-7 study) |
+| GE-7 | done: `2026-11-09-focused` (battery, 8.45 V), `2026-11-09-focused-psu` (adapter, 9.33 V) | the linear model at the pedal's own floor on guitar (0.1–0.3 dB rms with the slider positions fitted, the pedal twice 0.14–0.17; hand-set sliders alone cost 0.3–1.1 dB). The Equalizer's controls then became ours (dB, ±15 on every band, movable frequencies) and its clip was removed (on guitar the pedal's ceiling sits at +2.2 to +2.6 / −3.0 dB re the guitar's peak, 1.7 dB lower on the battery); frozen (the GE-7 study, The controls, has the formulas) |
 | TR-2 | done: `2026-11-09-focused` (adapter; the probe) | the gain doesn't depend on what is played (each guitar take's gain cycle within 0.0006 of full gain of the probe-alone one), so the test-tone fit carries over whole; the model's cycle 0.007–0.031 rms of full gain from the pedal's (the study's own fit: median 0.013), worst on the square settings' edges; the knobs within 1 % of the plan; guitar bands 0.16–0.38 dB rms but for the square settings (0.8–2.6). Frozen, nothing changed (the TR-2 study, On guitar). A tone-only session on the square settings (`2026-11-09-edges`) then found the model's largest error — Wave up with Depth down: it dips to silence where the pedal stops at 0.34 — and a Wave top that falls with the rate; the refit fixes both without touching Wave 12:00 and below (the study, The square settings). In NAM-X since the same day, with Depth and Wave as plain curves over the pedal's range; frozen in that state |
 | DD-8, CE-5, BF-3, PH-3 | not planned yet | modulation ones need the probe for the sweep's phase |
 | CS-3, AW-3 | not planned yet | the probe reads the gain / the filter under playing |
@@ -268,6 +268,29 @@ scores, the sidecars committed on `captures/reamps`, then merged into `pedals/al
 | NS-2 | not planned yet | the known gap: under the threshold (1.9–4.3 dB rms on the worst plain-reamp takes); a candidate control law waits to be heard (the NS-2 handoff) |
 | RT-2 | not planned yet | the known gap: Mode III's Drive, 7–17 dB short at 3–5 kHz on guitar: a level ladder |
 | OC-5 | dropped (the user, 2026-11-09) | |
+
+**Knob curves** (the user, 2026-11-04 and again 2026-11-09 — the rule for every pedal): we are
+learning the pedal's set of sounds, not its pots. A NAM-X knob is a plain linear or log curve
+whose two ends are the pedal's; every sound the pedal makes in between must be reachable, and
+where on the travel it sits doesn't matter (the pedal's sound at 9:00 may sit at 9:27 on ours).
+A knob that sets one quantity gets the plain curve in that quantity (the Tremolo's Wave: log in
+its squareness; the Equalizer's gains: dB); a knob that moves several together walks the pedal's
+own path through them at an even pace (the Tremolo's Depth: linear in D, the top level along the
+pedal's T-against-D). Consequences: a capture plan doesn't need exact angles between the stops
+("somewhere between 3:00 and 5:00" is a whole take: it only has to be reproducible by some knob
+value); the positions set by eye stop being errors; each model keeps a `…_from_pedal` conversion
+for captures and for settings saved on the old scale; tooltips don't quote clock positions for
+such knobs. `KNOBS.md` (branch `docs/knob-curves`) lists the knobs still on pedal positions.
+
+**Where we stopped, 2026-11-09**: the GE-7 and the TR-2 are done and both changed in NAM-X
+(branches `dsp/eq-ge7` and `dsp/tremolo-tr2`, merged through `captures/reamps` into `pedals/all`;
+preset version 3). Next: the DD-8's focused plan — a delay needs its own take design (the echoes
+against the dry: level and tone per repeat on guitar, the level ladder for its input clip, the
+probe for Mod's and Tape's sweeps), and its input clip is the first headroom clip to ask about.
+Open on the TR-2, small: the valley's shark fin and the top's sharp corners (the study), and why
+the squareness falls with the rate (an untried idea: a filter on the squaring path). Not done:
+the D port (`d/`) has none of the Equalizer's or Tremolo's changes; nobody has looked at the two
+cards on screen or loaded an old preset through the conversions; nothing is pushed.
 
 **Headroom clips**: the user's stance (2026-11-09) is that a pedal clipping a little over a
 guitar's peak is a limit of its 9 V hardware, not its sound. The Equalizer's is gone. The
