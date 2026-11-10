@@ -7,6 +7,8 @@
                                                     its own, e.g. a redo; default DATE-reamp)
   tools/capture/reamp.py PEDAL --plan focused       the pedal's focused plan (plans/PEDAL-focused.json:
                                                     excerpts chosen for the fit), session DATE-focused
+  tools/capture/reamp.py PEDAL --plan stereo        a pedal's stereo plan (plans/PEDAL-stereo.json): both
+                                                    outputs recorded whatever the pedal, session DATE-stereo
 
 Creates the day's session on first use — captures/boss/PEDAL/DATE-reamp, from the rig as calibrated
 (same interface, cables, input gains and pads), recording Output B on input 1 for the stereo pedals
@@ -74,7 +76,7 @@ def main():
         record_dataset(capture)
         return
     if not (session / "rig.json").exists():
-        stereo = args.pedal in STEREO
+        stereo = args.pedal in STEREO or args.plan == "stereo"
         note = (f"Boss {args.pedal.upper()} on its 9 V adapter: the guitar DI dataset. Input from interface out 3; "
                 + ("OUTPUT A -> input 2, OUTPUT B -> input 1" if stereo else "OUTPUT -> input 2")
                 + "; INST, AIR off, pad on, gain fully counter-clockwise.")
