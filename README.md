@@ -144,7 +144,6 @@ Any mono WAV file: PCM 16/24/32-bit or float 32/64-bit, 1 kHz to 768 kHz (it is 
 
 1. Tuner: chromatic, adjustable reference pitch, can mute the output while tuning
 1. Transpose: -12 to +12 semitones
-1. Octave: a model of the Boss OC-5 (Vintage and Poly)
 1. Noise Gate: a model of the Boss NS-2
 1. Compressor: a model of the Boss CS-3
 1. Wah: a model of the Boss AW-3 Dynamic Wah (Up, Down, Sharp)

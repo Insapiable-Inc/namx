@@ -152,9 +152,6 @@ set(GUI_SOURCES
     src/dsp/StretchShifter.h
     src/dsp/TubeScreamerClipper.h
     src/dsp/TransposeProcessor.h
-    src/dsp/OctaveProcessor.cpp
-    src/dsp/OctaveProcessor.h
-    src/dsp/YinPitch.h
     src/dsp/Metronome.h
 )
 

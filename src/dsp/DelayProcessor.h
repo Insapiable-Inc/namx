@@ -97,12 +97,21 @@ private:
         DelayLine samples;
         float hp_x = 0.0f, hp_y = 0.0f, lp = 0.0f; // the user's cuts
         // The voicing's chains and loop low-pass.
-        BiquadChainState<dd8::CHAIN> loop_chain, out_chain;
+        BiquadChainState<dd8::CHAIN> loop_chain, out_chain, post_chain, feedback_chain;
         float loop_lp = 0.0f;
+        // The feedback path's own latency (dd8::FEEDBACK_DELAY_MS): a short ring.
+        std::array<float, 256> back_ring{};
+        size_t back_pos = 0;
+        float delayed(float x, size_t n) {
+            back_ring[back_pos] = x;
+            const float y = back_ring[(back_pos + back_ring.size() - n) % back_ring.size()];
+            back_pos = (back_pos + 1) % back_ring.size();
+            return y;
+        }
         // Read before this sample's push(), so "d samples ago" is d - 1 behind the
         // newest sample in the line.
         float read(float delay_samples) const {
-            return samples.interpolate(delay_samples - 1.0f);
+            return samples.interpolate_cubic(delay_samples - 1.0f);
         }
         void push(float x) {
             samples.push(x);
@@ -114,10 +123,11 @@ private:
     {
         const dd8::Voicing* voicing;
         const dd8::Coefficients* k;
-        float fb, level, ceiling;
+        float fb, level, repeat, ceiling, line_limit;
         float lfo_inc, lfo_depth, flutter_inc, flutter_depth; // per sample, samples
         float hp_a, lp_k;
         float del_l, del_r; // samples
+        size_t back_delay; // samples
     };
     // One line's tap: the wet it adds to the output and what goes back into the loop.
     struct Tap
@@ -128,6 +138,8 @@ private:
     float cuts(Line& l, float x, const Block& b) const; // feedback-loop cuts
     float modulation(const Block& b); // advances the LFOs
     Tap tap(Line& l, float read_delay, const Block& b) const;
+    float heard(Line& l, float r, const Block& b) const; // a repeat: clip, out chain, Level
+    static float into_line(float x, const Block& b); // the line's limit
     void type_edge(int current_type);
 
     atomic<float> time_ms{250.0f};
