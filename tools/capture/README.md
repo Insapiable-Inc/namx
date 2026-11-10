@@ -290,7 +290,7 @@ such knobs. `KNOBS.md` (branch `docs/knob-curves`) lists the knobs still on peda
 user (their sound is frozen: no change without asking). Everything is on `captures/reamps`
 (8e22eaf) and merged into `pedals/all` (2b85e69); `build-release/namx` is that build; nothing is
 pushed. The Octave effect is out of NAM-X (the OC-5 study stays as a record). Presets are
-version 4. The CE-5 followed on 2026-11-10 (see the table: recorded, analysed, the Chorus refitted); after it, the BF-3.
+version 4. The CE-5 followed on 2026-11-10 (see the table: recorded, analysed, the Chorus refitted, its knobs in plain units and its stereo our own; the user: done — its sound is frozen too). **Next pedal: the BF-3** (no focused plan written yet; the probe and the delay-against-phase plot from the start, as on the CE-5).
 
 What the DD-8 ended as, in short (the study: `captures/boss/dd-8/README.md`): one hard clip for
 all modes on each repeat after the mode's tone and gain; the line's own limit (Analog's a soft
