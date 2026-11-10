@@ -101,11 +101,14 @@ constexpr Voicing STANDARD{
 // Darker on every pass, repeats 1.6 dB hotter, a soft knee; every pass also loses bass (a
 // first-order high-pass at 103 Hz on the way back: −3 dB at 100 Hz, −1 dB at 200 Hz per
 // repeat). Feedback 5:00 runs away slowly (+0.4 dB per repeat at 1 kHz), held by the clip.
+// Feedback 3:00 is −1.1 dB, not October's −1.40 (two sessions, two hands): in the focused
+// session the knob stayed put between Standard's take and Analog's, and against Standard's
+// −0.67 dB there Analog's mids ring on as −1.1 gives (2026-11-10).
 constexpr Voicing ANALOG{
     .repeat_db = 6.03f,
     .ceiling_db = -6.12f,
     .knee = 26.9f,
-    .feedback_db = {-12.0f, -7.9f, -1.40f, 0.4f},
+    .feedback_db = {-12.0f, -7.9f, -1.10f, 0.4f},
     .loop = ANALOG_LOOP,
     .feedback = {{{FilterKind::HIGH_PASS_1, 102.7f, 0.707f, 0.0f}, {}, {}, {}}},
 };

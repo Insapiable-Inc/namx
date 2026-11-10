@@ -454,6 +454,17 @@ Standard, Warm and Mod render exactly as before (the golden test's signatures un
 | Tape, 1st / 2nd / 3rd repeat | +1.8…+5.7 / +1.8…+7.7 / +1.9…+9.7 | **+1.7…+3.1 / +0.8…+2.7 / −0.3…+2.4** |
 | Scorecard, Analog / at Feedback 3:00 / Tape, dB rms | 5.8 / 16.0 / 6.9 | **1.5 / 3.8 / 1.9** |
 
+**Analog's Feedback 3:00, corrected the same day** (the user, on the listening pairs: at 3:00 the
+model's repeats start warmer than the pedal's). In the focused session the Feedback knob stayed
+where it was between Standard's 3:00 take and Analog's; Standard's tail there matches the model
+at −0.67 dB per repeat (October: −0.6), and against that same knob Analog's tail matches at
+−1.1 dB per repeat at 1 kHz, not October's −1.40 (another session, another hand; so close to
+unity 0.3 dB per pass is 7 dB after 24 repeats, and the stabs pile up on a tail that long, so the
+mids were 2.6 dB short from the start). With −1.1 the tail's bands stay within about 2 dB of the
+pedal's over 24 repeats (250 Hz – 3.2 kHz). The map's 3:00 point is −1.10 now. The other modes'
+3:00 points each come from their own October session and carry the same doubt; Standard's is the
+one checked.
+
 What is left in Analog is one flat offset, +1.7 dB on every repeat and band (the hand on the
 Level knob, like Standard's +1.1). The two modes now score like Standard, Warm and Mod (2.0, 1.7,
 1.6). Open in Tape: at full level the pedal's repeats keep ~1 dB more top per pass at 2.5–4 kHz

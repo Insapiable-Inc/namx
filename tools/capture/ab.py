@@ -9,12 +9,13 @@ Both files of a pair start 0.1 s before the guitar and share one gain (the loude
 at -1 dBFS), so levels compare within a pair, not between pairs. The pedal's DC offset is removed.
 TR-2: the model's LFO is set to the pedal's rate and phase as measured on the take (tr2/focused.py),
 and the 9 kHz probe tone under the guitar is notched out of both. DD-8: the model's Time is the
-delay measured on the take; the marker chirp went through the pedal in that session, so its repeats
+delay measured on the take and its Level is trimmed to the pedal's first repeat (the pedal's knob was
+set by eye); the marker chirp went through the pedal in that session, so its repeats
 are in both files' first second.
 
 Run from the repository root with the renderers built (the commands in render_ge7.cpp,
 render_tr2.cpp and render_dd8.cpp, into build-ge7/, build-tr2/ and build-dd8/)."""
-import importlib.util, json, pathlib, sys
+import importlib.util, json, pathlib, subprocess, sys
 import numpy as np, scipy.signal, soundfile
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -42,8 +43,28 @@ def model_ge7(F, meta, played, pedal):
 
 
 def model_dd8(F, meta, played, pedal):
-    dry_at, _, first_at, _ = F.arrivals(pedal, played, meta)
-    return F.render(played, meta, (first_at - dry_at) / RATE * 1000)
+    """Time as measured on the take, and Level trimmed so the marker's first repeat is as loud as
+    the pedal's (the pedal's Level was set by eye on a steep knob: 1 dB is 5 degrees of it)."""
+    dry_at, dry, first_at, first = F.arrivals(pedal, played, meta)
+    s, time_ms = meta["settings"], (first_at - dry_at) / RATE * 1000
+    scale = 10 ** ((F.REF_NAMX_DBFS - meta["ref_dbfs"]) / 20)
+
+    def render(level):
+        y = subprocess.run([F.RENDER, str(F.TYPES[s["Mode"]]), f"{time_ms:.4f}", f"{level:.5f}",
+                            str(F.POSITION[s["Feedback"]])], input=(played * scale).astype(np.float32).tobytes(),
+                           capture_output=True, check=True).stdout
+        return np.frombuffer(y, dtype=np.float32).astype(np.float64) / scale
+
+    level = F.POSITION[s["Level"]]
+    for _ in range(3):
+        y = render(level)
+        _, m_dry, _, m_first = F.arrivals(y, played, meta)
+        off_db = 20 * np.log10((m_first / m_dry) / (first / dry))
+        if level >= 1.0 or abs(off_db) < 0.05:
+            break
+        level -= off_db / 67.0  # the Level map's slope round 12:00, dB per whole turn
+    print(f"      Level trimmed {(level - F.POSITION[s['Level']]) * 300:+.1f} degrees", end="")
+    return y
 
 
 def model_tr2(F, meta, played, pedal):
