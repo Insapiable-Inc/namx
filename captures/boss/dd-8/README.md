@@ -483,7 +483,16 @@ over every mode's ceiling:
   clip is inside the filter: the shelf and the resonant section before it, the other low-pass
   after. Now −62.2 and −77.2: 5 and 8 dB short, from 10 and 21.
 
-`Dd8Delay.h` / `DelayProcessor` follow: the line limits on the way in (`line_db`), the clip and
+- **Analog's line saturates softly** (the user: still off; plotted, `tools/capture/ab_plot.py` →
+  [the pair at Feedback 3:00](2026-11-09-focused/fit/ab-analog-feedback-0300-stabs.png)). At
+  Feedback 3:00 the marker's pulse goes round with the playing for the whole take: the pedal's
+  falls 6.6 dB in peak over 55 repeats, a model with a hard limit kept it 4 dB too loud to the
+  end (2.5 dB at 1–2 kHz). A soft saturation on the way into the line (−3 dB re the reference,
+  exponent 4: every loud pass squeezed a little) follows the pedal's pulse within ~1 dB in peak
+  and 0.5 dB at 1–2 kHz throughout; the take's scorecard 3.9 → 2.0 dB rms. Standard's pulse
+  follows with the hard limit (within ~1 dB); a soft one is worse there.
+
+`Dd8Delay.h` / `DelayProcessor` follow: the line limits on the way in (`line_db`, `line_knee`), the clip and
 the out chain are on each repeat as it is heard, Feedback takes the unclipped signal. This moves
 all five modes whenever the input passes the ceiling (the golden signatures re-recorded); under
 it nothing changes. The scorecard on the guitar takes is unchanged or better (Analog at Feedback

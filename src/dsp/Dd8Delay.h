@@ -40,8 +40,11 @@ namespace namx
 // re REFERENCE_DBFS), a little over the clip: it is what holds the loop at Feedback 5:00,
 // and how much louder than the first the second repeat of an overloaded note comes out
 // reads it — −2.6 dB in Standard, Tape and Mod (so one limit, the pedal's converter
-// presumably; Warm's clip is about that limit itself), −4.6 dB in Analog; the repeat-to-
-// repeat steps of the chirp then within 0.5 dB in every mode. Mono and allocation-free; the
+// presumably; Warm's clip is about that limit itself); the repeat-to-repeat steps of the
+// chirp then within 0.5 dB in every mode. Analog's is a soft saturation (−3 dB, exponent
+// 4): at Feedback 3:00 a loud pulse going round with the playing is squeezed a little on
+// every pass, and over 55 repeats its level follows the pedal's within ~1 dB (a hard limit
+// left it 4 dB too loud to the end; Standard's follows with the hard one). Mono and allocation-free; the
 // caller keeps the filter state.
 namespace dd8
 {
@@ -65,7 +68,8 @@ struct Voicing
     float repeat_db = 0.0f; // the first repeat over the dry at Level 5:00
     float ceiling_db = 0.0f; // the clip, re REFERENCE_DBFS
     float knee = 0.0f; // 0: hard; else the soft clip's exponent n (x / (1 + |x/c|^n)^(1/n))
-    float line_db = -2.6f; // the line's hard limit on the way in, re REFERENCE_DBFS
+    float line_db = -2.6f; // the line's limit on the way in, re REFERENCE_DBFS
+    float line_knee = 0.0f; // its shape, as `knee` (0: hard)
     std::array<float, 4> feedback_db{}; // per repeat at 1 kHz, at KNOB_AT
     Chain loop{}; // on every pass
     Chain out{}; // on the output only
@@ -124,7 +128,8 @@ constexpr Voicing ANALOG{
     .repeat_db = 6.03f,
     .ceiling_db = -6.12f,
     .knee = 26.9f,
-    .line_db = -4.6f,
+    .line_db = -3.0f,
+    .line_knee = 4.0f,
     .feedback_db = {-12.0f, -7.9f, -1.10f, 0.4f},
     .loop = ANALOG_LOOP,
     .out = {{ANALOG_AFTER, {}, {}, {}}},
@@ -215,8 +220,8 @@ inline float clip(float x, float ceiling, float knee) {
         return std::clamp(x, -ceiling, ceiling);
     }
     const float u = std::abs(x) / ceiling;
-    if (u < 0.5f) {
-        return x; // (1/2)^n is below float precision for the fitted knees
+    if (knee > 24.0f && u < 0.5f) {
+        return x; // (1/2)^n is below float precision for a knee that sharp
     }
     return x / std::pow(1.0f + std::pow(u, knee), 1.0f / knee);
 }

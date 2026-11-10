@@ -133,6 +133,11 @@ float DelayProcessor::modulation(const Block& b) {
     return mod;
 }
 
+float DelayProcessor::into_line(float x, const Block& b) {
+    // The line's own limit (hard, or Analog's soft saturation).
+    return dd8::clip(x, b.line_limit, b.voicing->line_knee);
+}
+
 float DelayProcessor::heard(Line& l, float r, const Block& b) const {
     // A repeat on its way out: clipped as it leaves the line (the line holds it whole).
     return b.level * l.out_chain.process(dd8::clip(r, b.ceiling, b.voicing->knee), b.k->out);
@@ -156,7 +161,7 @@ void DelayProcessor::process_block_mono(float* buf, size_t nframes) {
     for (size_t i = 0; i < nframes; ++i) {
         const float rd = glide(0, b.del_l) + modulation(b);
         const Tap t = tap(l, rd, b);
-        l.push(std::clamp(buf[i] + b.fb * t.back, -b.line_limit, b.line_limit));
+        l.push(into_line(buf[i] + b.fb * t.back, b));
         buf[i] += t.wet;
     }
 }
@@ -172,8 +177,8 @@ void DelayProcessor::process_block_dual(float* l, float* r, size_t nframes) {
         const float mod = modulation(b);
         const Tap t_l = tap(lines[0], glide(0, b.del_l) + mod, b);
         const Tap t_r = tap(lines[1], glide(1, b.del_r) - mod, b);
-        lines[0].push(std::clamp(l[i] + b.fb * t_l.back, -b.line_limit, b.line_limit));
-        lines[1].push(std::clamp(r[i] + b.fb * t_r.back, -b.line_limit, b.line_limit));
+        lines[0].push(into_line(l[i] + b.fb * t_l.back, b));
+        lines[1].push(into_line(r[i] + b.fb * t_r.back, b));
         l[i] += t_l.wet;
         r[i] += t_r.wet;
     }
@@ -202,8 +207,8 @@ void DelayProcessor::process_block_stereo_out(float* l, float* r, size_t nframes
         const float on_right =
             cuts(right, right.loop_chain.process(loop.read(glide(1, b.del_r) - mod), b.k->loop), b);
         loop.loop_lp += b.k->loop_low_pass * ((right_last ? on_right : on_left) - loop.loop_lp);
-        loop.push(std::clamp(x + b.fb * loop.feedback_chain.process(loop.loop_lp, b.k->feedback),
-                             -b.line_limit, b.line_limit));
+        loop.push(
+            into_line(x + b.fb * loop.feedback_chain.process(loop.loop_lp, b.k->feedback), b));
         l[i] = x + heard(loop, on_left, b);
         r[i] = r[i] + heard(right, on_right, b);
     }
