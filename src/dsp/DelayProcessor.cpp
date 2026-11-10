@@ -79,7 +79,6 @@ DelayProcessor::Block DelayProcessor::block_settings() const {
     b.lfo_depth = v.lfo_ms * fs / 1000.0f;
     b.flutter_inc = v.flutter_hz / fs;
     b.flutter_depth = v.flutter_ms * fs / 1000.0f;
-    b.cross = std::clamp(cross_pct.load(), 0.0f, 100.0f) / 100.0f;
     b.hp_a = std::exp(
         -(2.0f * std::numbers::pi_v<float>)*std::clamp(low_cut_hz.load(), 20.0f, 2000.0f) / fs);
     b.lp_k = 1.0f - std::exp(-(2.0f * std::numbers::pi_v<float>)*std::clamp(high_cut_hz.load(),
@@ -173,26 +172,29 @@ void DelayProcessor::process_block_dual(float* l, float* r, size_t nframes) {
 }
 
 void DelayProcessor::process_block_stereo_out(float* l, float* r, size_t nframes) {
-    // Cross-feed c: 1 = ping-pong (input → left only, repeats alternate),
-    // 0 = two independent lines (input into both, L/R times).
+    // The DD-8 with both outputs connected: one loop through both lines. The left line's
+    // repeat — through the loop chain and the cuts, once per round — is heard on the left and
+    // goes on, as it is, into the right line; the right line's output is heard on the right
+    // and is what Feedback sends back to the start, through the clip.
     if (lines[0].samples.empty()) {
         return;
     }
     type_edge(type.load());
     const Block b = block_settings();
     const dd8::Voicing& v = *b.voicing;
-    const float c = b.cross;
+    Line& left = lines[0];
+    Line& right = lines[1];
     for (size_t i = 0; i < nframes; ++i) {
         const float x = l[i];
         const float mod = modulation(b);
-        const Tap t_l = tap(lines[0], glide(0, b.del_l) + mod, b);
-        const Tap t_r = tap(lines[1], glide(1, b.del_r) - mod, b);
-        lines[0].push(
-            dd8::clip(x + b.fb * ((1.0f - c) * t_l.back + c * t_r.back), b.ceiling, v.knee));
-        lines[1].push(dd8::clip((1.0f - c) * x + b.fb * ((1.0f - c) * t_r.back + c * t_l.back),
-                                b.ceiling, v.knee));
-        l[i] = x + t_l.wet;
-        r[i] = r[i] + t_r.wet;
+        const float repeat =
+            cuts(left, left.loop_chain.process(left.read(glide(0, b.del_l) + mod), b.k->loop), b);
+        const float later = right.read(glide(1, b.del_r) - mod);
+        left.loop_lp += b.k->loop_low_pass * (later - left.loop_lp);
+        left.push(dd8::clip(x + b.fb * left.loop_lp, b.ceiling, v.knee));
+        right.push(repeat);
+        l[i] = x + b.level * left.out_chain.process(repeat, b.k->out);
+        r[i] = r[i] + b.level * right.out_chain.process(later, b.k->out);
     }
 }
 

@@ -1272,12 +1272,15 @@ void MainWindow::setup_ui() {
         knob_del_feedback->set_scroll_step(1.0);
         knob_del_mix->set_scroll_step(1.0);
 
-        // R Time: the right line's own time, synced by the row's Sync switch too; beside Time.
+        // R Time: how long after the left's repeat the right's comes (Stereo on); synced by the
+        // row's Sync switch too; beside Time.
         knob_del_right_time = new KnobWidget("R Time", DELAY_TIME_MIN, DELAY_TIME_MAX,
                                              DELAY_RIGHT_TIME_DEFAULT, "ms");
         knob_del_right_time->set_scroll_step(1.0);
         knob_del_right_time->setToolTip(
-            "Right repeat time (Stereo on): different from L/Mono Time for a wide, uneven bounce");
+            "Stereo on: each repeat lands on the left after Time, then the same repeat on the "
+            "right this much later, and so on round. Equal to Time it is the DD-8's own "
+            "ping-pong; another value makes the bounce uneven");
         knob_del_mix->setToolTip("The DD-8's Level: how loud the repeats are; the dry stays at "
                                  "full level");
         knob_del_feedback->setToolTip("The DD-8's Feedback: how many repeats; at maximum they "
@@ -1330,22 +1333,10 @@ void MainWindow::setup_ui() {
             });
         high_cut->set_log_taper(true);
         high_cut->set_value_formatter(hz_label(-(HIGH_CUT_MAX - 1.0)));
-        add_detail_row(
-            col,
-            {
-                // GUIDELINE EXCEPTION (commented-out code, user's call 2026-10-01): Cross-feed is
-                // off — the stereo delay is two independent lines (its 0 % default, user
-                // 2026-10-12: L and R times set separately; it was ping-pong before).
-                // make_delay_pct_knob(
-                //     "crossFeed", "Cross-feed", DELAY_CROSS_MIN, DELAY_CROSS_MAX,
-                //     DELAY_CROSS_DEFAULT,
-                //     [this](double v) {
-                //         engine->get_delay().set_cross_feed(static_cast<float>(v));
-                //     },
-                //     "100 % = ping-pong between the sides · 0 % = two separate echoes"),
-                low_cut,
-                high_cut,
-            });
+        add_detail_row(col, {
+                                low_cut,
+                                high_cut,
+                            });
         sw_delay_stereo->setChecked(true);
         connect(sw_delay_stereo, &ToggleSwitch::toggled, this,
                 &MainWindow::update_inactive_controls);
