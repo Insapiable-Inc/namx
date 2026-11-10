@@ -4,7 +4,9 @@ Level and Feedback set to what the pedal did (the repeats' level under the signa
 after it), then the repeats alone (output minus the bypass chain's dry) compared as waveforms.
 
   dd8/loop.py [SESSION] [TAKE…] [--plot]   (default captures/boss/dd-8/2026-11-10-loop, every take;
-                                            --plot: SESSION/fit/loop-TAKE.png)
+                                            --plot: SESSION/fit/loop-TAKE.png; --ab: the guitar takes as
+                                            listening pairs in SESSION/ab/, Mod's sweep placed on the
+                                            pedal's from the probe tone)
 
   residual   model − pedal re the pedal, repeats alone, dB (−20: the two subtract to a tenth), after
              sliding the model by the fraction of a sample the pedal's delay is off a whole one
@@ -21,6 +23,7 @@ RATE = scorecard.RATE
 REF_NAMX_DBFS = -6.0
 RENDER = os.environ.get("RENDER_DD8", "build-dd8/render_dd8")
 TYPES = {"Standard": 1, "Analog": 2, "Tape": 3, "Warm": 4, "Mod": 5}
+MOD_PERIOD = 18508  # samples: the loop session's Time 12:00 in Mod (the bursts' arrivals)
 POSITION = {"7:00": 0.0, "9:00": 0.2, "12:00": 0.5, "3:00": 0.8, "5:00": 1.0}
 
 
@@ -71,6 +74,34 @@ def fade(x, start, period, floor_db, most=40):
     return float(np.polyfit(np.arange(len(levels)), levels, 1)[0]) if len(levels) >= 3 else float("nan")
 
 
+def probe_delay(x, dry, meta):
+    """The delay's movement (ms, mean removed) read from the probe tone under the guitar: the
+    phase of the tone on the repeats against the dry's."""
+    f0 = meta["signal"]["probe"]["freq"]
+    low = scipy.signal.butter(4, 150, fs=RATE, output="sos")
+    t = np.arange(len(x)) / RATE
+    tone = lambda y: scipy.signal.sosfiltfilt(low, y * np.exp(-2j * np.pi * f0 * t))
+    a = meta["signal_start"] + RATE
+    b = meta["signal_start"] + int(signals.body_seconds(meta["signal"]) * RATE) - RATE // 4
+    phase = np.unwrap(np.angle((tone(x) * np.conj(tone(dry)))[a:b]))
+    d = -phase / (2 * np.pi * f0) * 1000
+    return d - d.mean()
+
+
+def sweep_pad(fed, meta, dry, wet, period, level, feedback, h, rate_hz=1.514):
+    """Samples of silence to put before the signal so the model's sweep (it starts with the first
+    sample) is where the pedal's was: the pad whose delay movement, read from the probe as the
+    pedal's is, follows the pedal's best."""
+    target = probe_delay(wet, dry, meta)
+    cycle = int(RATE / rate_hz)
+    best = (np.inf, 0)
+    for pad in range(0, cycle, cycle // 48):
+        y = scorecard.through(h, render(np.r_[np.zeros(pad), fed], meta, period / RATE * 1000, level, feedback)[pad:]) - dry
+        error = np.mean((probe_delay(y, dry, meta) - target) ** 2)
+        best = min(best, (error, pad))
+    return best[1]
+
+
 def compare(session, name, h, trim=True):
     meta, played, pedal, pre = load(session, name)
     pedal = pedal - np.mean(pre)
@@ -83,7 +114,13 @@ def compare(session, name, h, trim=True):
     body = slice(meta["signal_start"], meta["signal_start"] + int(signals.body_seconds(meta["signal"]) * RATE))
     floor = 10 * np.log10(np.mean((pre[RATE // 10:] - np.mean(pre)) ** 2) + 1e-30)
     target = fade(wet, body.stop + RATE // 20, period, floor)
-    model = scorecard.through(h, render(fed, meta, period / RATE * 1000, level, feedback)) - dry
+    pad = 0
+    if s["Mode"] == "Mod":
+        period = MOD_PERIOD  # its delay moves: the session's Time, one sample under Standard's
+        if "probe" in meta["signal"]:
+            pad = sweep_pad(fed, meta, dry, wet, period, level, feedback, h)
+    run = lambda: scorecard.through(h, render(np.r_[np.zeros(pad), fed], meta, period / RATE * 1000, level, feedback)[pad:]) - dry
+    model = run()
     as_read = 10 * np.log10(np.mean(model[body] ** 2) / np.mean(wet[body] ** 2))
     if trim:
         for _ in range(3):
@@ -93,7 +130,7 @@ def compare(session, name, h, trim=True):
             got = fade(model, body.stop + RATE // 20, period, floor)
             if feedback < 1.0 and not np.isnan(target) and not np.isnan(got):
                 feedback = min(1.0, feedback + (target - got) / (22.0 if feedback > 0.65 else 17.0))
-            model = scorecard.through(h, render(fed, meta, period / RATE * 1000, level, feedback)) - dry
+            model = run()
     a = meta["signal_start"]
     # The pedal's delay isn't a whole number of samples and the model's is: slide the model's
     # repeats by the fraction of a sample (one shift for the whole take) that matches best.
@@ -178,10 +215,26 @@ def plot(session, r):
     plt.close(fig)
 
 
+def write_pair(session, r):
+    """The take as a listening pair in SESSION/ab/: the pedal's output and dry + the model's
+    repeats, from 0.1 s before the signal, one gain for both; a probe tone notched out of both."""
+    meta = r["meta"]
+    a = meta["signal_start"] - RATE // 10
+    pair = [(r["wet"] + r["dry"])[a:], (r["model"] + r["dry"])[a:]]
+    if "probe" in meta["signal"]:
+        notch = scipy.signal.iirnotch(meta["signal"]["probe"]["freq"], 30, RATE)
+        pair = [scipy.signal.filtfilt(*notch, x) for x in pair]
+    gain = 10 ** (-1 / 20) / max(np.abs(x).max() for x in pair)
+    out = pathlib.Path(session) / "ab"
+    out.mkdir(exist_ok=True)
+    for kind, x in zip(("pedal", "model"), pair):
+        soundfile.write(out / f"{meta['take']}.{kind}.wav", x * gain, RATE, subtype="PCM_24")
+
+
 def main():
     session = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "captures/boss/dd-8/2026-11-10-loop")
-    draw = "--plot" in sys.argv
-    names = [a for a in sys.argv[2:] if a != "--plot"]
+    draw, pairs = "--plot" in sys.argv, "--ab" in sys.argv
+    names = [a for a in sys.argv[2:] if not a.startswith("--")]
     _, played, pedal, _ = scorecard.load(session, "bypass-stabs")
     h = scorecard.chain_filter(played, pedal)
     takes = sorted((json.loads(p.read_text()) for p in session.glob("*.json") if p.name != "rig.json"),
@@ -193,6 +246,8 @@ def main():
         r = compare(session, meta["take"], h)
         if draw:
             plot(session, r)
+        if pairs and meta["signal"]["type"] == "file":
+            write_pair(session, r)
         print(f"{meta['take']:34s} {r['period'] / RATE * 1000:7.2f}  {r['residual']:9.1f}  {r['as_read']:+11.2f}"
               f"     {r['level_deg']:+6.1f} {r['feedback_deg']:+6.1f}            {r['fade_pedal']:+7.2f} {r['fade_model']:+7.2f}")
 
