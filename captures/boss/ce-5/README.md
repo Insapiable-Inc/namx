@@ -217,6 +217,114 @@ where the clip sits (two clips, see *Saturation*), whether the dry path clips (y
 ~+2 dB), and how Rate and Depth interact (the swing shrinks with Rate by a
 Depth-dependent fraction, see *The LFO*).
 
+## On guitar: the focused sessions (2026-11-10)
+
+Two sessions of the same 28 takes (`tools/capture/plans/ce-5-focused.json`), the adapter:
+
+| Session | Outputs | What it gives |
+|---|---|---|
+| [`2026-11-10-focused/`](2026-11-10-focused/) | OUTPUT A on input 2, OUTPUT B on input 1 | the chorus alone (A) and the dry alone (B), no subtraction |
+| [`2026-11-10-focused-mono/`](2026-11-10-focused-mono/) | OUTPUT A alone | the mono mix (recorded first, by mistake: the plan was written for both outputs) |
+
+Guitar excerpts (chords, funk at −12 dB and full level, lead) over an **8 kHz probe tone 30 dB
+under the guitar's peak**; with Depth at 7:00 a sweep and burst ladders at 1 kHz and 200 Hz
+(−18 to +4 dB), the ladders again through the filters. Tools: `tools/capture/render_ce5.cpp`
+(NAM-X's Chorus offline, both outputs), `tools/capture/ce5/focused.py` (scores, plots,
+listening files), `ce5/tone.py` (the tone's fit).
+
+**The probe is the tool here.** Its phase on the chorus is the delay at every moment, to under a
+microsecond, guitar or not; its level is the chorus's response at 8 kHz as the delay moves.
+
+### What the pedal does
+
+- **The sweep doesn't depend on what is played**: the same curve under chords, funk, lead and
+  the probe alone (swing 1.4397 / 1.4399 / 1.4388 ms), and the same as October's held tones
+  (Depth 5:00 at Rate 5:00: 2.2280 then, 2.2281 now). The rate is digital: 0.8577 Hz at Rate
+  12:00 and 5.9342 Hz at 5:00, to four digits, on both days.
+- **The sweep's shape** (plot the delay against the sweep's phase): a corner at the bottom as
+  well as at the top — the delay's speed, which is the pitch, jumps at both ends —, the sides
+  bowed, the corners a little rounded, and the fall longer than the rise (52.9 % of the cycle at
+  Rate 12:00, 54.2 % at 5:00, 50.0 % at 7:00). October's `swing · tri^p` rounds the bottom and
+  misses by 23–50 µs rms. This law is within 2.5–7 µs on all sixteen takes (eleven of October's,
+  five of today's):
+
+  ```
+  u     a triangle: 1 at phase 0, down to 0 at `duty`, back up to 1
+  v     = 0.75 u + 0.25 (1 − cos πu) / 2
+  delay = low + swing · (e^(bend·v) − 1) / (e^bend − 1)
+  ```
+
+  | Depth, Rate 12:00 | 7:00 | 9:00 | 12:00 | 3:00 | 5:00 |
+  |---|---|---|---|---|---|
+  | low (ms after the input) | 6.359 | 6.076 | 5.834 | 5.724 | 5.692 |
+  | swing (ms) | 0.032 | 0.597 | 1.399 | 2.089 | 2.377 |
+  | bend | 0 | 0.153 | 0.425 | 0.564 | 0.606 |
+
+  | Rate | 7:00 | 9:00 | 12:00 | 3:00 | 5:00 |
+  |---|---|---|---|---|---|
+  | Depth 12:00: swing (ms) / bend / low | 1.650 / 0.565 / 5.717 | 1.552 / 0.508 / 5.762 | 1.399 / 0.425 / 5.834 | 1.300 / 0.366 / 5.904 | 1.265 / 0.347 / 5.900 |
+  | Depth 5:00: swing / bend / low | 2.619 / 0.892 / 5.461 | — | 2.377 / 0.606 / 5.692 | — | 2.228 / 0.479 / 5.836 |
+  | the fall's share of the cycle | 0.500 | 0.513 | 0.530 | 0.539 | 0.542 |
+
+- **The pedal reads its delay line with a straight line between samples**: the chorus's level at
+  8 kHz moves 1.2–1.5 dB with the fraction of a sample the delay sits on (as NAM-X's does).
+- **The dry (OUTPUT B)** is what the study said: +0.3 dB, 47.27 samples late, flat. The model's dry
+  cancels against it to −35 to −41 dB on guitar.
+- **The clips** (ladders). The input's is where the model has it at 1 kHz (−0.15 / −0.89 /
+  −1.58 dB at +1.5 / +3 / +4 dB in; the model −0.07 / −0.88 / −1.59). **The wet's sits after the
+  Low and High filters**, not before them: with High at 7:00 (1 kHz 7 dB down) the chorus
+  compresses only as the dry does, and with the filters at 12:00 a 200 Hz tone the same. After
+  it comes one more stage with gain at the bottom: a 200 Hz tone leaves the clip 1 dB louder
+  than a 1 kHz one (the output's low cut and its bump). Both look like converter limits (the
+  input's and the output's full scale). Not modelled: at 200 Hz both clips sit 1.2–1.4 dB higher
+  than at 1 kHz (an emphasis around the converters?). On guitar at the reference level the
+  input's is never reached and the wet's only by the hottest peaks at E.Level 5:00.
+- **The tone** of the chorus-alone output, the delay standing still: flat to 8 kHz (the model
+  was 1 dB down at 5 kHz, 2.8 at 8, 4–5 at 10–11), the low cut steeper than the model's (fourth
+  order: −6 dB at 63 Hz, −17 at 40, with 27° more phase at 100 Hz).
+- **"The mono output's chorus is darker" (above) isn't confirmed**: the probe reads the chorus at
+  8 kHz the same on the mono output as on the chorus-alone one (+2.11 against +2.13 dB re
+  bypass at E.Level 5:00) and the mono dry flat (+0.38 dB). The −12 dB sweeps do show the mono
+  output 1.5–2.2 dB down at 6–10 kHz, dry and chorus alike, without flat tops: something that
+  depends on the level, on the mono output only. Open; a ladder at 8 kHz on the mono output
+  would settle it. The mono output also carries a faint second pass (the chorus of the chorus,
+  5.44 ms after it, 27 dB under it).
+
+### The model against it
+
+Every guitar take, the chorus alone, the model placed on the pedal's own sweep (rate and phase
+from the probe) and its level set to the pedal's (E.Level is set by hand): the waveform's
+residual under 5 kHz (model − pedal re the pedal), the level per third octave and 50 ms, the
+sweep's error. `was`: NAM-X's Chorus as it stood; `now`: the candidate below.
+
+| Takes (two-output session) | residual, dB: was → now | bands, dB rms: was → now | sweep, µs rms: was → now |
+|---|---|---|---|
+| Depth 7:00 (standing), six takes | −19 to −23 → −38 to −42 | 0.31–0.59 → 0.08–0.27 | 1.5 → 0.5 |
+| Rate and Depth 12:00, five takes | −9 to −12 → −30 | 0.94–1.03 → 0.20–0.23 | 50–59 → 5.2 |
+| Depth 5:00 | −9 → −30 | 1.12 → 0.12 | 93 → 3.9 |
+| Depth 5:00, Rate 5:00 (two takes) | −6.5 to −8 → −31 | 1.43–1.54 → 0.18–0.24 | 92 → 4.6 |
+| Depth 5:00, Rate 7:00 | −13 → −28 | 0.71 → 0.18 | 48 → 7.4 |
+
+The mono session gives the same once the model's dry is taken off its output (−22 to −26 dB at
+E.Level 12:00, where what is left of the dry limits it; −31 to −36 at 5:00). Plots per take:
+`2026-11-10-focused/fit/focused-TAKE.png` (the sweep's error, the band-level difference for both
+models, the waveforms). Listening files (the mono mix: pedal, `was`, `now`, the probe notched
+out, the model's E.Level matched): `2026-11-10-focused-mono/ab/`.
+
+**The candidate** (`src/dsp/Ce5Chorus.h`, `ChorusProcessor`; not committed until heard):
+
+1. the sweep law above with its tables (the rate's effect from the Depth 12:00 curves up to
+   12:00, moving to the 5:00 ones above it);
+2. the wet clip after Low and High, the output's low cut after the clip;
+3. the tone refitted to the chorus-alone output (`ce5/tone.py`: the top within 0.3 dB to
+   11 kHz, the low cut within 0.4 dB level and phase);
+4. the wet 31 µs later (its spacing from the dry was 1.5 samples short);
+5. the LFO's phase in double precision: as a float its step per sample lost up to 1 % of a
+   slow sweep's rate.
+
+Left as it is: E.Level 12:00 reads 0.34 dB under the model in the two-output session and equal
+in the mono one (the knob, set twice by hand).
+
 ## For NAM-X
 
 Done 2026-10-27 (branch `dsp/chorus-ce5`): the Chorus's CE-5 type (`src/dsp/Ce5Chorus.h`),
