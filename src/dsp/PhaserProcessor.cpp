@@ -21,7 +21,7 @@ void PhaserProcessor::sync_right_channel() {
 }
 
 void PhaserProcessor::reset() {
-    lfo_phase = 0.0f;
+    lfo_phase = 0.0;
     for (ph3::Voice& v : voices) {
         v.reset();
     }
@@ -67,13 +67,13 @@ void PhaserProcessor::type_edge(int current_type) {
     }
 }
 
-void PhaserProcessor::control(const ph3::Voicing& v, int mode, size_t voice_count, float offset,
-                              size_t samples, float rate) {
+void PhaserProcessor::control(int mode, size_t voice_count, float offset, size_t samples,
+                              float rate) {
     // Advance the clocks by `samples`, then point the voices' sections at where they are.
     const float fs = static_cast<float>(sample_rate);
     const int glide = fresh ? 0 : static_cast<int>(samples);
     fresh = false;
-    lfo_phase += static_cast<float>(samples) * rate / fs;
+    lfo_phase += static_cast<double>(samples) * rate / sample_rate;
     lfo_phase -= std::floor(lfo_phase);
     if (mode == ph3::RISE || mode == ph3::FALL) {
         const float ladder = static_cast<float>(ph3::LADDER);
@@ -95,15 +95,17 @@ void PhaserProcessor::control(const ph3::Voicing& v, int mode, size_t voice_coun
         for (size_t c = 0; c < voice_count; ++c) {
             ph3::Voice& voice = voices[c];
             if (sample) {
-                voice.held = ph3::triangle(lfo_phase + static_cast<float>(c) * offset);
+                voice.held =
+                    ph3::triangle(static_cast<float>(lfo_phase) + static_cast<float>(c) * offset);
             }
-            voice.sweep_to(v, sweep.scale(voice.held), fs, glide);
+            voice.sweep_to(sweep.corner_hz(voice.held), fs, glide);
         }
         return;
     }
     for (size_t c = 0; c < voice_count; ++c) {
-        const float tri = ph3::triangle(lfo_phase + static_cast<float>(c) * offset);
-        voices[c].sweep_to(v, sweep.scale(tri), fs, glide);
+        const float tri =
+            ph3::triangle(static_cast<float>(lfo_phase) + static_cast<float>(c) * offset);
+        voices[c].sweep_to(sweep.corner_hz(tri), fs, glide);
     }
 }
 
@@ -125,7 +127,7 @@ void PhaserProcessor::render(float* l, float* r, size_t nframes, bool stereo_lfo
     const float offset = stereo_lfo ? 0.5f : 0.0f; // Rise / Fall: half a spacing
     for (size_t i = 0; i < nframes;) {
         const size_t m = std::min(CONTROL, nframes - i);
-        control(v, mode, voice_count, offset, m, rate);
+        control(mode, voice_count, offset, m, rate);
         for (size_t j = i; j < i + m; ++j) {
             loop_k += glide_k * (k_target - loop_k);
             out_s += glide_k * (s_target - out_s);

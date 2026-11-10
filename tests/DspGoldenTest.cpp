@@ -281,7 +281,8 @@ static unique_ptr<PhaserProcessor> make_phaser_ph3(int type, bool stereo) {
     fx->set_stereo_mode(stereo);
     fx->set_rate_hz(type == PhaserProcessor::PH3_STEP ? 4.0f : 1.0f);
     fx->set_depth_pct(80.0f);
-    fx->set_feedback_pct(type == PhaserProcessor::PH3_8_STAGE ? 70.0f : 0.0f);
+    const bool res = type == PhaserProcessor::PH3_4_STAGE || type == PhaserProcessor::PH3_8_STAGE;
+    fx->set_feedback_pct(res ? 70.0f : 0.0f);
     return fx;
 }
 
@@ -510,6 +511,9 @@ void DspGoldenTest::initTestCase() {
         auto fx = make_flanger_bf3(FlangerProcessor::BF3_STANDARD, true);
         fx->set_stereo_mode(true);
         return fx;
+    });
+    both("phaser-ph3-4-res", [] {
+        return make_phaser_ph3(PhaserProcessor::PH3_4_STAGE, false);
     });
     both("phaser-ph3-8-res", [] {
         return make_phaser_ph3(PhaserProcessor::PH3_8_STAGE, false);
