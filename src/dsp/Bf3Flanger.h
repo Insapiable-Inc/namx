@@ -18,8 +18,8 @@ namespace namx
 //   STANDARD  w    = REFIT_TONE( line(t − d(t)) )             read before the push
 //             line = x + r(Res) · w                           this sample's wet feeds the loop
 //             out  = clip( DRY · x + WET · w )
-//   ULTRA     v    = x + ρ(Res) · TONE( v(t − d) )            the loop re-enters before
-//             out  = clip( DRY · v + TONE( Σ G_k · c_k(Res) · v(t − k·d/2) ) ), k = 1..3
+//   ULTRA     two of STANDARD's stages in series, the first at d/2, the second at d, each
+//             with its own loop at 0.755 of STANDARD's gain; one clip on the output
 //   d(t)  = floor + swing(Depth) · s(t)^p(Depth)  (after the dry; p 2.45 to 2.62)
 //   floor = (1 − b(Depth)) · m(Manual) + b(Depth) · 0.33 ms
 //   s(t)  = a 0–1 triangle at the Rate, through a one-pole low-pass at 1.655 Hz
@@ -34,10 +34,13 @@ namespace namx
 // was removed. Fitted at 48 kHz only (the same frequencies and Qs at other rates shift the top
 // octave).
 //
-// ULTRA is four evenly spaced copies — the dry and three taps at d/2, d, 3d/2, nearly
-// equal — with STANDARD's sweep on the middle one. Its Res wiring is the study's best
-// reading, not proven; its echoes' levels are calibrated to the pedal's (ULTRA_RES). It still
-// runs on the first Standard's tone (TONE): on guitar −11 to −13 dB. Open.
+// ULTRA (2026-11-10): two flangers in series, (a + b·T·z^(−d/2)) · (a + b·T·z^(−d)) — which is
+// the four evenly spaced, nearly equal copies October saw (the dry, d/2, d, 3d/2), the last one
+// through the tone twice: later and duller, as measured. Against October's ULTRA sweeps it fits
+// better with fewer numbers than three free taps (−19 to −21 dB against −17 to −18), and with
+// a loop of its own in each stage it stays there at every Res position (one loop on either
+// stage, or one round both: −12 to −17 dB at Res 3:00 and 5:00). The loops' gain is 0.755 of
+// STANDARD's at each position (0.109, 0.293, 0.512, 0.674 against 0.146 … 0.89).
 // The pedal delays its dry by 0.55 ms (converter latency); here the dry is undelayed and
 // the delays are the pedal's dry-to-wet spacings.
 namespace bf3
@@ -48,19 +51,7 @@ namespace bf3
 constexpr float REFERENCE_DBFS = -6.0f;
 constexpr float CEILING_DB = 0.55f; // re REFERENCE_DBFS, on the summed output
 
-// TONE's own delay (phase slope at 300 Hz–5 kHz), part of every measured spacing: taken
-// off the delays so the dry-to-wet spacing stays the pedal's.
-constexpr float TONE_DELAY_MS = 0.068f;
-
-// ULTRA's tone (the first Standard's), re 1 kHz: the wet's level within 0.12 dB rms, 100 Hz–
-// 16 kHz (tools/capture/fit_voicings.py), its phase not; also each pass round ULTRA's loop.
 constexpr size_t TONE_SECTIONS = 4;
-constexpr FilterChain<TONE_SECTIONS> TONE{{
-    {FilterKind::HIGH_PASS, 205.4f, 0.573f, 0.0f},
-    {FilterKind::HIGH_PASS, 97.3f, 1.784f, 0.0f},
-    {FilterKind::LOW_PASS, 6824.1f, 0.481f, 0.0f},
-    {FilterKind::LOW_PASS, 18401.4f, 0.817f, 0.0f},
-}};
 
 // STANDARD's wet tone, re 1 kHz and then REFIT_TONE_DB (on every pass round the loop too),
 // and its own delay compensation (in place of TONE_DELAY_MS).
@@ -77,8 +68,13 @@ constexpr float REFIT_DELAY_MS = 0.052985f;
 // reference read low).
 constexpr float STANDARD_DRY_DB = -0.13f;
 constexpr float STANDARD_WET_DB = 1.45f;
-constexpr float ULTRA_DRY_DB = -1.00f;
-constexpr std::array<float, 3> ULTRA_TAP_DB{-1.22f, -1.35f, -1.58f}; // at d/2, d, 3d/2
+// ULTRA: each of its two stages, from guitar with the delay standing still (2026-11-10; the
+// whole dry −1.0 dB re bypass, as October read it), the d/2 stage's delay short of half of d
+// (6 µs: October's sweeps 3–7, the guitar takes 7.5), and its loops' gain re STANDARD's.
+constexpr float ULTRA_STAGE_DRY_DB = -0.50f;
+constexpr float ULTRA_STAGE_WET_DB = -0.56f;
+constexpr float ULTRA_HALF_SHORT_MS = 0.006f;
+constexpr float ULTRA_RES_SCALE = 0.755f;
 
 // Knob maps at 7:00, 9:00, 12:00, 3:00, 5:00 (fraction of the rotation), linear in between.
 constexpr std::array<float, 5> KNOB_AT{0.0f, 0.2f, 0.5f, 0.8f, 1.0f};
@@ -109,16 +105,8 @@ constexpr std::array<float, 5> RATE_HZ{0.0553f, 0.1228f, 0.326f, 2.52f, 10.0f};
 // 0.89, from guitar with the delay standing still, 2026-11-10: the whole output cancels to
 // −31 dB there against −18 at October's 0.849).
 constexpr std::array<float, 5> STANDARD_RES{0.0f, 0.146f, 0.394f, 0.668f, 0.890f};
-// ULTRA: the loop's gain (re the dry) and the second and third taps' levels. The taps'
-// trims are the structure fit's; the gains are calibrated by rendering this model against
-// the pedal's echo levels at 1 kHz (the first eight d/2 slots, Manual 7:00: within 1.9,
-// 1.4, 0.9, 0.6 dB rms for Res 9:00 … 5:00).
-constexpr std::array<float, 5> ULTRA_RES{0.0f, 0.153f, 0.393f, 0.678f, 0.894f};
-constexpr std::array<float, 5> ULTRA_TAP2{1.0f, 0.91f, 0.80f, 0.74f, 0.76f};
-constexpr std::array<float, 5> ULTRA_TAP3{1.0f, 0.85f, 0.66f, 0.57f, 0.61f};
-
-// The longest delay any tap reads: 3/2 of the longest sweep, with room.
-constexpr float MAX_DELAY_MS = 1.5f * 16.0f + 2.0f;
+// The longest delay a line holds: the longest sweep, with room.
+constexpr float MAX_DELAY_MS = 16.0f + 2.0f;
 
 inline float db_to_gain(float db) {
     return std::pow(10.0f, db / 20.0f);
