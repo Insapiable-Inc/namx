@@ -32,6 +32,7 @@ collection of Boss pedals. Done so far: the TR-2 tremolo, the DD-8 delay, the CE
 | `render_rt2.cpp` | The RT-2 engine (`rt2::Engine`) offline from a capture's played signal, the rotors started where the capture's were; build command in its header |
 | `rt2/` | The RT-2 study's analyses (run from the repository root; most render with `build-rt2/bin/render_rt2`): `reamp_ab.py` the reamps against the model (tone per output, level, stereo; WAV pairs in the session's `ab/`), `session1_modes.py` the first session's takes against it, `check_engine.py` the C++ engine against the Python model and the pedal, `balance_modes.py` each rotor alone against both (the Balance offsets), `rotor_rates.py` the noise takes' rotor rates, `drive_harmonics.py` + `drive_fit.py` the Drive's clipper from the 441 Hz steps |
 | `scorecard.py` | The one comparison of a model with its pedal, the same for every pedal (see Focused reamps): third-octave bands in 50 ms windows over the floor, the waveform's residual, the pedal against itself as the floor |
+| `ab.py` | Listening pairs for the focused reamps (GE-7, TR-2, DD-8): per guitar take, the pedal's recording and NAM-X's model rendered from the same played signal, as `<take>.pedal.wav` / `<take>.model.wav` in the session's `ab/` (git-ignored); one gain per pair; the TR-2's LFO placed on the pedal's, its probe tone notched out |
 | `render_dd8.cpp`, `dd8/` | The Delay (`DelayProcessor`, mono) offline at a take's mode, measured delay and the pedal's Level and Feedback positions; `dd8/focused.py` the marker's first repeat, the decay per repeat and the scorecard per take, `dd8/repeats.py` each stab's first three repeats per band, pedal against model, `dd8/stereo.py` the pedal's two outputs against NAM-X's Stereo (the renderer's fifth argument: R Time) |
 | `render_tr2.cpp`, `tr2/` | The Tremolo (`TremoloProcessor`) offline; `tr2/focused.py` reads the pedal's gain cycle from the probe, compares it with itself under guitar and with the model's, and scores the guitar takes with the model's LFO placed on the pedal's; `tr2/knobs.py` fits Depth and Wave per setting |
 | `render_ge7.cpp`, `ge7/` | The Equalizer (`EQProcessor`) offline at a capture's printed marks; `ge7/focused.py` scores a GE-7 focused session with the scorecard, `ge7/sliders.py` fits the slider positions per setting (how much of an error is the hand on the sliders) |
@@ -300,7 +301,10 @@ and anything with a tail set `marker_to_pedal: false`).
    remove it, together with Feedback as a plain 0–90 % of gain per round at the loop's loudest
    frequency — the clip is also what holds the loop at Feedback 5:00 (Standard +0.02 dB per
    repeat, Analog +1.5 at its hump), so without it the knob must stop short of unity; the
-   pedal's endless hold and Analog's self-oscillation go. **Waiting for the user's go.**
+   pedal's endless hold and Analog's self-oscillation go. **The user (same day): the clip is needed
+   — it stays, as the pedal does it.** Tape's was checked against its level ladder: a hard clip
+   fits (within 0.4 dB); a soft knee doesn't (the fit pushes the knee to hard). Feedback keeps
+   the pedal's range.
 3. *DD-8 knobs on plain curves*: suggested Level in dB (the first repeat re the dry at 1 kHz,
    −30 to +6 dB, the same in every mode) and Feedback in % as above; Time is in ms already.
    **Waiting.**
