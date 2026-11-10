@@ -97,7 +97,7 @@ private:
         DelayLine samples;
         float hp_x = 0.0f, hp_y = 0.0f, lp = 0.0f; // the user's cuts
         // The voicing's chains and loop low-pass.
-        BiquadChainState<dd8::CHAIN> loop_chain, out_chain, feedback_chain;
+        BiquadChainState<dd8::CHAIN> loop_chain, out_chain, post_chain, feedback_chain;
         float loop_lp = 0.0f;
         // The feedback path's own latency (dd8::FEEDBACK_DELAY_MS): a short ring.
         std::array<float, 256> back_ring{};
@@ -123,7 +123,7 @@ private:
     {
         const dd8::Voicing* voicing;
         const dd8::Coefficients* k;
-        float fb, level, ceiling, line_limit;
+        float fb, level, repeat, ceiling, line_limit;
         float lfo_inc, lfo_depth, flutter_inc, flutter_depth; // per sample, samples
         float hp_a, lp_k;
         float del_l, del_r; // samples

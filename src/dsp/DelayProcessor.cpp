@@ -37,6 +37,7 @@ void DelayProcessor::sync_right_channel() {
     lines[1].lp = lines[0].lp;
     lines[1].loop_chain = lines[0].loop_chain;
     lines[1].out_chain = lines[0].out_chain;
+    lines[1].post_chain = lines[0].post_chain;
     lines[1].feedback_chain = lines[0].feedback_chain;
     lines[1].loop_lp = lines[0].loop_lp;
     lines[1].back_ring = lines[0].back_ring;
@@ -50,6 +51,7 @@ void DelayProcessor::reset() {
         l.hp_x = l.hp_y = l.lp = 0.0f;
         l.loop_chain.reset();
         l.out_chain.reset();
+        l.post_chain.reset();
         l.feedback_chain.reset();
         l.loop_lp = 0.0f;
         l.back_ring.fill(0.0f);
@@ -74,12 +76,9 @@ DelayProcessor::Block DelayProcessor::block_settings() const {
     // Feedback 0–90 % is the pedal's knob, 7:00–5:00; Mix 0–100 % its Level.
     b.fb = dd8::knob_gain(v.feedback_db, feedback_pct.load() /
                                              static_cast<float>(NAMConstants::DELAY_FEEDBACK_MAX));
-    std::array<float, 4> level_db = dd8::LEVEL_DB;
-    for (float& db : level_db) {
-        db += v.repeat_db;
-    }
-    b.level = dd8::knob_gain(level_db, mix_pct.load() / 100.0f);
-    b.ceiling = dd8::db_to_gain(dd8::REFERENCE_DBFS + v.ceiling_db);
+    b.level = dd8::knob_gain(dd8::LEVEL_DB, mix_pct.load() / 100.0f);
+    b.repeat = dd8::db_to_gain(v.repeat_db);
+    b.ceiling = dd8::db_to_gain(dd8::REFERENCE_DBFS + dd8::OUT_CEILING_DB);
     b.line_limit = dd8::db_to_gain(dd8::REFERENCE_DBFS + v.line_db);
     b.lfo_inc = v.lfo_hz / fs;
     b.lfo_depth = v.lfo_ms * fs / 1000.0f;
@@ -118,6 +117,7 @@ void DelayProcessor::type_edge(int current_type) {
         for (auto& l : lines) {
             l.loop_chain.reset();
             l.out_chain.reset();
+            l.post_chain.reset();
             l.feedback_chain.reset();
             l.loop_lp = 0.0f;
         }
@@ -146,8 +146,9 @@ float DelayProcessor::into_line(float x, const Block& b) {
 }
 
 float DelayProcessor::heard(Line& l, float r, const Block& b) const {
-    // A repeat on its way out: clipped as it leaves the line (the line holds it whole).
-    return b.level * l.out_chain.process(dd8::clip(r, b.ceiling, b.voicing->knee), b.k->out);
+    // A repeat on its way out: the mode's tone and gain, the clip, then Level.
+    const float shaped = b.repeat * l.out_chain.process(r, b.k->out);
+    return b.level * l.post_chain.process(dd8::clip(shaped, b.ceiling, 0.0f), b.k->post);
 }
 
 DelayProcessor::Tap DelayProcessor::tap(Line& l, float read_delay, const Block& b) const {

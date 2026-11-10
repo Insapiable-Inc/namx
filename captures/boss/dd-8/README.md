@@ -524,6 +524,54 @@ against the model's 7.4–7.9: probably its saturation (a knee from −8 dB; the
 hard), not its filters. In stereo (`dd8/stereo.py`) Analog's pairs are now within 0.1–0.5 dB of
 the pedal's (−11.7, −19.8, −27.7 against −11.8, −20.2, −28.2).
 
+## The loop session (2026-11-11)
+
+Session [`2026-11-10-loop/`](2026-11-10-loop/) (31 takes, plan `tools/capture/plans/dd-8-loop.json`;
+the adapter, OUTPUT A alone, Level and Time at 12:00 throughout): per mode a ladder of 50 ms
+bursts at 1 kHz and at 300 Hz from −18 to +3 dB re the reference, each with its repeats in
+silence; quiet stabs; Feedback 3:00 on one knob setting in all five modes; one burst at Feedback
+5:00. Read with `tools/capture/dd8/loop.py` (every take against NAM-X, the repeats alone as
+waveforms). Analysed so far: the ladders and the knob laws.
+
+**One clip for all five modes.** Each ladder gives, per input level, the first repeat's loss, the
+second repeat against the first, and their third harmonics. Fitted on Standard alone: a hard
+ceiling 1.2 dB over the reference on the repeat *after* the mode's own tone and gain (its first
+repeat at Level 5:00), and the line's own hard limit 2.0 dB over the reference on the way in.
+Applied unchanged to Warm, Tape and Mod it gives their ladders within 0.15–0.21 dB rms, at both
+frequencies — Tape's repeats are 3.4 dB hotter, so they clip 3.4 dB sooner; Warm's bass lift
+makes 300 Hz clip 1.2 dB sooner than 1 kHz, which the old placement (the tilt after the clip)
+could not do. Analog takes the same hard ceiling (no knee of its own: October's "soft knee" was
+its line), with its line a soft saturation 2.0 dB under the reference (exponent 4.3) and its last
+low-pass after the clip: 0.21 dB rms. This replaces the per-mode ceilings fitted in October and
+the line limits guessed from the marker chirp on 2026-11-10 (−2.6 dB: too low by 4.6 dB; the
+chirp sweeps through the bands and reads a dB off).
+
+| +3 dB burst, 1 kHz | first repeat's loss | second re first | first's H3 |
+|---|---|---|---|
+| Standard, pedal / model | −4.4 / −4.5 dB | −4.1 / −3.3 | −13.0 / −13.0 |
+| Warm | −3.2 / −3.1 | −5.4 / −4.7 | −16.2 / −14.5 |
+| Tape | −7.4 / −7.8 | −0.9 / −0.6 | −10.9 / −11.1 |
+| Mod | −4.6 / −4.6 | −4.3 / −3.4 | −15.0 / −14.7 |
+| Analog | −6.2 / −6.2 | −5.4 / −5.5 | −14.6 / −16.5 |
+
+**One Feedback law.** On one knob setting Standard, Warm and Mod fade alike: −7.4 dB per repeat
+at 12:00, −0.82 at 3:00 (October's −0.6 / −0.82 / −0.84 at "3:00" were three hands). Analog is
+0.4 dB under them at 1 kHz, Tape 0.85 dB over: at 3:00 Tape all but holds (−0.04 to −0.09 dB per
+repeat), and at 5:00 its loop is over unity at its 1.2 kHz peak — on the pedal a band of noise
+round 1.2 kHz grows between the repeats from the eighth second on (the user heard it: "noisy
+and distorted at the end"); Analog's hump does the same at 1.6 kHz. With the maps set so, the
+model's Level and Feedback agree with the pedal's knobs as read within about 3° in every take
+(they were 5° apart from mode to mode). Level 12:00 is 1.4 dB lower than October's reading.
+
+**The Feedback 5:00 bursts**: Standard and Tape repeat a square wave at the ceiling for the whole
+16 s (the line full, the clip on the way out); Analog's repeats stay rounder and lower.
+
+**Not analysed yet**: Tape and Mod as waveforms (their probe takes: the wow and the sweep moment
+by moment), Warm's sweep with Feedback, the Feedback 3:00 takes in detail (Tape's line: hard or
+soft), the 5:00 bursts against the model. Known and open: the model reads the line by linear
+interpolation, so a delay that isn't a whole number of samples loses a little treble on every
+pass, which the pedal doesn't.
+
 ## Stereo: a first look (2026-11-10)
 
 Sessions [`2026-11-10-stereo/`](2026-11-10-stereo/) (24 takes: INPUT A fed, OUTPUT A on input 2 and
