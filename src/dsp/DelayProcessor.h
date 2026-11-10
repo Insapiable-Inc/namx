@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstdint>
 
 #include "Common.h"
 #include "Constants.h"
@@ -125,6 +126,8 @@ private:
         const dd8::Coefficients* k;
         float fb, level, repeat, ceiling, line_limit;
         float lfo_inc, lfo_depth, flutter_inc, flutter_depth; // per sample, samples
+        int wander_tick; // samples (0: no wander)
+        float wander_edge, wander_max; // one-pole coefficient, samples
         float hp_a, lp_k;
         float del_l, del_r; // samples
         size_t back_delay; // samples
@@ -152,6 +155,13 @@ private:
     int last_type = DD8_STANDARD; // audio thread
     std::array<dd8::Coefficients, LAST_TYPE - FIRST_TYPE + 1> coefficients{}; // per type
     float lfo_phase = 0.0f, flutter_phase = 0.0f;
+    // Tape's wander (dd8::WANDER_*): the delay's offset (samples), its slope now and the one
+    // it is heading for (samples per sample), the samples left in this tick, and the draws.
+    float wander_offset = 0.0f, wander_slope = 0.0f, wander_target = 0.0f;
+    int wander_left = 0;
+    uint32_t wander_seed = WANDER_SEED;
+    static constexpr uint32_t WANDER_SEED = 0x2545F491u;
+    float wander(const Block& b);
 
     Line lines[2];
 

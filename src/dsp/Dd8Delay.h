@@ -57,6 +57,22 @@ constexpr float OUT_CEILING_DB = 1.2f;
 // at 48 kHz; the model's loop low-pass adds a quarter of one.
 constexpr float FEEDBACK_DELAY_MS = 0.339f;
 
+// Tape's wow (a held tone's repeat, 28 s, October's hold-sine read again 2026-11-11): not
+// a sine. Every WANDER_TICK_S the pedal takes a new pitch offset and holds it, the change
+// over ~15 ms — steps between about −3.2 and +2.4 cents, one draw independent of the last
+// (1.68 cents rms, as measured before; the edges sit on that grid within 2 % of a tick).
+// The offsets here: 16 equally likely values, the measured ones' quantiles. Each is a slope
+// of the delay, so the delay itself wanders; the pedal's stayed within ±0.75 ms, which a
+// free walk wouldn't: WANDER_RETURN of the way back per tick keeps it there, and
+// WANDER_MAX_MS is the stop.
+constexpr float WANDER_TICK_S = 0.18586f;
+constexpr std::array<float, 16> WANDER_CENTS{-3.22f, -2.82f, -2.37f, -1.37f, -0.48f, 0.0f,
+                                             0.0f,   0.0f,   0.38f,  0.48f,  0.89f,  0.95f,
+                                             1.28f,  1.78f,  2.09f,  2.35f};
+constexpr float WANDER_EDGE_MS = 6.0f; // the one-pole on the pitch (10–90 % in ~13 ms)
+constexpr float WANDER_RETURN = 0.2f;
+constexpr float WANDER_MAX_MS = 1.5f;
+
 // The positions the knob maps are measured at: 9:00, 12:00, 3:00, 5:00 (fraction of the
 // rotation). At 7:00 both Level and Feedback are off.
 constexpr std::array<float, 4> KNOB_AT{0.2f, 0.5f, 0.8f, 1.0f};
@@ -85,6 +101,7 @@ struct Voicing
     float lfo_ms = 0.0f; // its depth, ± ms
     float flutter_hz = 0.0f; // a second sine (Tape)
     float flutter_ms = 0.0f;
+    bool wander = false; // Tape's wow: the pitch steps of WANDER_*, below
 };
 
 // The first repeat's tone: 1.3 dB under its 1 kHz level below 250 Hz, a hump of +1.1 dB at
@@ -157,10 +174,10 @@ constexpr Voicing ANALOG{
 // −4.7 dB at 4 kHz, −14.1 dB at 8 kHz (within 0.4 dB; the low cut on the output, the high
 // cut in the loop), and every pass narrower: −2.6 dB at 100 Hz, −1.7 dB at 400 Hz, −2.9 dB
 // at 2.5 kHz, −6.7 dB at 4 kHz, −14.7 dB at 6.3 kHz re 1 kHz (within 0.2 dB; on guitar the
-// repeats' top is ~1 dB per pass brighter than this). Wow (0.53 Hz, 1.65 cents rms) and
-// flutter (6.7 Hz, 0.48 cents rms) — as delay swings, 1.65 cents rms at 0.53 Hz is
-// ±0.40 ms (corrected 2026-10-29: the study's band rms read 22 % high). The measured 2.4 dB
-// level wobble is left out (its phase against the wow is unknown).
+// repeats' top is ~1 dB per pass brighter than this). Wow: the pitch steps of
+// WANDER_* (until 2026-11-11 a 0.53 Hz sine of the same rms plus a 6.7 Hz "flutter": that
+// line in the pitch's spectrum is the staircase's own — the pedal's steps are flat). The measured 2.4 dB level wobble is left out (its phase against
+// the wow is unknown).
 constexpr Voicing TAPE{
     .repeat_db = 7.9f,
     .feedback_db = {-11.35f, -6.6f, -0.03f, 0.92f},
@@ -177,10 +194,7 @@ constexpr Voicing TAPE{
         {FilterKind::LOW_PASS_1, 6900.3f, 0.707f, 0.0f},
         {},
     }},
-    .lfo_hz = 0.53f,
-    .lfo_ms = 0.405f,
-    .flutter_hz = 6.7f,
-    .flutter_ms = 0.0093f,
+    .wander = true,
 };
 
 // Standard with a warm tilt ahead of the clip (so low notes clip sooner than high ones, as

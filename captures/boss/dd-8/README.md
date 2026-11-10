@@ -594,10 +594,18 @@ waveforms at four repeats):
 - **Mod's sweep, from the probe tone under the guitar**: the delay moves ±0.630 ms at 1.514 Hz
   (the model had ±0.62 at 1.51), a sine within 17 µs rms (a trace of second harmonic), centred
   one sample under Standard's delay (the bursts' arrivals fit that to 0.02 samples).
-- **Tape's wow is not a sine**: from its probe the delay wanders by about ±0.8 ms over 12 s in
-  irregular stretches of a few tenths of a second, no steady 0.5 Hz in it. The model's regular
-  ±0.4 ms sine at 0.53 Hz is a stand-in with October's pitch deviation (1.65 cents rms): left as
-  it is, the difference is in the character of a small wobble.
+- **Tape's wow is a staircase, not a sine** (October's held tone read again, 28 s: the repeat's
+  phase gives the delay, its slope the pitch; [pedal and model](2026-10-26-tape/fit/wander.png)).
+  Every 0.18586 s the pedal takes a new pitch offset and holds it flat, changing over ~15 ms:
+  152 steps between −3.2 and +2.4 cents, 1.68 cents rms, each independent of the last (lag-1
+  correlation 0.03), the edges on that grid within 2 % of a tick. The delay wanders with it,
+  within ±0.75 ms over the take. October's "wow at 0.53 Hz" and "flutter at 6.7 Hz" were this
+  staircase's spectrum. In NAM-X since 2026-11-11 (`dd8::WANDER_*`): a fixed sequence of draws
+  from 16 equally likely offsets (the measured ones' quantiles), a 6 ms one-pole on the pitch, a
+  fifth of the way back to the centre per tick so the delay stays in the pedal's range; the
+  sine and the flutter are gone. The same tone through the model: 1.61 cents rms (pedal 1.64),
+  the delay within ±0.73 ms (0.30 ms rms; pedal 0.31), the pitch's spectrum the pedal's within
+  ~1 dB up to 20 Hz.
 - **Tape's line is hard**, like Standard's: 2 dB over the reference fits its ladders within
   0.35 dB and its pulse through the Feedback 3:00 takes within 1 dB; a soft one is worse.
   Analog's soft line (−2.0 dB, 4.3) holds on both of its tests (the pulse within 1.7 dB over 55

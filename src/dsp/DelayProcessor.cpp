@@ -57,6 +57,9 @@ void DelayProcessor::reset() {
         l.back_ring.fill(0.0f);
     }
     lfo_phase = flutter_phase = 0.0f;
+    wander_offset = wander_slope = wander_target = 0.0f;
+    wander_left = 0;
+    wander_seed = WANDER_SEED;
     del_now[0] = del_now[1] = -1.0f;
 }
 
@@ -92,7 +95,11 @@ DelayProcessor::Block DelayProcessor::block_settings() const {
                                                                             500.0f, 0.45f * fs) /
                              fs);
     // The reads stay inside the line with the voicing's LFO on top.
-    const float mod_depth = (v.lfo_ms + v.flutter_ms) * fs / 1000.0f;
+    b.wander_tick = v.wander ? static_cast<int>(std::lround(dd8::WANDER_TICK_S * fs)) : 0;
+    b.wander_edge = 1.0f - std::exp(-1000.0f / (dd8::WANDER_EDGE_MS * fs));
+    b.wander_max = dd8::WANDER_MAX_MS * fs / 1000.0f;
+    const float mod_depth =
+        (v.lfo_ms + v.flutter_ms + (v.wander ? dd8::WANDER_MAX_MS : 0.0f)) * fs / 1000.0f;
     const float max_d = static_cast<float>(lines[0].samples.size()) - 2.0f - mod_depth;
     const float advance = v.advance_ms * fs / 1000.0f;
     b.back_delay = std::min<size_t>(
@@ -130,22 +137,44 @@ void DelayProcessor::type_edge(int current_type) {
             l.loop_lp = 0.0f;
         }
         lfo_phase = flutter_phase = 0.0f;
+        wander_offset = wander_slope = wander_target = 0.0f;
+        wander_left = 0;
+        wander_seed = WANDER_SEED;
         last_type = current_type;
     }
 }
 
 float DelayProcessor::modulation(const Block& b) {
     constexpr float TWO_PI = 2.0f * std::numbers::pi_v<float>;
-    if (b.lfo_depth <= 0.0f && b.flutter_depth <= 0.0f) {
+    if (b.lfo_depth <= 0.0f && b.flutter_depth <= 0.0f && b.wander_tick == 0) {
         return 0.0f;
     }
     const float mod = b.lfo_depth * std::sin(TWO_PI * lfo_phase) +
-                      b.flutter_depth * std::sin(TWO_PI * flutter_phase);
+                      b.flutter_depth * std::sin(TWO_PI * flutter_phase) + wander(b);
     lfo_phase += b.lfo_inc;
     lfo_phase -= lfo_phase >= 1.0f ? 1.0f : 0.0f;
     flutter_phase += b.flutter_inc;
     flutter_phase -= flutter_phase >= 1.0f ? 1.0f : 0.0f;
     return mod;
+}
+
+float DelayProcessor::wander(const Block& b) {
+    if (b.wander_tick == 0) {
+        return 0.0f;
+    }
+    if (--wander_left <= 0) {
+        // A new pitch offset for this tick: one of the 16, from a fixed sequence (the same
+        // every run), and a share of the way back to the centre. A pitch c cents up is the
+        // delay shrinking by ln 2 / 1200 · c samples per sample.
+        wander_left = b.wander_tick;
+        wander_seed = wander_seed * 1664525u + 1013904223u;
+        const float cents = dd8::WANDER_CENTS[wander_seed >> 28];
+        wander_target = -cents * (std::numbers::ln2_v<float> / 1200.0f) -
+                        dd8::WANDER_RETURN * wander_offset / static_cast<float>(b.wander_tick);
+    }
+    wander_slope += b.wander_edge * (wander_target - wander_slope);
+    wander_offset = std::clamp(wander_offset + wander_slope, -b.wander_max, b.wander_max);
+    return wander_offset;
 }
 
 float DelayProcessor::into_line(float x, const Block& b) {
