@@ -851,11 +851,11 @@ void MainWindow::describe_controls() {
                          "The DD-8's F.Back: how many repeats. Fully up (90 %, the pedal's 5:00) "
                          "they never fade; in Analog they slowly build up");
     new_name |= describe(knob_del_time, sw_delay_stereo->isChecked() ? "L/Mono Time" : "Time",
-                         "The DD-8's Time: the gap between repeats. With Stereo on, how long "
-                         "after the input the left's repeat comes; the right's follows R Time "
-                         "later, and the repeats bounce between the sides, lasting about twice "
-                         "as long, as on the pedal with both outputs connected. Sync locks it "
-                         "to the tempo as a note value");
+                         "The DD-8's Time: the gap between repeats. With Stereo on, when the "
+                         "left side repeats (R Time is when the right does): with R Time at "
+                         "twice this, the repeats bounce left, right, left… and last about "
+                         "twice as long, as on the pedal with both outputs connected. Sync "
+                         "locks it to the tempo as a note value");
 
     // Reverb (RV-6): Mix, Decay and Damping are the pedal's Level, Time and Tone.
     {
@@ -1775,15 +1775,15 @@ void MainWindow::setup_ui() {
         knob_del_feedback->set_scroll_step(1.0);
         knob_del_mix->set_scroll_step(1.0);
 
-        // R Time: how long after the left's repeat the right's comes (Stereo on); synced by the
-        // row's Sync switch too; beside Time.
+        // R Time: when the right repeats (Stereo on); synced by the row's Sync switch too;
+        // beside Time.
         knob_del_right_time = new KnobWidget("R Time", DELAY_TIME_MIN, DELAY_TIME_MAX,
                                              DELAY_RIGHT_TIME_DEFAULT, "ms");
         knob_del_right_time->set_scroll_step(1.0);
         knob_del_right_time->setToolTip(
-            "Stereo on: each repeat lands on the left after Time, then the same repeat on the "
-            "right this much later, and so on round. Equal to Time it is the DD-8's own "
-            "ping-pong; another value makes the bounce uneven");
+            "Stereo on: when the right side repeats, as L/Mono Time is when the left does. Twice "
+            "L/Mono Time is the DD-8's own ping-pong (left, right, left… evenly); equal to it, "
+            "both sides repeat together");
         knob_del_type =
             late_knob("delay", "type",
                       new KnobWidget("Type", DelayProcessor::FIRST_TYPE, DelayProcessor::LAST_TYPE,
