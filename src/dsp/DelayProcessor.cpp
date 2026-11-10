@@ -37,6 +37,7 @@ void DelayProcessor::sync_right_channel() {
     lines[1].lp = lines[0].lp;
     lines[1].loop_chain = lines[0].loop_chain;
     lines[1].out_chain = lines[0].out_chain;
+    lines[1].feedback_chain = lines[0].feedback_chain;
     lines[1].loop_lp = lines[0].loop_lp;
     del_now[1] = del_now[0];
 }
@@ -47,6 +48,7 @@ void DelayProcessor::reset() {
         l.hp_x = l.hp_y = l.lp = 0.0f;
         l.loop_chain.reset();
         l.out_chain.reset();
+        l.feedback_chain.reset();
         l.loop_lp = 0.0f;
     }
     lfo_phase = flutter_phase = 0.0f;
@@ -108,6 +110,7 @@ void DelayProcessor::type_edge(int current_type) {
         for (auto& l : lines) {
             l.loop_chain.reset();
             l.out_chain.reset();
+            l.feedback_chain.reset();
             l.loop_lp = 0.0f;
         }
         lfo_phase = flutter_phase = 0.0f;
@@ -133,7 +136,8 @@ DelayProcessor::Tap DelayProcessor::tap(Line& l, float read_delay, const Block& 
     // The loop chain and the user's cuts act on every pass; the out chain on what is heard.
     const float r = cuts(l, l.loop_chain.process(l.read(read_delay), b.k->loop), b);
     l.loop_lp += b.k->loop_low_pass * (r - l.loop_lp);
-    return {b.level * l.out_chain.process(r, b.k->out), l.loop_lp};
+    return {b.level * l.out_chain.process(r, b.k->out),
+            l.feedback_chain.process(l.loop_lp, b.k->feedback)};
 }
 
 void DelayProcessor::process_block_mono(float* buf, size_t nframes) {
@@ -195,7 +199,8 @@ void DelayProcessor::process_block_stereo_out(float* l, float* r, size_t nframes
         const float on_right =
             cuts(right, right.loop_chain.process(loop.read(glide(1, b.del_r) - mod), b.k->loop), b);
         loop.loop_lp += b.k->loop_low_pass * ((right_last ? on_right : on_left) - loop.loop_lp);
-        loop.push(dd8::clip(x + b.fb * loop.loop_lp, b.ceiling, v.knee));
+        loop.push(dd8::clip(x + b.fb * loop.feedback_chain.process(loop.loop_lp, b.k->feedback),
+                            b.ceiling, v.knee));
         l[i] = x + b.level * loop.out_chain.process(on_left, b.k->out);
         r[i] = r[i] + b.level * right.out_chain.process(on_right, b.k->out);
     }

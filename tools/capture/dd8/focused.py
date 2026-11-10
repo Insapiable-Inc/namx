@@ -17,7 +17,7 @@ reference level, half a second before the guitar. Per take:
 
 Run from the repository root, with build-dd8/render_dd8 built (the command in
 tools/capture/render_dd8.cpp's header)."""
-import json, pathlib, subprocess, sys
+import json, os, pathlib, subprocess, sys
 import numpy as np, scipy.signal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import scorecard
@@ -25,6 +25,7 @@ import scorecard
 SESSION = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "captures/boss/dd-8/2026-11-09-focused")
 RATE = scorecard.RATE
 REF_NAMX_DBFS = -6.0
+RENDER = os.environ.get("RENDER_DD8", "build-dd8/render_dd8")  # another build of it, to compare
 TYPES = {"Standard": 1, "Analog": 2, "Tape": 3, "Warm": 4, "Mod": 5}
 POSITION = {"7:00": 0.0, "9:00": 0.2, "12:00": 0.5, "3:00": 0.8, "5:00": 1.0}
 MARKER = int(0.05 * RATE)
@@ -70,7 +71,7 @@ def decay_per_repeat(x, start, period, floor):
 def render(played, meta, time_ms):
     s = meta["settings"]
     scale = 10 ** ((REF_NAMX_DBFS - meta["ref_dbfs"]) / 20)
-    y = subprocess.run(["build-dd8/render_dd8", str(TYPES[s["Mode"]]), f"{time_ms:.4f}", str(POSITION[s["Level"]]),
+    y = subprocess.run([RENDER, str(TYPES[s["Mode"]]), f"{time_ms:.4f}", str(POSITION[s["Level"]]),
                         str(POSITION[s["Feedback"]])], input=(played * scale).astype(np.float32).tobytes(),
                        capture_output=True, check=True).stdout
     return np.frombuffer(y, dtype=np.float32).astype(np.float64) / scale

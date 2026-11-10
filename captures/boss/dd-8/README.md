@@ -407,10 +407,60 @@ The scorecard (third-octave bands in 50 ms windows over the whole take, rms): St
 (the lead excerpt, held out: 1.3), Warm 1.7, Mod 1.6 — nearly all of it the level above —
 Analog 5.8 (16 at Feedback 3:00), Tape 6.9.
 
-What a refit would take, from these same takes: Analog's loop a tilt and a 1.6 kHz hump (its
-Feedback map then read at the hump, not at 1 kHz); Tape's band moved into the loop and narrowed;
-Warm's and Mod's first-repeat level down 0.7 dB. Not done: the DD-8 types were approved by ear
-as they are.
+Analog and Tape were refitted the next day (below). Warm's and Mod's 0.6–0.8 dB over Standard's
+is not a finding: Level went to 9:00, to 5:00 and back to 12:00 by hand between Standard's take
+and theirs, and 0.7 dB is 3° of that knob. October's levels (read at Level 5:00, the end stop)
+stand.
+
+## Analog and Tape refitted (2026-11-10)
+
+The user: refit them and see if anything meaningful changes. It does. The October sessions'
+sweeps already held the answer (`tools/capture/dd8/refit.py`): each repeat's response read on the
+deconvolved sweeps at sixth octaves through a 170 ms window — the first repeat re the dry, and
+repeat 2 re 1 and 3 re 2 at Feedback 9:00 and 12:00 (one more pass round the loop; in Analog the
+four passes agree within 0.1 dB, in Tape within 0.5). October read the first repeat through a
+21 ms window, which can't resolve the lows (Tape's 250 Hz came out 2.5 dB high, its 125 Hz 5 dB),
+and the passes at 1, 2 and 4 kHz only.
+
+| re 1 kHz, dB | 63 Hz | 100 | 200 | 400 | 1.6 k | 2.5 k | 4 k | 6.3 k |
+|---|---|---|---|---|---|---|---|---|
+| Analog, first repeat | −1.7 | −1.3 | −1.2 | −1.0 | **+1.0** | −4.6 | −19.4 | −38.5 |
+| Analog, each further pass | **−7.0** | **−4.3** | −2.2 | −1.3 | **+1.1** | −4.2 | −19.0 | |
+| Tape, first repeat | **−14.2** | **−8.4** | −1.9 | −0.3 | +0.3 | −1.7 | −4.7 | −9.5 |
+| Tape, each further pass | −3.7 | −2.6 | −1.9 | −1.7 | −0.8 | −2.9 | **−6.7** | **−14.7** |
+
+- **Analog**: the first repeat's tone is the loop's, once per pass: a resonant low-pass (a hump at
+  1.6 kHz, the lows 1.3 dB under 1 kHz). On the way back into the line there is also a
+  first-order high-pass at 103 Hz, which the first repeat doesn't have. Fitted within 0.14 dB
+  (first repeat) and 0.11 dB (a pass), 60 Hz – 5 kHz. The Feedback map stays as measured at
+  1 kHz; the hump is 1.1 dB over it, so at Feedback 3:00 the mids lose 0.3 dB per repeat while
+  100 Hz loses 5.7.
+- **Tape**: the low cut is on the output only (a second-order high-pass at 136 Hz); the high cut
+  is in the loop (every repeat), and the way back adds a low-pass, a little bass loss and a
+  broad peak at 1.2 kHz, so every repeat is narrower. Within 0.4 dB (first repeat) and 0.2 dB
+  (a pass), 45 Hz – 9 kHz.
+
+In `Dd8Delay.h` a voicing has three chains now: the loop's (every pass), the output's, and the
+feedback path's (new; `BiquadChain.h` got first-order low- and high-pass sections for it).
+Standard, Warm and Mod render exactly as before (the golden test's signatures unchanged).
+
+**On guitar** (the focused session's takes, never used in the fit; model − pedal, 100 Hz – 4 kHz):
+
+| | before | after |
+|---|---|---|
+| Analog, 1st / 2nd / 3rd repeat | +0.9…+4.4 / 0.0…+6.8 / −0.9…+10.3 dB | **+1.6…+1.8 / +1.6…+1.9 / +1.5…+2.0** |
+| Analog, Feedback 3:00, 3rd repeat | −4.5…+10.1 | −0.6…+1.5 |
+| Analog, Feedback 3:00, dB per repeat (pedal −0.17) | −1.43 | −0.61 |
+| Tape, 1st / 2nd / 3rd repeat | +1.8…+5.7 / +1.8…+7.7 / +1.9…+9.7 | **+1.7…+3.1 / +0.8…+2.7 / −0.3…+2.4** |
+| Scorecard, Analog / at Feedback 3:00 / Tape, dB rms | 5.8 / 16.0 / 6.9 | **1.5 / 3.8 / 1.9** |
+
+What is left in Analog is one flat offset, +1.7 dB on every repeat and band (the hand on the
+Level knob, like Standard's +1.1). The two modes now score like Standard, Warm and Mod (2.0, 1.7,
+1.6). Open in Tape: at full level the pedal's repeats keep ~1 dB more top per pass at 2.5–4 kHz
+than the sweeps (at −12 dB) say, and a full-level chirp fades 6.5–7.2 dB per repeat on the pedal
+against the model's 7.4–7.9: probably its saturation (a knee from −8 dB; the model's clip is
+hard), not its filters. In stereo (`dd8/stereo.py`) Analog's pairs are now within 0.1–0.5 dB of
+the pedal's (−11.7, −19.8, −27.7 against −11.8, −20.2, −28.2).
 
 ## Stereo: a first look (2026-11-10)
 

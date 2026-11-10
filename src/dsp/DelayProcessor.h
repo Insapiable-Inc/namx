@@ -97,7 +97,7 @@ private:
         DelayLine samples;
         float hp_x = 0.0f, hp_y = 0.0f, lp = 0.0f; // the user's cuts
         // The voicing's chains and loop low-pass.
-        BiquadChainState<dd8::CHAIN> loop_chain, out_chain;
+        BiquadChainState<dd8::CHAIN> loop_chain, out_chain, feedback_chain;
         float loop_lp = 0.0f;
         // Read before this sample's push(), so "d samples ago" is d - 1 behind the
         // newest sample in the line.

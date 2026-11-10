@@ -269,7 +269,7 @@ scores, the sidecars committed on `captures/reamps`, then merged into `pedals/al
 | RV-6 | not planned yet | |
 | NS-2 | not planned yet | the known gap: under the threshold (1.9–4.3 dB rms on the worst plain-reamp takes); a candidate control law waits to be heard (the NS-2 handoff) |
 | RT-2 | not planned yet | the known gap: Mode III's Drive, 7–17 dB short at 3–5 kHz on guitar: a level ladder |
-| OC-5 | dropped (the user, 2026-11-09) | |
+| OC-5 | dropped (the user, 2026-11-09); the Octave effect removed from NAM-X 2026-11-10 | |
 
 **Knob curves** (the user, 2026-11-04 and again 2026-11-09 — the rule for every pedal): we are
 learning the pedal's set of sounds, not its pots. A NAM-X knob is a plain linear or log curve
@@ -284,34 +284,39 @@ value); the positions set by eye stop being errors; each model keeps a `…_from
 for captures and for settings saved on the old scale; tooltips don't quote clock positions for
 such knobs. `KNOBS.md` (branch `docs/knob-curves`) lists the knobs still on pedal positions.
 
-**Where we stopped, 2026-11-10 (01:40)**: the GE-7, the TR-2 and the DD-8 are done; the Equalizer,
-the Tremolo and the Delay's stereo changed in NAM-X (branches `dsp/eq-ge7`, `dsp/tremolo-tr2`,
-`dsp/delay-dd8`, merged through `captures/reamps` into `pedals/all`; preset version 3;
-`build-release/namx` is that build). Nothing is pushed. Next pedal by the order: the CE-5 (it
-needs the probe for its sweep; plans for delays, reverbs and anything with a tail set
-`marker_to_pedal: false`).
+**Where we stopped, 2026-11-10 (afternoon)**: the GE-7, the TR-2 and the DD-8 are done; the
+Equalizer, the Tremolo and the Delay changed in NAM-X (preset version 3). On `captures/reamps`
+and not yet in `pedals/all` (so not in `build-release/namx`): the DD-8's Analog and Tape loops
+refitted (`dd8/refit.py`; the DD-8 study's "Analog and Tape refitted") and the Octave effect
+removed (the user: a failed experiment; the OC-5 study stays as a record). Nothing is pushed.
+Next pedal by the order: the CE-5 (it needs the probe for its sweep; plans for delays, reverbs
+and anything with a tail set `marker_to_pedal: false`).
 
-**Questions for the user** (asked 2026-11-10, none answered yet):
+**The user's answers (2026-11-10) and what is still open:**
 
-1. **DD-8 Analog and Tape**: refit their loops from the focused session (Analog: the bass lost
-   every pass and the 1.6 kHz hump, so it rings on in the mids at high Feedback like the pedal;
-   Tape: the band inside the loop, narrower)? They were approved by ear as they are — replace, or
-   a candidate to compare first?
-2. **DD-8 input clip**: keep it? The Equalizer's was removed as a hardware limit; here the model
-   reproduces what it does to the repeats' tone within 0.8 dB, and at Level 5:00 it is part of how
-   a loud repeat sounds.
-3. **DD-8 knobs on plain curves**: Level in dB (the pedal's is 20 dB between 9:00 and 12:00),
-   Feedback as dB per repeat or a plain %? Time is in ms already.
-4. **Warm's and Mod's first repeat** 0.7 dB down, to sit where the pedal's do against Standard's?
-5. **The DD-8's stereo output type**: does the pedal have others than the ping-pong it was in?
-   (Its manual.) And is R Time's meaning right now (when the right repeats; twice Time = the pedal)?
-6. **The OC-5**: dropped from the reamp work only, or the Octave effect out of NAM-X too?
-7. **By ear and by eye, nobody has checked**: the Equalizer's and Tremolo's cards, the Delay in
-   stereo, an old preset through the conversions (EQ sliders, Tremolo knobs).
-8. **Still waiting from before**: the NS-2 candidate's listening triples, the BF-3 and CS-3
-   "(refit)" types, the Equalizer's gain labels following a moved frequency, the TR-2's last
-   details (the valley's shark fin, the top's corners, a filter on the squaring path), the D port
-   (none of these days' changes), pushing.
+1. *DD-8 Analog and Tape*: "refit, see if anything meaningful changes" — done, it does (the
+   scorecard 5.8 → 1.5 and 6.9 → 1.9 dB rms). Not heard yet.
+2. *The DD-8's input clip*: the user would remove it and asked for a recommendation. Given:
+   remove it, together with Feedback as a plain 0–90 % of gain per round at the loop's loudest
+   frequency — the clip is also what holds the loop at Feedback 5:00 (Standard +0.02 dB per
+   repeat, Analog +1.5 at its hump), so without it the knob must stop short of unity; the
+   pedal's endless hold and Analog's self-oscillation go. **Waiting for the user's go.**
+3. *DD-8 knobs on plain curves*: suggested Level in dB (the first repeat re the dry at 1 kHz,
+   −30 to +6 dB, the same in every mode) and Feedback in % as above; Time is in ms already.
+   **Waiting.**
+4. *Warm's and Mod's first repeat 0.7 dB down*: withdrawn — the Level knob was moved by hand
+   between Standard's take and theirs (0.7 dB is 3° of it); October's end-stop levels stand.
+5. *The DD-8's stereo output type*: ping-pong only (the user). Nothing to add.
+6. *The OC-5*: the Octave effect is out of NAM-X.
+7. *By ear and by eye* (the Equalizer's and Tremolo's cards, the Delay in stereo and its refitted
+   modes, an old preset through the conversions): the user will check once the three effects
+   are done.
+8. *Later* (the user): the NS-2 candidate's listening triples, the BF-3 and CS-3 "(refit)"
+   types, the Equalizer's gain labels following a moved frequency, the TR-2's last details, the
+   D port, pushing.
+
+Found on the way: the Debug build's `--self-test-and-exit` aborts on an assertion in
+`KnobWidget::set_taper` (the Flanger's or Chorus's Rate knob); the Release build passes.
 
 **Headroom clips**: the user's stance (2026-11-09) is that a pedal clipping a little over a
 guitar's peak is a limit of its 9 V hardware, not its sound. The Equalizer's is gone. The
