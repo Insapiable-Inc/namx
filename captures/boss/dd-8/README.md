@@ -635,7 +635,7 @@ Plain curves over the pedal's range, not its pots (the user; the rule in
 `tools/capture/README.md`):
 
 - **Level** (the card's old Mix; key `delay/mix`): the first repeat re the dry at 1 kHz, in dB,
-  −36 (Off) to +6, the same in every mode (the pedal's pot runs 20 dB between 9:00 and 12:00, and
+  −30 (Off) to +6, the default −12 at the centre, the same in every mode (the pedal's pot runs 20 dB between 9:00 and 12:00, and
   its modes differ by up to 5 dB at one setting; each mode still clips where the pedal's does).
 - **Feedback**: the gain per round at the loop's loudest frequency, 0–100 %, the same in every
   mode, so switching modes shows what each does to the repeats: 50 % is 10 repeats to −60 dB,
