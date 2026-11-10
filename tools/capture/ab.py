@@ -9,8 +9,9 @@ Both files of a pair start 0.1 s before the guitar and share one gain (the loude
 at -1 dBFS), so levels compare within a pair, not between pairs. The pedal's DC offset is removed.
 TR-2: the model's LFO is set to the pedal's rate and phase as measured on the take (tr2/focused.py),
 and the 9 kHz probe tone under the guitar is notched out of both. DD-8: the model's Time is the
-delay measured on the take and its Level is trimmed to the pedal's first repeat (the pedal's knob was
-set by eye); the marker chirp went through the pedal in that session, so its repeats
+delay measured on the take, and its Level and Feedback are trimmed until the first repeat's level and
+the fade per repeat are the pedal's (its knobs were set by eye; the trims are printed), so a pair
+compares the sound at the same setting, not two readings of a knob; the marker chirp went through the pedal in that session, so its repeats
 are in both files' first second.
 
 Run from the repository root with the renderers built (the commands in render_ge7.cpp,
@@ -38,36 +39,47 @@ def module(pedal):
     return m
 
 
-def model_ge7(F, meta, played, pedal):
+def model_ge7(F, meta, played, pedal, pre):
     return F.render(played, meta)
 
 
-def model_dd8(F, meta, played, pedal):
-    """Time as measured on the take, and Level trimmed so the marker's first repeat is as loud as
-    the pedal's (the pedal's Level was set by eye on a steep knob: 1 dB is 5 degrees of it)."""
+def model_dd8(F, meta, played, pedal, pre):
+    """The model set as the pedal was, not as its knobs were read: Time as measured on the take,
+    Level trimmed until the marker's first repeat is as loud as the pedal's, Feedback trimmed
+    until the take fades at the pedal's dB per repeat after the guitar stops. The pedal's knobs
+    were set by eye, and near 3:00 one degree of Feedback is 4 dB after 24 repeats."""
     dry_at, dry, first_at, first = F.arrivals(pedal, played, meta)
-    s, time_ms = meta["settings"], (first_at - dry_at) / RATE * 1000
+    s, period = meta["settings"], first_at - dry_at
     scale = 10 ** ((F.REF_NAMX_DBFS - meta["ref_dbfs"]) / 20)
+    body_end = meta["signal_start"] + int(meta["signal"]["seconds"] * RATE) + RATE // 20
+    floor = F.db(np.mean((pre[RATE // 10:] - np.mean(pre)) ** 2))
+    target, _ = F.decay_per_repeat(pedal, body_end, period, floor)
 
-    def render(level):
-        y = subprocess.run([F.RENDER, str(F.TYPES[s["Mode"]]), f"{time_ms:.4f}", f"{level:.5f}",
-                            str(F.POSITION[s["Feedback"]])], input=(played * scale).astype(np.float32).tobytes(),
+    def render(level, feedback):
+        y = subprocess.run([F.RENDER, str(F.TYPES[s["Mode"]]), f"{period / RATE * 1000:.4f}", f"{level:.5f}",
+                            f"{feedback:.5f}"], input=(played * scale).astype(np.float32).tobytes(),
                            capture_output=True, check=True).stdout
         return np.frombuffer(y, dtype=np.float32).astype(np.float64) / scale
 
-    level = F.POSITION[s["Level"]]
+    level, feedback = F.POSITION[s["Level"]], F.POSITION[s["Feedback"]]
+    y = render(level, feedback)
     for _ in range(3):
-        y = render(level)
         _, m_dry, _, m_first = F.arrivals(y, played, meta)
         off_db = 20 * np.log10((m_first / m_dry) / (first / dry))
-        if level >= 1.0 or abs(off_db) < 0.05:
-            break
-        level -= off_db / 67.0  # the Level map's slope round 12:00, dB per whole turn
-    print(f"      Level trimmed {(level - F.POSITION[s['Level']]) * 300:+.1f} degrees", end="")
+        if level < 1.0 and abs(off_db) > 0.05:
+            level -= off_db / 67.0  # the Level map's slope round 12:00, dB per whole turn
+        decay, _ = F.decay_per_repeat(y, body_end, period, floor)
+        if not np.isnan(target) and not np.isnan(decay):
+            # the Feedback maps' slope: ~17 dB per whole turn up to 3:00, ~22 round it
+            feedback = min(1.0, feedback + (target - decay) / (22.0 if feedback > 0.65 else 17.0))
+        y = render(level, feedback)
+    decay, _ = F.decay_per_repeat(y, body_end, period, floor)
+    print(f"      Level {(level - F.POSITION[s['Level']]) * 300:+.1f} deg, Feedback "
+          f"{(feedback - F.POSITION[s['Feedback']]) * 300:+.1f} deg; fade pedal {target:+.2f}, model {decay:+.2f} dB/repeat")
     return y
 
 
-def model_tr2(F, meta, played, pedal):
+def model_tr2(F, meta, played, pedal, pre):
     a, b = F.body(meta)
     probe_in = F.line(played)[a:b]
     g = F.line(pedal)[a:b] / probe_in
@@ -102,7 +114,7 @@ def main():
                 continue
             meta, played, pedal, pre = scorecard.load(session, meta["take"])
             pedal = pedal - np.mean(pre)
-            model = scorecard.through(h, MODELS[name](F, meta, played, pedal))
+            model = scorecard.through(h, MODELS[name](F, meta, played, pedal, pre))
             if name == "tr-2":
                 pedal, model = (scipy.signal.filtfilt(*NOTCH, x) for x in (pedal, model))
             start = meta["signal_start"] - RATE // 10
