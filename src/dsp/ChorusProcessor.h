@@ -44,6 +44,12 @@ public:
         high_cut_hz.store(hz);
     }
 
+    // Stereo out: how far the right side's sweep is behind the left's, in cycles (0.5, 0.25,
+    // 0.125). A knob for now, while the user picks one by ear (2026-11-10).
+    void set_stereo_offset(float cycles) {
+        stereo_offset.store(cycles);
+    }
+
     float get_rate_hz() const {
         return rate_hz.load();
     }
@@ -63,6 +69,7 @@ protected:
 private:
     atomic<float> rate_hz{1.0f};
     atomic<float> depth_pct{static_cast<float>(NAMConstants::CHORUS_DEPTH_DEFAULT)};
+    atomic<float> stereo_offset{0.5f};
     atomic<float> level_db{static_cast<float>(NAMConstants::CHORUS_LEVEL_DEFAULT)};
     atomic<float> low_cut_hz{static_cast<float>(NAMConstants::CHORUS_LOW_CUT_DEFAULT)};
     atomic<float> high_cut_hz{static_cast<float>(NAMConstants::CHORUS_HIGH_CUT_DEFAULT)};
