@@ -90,8 +90,9 @@ five placements tried on the stages, none fits yet. Open.
 **Not looked at yet:** the guitar takes (waveform), Step, Rise and Fall (their tone takes are
 recorded), the fast Rates (the tone method needs wider filters there).
 
-**The candidate** (the Stage modes on this structure; in the working tree, not committed until
-the user decides): `src/dsp/Ph3Phaser.h`, `PhaserProcessor`.
+**In the app** since 2026-11-10 (the user, on these plots): `src/dsp/Ph3Phaser.h`,
+`PhaserProcessor`. The sections below describe October's model, which it replaced for the
+Stage modes.
 
 ## It's digital
 
