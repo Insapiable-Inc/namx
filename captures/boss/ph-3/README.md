@@ -77,15 +77,26 @@ NAM-X's Phaser as it stood, `now`: the stages:
 | 8 Stage | 8.4 | 1.3 |
 | 10 Stage | 7.7 | 1.2 |
 | 12 Stage | 6.1 | 1.2 |
-| 4 Stage, Res 5:00 | 4.7 | 4.4 |
-| 8 Stage, Res 5:00 | 9.6 | 3.1 |
+| 4 Stage, Res 5:00 | 4.7 | 3.0 |
+| 8 Stage, Res 5:00 | 9.6 | 1.6 |
 | 10 Stage, Res 5:00 | 9.8 | 1.2 |
 | 12 Stage, Res 5:00 | 5.8 | 1.8 |
 
 What is left with Res off is the notches' timing (the averaged rise and fall, the engine's
-48 kHz against the pedal's 44.1). **Res is October's loop carried over** (round the whole
-chain, the dry inside; 12 Stage a loop per pass): right for 10 and 12 Stage, not for 4 and 8 —
-five placements tried on the stages, none fits yet. Open.
+48 kHz against the pedal's 44.1). **Res** is October's loop (round the whole chain, the dry inside; 12 Stage a loop per pass),
+which is right for 10 and 12 Stage as it was, and:
+
+- **8 Stage: the loop passes one more parked stage that the output doesn't** (October's
+  "fifth section parked at 8.3 kHz", now a first-order stage): at 8169 Hz with the sample of
+  delay, k 0.743, s 0.749, high-pass 242 Hz it fits the Res 5:00 tones over the cycle to 10 %
+  complex and 1.1 dB (3.1 dB without it; two at 13.3 kHz 0.8 dB, a plain 2.7-sample delay
+  1.0 dB: what it adds is about 1.7 samples of delay in the loop). `build-ph3` scratch.
+- **4 Stage: the loop has no sample of delay.** With the corner at its bottom the high tones
+  sit on a flat +8 dB with the chain's own phase; a sample of delay puts shoulders at 5–9 kHz
+  that the pedal doesn't have. The model closes the loop within the sample (solved: the four
+  stages' and the high-pass's instantaneous gains): k 0.664, s 0.742, high-pass 89 Hz, 3.0 dB
+  (the best with the delay 3.9). **Its structure is still not the pedal's**: see "4 Stage Res"
+  below for what was added to that today.
 
 **Not looked at yet:** the guitar takes (waveform), Step, Rise and Fall (their tone takes are
 recorded), the fast Rates (the tone method needs wider filters there).
@@ -291,6 +302,34 @@ three sections, dry outside, one sample of delay" works (k 0.71, s 0.58, HP 103 
 modelled.
 
 ### 4 Stage Res: not solved
+
+**2026-11-10, on first-order stages** (the standing sweeps of 2026-10-28 at Res 9:00, 12:00,
+3:00, 5:00 against Res 7:00, and the focused session's tones; scratch scripts, not kept):
+
+- It is linear (no products between the nine tones above −75 dB), and it is **not any network
+  of the four stages**: one loop from any node to any node with the dry from any node, with or
+  without a sample of delay (best 55 % complex error on the four Res positions together), two
+  loops at once (every pair, 45 %), free weights on all five nodes for both the fed-back and
+  the output sum (16 %), extra fixed first- or second-order all-passes in the loop (50 %).
+  10 Stage through the same code: 2–4 %.
+- A free rational function of f/fc fits the standing Res 5:00 response to 0.4 % at order 8.
+  Its roots, in units of the corner: the lower notch untouched (±0.40j), the top notch damped
+  (−0.21 ± 2.34j), the loop's resonance (−0.07 ± 1.05j: k ≈ 0.7, no delay), and what no loop
+  on four stages has: **a zero pair in the right half plane at 1.61 ± 1.82j with a pole pair
+  at −0.74 ± 1.78j** (an all-pass-like pair near 2.2–2.4× the corner: a whole extra turn of
+  phase from below the top notch to the top of the band) and real poles at −2.6, −10, −15.
+  Res 12:00 shows the same pairs, milder (zeros 0.98 ± 2.08j).
+- That pattern does not simply slide with the corner: the standing fit carried along the
+  sweeping take is 40–120 % off on the middle tones. Some of it is fixed in frequency.
+- The loop gain read from the three places the chain's phase is whole differs: +10 dB at
+  f = fc, +4 dB far above the corner, about +7 dB far below.
+
+So the pedal's 4 Stage with Res has more in it than four stages and a loop — as 8 Stage's loop
+has a stage the output doesn't. Not found: what, and where. A standing take per corner (the
+LFO stopped at several points, Res 7:00 and 5:00, sweeps) would separate what follows the
+corner from what is fixed; the frozen pairs of followup2 are that, three points.
+
+October's notes, on second-order sections:
 
 Well characterised, though. The frozen pairs (notches 1916/9458, 132/770, 188/1086 Hz, plus
 154/895 at Depth 7:00) all show the same thing, so it is tied to the sections, not to a

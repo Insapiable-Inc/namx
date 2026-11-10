@@ -23,8 +23,10 @@ namespace namx
 //              u = rest + D(Depth) · (tri − rest): Depth shrinks the LFO's travel about the
 //              point Depth 7:00 rests on; fast Rates shrink the triangle's travel first
 //   Res        v = x + k(Res) · HP( z⁻¹ · chain(v) )  — the loop round the whole chain, the dry
-//              inside it (12 Stage: a loop in each pass, its dry outside). October's reading,
-//              carried over to the stages: not rechecked against them yet.
+//              inside it (12 Stage: a loop in each pass, its dry outside). 8 Stage's passes one
+//              more stage parked at 8.2 kHz on the way back (the tones with Res up: 1.1 dB;
+//              3.1 without it). 4 Stage's closes within the sample (the pedal shows no delay
+//              in it) and is still not the pedal's: see the study.
 //   Step       the 8 Stage sweep, its LFO sampled and held (hold from the Rate)
 //   Rise / Fall   a barber pole: notches 1.88 octaves apart sliding one spacing per LFO
 //                 period; Depth does nothing. Not the pedal's structure (a ladder of
@@ -70,13 +72,14 @@ struct Voicing
     float k_full = 0.0f; // the loop's gain at Res 5:00
     float s_full = 0.0f; // the output's scale at Res 5:00
     float loop_hp_hz = 0.0f; // the loop's DC blocker
-    Section parked{}; // 8 Stage: a fifth section in the loop only, fixed (hz 0 = none)
     bool twin = false; // 12 Stage
     bool ladder = false; // Rise / Fall
     // The Stage modes (not the ladder): identical first-order all-pass stages.
     size_t stages = 0; // sweeping, per pass
     size_t parked_count = 0; // fixed stages after them
     float parked_hz = 0.0f;
+    float loop_parked_hz = 0.0f; // 8 Stage: one more fixed stage, in the loop only (0 = none)
+    bool loop_direct = false; // 4 Stage: the loop closes within the sample (no sample of delay)
     float gain = 1.0f; // dry = wet (per pass)
     float rest_hz = 0.0f; // the corner at Depth 7:00
     float low_hz = 0.0f, high_hz = 0.0f; // … and its ends at Depth 5:00, a slow Rate
@@ -88,10 +91,11 @@ struct Voicing
 // loops (k_full, s_full, loop_hp_hz) are October's.
 constexpr Voicing STAGE_4_VOICING{
     .hp_hz = 62.7f,
-    .k_full = 0.681f,
-    .s_full = 0.877f,
-    .loop_hp_hz = 54.9f,
+    .k_full = 0.664f,
+    .s_full = 0.742f,
+    .loop_hp_hz = 89.0f,
     .stages = 4,
+    .loop_direct = true,
     .gain = 0.798f,
     .rest_hz = 371.6f,
     .low_hz = 84.3f,
@@ -101,12 +105,13 @@ constexpr Voicing STAGE_4_VOICING{
 };
 constexpr Voicing STAGE_8_VOICING{
     .hp_hz = 228.1f,
-    .k_full = 0.714f,
-    .s_full = 0.762f,
-    .loop_hp_hz = 242.5f,
+    .k_full = 0.743f,
+    .s_full = 0.749f,
+    .loop_hp_hz = 242.0f,
     .stages = 6,
     .parked_count = 2,
     .parked_hz = 4345.0f,
+    .loop_parked_hz = 8169.0f,
     .gain = 0.86f,
     .rest_hz = 638.0f,
     .low_hz = 278.7f,
@@ -297,6 +302,11 @@ struct Stage
         return y;
     }
 
+    // Its output for x without moving on.
+    float peek(float x, float a) const {
+        return a * x + x1 - a * y1;
+    }
+
     void clear() {
         x1 = y1 = 0.0f;
     }
@@ -395,8 +405,10 @@ struct Voice
     std::array<AllPass, 2 * MAX_SECTIONS> ap{}; // Rise / Fall: the ladder
     std::array<Stage, 12> stage{}; // the Stage modes' sweeping stages (12 Stage: 0–5, 6–11)
     std::array<Stage, 4> parked{}; // … and the fixed ones after them
+    Stage loop_parked; // 8 Stage: the fixed stage on the way back
     float coefficient = 0.0f, coefficient_step = 0.0f; // the sweeping stages', gliding
     float parked_coefficient = 0.0f;
+    float loop_parked_coefficient = 0.0f;
     FirstOrder hp, shelf;
     std::array<FirstOrder, 2> loop_hp{}; // twin: one loop per pass
     std::array<float, 2> fb{};
@@ -414,6 +426,7 @@ struct Voice
         for (Stage& st : parked) {
             st.clear();
         }
+        loop_parked.clear();
         hp.clear();
         shelf.clear();
         for (FirstOrder& f : loop_hp) {
@@ -431,6 +444,9 @@ struct Voice
         }
         if (v.parked_count > 0) {
             parked_coefficient = stage_coefficient(v.parked_hz, fs);
+        }
+        if (v.loop_parked_hz > 0.0f) {
+            loop_parked_coefficient = stage_coefficient(v.loop_parked_hz, fs);
         }
     }
 
@@ -491,7 +507,27 @@ struct Voice
             }
             core = u;
         } else {
-            const float in = x + k * loop_hp[0].process(fb[0]);
+            float in;
+            if (v.loop_direct) {
+                // The loop without a sample of delay, solved: the chain puts out
+                // gain · in + rest (rest: what its states alone would), the loop's high-pass
+                // b0 · that + held.
+                float rest = 0.0f;
+                float gain = 1.0f;
+                for (size_t i = 0; i < v.stages; ++i) {
+                    rest = stage[i].peek(rest, coefficient);
+                    gain *= coefficient;
+                }
+                for (size_t i = 0; i < v.parked_count; ++i) {
+                    rest = parked[i].peek(rest, parked_coefficient);
+                    gain *= parked_coefficient;
+                }
+                const FirstOrder& f = loop_hp[0];
+                const float held = f.b1 * f.x1 - f.a1 * f.y1;
+                in = (x + k * (f.b0 * rest + held)) / (1.0f - k * f.b0 * gain);
+            } else {
+                in = x + k * loop_hp[0].process(fb[0]);
+            }
             float a = in;
             for (size_t i = 0; i < v.stages; ++i) {
                 a = stage[i].process(a, coefficient);
@@ -499,7 +535,12 @@ struct Voice
             for (size_t i = 0; i < v.parked_count; ++i) {
                 a = parked[i].process(a, parked_coefficient);
             }
-            fb[0] = a;
+            if (v.loop_direct) {
+                loop_hp[0].process(a);
+            } else {
+                fb[0] =
+                    v.loop_parked_hz > 0.0f ? loop_parked.process(a, loop_parked_coefficient) : a;
+            }
             core = v.gain * (in + a);
         }
         return s * hp.process(core);
