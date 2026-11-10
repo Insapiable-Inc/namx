@@ -353,3 +353,52 @@ them.
 
 So Shimmer is a delay feeding an octave-up diffuser: a reverb-style effect. Not pursued
 further (2026-10-27): NAM-X's Reverb and Delay Shimmers cover that ground.
+
+## Stereo: a first look (2026-11-10)
+
+Sessions [`2026-11-10-stereo/`](2026-11-10-stereo/) (24 takes: INPUT A fed, OUTPUT A on input 2 and
+OUTPUT B on input 1; plan `tools/capture/plans/dd-8-stereo.json`) and
+[`2026-11-10-stereo-input-b/`](2026-11-10-stereo-input-b/) (4 takes: the same cable in INPUT B,
+INPUT A empty). The adapter, the CARRYOVER switch on, Level / Feedback / Time at 12:00 unless
+said; the pedal's stereo output type as it was (not known which). Never measured before. Read
+from the clicks and, better, from the marker chirp, which went through the pedal and whose
+repeats are 30 dB over the clicks' (times below from the marker; levels of its envelope, dBFS).
+
+**Fed through INPUT A, both outputs connected — a ping-pong, in all five modes:**
+
+- **The dry is on both outputs**, at the same level (in bypass too).
+- **The repeats alternate: the 1st, 3rd, 5th… on A, the 2nd, 4th, 6th… on B**, T apart (Standard:
+  A at 377, 1135, 1893 ms after the dry, B at 756, 1514, 2272: T = 378 ms at Time 12:00, the
+  same T on both sides; 173 ms at 9:00, 594 ms at 3:00).
+- **They come in pairs of equal level, and Feedback acts once per pair**: Standard at Feedback
+  12:00 gives A −24.4, B −24.3, A −31.8, B −31.7, A −39.3, B −39.2 (−7.4 dB per pair); at Feedback
+  3:00, −0.67 dB per pair over 12 pairs. So it is one loop 2T long, tapped at T for A and at 2T
+  for B, the Feedback gain around the whole loop — and the repeats last about twice as long as in
+  mono, where the same knob is applied every T (the mono session of the day before: −25.3, −31.3,
+  −6.0 dB per repeat at Feedback 12:00).
+- **A plug in OUTPUT B changes OUTPUT A**: A alone carries every repeat; with B connected it
+  keeps the odd ones. The first repeat's level against the dry is the same (−10.9 dB stereo,
+  −11.8 mono, the Level knob re-set by hand between the sessions).
+- **Every mode does it** (first pair, then the next: Analog −23.8 / −23.7, −31.0 / −30.9; Tape
+  −22.7 / −22.7, −27.8 / −27.7; Warm −26.3 / −26.2, −33.7 / −33.6; Mod −24.4 / −24.3, −31.8 /
+  −31.7).
+- **Mod**: a steady 1 kHz sine wobbles by 8.6 dB and 55° on each side (the dry against the moving
+  repeats), and the two sides are not in step (A against B moves 103° peak to peak); Standard's
+  sine is steady on both (0.1–0.2 dB).
+
+**Fed through INPUT B alone — not a second delay: a wet/dry split.** OUTPUT B carries the dry and
+no repeat at all; OUTPUT A carries no dry (−66 dB) and every repeat, T apart, the Feedback applied
+every T as in mono (0, −7.5, −14.9, −22.5 dB). So the two sides are not independent delays.
+
+For NAM-X: its Delay has two lines with their own times and a cross-feed in the DSP without a
+knob; the DD-8's stereo is that cross-feed — one loop through both sides, the right a whole T
+behind the left, the feedback once round. Two independent lines can't make it (the left would
+repeat every T, not every 2T). Nothing changed in NAM-X.
+
+Not read yet: each repeat's tone per side (the noise bursts), Mod's sweep per side in detail, the
+guitar takes, Time 9:00 and 3:00 beyond the delay itself. **A lesson for every delay and reverb
+plan: set `marker_to_pedal: false`** — the marker's repeats land on the takes (here they were the
+best signal in the session, but at Feedback 3:00 they ring through the whole take; the mono
+focused session of 2026-11-09 has them too: a model rendered from the same played file gets them
+as well, so the comparison stands, but "each repeat alone in the gap" doesn't).
+
