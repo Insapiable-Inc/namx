@@ -76,7 +76,7 @@ def main():
         record_dataset(capture)
         return
     if not (session / "rig.json").exists():
-        stereo = args.pedal in STEREO or args.plan == "stereo"
+        stereo = args.pedal in STEREO or args.plan.startswith("stereo")
         note = (f"Boss {args.pedal.upper()} on its 9 V adapter: the guitar DI dataset. Input from interface out 3; "
                 + ("OUTPUT A -> input 2, OUTPUT B -> input 1" if stereo else "OUTPUT -> input 2")
                 + "; INST, AIR off, pad on, gain fully counter-clockwise.")
