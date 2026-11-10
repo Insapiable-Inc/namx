@@ -41,9 +41,10 @@ namespace namx::ge7
 // advance. Digital warping of the bands' skirts: within 0.4 dB of the circuit below 5 kHz,
 // up to ~1.4 dB at 8–12 kHz with mixed settings.
 //
-// Then Level (its top end rolls off over GBW / gain) and one ceiling, +1.8 dB over the
-// guitar's peak whatever the sliders and Level, after each stage (re an assumed −6 dBFS
-// post-amp guitar peak, like the other pedal types).
+// Then Level (its top end rolls off over GBW / gain). The pedal's ceiling isn't modelled: its
+// op-amps clip a little over a guitar's peak (+1.8 dB on steady sines, +2.2 to +2.6 / −3.0 on
+// guitar, 1.7 dB lower on a battery) — a 9 V supply's limit, not the equalizer's sound, and
+// in NAM-X the level it would sit at is a guess (removed 2026-11-09, the user).
 
 // The bands: six peaks, then the shelf. The sliders: the bands, then Level.
 constexpr size_t BAND_COUNT = 7;
@@ -83,10 +84,6 @@ constexpr std::array<double, BAND_COUNT> BAND_HZ{
 constexpr double FREQUENCY_SPAN = 2.0;
 
 constexpr double LEVEL_GBW_HZ = 105543.0;
-
-constexpr double REFERENCE_DBFS = -6.0; // an assumed post-amp guitar peak
-constexpr double CEILING_DB = 1.8; // over it
-constexpr double KNEE = 10.0; // the soft clip's exponent: nearly hard, rounded
 
 constexpr double WIPER_END = 1e-6; // how close a wiper gets to an end of its pot
 
@@ -189,7 +186,6 @@ struct Coefficients
     double shelf_cut = 0, shelf_boost = 0;
     double level = 1;
     double level_lp = 1; // one-pole low-pass g / (1 + g); 1 = off
-    double ceiling = 1;
 };
 
 // `sliders`: the seven bands and Level, dB (−15…+15); `hz`: the bands' frequencies.
@@ -231,7 +227,6 @@ inline Coefficients design(const std::array<double, SLIDER_COUNT>& sliders,
         const double gl = std::tan(std::numbers::pi * level_hz / fs);
         c.level_lp = gl / (1.0 + gl);
     }
-    c.ceiling = db_to_linear(REFERENCE_DBFS + CEILING_DB);
     return c;
 }
 
@@ -245,15 +240,6 @@ struct State
         *this = State{};
     }
 };
-
-// Rounded clip toward ±ceiling; exact (to 0.0004 dB) under half of it.
-inline double clip(double v, double ceiling) {
-    const double a = std::abs(v) / ceiling;
-    if (a < 0.5) {
-        return v;
-    }
-    return v / std::pow(1.0 + std::pow(a, KNEE), 1.0 / KNEE);
-}
 
 inline float process(const Coefficients& c, State& s, float in) {
     // The loop: every branch's output is G · V + S (S from its state); solve for V.
@@ -283,14 +269,14 @@ inline float process(const Coefficients& c, State& s, float in) {
     s.shelf = low + step;
     out += c.shelf_boost * (v - low);
 
-    out = clip(out, c.ceiling) * c.level;
+    out *= c.level;
     if (c.level_lp < 1.0) {
         const double lp_step = (out - s.level_lp) * c.level_lp;
         const double lp = lp_step + s.level_lp;
         s.level_lp = lp + lp_step;
         out = lp;
     }
-    return static_cast<float>(clip(out, c.ceiling));
+    return static_cast<float>(out);
 }
 
 } // namespace namx::ge7
