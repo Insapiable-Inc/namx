@@ -492,6 +492,21 @@ over every mode's ceiling:
   and 0.5 dB at 1–2 kHz throughout; the take's scorecard 3.9 → 2.0 dB rms. Standard's pulse
   follows with the hard limit (within ~1 dB); a soft one is worse there.
 
+- **Every pass round the loop takes 17 samples longer than the first repeat** (the user: the
+  model − pedal plot shows differences in Standard too). The repeats alone, each against the one
+  before: the pedal's come at T, 2T + 17, 3T + 34 samples (0.354 ms per pass at 48 kHz; 16.9–17.4
+  in Standard at Time 9:00, 12:00 and 3:00, Warm and Tape) — the feedback path's own latency.
+  The model's came at T, 2T, 3T, so each later repeat ran further ahead and overlapped the dry
+  and the other repeats in another phase: partial by partial the two differed by ±10 dB (the
+  speckle in the plots), in every mode. In Analog the pedal also reads the line early by its
+  filters' delay (the first repeat on time, the loop T + 14). With both in the model
+  (`FEEDBACK_DELAY_MS`, `advance_ms`) its repeats stay within 1–2 samples of the pedal's, and
+  the two waveforms subtract: model − pedal re the pedal, over the listening pairs, Standard
+  −11 → −22 dB, at Feedback 3:00 −0.2 → −16 dB, Warm −13 → −27, Analog −8 → −32, at Feedback
+  3:00 −1 → −14. Tape (−4.5) and Mod (−6) can't subtract: their wow and sweep start at an
+  unknown phase. A steady tone shows this too, as a level that depends on the note: 17 samples
+  is 127° at 1 kHz, so where the pedal's repeats add to the dry the model's partly cancelled.
+
 `Dd8Delay.h` / `DelayProcessor` follow: the line limits on the way in (`line_db`, `line_knee`), the clip and
 the out chain are on each repeat as it is heard, Feedback takes the unclipped signal. This moves
 all five modes whenever the input passes the ceiling (the golden signatures re-recorded); under

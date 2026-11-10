@@ -39,6 +39,8 @@ void DelayProcessor::sync_right_channel() {
     lines[1].out_chain = lines[0].out_chain;
     lines[1].feedback_chain = lines[0].feedback_chain;
     lines[1].loop_lp = lines[0].loop_lp;
+    lines[1].back_ring = lines[0].back_ring;
+    lines[1].back_pos = lines[0].back_pos;
     del_now[1] = del_now[0];
 }
 
@@ -50,6 +52,7 @@ void DelayProcessor::reset() {
         l.out_chain.reset();
         l.feedback_chain.reset();
         l.loop_lp = 0.0f;
+        l.back_ring.fill(0.0f);
     }
     lfo_phase = flutter_phase = 0.0f;
     del_now[0] = del_now[1] = -1.0f;
@@ -90,10 +93,14 @@ DelayProcessor::Block DelayProcessor::block_settings() const {
     // The reads stay inside the line with the voicing's LFO on top.
     const float mod_depth = (v.lfo_ms + v.flutter_ms) * fs / 1000.0f;
     const float max_d = static_cast<float>(lines[0].samples.size()) - 2.0f - mod_depth;
-    b.del_l = std::clamp(time_ms.load() * fs / 1000.0f, 1.0f + mod_depth, max_d);
+    const float advance = v.advance_ms * fs / 1000.0f;
+    b.back_delay = std::min<size_t>(
+        255, static_cast<size_t>(std::lround(dd8::FEEDBACK_DELAY_MS * fs / 1000.0f)));
+    b.del_l = std::clamp(time_ms.load() * fs / 1000.0f - advance, 1.0f + mod_depth, max_d);
     // Stereo off: R Time is unused (its knob is dimmed) — a stereo input runs both lines at Time.
-    b.del_r = is_stereo_mode() ? std::clamp(right_ms.load() * fs / 1000.0f, 1.0f + mod_depth, max_d)
-                               : b.del_l;
+    b.del_r = is_stereo_mode()
+                  ? std::clamp(right_ms.load() * fs / 1000.0f - advance, 1.0f + mod_depth, max_d)
+                  : b.del_l;
     return b;
 }
 
@@ -148,7 +155,8 @@ DelayProcessor::Tap DelayProcessor::tap(Line& l, float read_delay, const Block& 
     // what is heard.
     const float r = cuts(l, l.loop_chain.process(l.read(read_delay), b.k->loop), b);
     l.loop_lp += b.k->loop_low_pass * (r - l.loop_lp);
-    return {heard(l, r, b), l.feedback_chain.process(l.loop_lp, b.k->feedback)};
+    return {heard(l, r, b),
+            l.delayed(l.feedback_chain.process(l.loop_lp, b.k->feedback), b.back_delay)};
 }
 
 void DelayProcessor::process_block_mono(float* buf, size_t nframes) {
@@ -207,8 +215,9 @@ void DelayProcessor::process_block_stereo_out(float* l, float* r, size_t nframes
         const float on_right =
             cuts(right, right.loop_chain.process(loop.read(glide(1, b.del_r) - mod), b.k->loop), b);
         loop.loop_lp += b.k->loop_low_pass * ((right_last ? on_right : on_left) - loop.loop_lp);
-        loop.push(
-            into_line(x + b.fb * loop.feedback_chain.process(loop.loop_lp, b.k->feedback), b));
+        const float back =
+            loop.delayed(loop.feedback_chain.process(loop.loop_lp, b.k->feedback), b.back_delay);
+        loop.push(into_line(x + b.fb * back, b));
         l[i] = x + heard(loop, on_left, b);
         r[i] = r[i] + heard(right, on_right, b);
     }

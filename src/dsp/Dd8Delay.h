@@ -53,6 +53,13 @@ namespace dd8
 // the pedal's clip is calibrated from. An assumption — the pedal sat before the amp.
 constexpr float REFERENCE_DBFS = -6.0f;
 
+// Every pass round the loop takes this much longer than the first repeat's delay: the
+// pedal's repeats come at T, 2T + 17 samples, 3T + 34… (48 kHz; the same at Time 9:00,
+// 12:00 and 3:00, in Standard, Warm and Tape — its feedback path's own latency). Without
+// it the model's later repeats run ahead and overlap each other and the dry differently
+// (2026-11-10; the model's loop low-pass is the other 0.25 sample).
+constexpr float FEEDBACK_DELAY_MS = 0.349f;
+
 // The positions the knob maps are measured at: 9:00, 12:00, 3:00, 5:00 (fraction of the
 // rotation). At 7:00 both Level and Feedback are off.
 constexpr std::array<float, 4> KNOB_AT{0.2f, 0.5f, 0.8f, 1.0f};
@@ -70,6 +77,8 @@ struct Voicing
     float knee = 0.0f; // 0: hard; else the soft clip's exponent n (x / (1 + |x/c|^n)^(1/n))
     float line_db = -2.6f; // the line's limit on the way in, re REFERENCE_DBFS
     float line_knee = 0.0f; // its shape, as `knee` (0: hard)
+    float advance_ms =
+        0.0f; // the line read this much early: the pedal makes up for its filters' delay
     std::array<float, 4> feedback_db{}; // per repeat at 1 kHz, at KNOB_AT
     Chain loop{}; // on every pass
     Chain out{}; // on the output only
@@ -130,6 +139,7 @@ constexpr Voicing ANALOG{
     .knee = 26.9f,
     .line_db = -3.0f,
     .line_knee = 4.0f,
+    .advance_ms = 0.2444f,
     .feedback_db = {-12.0f, -7.9f, -1.10f, 0.4f},
     .loop = ANALOG_LOOP,
     .out = {{ANALOG_AFTER, {}, {}, {}}},

@@ -39,13 +39,14 @@ def module(pedal):
     return m
 
 
-def model_ge7(F, meta, played, pedal, pre):
+def model_ge7(F, meta, played, pedal, pre, h):
     return F.render(played, meta)
 
 
-def model_dd8(F, meta, played, pedal, pre):
+def model_dd8(F, meta, played, pedal, pre, h):
     """The model set as the pedal was, not as its knobs were read: Time as measured on the take,
-    Level trimmed until the marker's first repeat is as loud as the pedal's, Feedback trimmed
+    Level trimmed until the repeats alone (the output minus the dry) are as loud as the pedal's
+    over the guitar (not the marker: it is over the clip, the guitar mostly under), Feedback trimmed
     until the take fades at the pedal's dB per repeat after the guitar stops. The pedal's knobs
     were set by eye, and near 3:00 one degree of Feedback is 4 dB after 24 repeats."""
     dry_at, dry, first_at, first = F.arrivals(pedal, played, meta)
@@ -62,10 +63,12 @@ def model_dd8(F, meta, played, pedal, pre):
         return np.frombuffer(y, dtype=np.float32).astype(np.float64) / scale
 
     level, feedback = F.POSITION[s["Level"]], F.POSITION[s["Feedback"]]
+    dry_path = scorecard.through(h, played)
+    body = slice(meta["signal_start"], body_end)
+    wet_power = np.mean((pedal - dry_path)[body] ** 2)
     y = render(level, feedback)
     for _ in range(3):
-        _, m_dry, _, m_first = F.arrivals(y, played, meta)
-        off_db = 20 * np.log10((m_first / m_dry) / (first / dry))
+        off_db = 10 * np.log10(np.mean((scorecard.through(h, y) - dry_path)[body] ** 2) / wet_power)
         if level < 1.0 and abs(off_db) > 0.05:
             level -= off_db / 67.0  # the Level map's slope round 12:00, dB per whole turn
         decay, _ = F.decay_per_repeat(y, body_end, period, floor)
@@ -79,7 +82,7 @@ def model_dd8(F, meta, played, pedal, pre):
     return y
 
 
-def model_tr2(F, meta, played, pedal, pre):
+def model_tr2(F, meta, played, pedal, pre, h):
     a, b = F.body(meta)
     probe_in = F.line(played)[a:b]
     g = F.line(pedal)[a:b] / probe_in
@@ -114,7 +117,7 @@ def main():
                 continue
             meta, played, pedal, pre = scorecard.load(session, meta["take"])
             pedal = pedal - np.mean(pre)
-            model = scorecard.through(h, MODELS[name](F, meta, played, pedal, pre))
+            model = scorecard.through(h, MODELS[name](F, meta, played, pedal, pre, h))
             if name == "tr-2":
                 pedal, model = (scipy.signal.filtfilt(*NOTCH, x) for x in (pedal, model))
             start = meta["signal_start"] - RATE // 10

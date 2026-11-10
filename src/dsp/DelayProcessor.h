@@ -99,6 +99,15 @@ private:
         // The voicing's chains and loop low-pass.
         BiquadChainState<dd8::CHAIN> loop_chain, out_chain, feedback_chain;
         float loop_lp = 0.0f;
+        // The feedback path's own latency (dd8::FEEDBACK_DELAY_MS): a short ring.
+        std::array<float, 256> back_ring{};
+        size_t back_pos = 0;
+        float delayed(float x, size_t n) {
+            back_ring[back_pos] = x;
+            const float y = back_ring[(back_pos + back_ring.size() - n) % back_ring.size()];
+            back_pos = (back_pos + 1) % back_ring.size();
+            return y;
+        }
         // Read before this sample's push(), so "d samples ago" is d - 1 behind the
         // newest sample in the line.
         float read(float delay_samples) const {
@@ -118,6 +127,7 @@ private:
         float lfo_inc, lfo_depth, flutter_inc, flutter_depth; // per sample, samples
         float hp_a, lp_k;
         float del_l, del_r; // samples
+        size_t back_delay; // samples
     };
     // One line's tap: the wet it adds to the output and what goes back into the loop.
     struct Tap
