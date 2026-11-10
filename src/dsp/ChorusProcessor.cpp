@@ -30,7 +30,7 @@ void ChorusProcessor::sync_right_channel() {
 void ChorusProcessor::reset() {
     line_l.clear();
     line_r.clear();
-    lfo_phase = 0.0f;
+    lfo_phase = 0.0;
     tone_state[0].reset();
     tone_state[1].reset();
 }
@@ -40,7 +40,7 @@ ChorusProcessor::Block ChorusProcessor::block_settings() {
     b.fs = static_cast<float>(sample_rate);
     const float rate = rate_hz.load();
     b.sweep.set(depth_pct.load() / 100.0f, rate);
-    b.ph_inc = rate / b.fs;
+    b.ph_inc = static_cast<double>(rate) / sample_rate;
     b.level = ce5::db_to_gain(ce5::knob_map(ce5::ELEVEL_DB, mix_pct.load() / 100.0f));
     b.input_ceiling = ce5::db_to_gain(ce5::REFERENCE_DBFS + ce5::INPUT_CEILING_DB);
     b.wet_ceiling = ce5::db_to_gain(ce5::REFERENCE_DBFS + ce5::WET_CEILING_DB);
@@ -55,14 +55,15 @@ ChorusProcessor::Output ChorusProcessor::process_sample(DelayLine& line, ce5::To
     const float in = std::clamp(x, -b.input_ceiling, b.input_ceiling);
     line.push(in);
     const float delayed = line.interpolate(b.sweep.delay_ms(phase) * b.fs / 1000.0f);
-    const float wet = std::clamp(b.level * delayed, -b.wet_ceiling, b.wet_ceiling);
-    return {b.dry_gain * in, state.process(wet, tone)};
+    const float wet =
+        std::clamp(state.before_clip(b.level * delayed, tone), -b.wet_ceiling, b.wet_ceiling);
+    return {b.dry_gain * in, state.after_clip(wet, tone)};
 }
 
 void ChorusProcessor::advance_lfo(const Block& b) {
     lfo_phase += b.ph_inc;
-    if (lfo_phase >= 1.0f) {
-        lfo_phase -= 1.0f;
+    if (lfo_phase >= 1.0) {
+        lfo_phase -= 1.0;
     }
 }
 
@@ -72,7 +73,8 @@ void ChorusProcessor::process_block_mono(float* buf, size_t nframes) {
     }
     const Block b = block_settings();
     for (size_t i = 0; i < nframes; ++i) {
-        const Output o = process_sample(line_l, tone_state[0], buf[i], lfo_phase, b);
+        const Output o =
+            process_sample(line_l, tone_state[0], buf[i], static_cast<float>(lfo_phase), b);
         buf[i] = o.dry + o.wet;
         advance_lfo(b);
     }
@@ -85,8 +87,10 @@ void ChorusProcessor::process_block_dual(float* l, float* r, size_t nframes) {
     // Stereo input: the mono pedal on each channel, one LFO.
     const Block b = block_settings();
     for (size_t i = 0; i < nframes; ++i) {
-        const Output o_l = process_sample(line_l, tone_state[0], l[i], lfo_phase, b);
-        const Output o_r = process_sample(line_r, tone_state[1], r[i], lfo_phase, b);
+        const Output o_l =
+            process_sample(line_l, tone_state[0], l[i], static_cast<float>(lfo_phase), b);
+        const Output o_r =
+            process_sample(line_r, tone_state[1], r[i], static_cast<float>(lfo_phase), b);
         l[i] = o_l.dry + o_l.wet;
         r[i] = o_r.dry + o_r.wet;
         advance_lfo(b);
@@ -100,7 +104,8 @@ void ChorusProcessor::process_block_stereo_out(float* l, float* r, size_t nframe
     // The pedal's two outputs: A (left) the chorus alone, B (right) the dry alone.
     const Block b = block_settings();
     for (size_t i = 0; i < nframes; ++i) {
-        const Output o = process_sample(line_l, tone_state[0], l[i], lfo_phase, b);
+        const Output o =
+            process_sample(line_l, tone_state[0], l[i], static_cast<float>(lfo_phase), b);
         l[i] = o.wet;
         r[i] = o.dry;
         advance_lfo(b);

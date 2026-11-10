@@ -265,7 +265,8 @@ scores, the sidecars committed on `captures/reamps`, then merged into `pedals/al
 | GE-7 | done: `2026-11-09-focused` (battery, 8.45 V), `2026-11-09-focused-psu` (adapter, 9.33 V) | the linear model at the pedal's own floor on guitar (0.1–0.3 dB rms with the slider positions fitted, the pedal twice 0.14–0.17; hand-set sliders alone cost 0.3–1.1 dB). The Equalizer's controls then became ours (dB, ±15 on every band, movable frequencies) and its clip was removed (on guitar the pedal's ceiling sits at +2.2 to +2.6 / −3.0 dB re the guitar's peak, 1.7 dB lower on the battery); frozen (the GE-7 study, The controls, has the formulas) |
 | TR-2 | done: `2026-11-09-focused` (adapter; the probe) | the gain doesn't depend on what is played (each guitar take's gain cycle within 0.0006 of full gain of the probe-alone one), so the test-tone fit carries over whole; the model's cycle 0.007–0.031 rms of full gain from the pedal's (the study's own fit: median 0.013), worst on the square settings' edges; the knobs within 1 % of the plan; guitar bands 0.16–0.38 dB rms but for the square settings (0.8–2.6). Frozen, nothing changed (the TR-2 study, On guitar). A tone-only session on the square settings (`2026-11-09-edges`) then found the model's largest error — Wave up with Depth down: it dips to silence where the pedal stops at 0.34 — and a Wave top that falls with the rate; the refit fixes both without touching Wave 12:00 and below (the study, The square settings). In NAM-X since the same day, with Depth and Wave as plain curves over the pedal's range; frozen in that state |
 | DD-8 | done: `2026-11-09-focused` (16 takes, the adapter, Output A, the CARRYOVER switch on; no xruns, no slips), analysed 2026-11-10 (`render_dd8.cpp`, `dd8/focused.py`, `dd8/repeats.py`) | Standard, Warm and Mod: the repeats' tone right within 0.5 dB, their level 1.1–1.9 dB hot (mostly the hand on the steep Level knob), the decay within 0.35 dB per repeat, the clip's effect on the tone reproduced within 0.8 dB. **Analog**: the pedal's loop loses bass every pass and has a hump at 1.6 kHz the model lacks — at Feedback 3:00 the pedal rings on in the mids (−0.25 dB per repeat at 1.6 kHz) where the model fades evenly (−1.4). **Tape**: its band is inside the loop and narrower than the model's (+5 dB of bass and +4 dB of treble too much on the first repeat, more on each one). Nothing changed: a refit is the user's call (the DD-8 study, On guitar). The two Feedback 3:00 takes were still ringing when their 10 s tails ended (Standard 45 dB over the floor, Analog 57): the decay per repeat is all there, the very end isn't. The marker chirp went through the pedal and its repeats land on every take (the model's render gets them too: the scores stand): **delay and reverb plans need `marker_to_pedal: false`**. Stereo, a first look 2026-11-10 (`2026-11-10-stereo`, `-stereo-input-b`): fed through INPUT A it is a ping-pong in every mode (odd repeats on A, even on B, equal in pairs, the Feedback once per pair: one loop 2T long); fed through INPUT B alone, a wet/dry split (the DD-8 study, Stereo) |
-| CE-5, BF-3, PH-3 | not planned yet | they need the probe for the sweep's phase |
+| CE-5 | done: `2026-11-10-focused` (both outputs: the chorus alone on A, the dry on B; 28 takes) and `2026-11-10-focused-mono` (the same takes, Output A alone); `render_ce5.cpp`, `ce5/focused.py`, `ce5/tone.py` | the probe (8 kHz) reads the sweep to under a microsecond: it doesn't depend on the playing, and its shape has a corner at the bottom too (the model rounded it: 50–93 µs rms off; a new law: 4–7). The wet clip sits after the Low and High filters; the chorus-alone output is flat to 8 kHz (the model 1–5 dB dark from 5 kHz). A candidate with all of it: the chorus alone cancels against the pedal's to −28 to −31 dB on moving takes (was −7 to −13), bands within 0.1–0.3 dB rms (were 0.7–1.5). In NAM-X since the same day (the user approved it on the plots; the CE-5 study, On guitar) |
+| BF-3, PH-3 | not planned yet | the probe for the sweep's phase, as on the CE-5 |
 | CS-3, AW-3 | not planned yet | the probe reads the gain / the filter under playing |
 | RV-6 | not planned yet | |
 | NS-2 | not planned yet | the known gap: under the threshold (1.9–4.3 dB rms on the worst plain-reamp takes); a candidate control law waits to be heard (the NS-2 handoff) |
@@ -285,40 +286,59 @@ value); the positions set by eye stop being errors; each model keeps a `…_from
 for captures and for settings saved on the old scale; tooltips don't quote clock positions for
 such knobs. `KNOBS.md` (branch `docs/knob-curves`) lists the knobs still on pedal positions.
 
-**Where we stopped, 2026-11-10 (afternoon)**: the GE-7, the TR-2 and the DD-8 are done; the
-Equalizer, the Tremolo and the Delay changed in NAM-X (preset version 3). On `captures/reamps`
-and not yet in `pedals/all` (so not in `build-release/namx`): the DD-8's Analog and Tape loops
-refitted (`dd8/refit.py`; the DD-8 study's "Analog and Tape refitted") and the Octave effect
-removed (the user: a failed experiment; the OC-5 study stays as a record). Nothing is pushed.
-Next pedal by the order: the CE-5 (it needs the probe for its sweep; plans for delays, reverbs
-and anything with a tail set `marker_to_pedal: false`).
+**Where we stopped, 2026-11-11**: the GE-7, the TR-2 and the DD-8 are done and approved by the
+user (their sound is frozen: no change without asking). Everything is on `captures/reamps`
+(8e22eaf) and merged into `pedals/all` (2b85e69); `build-release/namx` is that build; nothing is
+pushed. The Octave effect is out of NAM-X (the OC-5 study stays as a record). Presets are
+version 4. The CE-5 followed on 2026-11-10 (see the table: recorded, analysed, the Chorus refitted); after it, the BF-3.
 
-**The user's answers (2026-11-10) and what is still open:**
+What the DD-8 ended as, in short (the study: `captures/boss/dd-8/README.md`): one hard clip for
+all modes on each repeat after the mode's tone and gain; the line's own limit (Analog's a soft
+saturation); the feedback path 16 samples late per pass; Tape's wow a staircase of pitch on a
+0.186 s clock; Analog's and Tape's loops and Standard's and Warm's tone refitted through a wide
+window; Feedback = gain per round at the loop's loudest frequency, 0–100 % (100 holds, nothing
+grows), Level in dB (−30 Off … +6, default −12 at the centre), both the same in every mode; no
+Low/High Cut.
 
-1. *DD-8 Analog and Tape*: "refit, see if anything meaningful changes" — done, it does (the
-   scorecard 5.8 → 1.5 and 6.9 → 1.9 dB rms). Not heard yet.
-2. *The DD-8's input clip*: the user would remove it and asked for a recommendation. Given:
-   remove it, together with Feedback as a plain 0–90 % of gain per round at the loop's loudest
-   frequency — the clip is also what holds the loop at Feedback 5:00 (Standard +0.02 dB per
-   repeat, Analog +1.5 at its hump), so without it the knob must stop short of unity; the
-   pedal's endless hold and Analog's self-oscillation go. **The user (same day): the clip is needed
-   — it stays, as the pedal does it.** Tape's was checked against its level ladder: a hard clip
-   fits (within 0.4 dB); a soft knee doesn't (the fit pushes the knee to hard). Feedback keeps
-   the pedal's range.
-3. *DD-8 knobs on plain curves*: suggested Level in dB (the first repeat re the dry at 1 kHz,
-   −30 to +6 dB, the same in every mode) and Feedback in % as above; Time is in ms already.
-   **Waiting.**
-4. *Warm's and Mod's first repeat 0.7 dB down*: withdrawn — the Level knob was moved by hand
-   between Standard's take and theirs (0.7 dB is 3° of it); October's end-stop levels stand.
-5. *The DD-8's stereo output type*: ping-pong only (the user). Nothing to add.
-6. *The OC-5*: the Octave effect is out of NAM-X.
-7. *By ear and by eye* (the Equalizer's and Tremolo's cards, the Delay in stereo and its refitted
-   modes, an old preset through the conversions): the user will check once the three effects
-   are done.
-8. *Later* (the user): the NS-2 candidate's listening triples, the BF-3 and CS-3 "(refit)"
-   types, the Equalizer's gain labels following a moved frequency, the TR-2's last details, the
-   D port, pushing.
+**How to compare a model with its pedal** (what the DD-8 took two long days to arrive at: start
+here on the next pedal):
 
+1. **The effect alone**: subtract the dry (the played signal through the bypass take's chain,
+   `scorecard.chain_filter` / `through`) from the pedal's output and from the model's, and
+   compare those. Whole-output band levels hide the effect under the dry.
+2. **Waveform against waveform, and plot it, from the first pass**: the residual (model − pedal re
+   the pedal, dB) and a picture (envelopes, level per third octave and 20 ms, the difference
+   map, the two waveforms overlaid at a few moments: `dd8/loop.py --plot`, `ab_plot.py`). A
+   table of band levels matched within 1 dB while the timing was 17 samples a pass off.
+3. **Timing to a fraction of a sample**: each arrival against the dry and against the one
+   before it (cross-correlation, 8–16× oversampled). One sample is 8–10 dB of residual; slide
+   the model by the fraction of a sample the pedal is off before reading a residual.
+4. **Tone through a long window** (170 ms or more): a 21 ms window read every mode's lows 1 dB
+   or more high.
+5. **Anything nonlinear: a ladder** of short bursts from under to over the limit, at two
+   frequencies (one whose harmonics pass the effect's filters), with what follows each burst
+   in silence. It showed where the clip sits and that one clip serves every mode.
+6. **Anything that moves: a probe tone** under the guitar (−30 dB, above the guitar's band); its
+   phase on the effect's output is the delay moment by moment. It gave Mod's sweep to 17 µs and
+   Tape's staircase.
+7. **A knob that several takes share is set once and left**; a knob set by eye is matched to
+   what the pedal did (level, fade) before comparing: "apples to apples" (the user). Listening
+   pairs (`ab.py`, `dd8/loop.py --ab`) are rendered that way.
+8. **Per-pass or per-cycle quantities from long tails**, band by band: 0.01 dB precision.
+9. Plans for anything with a tail: `marker_to_pedal: false` on test signals (on guitar takes
+   the marker's repeats turned out to be a useful probe). The slip finder in `scorecard.load`
+   misreads takes with a steady tone (probe, sweep): load those as recorded (`dd8/loop.load`).
+10. When the user hears a difference the numbers don't show: look at the files they heard, and
+    plot them, before proposing a cause.
+
+**Open, for whenever** (none asked for now): the Delay's Feedback up to 110 % (the pedal's
+self-oscillation; the user: maybe later, not now), a headroom trim for its clip and a Dry
+switch (offered, not requested), its stereo at high level (the pedal's second pair isn't louder
+than Feedback allows; needs a two-output session), Analog's attack (5–8 dB short of the
+pedal's harmonics above 4 kHz; the 300 Hz ladders are the data), the pedal clears its line on
+a mode change (NAM-X keeps the repeats; the user hasn't chosen). Older: the NS-2 candidate's
+listening triples, the BF-3 and CS-3 "(refit)" types, the Equalizer's gain labels following a
+moved frequency, the TR-2's last details, the D port (none of November's changes), pushing.
 Found on the way: the Debug build's `--self-test-and-exit` aborts on an assertion in
 `KnobWidget::set_taper` (the Flanger's or Chorus's Rate knob); the Release build passes.
 
