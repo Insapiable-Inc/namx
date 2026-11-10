@@ -332,6 +332,48 @@ is the frozen one, rendered by `tools/capture/render_tr2.cpp`. Nothing was chang
 - **The on path** (Depth 7:00 against bypass, the same excerpt): +0.43 dB flat from 1 kHz up,
   −2.5 dB at 80 Hz; the model +0.33 dB and −2.0 dB.
 
+## The square settings: the edges session and a candidate (2026-11-09)
+
+Session [`2026-11-09-edges/`](2026-11-09-edges/) (17 takes, the adapter; plan
+`tools/capture/plans/tr-2-edges.json`): a steady 9 kHz sine only — the focused reamp showed the gain
+doesn't depend on what is played — read 2.5 kHz either side (0.2 ms). Wave 5:00 at every Rate,
+Rate 9:00 across Wave (three positions between 3:00 and 5:00 set by eye), Wave 5:00 across Depth,
+two settings held out. It found two things the October sessions couldn't (they never had Wave up
+with Depth down, nor a slow square):
+
+1. **With Wave up and Depth down the dip has a floor.** Wave 5:00 · Depth 12:00 dips to 0.34 of
+   full gain, Wave 3:00 · Depth 12:00 the same; the frozen model, whose Depth scales a wave that
+   Wave has made as tall as it likes, dips to silence there (0.115 and 0.094 rms of full gain,
+   0.35 at worst: the model's largest error anywhere). A rail under the squared wave, before Depth
+   scales it, gives the floor.
+2. **How square Wave 5:00 is depends on the rate.** Fitted take by take, the Wave gain that
+   reproduces the edges falls from 6.5 at 1.1 Hz to 5.5 (2.3 Hz), 4.1 (5.1 Hz), 3.0 (9.9 Hz) and
+   2.6 (13.6 Hz): 7.2 / (1 + f / 7.0 Hz). The frozen map has one value, 3.5, read at 5 Hz where
+   the follower hides it: slow squares come out too soft (edges 1.4× slow), fast ones a little too
+   hard. Wave 3:00 follows the same law at 0.6–0.8 of the way from the 12:00 value to that top; the
+   positions by eye at about 3:30–4:30 sit at the top already (the knob does little past ~3:30).
+
+**The candidate** (`tools/capture/tr2/candidate.py`, the model in `tr2/model.py`; fitted on this
+session, the focused reamp's probe takes and the October supply session together): the frozen
+model with a rail at −0.834 under the squared wave and, above Wave 12:00, the map running from its
+12:00 value to a top of 7.224 / (1 + f / 6.964 Hz), 0.585 of the way at 2:30. Everything at Wave
+12:00 and below is the frozen model, unchanged. Over the 33 takes at marked positions: median
+0.0187 → 0.0138 of full gain, worst 0.115 → 0.025, no take worse by 0.001; the held-out pair
+0.094 → 0.018 and 0.019 → 0.015; the slow squares 0.056 → 0.019 (Rate 7:00) and 0.038 → 0.008
+(Rate 9:00).
+
+![The takes that say most](2026-11-09-edges/fit/tr-2-candidate.png)
+
+Every take: [edges](2026-11-09-edges/fit/tr-2-candidate-edges.png),
+[focused](2026-11-09-edges/fit/tr-2-candidate-focused.png),
+[October](2026-11-09-edges/fit/tr-2-candidate-october.png).
+
+Tried and dropped: letting the control sink under silence before the follower (a finite-time
+approach to silence: with the top right the fit sets it to nothing — the slow fall near silence in
+open question 3 was the Wave gain, not the follower); Wave as a blend of the triangle with a
+square (the fitted pair still moves with the rate). Why the top falls with the rate isn't known:
+the law is a description. Not in NAM-X: the Tremolo is frozen, the candidate waits for the user.
+
 ## Open questions
 
 What the model still misses, all at 0.01–0.02 of full gain (≈ 0.1–0.2 dB, or a fraction
