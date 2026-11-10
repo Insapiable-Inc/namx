@@ -821,15 +821,14 @@ void MainWindow::describe_controls() {
                          "How deep the pitch wobble is, over the CE-5's Depth range; at 0 there's "
                          "barely any movement");
     new_name |=
-        describe(knob_ch_ce5_low, "Low",
-                 "The CE-5's Low filter (the outer knob): fully clockwise is open; turning it "
-                 "down thins the chorus's bass (the dry isn't touched)");
+        describe(knob_ch_ce5_low, "Low Cut",
+                 "Thins the chorus's bass below this frequency (the CE-5's Low filter; the dry "
+                 "isn't touched). Under about 100 Hz the cut is only a few dB deep. All the way "
+                 "down is Off");
     new_name |=
-        describe(knob_ch_ce5_high, "High",
-                 "The CE-5's High filter (the inner knob): fully clockwise is open; turning it "
-                 "down darkens the chorus (the dry isn't touched)");
-    show_clock(knob_ch_ce5_low, true);
-    show_clock(knob_ch_ce5_high, true);
+        describe(knob_ch_ce5_high, "High Cut",
+                 "Darkens the chorus above this frequency (the CE-5's High filter, a gentle "
+                 "slope; the dry isn't touched). All the way up is Off");
 
     // Tremolo (TR-2): Depth and Wave are plain curves over the pedal's range, in %.
     new_name |= describe(knob_tr_rate, "Rate",
@@ -1545,16 +1544,24 @@ void MainWindow::setup_ui() {
                        CHORUS_RATE_MAX, [this](double v) {
                            engine->get_chorus().set_rate_hz(static_cast<float>(v));
                        });
-        knob_ch_ce5_low = late_knob(
-            "chorus", "ce5Low", new KnobWidget("Low", 0.0, 100.0, 100.0, "%"), [this](double v) {
-                engine->get_chorus().set_low_pct(static_cast<float>(v));
-            });
-        knob_ch_ce5_low->set_scroll_step(1.0);
-        knob_ch_ce5_high = late_knob(
-            "chorus", "ce5High", new KnobWidget("High", 0.0, 100.0, 100.0, "%"), [this](double v) {
-                engine->get_chorus().set_high_pct(static_cast<float>(v));
-            });
-        knob_ch_ce5_high->set_scroll_step(1.0);
+        knob_ch_ce5_low =
+            late_knob("chorus", "ce5Low",
+                      new KnobWidget("Low Cut", CHORUS_LOW_CUT_MIN, CHORUS_LOW_CUT_MAX,
+                                     CHORUS_LOW_CUT_DEFAULT, "Hz"),
+                      [this](double v) {
+                          engine->get_chorus().set_low_cut_hz(static_cast<float>(v));
+                      });
+        knob_ch_ce5_low->set_log_taper(true);
+        knob_ch_ce5_low->set_value_formatter(hz_label(CHORUS_LOW_CUT_MIN + 0.5));
+        knob_ch_ce5_high =
+            late_knob("chorus", "ce5High",
+                      new KnobWidget("High Cut", CHORUS_HIGH_CUT_MIN, CHORUS_HIGH_CUT_MAX,
+                                     CHORUS_HIGH_CUT_DEFAULT, "Hz"),
+                      [this](double v) {
+                          engine->get_chorus().set_high_cut_hz(static_cast<float>(v));
+                      });
+        knob_ch_ce5_high->set_log_taper(true);
+        knob_ch_ce5_high->set_value_formatter(hz_label(-(CHORUS_HIGH_CUT_MAX - 1.0)));
         add_detail_row(col, {knob_ch_ce5_low, knob_ch_ce5_high});
         Theme::tag_card(col, "chorus");
 
@@ -3194,16 +3201,16 @@ void MainWindow::restore_session_state() {
     // A session from before preset version 3: the Tremolo's Depth and Wave were positions on
     // the TR-2's knobs.
     // … from before version 5 the Chorus's Depth and Mix were positions on the CE-5's knobs,
-    if (s.value("version", 2).toInt() < 5 &&
-        (s.contains("chorus/depth") || s.contains("chorus/mix"))) {
+    // from before version 6 its Low and High too,
+    if (const int saved = s.value("version", 2).toInt(); saved < 6) {
         QJsonObject chorus;
-        for (const char* key : {"depth", "mix"}) {
+        for (const char* key : {"depth", "mix", "ce5Low", "ce5High"}) {
             if (s.contains(QString("chorus/") + key)) {
                 chorus[key] = s.value(QString("chorus/") + key).toDouble();
             }
         }
         chorus =
-            PresetSerializer::upgrade(QJsonObject{{"version", 4}, {"chorus", chorus}})["chorus"]
+            PresetSerializer::upgrade(QJsonObject{{"version", saved}, {"chorus", chorus}})["chorus"]
                 .toObject();
         for (auto it = chorus.begin(); it != chorus.end(); ++it) {
             s.setValue("chorus/" + it.key(), it.value().toDouble());

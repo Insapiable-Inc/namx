@@ -329,7 +329,9 @@ pedal's range, not its knobs' positions: Depth 0–100 %, linear in the sweep's 
 7:00, where it still sounds, to +2.35), −10.8 at the centre (the pedal's 12:00). Presets and
 sessions from before version 5 are converted (`ce5::depth_from_pedal`, `level_db_from_pedal`;
 `render_ce5` takes the pedal's positions through the same functions, and the scores above are
-unchanged through it). The clips stay. **Stereo is no longer the pedal's**: its chorus on one
+unchanged through it). Low and High are cut frequencies in Hz (preset version 6): where the
+chorus is 3 dB down, 50 Hz (Off) to 771 Hz and 640 Hz to 20 kHz (Off), log; under 103 Hz the
+Low Cut is the pedal's 3:00-to-5:00 stretch, a shelf only 0 to 6 dB deep. The clips stay. **Stereo is no longer the pedal's**: its chorus on one
 side and dry on the other is lopsided and only a chorus once two speakers mix in the room;
 NAM-X's is the mono pedal on each side, the right side's sweep half a cycle behind. Mono is the
 pedal's mono output, one chorus voice.

@@ -4,8 +4,8 @@
 //
 //   render_ce5 ELEVEL RATE_HZ DEPTH LOW HIGH < mono.f32 > two.f32
 //
-// ELEVEL, DEPTH, LOW, HIGH: the pedal's knobs, 0–1 of their rotation (7:00–5:00); ELEVEL and
-// DEPTH are turned into NAM-X's Level (dB) and Depth (%). RATE_HZ: the sweep's rate as measured
+// ELEVEL, DEPTH, LOW, HIGH: the pedal's knobs, 0–1 of their rotation (7:00–5:00); they are
+// turned into NAM-X's Level (dB), Depth (%) and Low and High Cut (Hz). RATE_HZ: the sweep's rate as measured
 // on the take (NAM-X's Rate is in Hz). The sweep starts at its top with the first sample: put
 // silence before the signal to place it. Input: raw float32 mono at 48 kHz in NAM-X's scale;
 // output interleaved: the chorus alone (the mono output minus the dry: the pedal's OUTPUT A
@@ -31,8 +31,8 @@ int main(int argc, char** argv) {
     chorus.set_level_db(namx::ce5::level_db_from_pedal(std::strtof(argv[1], nullptr)));
     chorus.set_rate_hz(std::strtof(argv[2], nullptr));
     chorus.set_depth_pct(100.0f * namx::ce5::depth_from_pedal(std::strtof(argv[3], nullptr)));
-    chorus.set_low_pct(100.0f * std::strtof(argv[4], nullptr));
-    chorus.set_high_pct(100.0f * std::strtof(argv[5], nullptr));
+    chorus.set_low_cut_hz(namx::ce5::low_hz_from_pedal(std::strtof(argv[4], nullptr)));
+    chorus.set_high_cut_hz(namx::ce5::high_hz_from_pedal(std::strtof(argv[5], nullptr)));
     std::vector<float> in;
     float buf[4096];
     size_t got;
