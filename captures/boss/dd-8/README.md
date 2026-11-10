@@ -573,6 +573,12 @@ waveforms at four repeats):
 - **The loop's latency is 16.5 samples**, not 17 (the bursts' second repeat after the first:
   16.44 at 1 kHz, 16.57 at 300 Hz). With 16 + the loop low-pass's quarter sample the model's
   repeats stay on the pedal's through a Feedback 3:00 take ([Standard](2026-11-10-loop/fit/loop-standard-feedback-0300-stabs.png)).
+  The marker chirp had read 17: with 17 the takes at Feedback 12:00 subtract 4–10 dB better
+  (Warm −30 against −20) and those at 3:00 worse (Standard −2.5 against −12.5), with 16 the other
+  way: the true figure is between, and a little longer for the highs than for the lows. Per pass
+  the pedal also loses what a two-sample average loses (−0.3 dB at 4 kHz, −0.9 at 6.3, −1.4 at
+  8, −2.4 at 10), whose delay is half a sample: it may simply read its line half-way between
+  samples. The model keeps 16 and its one-pole (the same loss at any sample rate).
 - **The model read the line between samples by a straight line**, losing treble on every pass
   whenever the delay wasn't a whole number of samples (half a sample: 0.7 dB at 6 kHz a pass),
   and a Time change left the read a few samples short of its target for good (the glide's last
