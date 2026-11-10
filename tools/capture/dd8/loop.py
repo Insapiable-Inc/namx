@@ -3,15 +3,17 @@ through NAM-X's processor (render_dd8) at the take's mode, the delay measured on
 Level and Feedback set to what the pedal did (the repeats' level under the signal, the fade
 after it), then the repeats alone (output minus the bypass chain's dry) compared as waveforms.
 
-  dd8/loop.py [SESSION] [TAKE…]     (default captures/boss/dd-8/2026-11-10-loop, every take)
+  dd8/loop.py [SESSION] [TAKE…] [--plot]   (default captures/boss/dd-8/2026-11-10-loop, every take;
+                                            --plot: SESSION/fit/loop-TAKE.png)
 
-  residual   model − pedal re the pedal, repeats alone, dB (−20: the two subtract to a tenth)
+  residual   model − pedal re the pedal, repeats alone, dB (−20: the two subtract to a tenth), after
+             sliding the model by the fraction of a sample the pedal's delay is off a whole one
   level      the model's repeats re the pedal's, dB rms, before the trims (knobs as read)
   trims      what the model's Level and Feedback were moved by, in degrees of the knob
 
 Run from the repository root with build-dd8/render_dd8 built."""
 import json, os, pathlib, subprocess, sys
-import numpy as np, scipy.signal, soundfile
+import numpy as np, scipy.optimize, scipy.signal, soundfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import scorecard, signals
 
@@ -93,15 +95,93 @@ def compare(session, name, h, trim=True):
                 feedback = min(1.0, feedback + (target - got) / (22.0 if feedback > 0.65 else 17.0))
             model = scorecard.through(h, render(fed, meta, period / RATE * 1000, level, feedback)) - dry
     a = meta["signal_start"]
+    # The pedal's delay isn't a whole number of samples and the model's is: slide the model's
+    # repeats by the fraction of a sample (one shift for the whole take) that matches best.
+    spectrum, k = np.fft.rfft(model), np.arange(len(model) // 2 + 1) / len(model)
+    slid = lambda shift: np.fft.irfft(spectrum * np.exp(-2j * np.pi * k * shift), len(model))
+    error = lambda shift: np.mean((slid(shift) - wet)[a:] ** 2)
+    shift = scipy.optimize.minimize_scalar(error, bounds=(-1.5, 1.5), method="bounded").x
+    model = slid(shift)
     residual = 10 * np.log10(np.mean((model - wet)[a:] ** 2) / np.mean(wet[a:] ** 2))
     return dict(meta=meta, wet=wet, model=model, dry=dry, period=period, residual=residual, as_read=as_read,
                 level_deg=(level - POSITION[s["Level"]]) * 300, feedback_deg=(feedback - POSITION[s["Feedback"]]) * 300,
                 fade_pedal=target, fade_model=fade(model, body.stop + RATE // 20, period, floor))
 
 
+BANDS = [100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000]
+
+
+def band_map(x, hop):
+    out = []
+    for c in BANDS:
+        sos = scipy.signal.butter(3, [c / 2 ** (1 / 6), c * 2 ** (1 / 6)], "bandpass", fs=RATE, output="sos")
+        y = scipy.signal.sosfilt(sos, x)
+        n = len(y) // hop
+        out.append(10 * np.log10(np.mean(y[:n * hop].reshape(n, hop) ** 2, axis=1) + 1e-16))
+    return np.array(out)
+
+
+def plot(session, r):
+    """The repeats alone, pedal and model: envelopes, the level per third octave and 20 ms (the
+    pedal's, and model − pedal), and the two waveforms at the first repeat and at a late one."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    meta, wet, model, T = r["meta"], r["wet"], r["model"], r["period"]
+    a = meta["signal_start"] - RATE // 10
+    w, m = wet[a:], model[a:]
+    t = np.arange(len(w)) / RATE
+    smooth = scipy.signal.butter(2, 40, fs=RATE, output="sos")
+    env = lambda x: 20 * np.log10(np.maximum(scipy.signal.sosfiltfilt(smooth, np.abs(x)), 1e-7))
+    fig = plt.figure(figsize=(17, 19))
+    grid = fig.add_gridspec(5, 2)
+    ax = fig.add_subplot(grid[0, :])
+    ax.plot(t, env(w), lw=0.8, label="pedal")
+    ax.plot(t, env(m), lw=0.8, label="model")
+    ax.set_ylim(env(w).max() - 80, env(w).max() + 3)
+    ax.grid(alpha=0.3)
+    ax.legend()
+    ax.set_title(f"{meta['take']}: the repeats alone (output − dry), envelope dB — residual {r['residual']:.1f} dB, "
+                 f"Level {r['level_deg']:+.1f}°, Feedback {r['feedback_deg']:+.1f}°")
+    hop = int(0.02 * RATE)
+    P, M = band_map(w, hop), band_map(m, hop)
+    tt = np.arange(P.shape[1]) * 0.02
+    top = P.max()
+    ax = fig.add_subplot(grid[1, :])
+    im = ax.pcolormesh(tt, np.arange(len(BANDS)), P, vmin=top - 70, vmax=top, cmap="magma", shading="auto")
+    ax.set_yticks(range(0, len(BANDS), 2))
+    ax.set_yticklabels(BANDS[::2])
+    ax.set_title("pedal: third octaves × 20 ms")
+    plt.colorbar(im, ax=ax)
+    d = M - P
+    d[(P < top - 65) & (M < top - 65)] = np.nan
+    ax = fig.add_subplot(grid[2, :])
+    im = ax.pcolormesh(tt, np.arange(len(BANDS)), d, vmin=-8, vmax=8, cmap="RdBu_r", shading="auto")
+    ax.set_yticks(range(0, len(BANDS), 2))
+    ax.set_yticklabels(BANDS[::2])
+    ax.set_title("model − pedal, dB (red: the model louder)")
+    plt.colorbar(im, ax=ax)
+    e = np.abs(scipy.signal.hilbert(w))
+    first = int(np.argmax(e[:len(e) // 2] > 0.5 * e.max()))
+    spots = [first, first + T, first + 4 * T, min(first + 20 * T, len(w) - RATE // 10 - 1)]
+    for k, s0 in enumerate(spots):
+        ax = fig.add_subplot(grid[3 + k // 2, k % 2])
+        seg = slice(max(s0 - 480, 0), max(s0 - 480, 0) + 2400)
+        ax.plot(t[seg], w[seg], lw=0.8, label="pedal")
+        ax.plot(t[seg], m[seg], lw=0.8, label="model", alpha=0.85)
+        ax.set_title(f"waveforms at {t[seg][0]:.2f} s")
+        ax.legend()
+    plt.tight_layout()
+    out = pathlib.Path(session) / "fit"
+    out.mkdir(exist_ok=True)
+    plt.savefig(out / f"loop-{meta['take']}.png", dpi=62)
+    plt.close(fig)
+
+
 def main():
     session = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "captures/boss/dd-8/2026-11-10-loop")
-    names = sys.argv[2:]
+    draw = "--plot" in sys.argv
+    names = [a for a in sys.argv[2:] if a != "--plot"]
     _, played, pedal, _ = scorecard.load(session, "bypass-stabs")
     h = scorecard.chain_filter(played, pedal)
     takes = sorted((json.loads(p.read_text()) for p in session.glob("*.json") if p.name != "rig.json"),
@@ -111,6 +191,8 @@ def main():
         if meta["bypass"] or (names and meta["take"] not in names):
             continue
         r = compare(session, meta["take"], h)
+        if draw:
+            plot(session, r)
         print(f"{meta['take']:34s} {r['period'] / RATE * 1000:7.2f}  {r['residual']:9.1f}  {r['as_read']:+11.2f}"
               f"     {r['level_deg']:+6.1f} {r['feedback_deg']:+6.1f}            {r['fade_pedal']:+7.2f} {r['fade_model']:+7.2f}")
 

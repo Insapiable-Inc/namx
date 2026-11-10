@@ -566,11 +566,54 @@ model's Level and Feedback agree with the pedal's knobs as read within about 3°
 **The Feedback 5:00 bursts**: Standard and Tape repeat a square wave at the ceiling for the whole
 16 s (the line full, the clip on the way out); Analog's repeats stay rounder and lower.
 
-**Not analysed yet**: Tape and Mod as waveforms (their probe takes: the wow and the sweep moment
-by moment), Warm's sweep with Feedback, the Feedback 3:00 takes in detail (Tape's line: hard or
-soft), the 5:00 bursts against the model. Known and open: the model reads the line by linear
-interpolation, so a delay that isn't a whole number of samples loses a little treble on every
-pass, which the pedal doesn't.
+**The rest of the session, with plots** (`dd8/loop.py --plot` → `2026-11-10-loop/fit/loop-TAKE.png`:
+the repeats alone, pedal and model — envelopes, level per third octave and 20 ms, the difference,
+waveforms at four repeats):
+
+- **The loop's latency is 16.5 samples**, not 17 (the bursts' second repeat after the first:
+  16.44 at 1 kHz, 16.57 at 300 Hz). With 16 + the loop low-pass's quarter sample the model's
+  repeats stay on the pedal's through a Feedback 3:00 take ([Standard](2026-11-10-loop/fit/loop-standard-feedback-0300-stabs.png)).
+- **The model read the line between samples by a straight line**, losing treble on every pass
+  whenever the delay wasn't a whole number of samples (half a sample: 0.7 dB at 6 kHz a pass),
+  and a Time change left the read a few samples short of its target for good (the glide's last
+  steps fall under a float's resolution). Now: a steady delay is a whole number of samples, the
+  glide arrives, and a moving read (Mod, Tape, a turning knob) goes through four samples.
+- **Per pass, Standard and Warm are the model's within 0.03 dB up to 2 kHz** (the tail at
+  Feedback 3:00, band by band; 0.1 dB at 4 kHz), and Warm's loop is Standard's: its tilt is on
+  the output, ahead of the clip (its sweep: flat per pass). Analog's tail was 0.08 dB a pass slow
+  below 800 Hz (3 dB after 40 repeats): a −0.08 dB shelf in its feedback chain.
+- **Standard's and Warm's tone refitted through the 170 ms window**: October's 21 ms one had
+  their lows 1 dB high too (Standard's +1.9 dB peak at 60 Hz is +0.3 dB; Warm's lift +1.8 dB,
+  not +2.8). Both now within 0.05 dB of the sweeps, 45 Hz – 10 kHz.
+- **Mod's sweep, from the probe tone under the guitar**: the delay moves ±0.630 ms at 1.514 Hz
+  (the model had ±0.62 at 1.51), a sine within 17 µs rms (a trace of second harmonic), centred
+  one sample under Standard's delay (the bursts' arrivals fit that to 0.02 samples).
+- **Tape's wow is not a sine**: from its probe the delay wanders by about ±0.8 ms over 12 s in
+  irregular stretches of a few tenths of a second, no steady 0.5 Hz in it. The model's regular
+  ±0.4 ms sine at 0.53 Hz is a stand-in with October's pitch deviation (1.65 cents rms): left as
+  it is, the difference is in the character of a small wobble.
+- **Tape's line is hard**, like Standard's: 2 dB over the reference fits its ladders within
+  0.35 dB and its pulse through the Feedback 3:00 takes within 1 dB; a soft one is worse.
+  Analog's soft line (−2.0 dB, 4.3) holds on both of its tests (the pulse within 1.7 dB over 55
+  repeats at full level, 0.7 dB with the guitar 12 dB down).
+- **Feedback 5:00** ([plot](2026-11-10-loop/fit/feedback-0500.png)): Standard's repeats get
+  squarer for ~30 passes (the loop 0.07 dB over unity, growing into the line's limit): the map's
+  5:00 is +0.07 now (was +0.02, and the model's stayed as they started). Tape's and Analog's
+  match the model's (Tape: peak −26.6 / −26.9 dBFS, the same brightness throughout).
+- **The dry path is the same in every mode** (0.00 dB, 0° against bypass up to 10 kHz, on the
+  first sound of each take).
+
+Waveform against waveform, the repeats alone (the model slid by the fraction of a sample the
+pedal's delay is off a whole one): the 1 kHz ladders −24 dB (Standard) and −23 (Warm), the quiet
+stabs −22 (Analog) and −16 (Warm), Feedback 3:00 −8 to −9 (Standard, Warm). The 300 Hz ladders
+are worse (−8 to −18): the pedal's lows arrive a sample earlier than its mids (a DC-blocking
+high-pass's phase, about 11 Hz), which the model doesn't have. Mod and Tape don't subtract (the
+sweep's phase would have to be placed to a degree; Tape's wander can't be).
+
+Small and left: with Analog at Feedback 3:00 and full level the pedal adds a little broadband
+grit above 4 kHz while a loud stab plays over the ringing repeats (−40 dB re the stab; not at
+−12 dB, not in Standard); Mod's sweep has that trace of second harmonic; changing Mode clears
+the pedal's line (NAM-X keeps the repeats).
 
 ## Stereo: a first look (2026-11-10)
 

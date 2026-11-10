@@ -111,7 +111,7 @@ private:
         // Read before this sample's push(), so "d samples ago" is d - 1 behind the
         // newest sample in the line.
         float read(float delay_samples) const {
-            return samples.interpolate(delay_samples - 1.0f);
+            return samples.interpolate_cubic(delay_samples - 1.0f);
         }
         void push(float x) {
             samples.push(x);

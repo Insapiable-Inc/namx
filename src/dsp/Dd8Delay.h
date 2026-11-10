@@ -50,11 +50,12 @@ constexpr float REFERENCE_DBFS = -6.0f;
 constexpr float OUT_CEILING_DB = 1.2f;
 
 // Every pass round the loop takes this much longer than the first repeat's delay: the
-// pedal's repeats come at T, 2T + 17 samples, 3T + 34… (48 kHz; the same at Time 9:00,
-// 12:00 and 3:00, in Standard, Warm and Tape — its feedback path's own latency). Without
-// it the model's later repeats run ahead and overlap each other and the dry differently
-// (2026-11-10; the model's loop low-pass is the other 0.25 sample).
-constexpr float FEEDBACK_DELAY_MS = 0.349f;
+// pedal's repeats come at T, 2T + 16.5 samples, 3T + 33… (48 kHz; the same at Time 9:00,
+// 12:00 and 3:00, in Standard, Warm and Tape — its feedback path's own latency; 16.44 and
+// 16.57 samples on the loop session's bursts at 1 kHz and 300 Hz). Without it the model's
+// later repeats run ahead and overlap each other and the dry differently. Here 16 samples
+// at 48 kHz; the model's loop low-pass adds a quarter of one.
+constexpr float FEEDBACK_DELAY_MS = 0.339f;
 
 // The positions the knob maps are measured at: 9:00, 12:00, 3:00, 5:00 (fraction of the
 // rotation). At 7:00 both Level and Feedback are off.
@@ -103,13 +104,14 @@ constexpr Chain ANALOG_LOOP{{
 }};
 constexpr FilterSection ANALOG_AFTER{FilterKind::LOW_PASS, 2987.6f, 0.7675f, 0.0f};
 
-// The first repeat's tone, re 1 kHz: flat to 4 kHz, −2.2 dB at 8 kHz, −28.9 dB at 16 kHz,
-// +1.9 dB at 63 Hz (within 0.07 dB per third octave). The voicings' chains were refitted
-// 2026-10-29 (tools/capture/fit_voicings.py) when the study's dry reference was corrected.
+// The first repeat's tone, re 1 kHz: +0.3 dB below 150 Hz, flat to 3 kHz, −0.6 dB at 5 kHz,
+// −2.1 dB at 8 kHz, −5.5 dB at 10 kHz (within 0.05 dB, 45 Hz – 10 kHz). Refitted 2026-11-11
+// through a 170 ms window (October's 21 ms one read the lows 1 dB high: a +1.9 dB peak at
+// 60 Hz that the guitar takes showed as 0.6 dB too much at 100 Hz).
 constexpr Chain STANDARD_OUT{{
-    {FilterKind::LOW_PASS, 13461.9f, 0.300f, 0.0f},
-    {FilterKind::LOW_PASS, 8461.5f, 1.311f, 0.0f},
-    {FilterKind::PEAK, 59.7f, 0.796f, 1.89f},
+    {FilterKind::LOW_PASS, 9038.2f, 0.5663f, 0.0f},
+    {FilterKind::LOW_PASS, 10163.7f, 1.0718f, 0.0f},
+    {FilterKind::LOW_SHELF, 651.5f, 0.5f, 0.37f},
     {},
 }};
 
@@ -117,8 +119,9 @@ constexpr Chain STANDARD_OUT{{
 // loop session: on one knob setting the three fade alike, −7.4 dB at 12:00 and −0.82 at 3:00;
 // October's separate values were three hands). Analog is 0.4 dB under it at 1 kHz (its hump
 // 1.1 over that), Tape 0.85 over: at 5:00 Tape's loop is over unity and rings up at its
-// 1.2 kHz peak, as the pedal's does.
-constexpr std::array<float, 4> FEEDBACK_DB{-12.2f, -7.45f, -0.82f, 0.02f};
+// 1.2 kHz peak, as the pedal's does. At 5:00 the three are 0.07 dB over unity: a burst's
+// repeats grow into the line's limit and come out squarer and squarer over ~30 passes.
+constexpr std::array<float, 4> FEEDBACK_DB{-12.2f, -7.45f, -0.82f, 0.07f};
 
 constexpr float LOOP_LOW_PASS_HZ = 13000.0f; // −1.4 dB at 8 kHz per pass
 
@@ -140,10 +143,14 @@ constexpr Voicing ANALOG{
     .line_db = -2.0f,
     .line_knee = 4.3f,
     .advance_ms = 0.2444f,
-    .feedback_db = {-12.6f, -7.87f, -1.17f, 0.4f},
+    .feedback_db = {-12.6f, -7.87f, -1.17f, -0.33f},
     .loop = ANALOG_LOOP,
     .post = {{ANALOG_AFTER, {}, {}, {}}},
-    .feedback = {{ANALOG_AFTER, {FilterKind::HIGH_PASS_1, 102.7f, 0.707f, 0.0f}, {}, {}}},
+    .feedback = {{ANALOG_AFTER,
+                  {FilterKind::HIGH_PASS_1, 102.7f, 0.707f, 0.0f},
+                  {FilterKind::LOW_SHELF, 1100.0f, 0.7f,
+                   -0.08f}, // the tail at Feedback 3:00: 0.08 dB a pass
+                  {}}},
 };
 
 // A band: the first repeat −14.2 / −8.4 / −1.9 dB at 63 / 100 / 200 Hz, flat to 2 kHz,
@@ -156,7 +163,7 @@ constexpr Voicing ANALOG{
 // level wobble is left out (its phase against the wow is unknown).
 constexpr Voicing TAPE{
     .repeat_db = 7.9f,
-    .feedback_db = {-11.35f, -6.6f, -0.03f, 0.87f},
+    .feedback_db = {-11.35f, -6.6f, -0.03f, 0.92f},
     .loop = {{{FilterKind::LOW_PASS, 3957.9f, 0.5941f, 0.0f}, {}, {}, {}}},
     .out = {{
         {FilterKind::HIGH_PASS, 136.1f, 0.5476f, 0.0f},
@@ -176,15 +183,17 @@ constexpr Voicing TAPE{
     .flutter_ms = 0.0093f,
 };
 
-// Standard with a warm tilt: +2.4–3.5 dB below 250 Hz, −2.1 dB at 4 kHz, −4.8 dB at 8 kHz,
-// −17.6 dB at 16 kHz (within 0.3 dB), 1.6 dB quieter, the clip 1.6 dB later.
+// Standard with a warm tilt ahead of the clip (so low notes clip sooner than high ones, as
+// the pedal's ladders show): +1.8 dB below 200 Hz, −2.1 dB at 4 kHz, −4.8 dB at 8 kHz
+// (within 0.05 dB; its sweep of 2026-11-11 through a 170 ms window — October read the lows
+// 1 dB high), 1.6 dB quieter. Its loop is Standard's: the tilt isn't in it.
 constexpr Voicing WARM{
     .repeat_db = 2.85f,
     .feedback_db = FEEDBACK_DB,
     .out = {{
-        {FilterKind::LOW_SHELF, 649.4f, 0.389f, 4.62f},
-        {FilterKind::LOW_PASS, 10615.1f, 0.536f, 0.0f},
-        {FilterKind::LOW_PASS, 20503.9f, 0.396f, 0.0f},
+        {FilterKind::LOW_SHELF, 913.7f, 0.4933f, 3.29f},
+        {FilterKind::LOW_PASS, 9895.1f, 0.5390f, 0.0f},
+        {FilterKind::LOW_PASS, 23520.0f, 0.4006f, 0.0f},
         {},
     }},
     .loop_low_pass_hz = LOOP_LOW_PASS_HZ,
@@ -198,8 +207,8 @@ constexpr Voicing MOD{
     .feedback_db = FEEDBACK_DB,
     .out = STANDARD_OUT,
     .loop_low_pass_hz = LOOP_LOW_PASS_HZ,
-    .lfo_hz = 1.51f,
-    .lfo_ms = 0.62f,
+    .lfo_hz = 1.514f,
+    .lfo_ms = 0.63f,
 };
 
 inline float db_to_gain(float db) {

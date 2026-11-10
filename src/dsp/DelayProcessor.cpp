@@ -62,7 +62,9 @@ void DelayProcessor::reset() {
 
 float DelayProcessor::glide(int line, float target) {
     float& d = del_now[line];
-    d = d < 0.0f ? target : d + (target - d) * glide_k; // exact once it has arrived
+    // Within half a sample it has arrived: left to the one-pole it would stall a few samples
+    // short (the step falls under a float's resolution) and read between samples for good.
+    d = d < 0.0f || std::abs(target - d) < 0.5f ? target : d + (target - d) * glide_k;
     return d;
 }
 
@@ -100,6 +102,12 @@ DelayProcessor::Block DelayProcessor::block_settings() const {
     b.del_r = is_stereo_mode()
                   ? std::clamp(right_ms.load() * fs / 1000.0f - advance, 1.0f + mod_depth, max_d)
                   : b.del_l;
+    if (mod_depth == 0.0f) {
+        // A steady delay is a whole number of samples: nothing is read between samples, so a
+        // repeat loses no treble to the reading however many times it goes round.
+        b.del_l = std::round(b.del_l);
+        b.del_r = std::round(b.del_r);
+    }
     return b;
 }
 
