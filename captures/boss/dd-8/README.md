@@ -354,6 +354,64 @@ them.
 So Shimmer is a delay feeding an octave-up diffuser: a reverb-style effect. Not pursued
 further (2026-10-27): NAM-X's Reverb and Delay Shimmers cover that ground.
 
+## On guitar: the focused reamp (2026-11-09)
+
+Session [`2026-11-09-focused/`](2026-11-09-focused/) (16 takes; the adapter, OUTPUT A alone, the
+CARRYOVER switch on; plan `tools/capture/plans/dd-8-focused.json`): the DI dataset's stabs (short
+chords, each followed by nearly two seconds of silence) through Standard, Analog, Tape, Warm and
+Mod. NAM-X's processor is rendered from each take's played signal (`tools/capture/render_dd8.cpp`:
+the take's mode, the delay measured on the take, Mix and Feedback at the pedal's Level and
+Feedback positions) and compared repeat by repeat (`tools/capture/dd8/repeats.py`: each stab's
+1st, 2nd and 3rd repeat per third-octave band re the stab itself, so the difference is the wet's
+alone) and as a whole (`dd8/focused.py`: the marker's first repeat, the decay per repeat after the
+guitar stops, the scorecard). Nothing was changed in the models.
+
+**Standard, Warm and Mod: the tone is right, the levels a little hot.** Model − pedal on the first
+repeat, 100 Hz to 6.3 kHz:
+
+| Mode (Level 12:00, Feedback 12:00) | first repeat re the dry, pedal | model − pedal | per repeat, pedal / model |
+|---|---|---|---|
+| Standard | −10.0 dB, flat | +1.1 dB (+1.7 at 100 Hz, +0.8 at 6.3 kHz) | −7.44 / −7.11 dB |
+| Warm | −10.6 dB falling to −14.1 at 6.3 kHz | +1.9 dB (+2.5 to +1.3) | −7.45 / −7.50 |
+| Mod | −10.6 dB, flat | +1.7 dB (+2.3 to +0.8) | −7.43 / −7.50 |
+
+Standard at Level 9:00: +0.6 dB; at Level 5:00: 0.0 (±0.5 to 2.5 kHz). The Level knob is steep
+around 12:00 (20 dB between 9:00 and 12:00: 1.1 dB is 5° of it) and so is Feedback (0.35 dB per
+repeat is 6°): the hand, mostly. Warm's and Mod's extra 0.6–0.8 dB over Standard's is theirs.
+Time: 176.6 ms at 9:00, 378.6–385.6 at 12:00 (set twice), 593.6 at 3:00.
+
+**The level's effect on the tone is reproduced.** At full level the pedal's first repeat is flat
+(−10.0 dB at 4 kHz); with the input 12 dB down it is 1.8 dB brighter there (−8.2), and at Level
+5:00 the loud repeat loses its top (+4.6 dB at 250 Hz, −2.0 at 4 kHz, −3.2 at 6.3 kHz): the clip
+flattening the picks' attacks. The model follows within 0.8 dB in all three.
+
+**Analog: the loop has a shape the model lacks.** Per pass round the loop (the 2nd repeat against
+the 1st, Feedback 12:00), the pedal loses 11.8 dB at 100 Hz, 10.4 at 160, 9.8 at 250, 9.2 at 400,
+8.7 at 630, 8.0 at 1 kHz, **7.0 at 1.6 kHz**, 8.5 at 2.5 kHz, 11.5 at 4 kHz: a slope of about
+1.2 dB per octave up to a hump at 1.6 kHz, then the low-pass. The model's loop is flat (−7.9 dB)
+up to 1.6 kHz. So the model's repeats keep their bass: +3.1 dB at 100 Hz on the first repeat,
++6.8 on the second, +10.3 on the third (+1.8, +1.8, +1.9 at 1 kHz). At **Feedback 3:00** it is
+plain to hear: the pedal's repeats thin to a midrange that hardly dies (−0.25 dB per repeat at
+1.6 kHz, −4.9 at 100 Hz; the whole take rings on at −0.17 dB per repeat) where the model fades
+evenly (−1.4 dB per repeat). The first repeat's own tone has the same hump (−10.5 dB at 100 Hz,
+−8.3 at 1.6 kHz, −18.8 at 4 kHz; the model +3.1, +0.9, +4.4 over it).
+
+**Tape: its band is inside the loop, and narrower than the model's.** The study had it on the
+output (the loop placement was unmeasured). First repeat, pedal: −14.6 dB at 100 Hz, −9.1 at 250,
+−7.2 at 1 kHz, −10.5 at 4 kHz, −14.8 at 6.3 kHz; the model is +5.7, +4.9, +1.8, +3.8, +4.1 over
+it. Per pass the pedal loses 8.7 dB at 100 Hz, 8.1 at 250, 6.8 at 1 kHz, 7.9 at 2.5 kHz, 10.2 at
+4 kHz, 12.5 at 6.3 kHz; the model 6.7 to 7.6 across: each of the pedal's repeats is narrower than
+the last, the model's are all alike (the third repeat: +9.7 dB at 100 Hz, +9.6 at 4 kHz).
+
+The scorecard (third-octave bands in 50 ms windows over the whole take, rms): Standard 2.0 dB
+(the lead excerpt, held out: 1.3), Warm 1.7, Mod 1.6 — nearly all of it the level above —
+Analog 5.8 (16 at Feedback 3:00), Tape 6.9.
+
+What a refit would take, from these same takes: Analog's loop a tilt and a 1.6 kHz hump (its
+Feedback map then read at the hump, not at 1 kHz); Tape's band moved into the loop and narrowed;
+Warm's and Mod's first-repeat level down 0.7 dB. Not done: the DD-8 types were approved by ear
+as they are.
+
 ## Stereo: a first look (2026-11-10)
 
 Sessions [`2026-11-10-stereo/`](2026-11-10-stereo/) (24 takes: INPUT A fed, OUTPUT A on input 2 and
