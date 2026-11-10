@@ -301,17 +301,17 @@ def body(spec, rate):
         if {"start", "seconds"} & spec.keys():
             first = int(spec.get("start", 0) * rate)
             x = x[first:first + int(body_seconds(spec) * rate)].copy()
-            fade = np.linspace(0, 1, int(FADE_SECONDS * rate))
-            x[:len(fade)] *= fade
-            x[-len(fade):] *= fade[::-1]
+            ramp = np.linspace(0, 1, int(FADE_SECONDS * rate))
+            x[:len(ramp)] *= ramp
+            x[-len(ramp):] *= ramp[::-1]
         if "probe" in spec:
             probe = spec["probe"]
             if probe.keys() != {"freq", "level_db"}:
                 raise ValueError("a probe needs freq and level_db")
             tone = np.sin(2 * np.pi * probe["freq"] * np.arange(len(x)) / rate)
-            fade = np.linspace(0, 1, int(FADE_SECONDS * rate))
-            tone[:len(fade)] *= fade
-            tone[-len(fade):] *= fade[::-1]
+            ramp = np.linspace(0, 1, int(FADE_SECONDS * rate))
+            tone[:len(ramp)] *= ramp
+            tone[-len(ramp):] *= ramp[::-1]
             x = x + tone * 10 ** ((probe["level_db"] - spec.get("level_db", 0)) / 20)
         return x
     if kind == "plucks":
