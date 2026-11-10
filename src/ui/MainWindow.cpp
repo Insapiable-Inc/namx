@@ -1566,7 +1566,23 @@ void MainWindow::setup_ui() {
                       });
         knob_ch_ce5_high->set_log_taper(true);
         knob_ch_ce5_high->set_value_formatter(hz_label(-(CHORUS_HIGH_CUT_MAX - 1.0)));
-        add_detail_row(col, {knob_ch_ce5_low, knob_ch_ce5_high});
+        // A trial (2026-11-10): the right side's sweep half, a quarter or an eighth of a cycle
+        // behind the left's, for the user to pick one by ear; then this knob goes.
+        knob_ch_spread = late_knob("chorus", "stereoOffset",
+                                   new KnobWidget("Offset", 0.0, 2.0, 0.0, ""), [this](double v) {
+                                       static constexpr float CYCLES[] = {0.5f, 0.25f, 0.125f};
+                                       engine->get_chorus().set_stereo_offset(
+                                           CYCLES[std::clamp<long>(std::lround(v), 0, 2)]);
+                                   });
+        knob_ch_spread->set_snap(1.0);
+        knob_ch_spread->set_scroll_step(1.0);
+        knob_ch_spread->set_value_formatter([](double v) {
+            static const char* const NAMES[] = {"1/2 cycle", "1/4 cycle", "1/8 cycle"};
+            return QString(NAMES[std::clamp<long>(std::lround(v), 0, 2)]);
+        });
+        knob_ch_spread->setToolTip("Stereo only: how far the right side's sweep runs behind the "
+                                   "left's. A trial knob, to choose one by ear");
+        add_detail_row(col, {knob_ch_ce5_low, knob_ch_ce5_high, knob_ch_spread});
         Theme::tag_card(col, "chorus");
 
         fx_cols[&engine->get_chorus()] = col;

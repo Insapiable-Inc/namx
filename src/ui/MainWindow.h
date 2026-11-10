@@ -374,6 +374,7 @@ private:
     KnobWidget* knob_ch_mix = nullptr;
     KnobWidget* knob_ch_ce5_low = nullptr;
     KnobWidget* knob_ch_ce5_high = nullptr;
+    KnobWidget* knob_ch_spread = nullptr; // a trial: the stereo offset, until one is picked
 
     ToggleSwitch* sw_tremolo_enable = nullptr;
     ToggleSwitch* sw_tremolo_stereo = nullptr;
