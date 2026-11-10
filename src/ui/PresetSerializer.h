@@ -42,7 +42,9 @@ struct Applied
 };
 
 // Newest schema this build reads and writes.
-inline constexpr int VERSION = 2;
+// 3 (2026-11-09): the Tremolo's Depth and Wave are plain curves over the TR-2's range; until
+// then they were positions on its knobs (`upgrade` converts).
+inline constexpr int VERSION = 3;
 
 // Checks that `obj` is a preset this build can apply, before anything changes:
 // a supported `version` (absent = v1), at least one known setting, and the right
@@ -55,7 +57,8 @@ expected<void, QString> validate(const QJsonObject& obj, const ParamRegistry& pa
 // same keys): the Delay's `rightRatio` (R Time as a % of Time, until 2026-10-12) becomes
 // `rightTime` in ms and `rightSyncNote` (the note nearest that share of the Time note); the
 // Reverb's own Plate, Hall and Room (`type` 0–2, until 2026-11-03) become the RV-6's; the
-// Equalizer's sliders on the GE-7's printed scale (until 2026-11-09) become dB.
+// Equalizer's sliders on the GE-7's printed scale (until 2026-11-09) become dB;
+// before version 3, the Tremolo's Depth and Wave (positions on the TR-2's knobs) become today's.
 QJsonObject upgrade(QJsonObject obj);
 
 // The Equalizer's sliders as saved until 2026-11-09 (the GE-7's printed scale), in slider

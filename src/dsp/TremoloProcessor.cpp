@@ -7,13 +7,14 @@ namespace namx
 
 TremoloProcessor::Block TremoloProcessor::block_settings() const {
     const tr2::Voicing& m = tr2::SUPPLY;
-    const float depth_fraction = depth_pct.load() / 100.0f;
+    const float rate = rate_hz.load();
+    const float depth = tr2::depth(m, depth_pct.load() / 100.0f);
     return {m,
             coefficients,
-            rate_hz.load() / static_cast<float>(sample_rate),
-            tr2::knob_map(m.wave_gain, wave_pct.load() / 100.0f),
-            tr2::knob_map(m.depth, depth_fraction),
-            tr2::knob_map(m.top, depth_fraction)};
+            rate / static_cast<float>(sample_rate),
+            tr2::wave_gain(m, wave_pct.load() / 100.0f, rate),
+            depth,
+            tr2::top(m, depth)};
 }
 
 void TremoloProcessor::process_block_mono(float* buf, size_t nframes) {
