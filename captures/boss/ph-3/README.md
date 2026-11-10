@@ -31,6 +31,68 @@ nothing was left out.
 
 ![PH-3: the static filter per mode, the 4 Stage sweep against Depth](2026-10-28/fit/ph-3.svg)
 
+## The focused session (2026-11-10): the Stage modes are chains of identical first-order stages
+
+[`2026-11-10-focused/`](2026-11-10-focused/): 38 takes (`tools/capture/plans/ph-3-focused.json`),
+the adapter, every mode. Two kinds of take: **tones** — nine quiet sines together (113 Hz to
+8.9 kHz), each one's level and phase on the output being the phaser's response at its
+frequency at every moment, folded on the sweep's rate into the whole cycle — and guitar at
+−12 dB over an 8 kHz probe. Tools: `tools/capture/render_ph3.cpp` (NAM-X's Phaser offline),
+`tools/capture/ph3/focused.py` (the tone takes against the model, plots:
+`fit/tones-TAKE.png`), `ph3/stages.py` (the structure's fit).
+
+**What the pedal is.** October fitted second-order all-pass sections and couldn't make 8 and
+10 Stage both rest and sweep right. The tones say something simpler: a "stage" is a
+first-order all-pass (90° at its corner) at the pedal's 44.1 kHz, the sweeping ones all on
+**one corner fc(t)**, dry and wet mixed equally:
+
+| Mode | Structure | Tones over the whole cycle | Standing sweep |
+|---|---|---|---|
+| 4 Stage | `g·(1 + A⁴)` — its two notches 5.83 apart, as four identical stages give (measured 5.81) | 0.2–0.6 % complex, 0.09–0.19 dB | 0.07 dB |
+| 8 Stage | six sweeping stages and **two parked at 4.35 kHz** | 0.6 %, 0.22 dB | 0.20 dB |
+| 10 Stage | six sweeping stages and **four parked at 7.65 kHz** | 1.0 %, 0.39 dB | 0.56 dB |
+| 12 Stage | a 6 Stage phaser run twice, `(g·(1 + A⁶))²` | 3.2 %, 0.90 dB | 0.47 dB |
+
+(8 or 10 identical stages: 45 %; two groups a fixed ratio apart: 35–45 %; found by letting
+every stage's corner go free per moment and watching six move together while the rest stood
+still.) Rest corners (Depth 7:00): 371.6, 638.0, 802.0, 1735.1 Hz; gain g 0.798, 0.86, 0.765,
+0.64 per pass; a first-order high-pass at 63 Hz (8 Stage: 228 Hz); latency 0.558 ms.
+
+**The sweep.** At Depth 5:00 the corner runs 84–4544 Hz (4 Stage), 279–4625 (8), 366–9766 (10),
+503–9289 (12), each along its own curve over the LFO's triangle (tabulated in `Ph3Phaser.h`;
+the rise and the fall differ by 5–15 % of the corner at most, averaged). **Depth shrinks the
+LFO's travel about the rest point and nothing else**: the corner stays on the same curve, read
+at `u = rest + D·(tri − rest)`. 4 Stage at Depth 12:00 (set by hand) gives D = 0.478 from the
+bottom of its sweep and 0.482 from the top, and that piece of the Depth-5:00 curve is its curve
+to 0.4 %. The rates: 0.6250 Hz at 12:00 (4 Stage block), 0.6854 after the knob was set again,
+0.2195 at 9:00.
+
+**The model against it** — each tone's level over the cycle, dB rms (floored at −30), `was`:
+NAM-X's Phaser as it stood, `now`: the stages:
+
+| Take | was | now |
+|---|---|---|
+| 4 Stage, Depth 12:00 | 3.2 | 0.35 |
+| 4 Stage, Depth 5:00 (Rate 12:00, 9:00) | 2.0 | 1.0 |
+| 8 Stage | 8.4 | 1.3 |
+| 10 Stage | 7.7 | 1.2 |
+| 12 Stage | 6.1 | 1.2 |
+| 4 Stage, Res 5:00 | 4.7 | 4.4 |
+| 8 Stage, Res 5:00 | 9.6 | 3.1 |
+| 10 Stage, Res 5:00 | 9.8 | 1.2 |
+| 12 Stage, Res 5:00 | 5.8 | 1.8 |
+
+What is left with Res off is the notches' timing (the averaged rise and fall, the engine's
+48 kHz against the pedal's 44.1). **Res is October's loop carried over** (round the whole
+chain, the dry inside; 12 Stage a loop per pass): right for 10 and 12 Stage, not for 4 and 8 —
+five placements tried on the stages, none fits yet. Open.
+
+**Not looked at yet:** the guitar takes (waveform), Step, Rise and Fall (their tone takes are
+recorded), the fast Rates (the tone method needs wider filters there).
+
+**The candidate** (the Stage modes on this structure; in the working tree, not committed until
+the user decides): `src/dsp/Ph3Phaser.h`, `PhaserProcessor`.
+
 ## It's digital
 
 0.544 ms of latency, a wall just under 20 kHz, and everything fits as filters designed at
