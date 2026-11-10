@@ -77,7 +77,8 @@ def main():
         return
     if not (session / "rig.json").exists():
         # A stereo pedal's "…-mono" plan records Output A alone (nothing in Output B).
-        stereo = (args.pedal in STEREO and not args.plan.endswith("mono")) or args.plan.startswith("stereo")
+        stereo = ((args.pedal in STEREO and not args.plan.endswith("mono")) or args.plan.startswith("stereo")
+                  or json.loads(plan.read_text()).get("both_outputs", False))  # a plan can ask for Output B too
         note = (f"Boss {args.pedal.upper()} on its 9 V adapter: the guitar DI dataset. Input from interface out 3; "
                 + ("OUTPUT A -> input 2, OUTPUT B -> input 1" if stereo else "OUTPUT -> input 2")
                 + "; INST, AIR off, pad on, gain fully counter-clockwise.")
