@@ -284,9 +284,10 @@ static unique_ptr<EQProcessor> make_eq() {
 
 static unique_ptr<TremoloProcessor> make_tremolo_tr2(bool stereo) {
     auto fx = make_unique<TremoloProcessor>();
+    // Wave up with Depth short of full: the dip's floor and the squareness at this rate.
     fx->set_rate_hz(7.0f);
-    fx->set_depth_pct(85.0f);
-    fx->set_wave_pct(70.0f);
+    fx->set_depth_pct(60.0f);
+    fx->set_wave_pct(85.0f);
     fx->set_stereo_mode(stereo);
     return fx;
 }

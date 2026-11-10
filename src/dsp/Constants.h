@@ -112,12 +112,12 @@ constexpr double TREMOLO_RATE_DEFAULT = 5.0;
 
 constexpr double TREMOLO_DEPTH_MIN = 0.0;
 constexpr double TREMOLO_DEPTH_MAX = 100.0;
-constexpr double TREMOLO_DEPTH_DEFAULT = 50.0;
+constexpr double TREMOLO_DEPTH_DEFAULT = 44.0; // the TR-2's Depth at 12:00
 
-// The TR-2 type's Wave: 0–100 % of the pedal's knob (7:00–5:00), triangle → square.
+// Wave: 0–100 %, triangle → as square as the TR-2 gets at the rate (a log curve).
 constexpr double TREMOLO_WAVE_MIN = 0.0;
 constexpr double TREMOLO_WAVE_MAX = 100.0;
-constexpr double TREMOLO_WAVE_DEFAULT = 50.0;
+constexpr double TREMOLO_WAVE_DEFAULT = 45.0; // the TR-2's Wave at 12:00 (at 5 Hz)
 
 // Delay
 // 20 ms floor keeps the delay line at least one sample long; 3 s covers synced

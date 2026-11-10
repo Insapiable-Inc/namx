@@ -1256,9 +1256,14 @@ void MainWindow::setup_ui() {
                 engine->get_tremolo().set_wave_pct(static_cast<float>(v));
             });
         wave->set_scroll_step(1.0);
-        wave->setToolTip("The TR-2's Wave knob, from a triangle (0 %) to a square (100 %)");
-        knob_tr_depth->setToolTip("The TR-2's Depth, measured from the real pedal (0–100 % = "
-                                  "its knob from 7:00 to 5:00)");
+        wave->setToolTip("The shape of the Boss TR-2's tremolo, measured from the real pedal: "
+                         "from a triangle (0 %) to as square as the pedal gets (100 %; slow "
+                         "rates get squarer than fast ones, as on the pedal). An even curve "
+                         "over the pedal's range, not its knob's positions");
+        knob_tr_depth->setToolTip("How far the Boss TR-2's tremolo dips, measured from the real "
+                                  "pedal: from nothing (0 %) to the pedal's deepest (100 %), "
+                                  "evenly. With Wave up, the dip reaches silence only near "
+                                  "full Depth, as on the pedal");
 
         QWidget* col = make_effect_row("Tremolo", sw_tremolo_enable,
                                        {knob_tr_depth, knob_tr_rate, wave}, &sw_tremolo_stereo);
@@ -2799,6 +2804,7 @@ void MainWindow::save_session_state() {
     }
     pending_settings.clear();
     s.beginGroup("session");
+    s.setValue("version", PresetSerializer::VERSION); // what the values below mean
     for (const auto& p : params) {
         const QString path = p.group.isEmpty() ? p.key : p.group + "/" + p.key;
         s.setValue(path, p.knob ? QVariant(p.knob->value()) : QVariant(p.toggle->isChecked()));
@@ -2822,6 +2828,22 @@ void MainWindow::save_session_state() {
 void MainWindow::restore_session_state() {
     QSettings s;
     s.beginGroup("session");
+    // A session from before preset version 3: the Tremolo's Depth and Wave were positions on
+    // the TR-2's knobs.
+    if (s.value("version", 2).toInt() < 3 && s.contains("tremolo/depth")) {
+        QJsonObject tremolo;
+        for (const char* key : {"depth", "wave", "rate"}) {
+            if (s.contains(QString("tremolo/") + key)) {
+                tremolo[key] = s.value(QString("tremolo/") + key).toDouble();
+            }
+        }
+        tremolo =
+            PresetSerializer::upgrade(QJsonObject{{"tremolo", tremolo}})["tremolo"].toObject();
+        for (auto it = tremolo.begin(); it != tremolo.end(); ++it) {
+            s.setValue("tremolo/" + it.key(), it.value().toDouble());
+        }
+    }
+    s.setValue("version", PresetSerializer::VERSION);
     // Session keys are preset keys: an old session's Delay R Time goes through the
     // same upgrade as an old preset's.
     if (s.contains("delay/rightRatio")) {

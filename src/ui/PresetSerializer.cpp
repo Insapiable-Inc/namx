@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include <QJsonArray>
 #include <QJsonValue>
@@ -12,6 +13,7 @@
 #include "KnobWidget.h"
 #include "TempoSync.h"
 #include "ToggleSwitch.h"
+#include "Tr2Tremolo.h"
 
 namespace namx
 {
@@ -134,7 +136,30 @@ expected<void, QString> validate(const QJsonObject& obj, const ParamRegistry& pa
     return {};
 }
 
+// Until preset version 3 the Tremolo's Depth and Wave were positions on the TR-2's knobs
+// (0–100 % = 7:00–5:00): each becomes the value that sounds the same on today's plain curves
+// (Wave's depends on the rate: the saved one, also when the preset syncs it to the tempo).
+static QJsonObject upgrade_tremolo(QJsonObject obj) {
+    if (obj["version"].toDouble(1.0) >= 3.0 || !obj.contains("tremolo")) {
+        return obj;
+    }
+    QJsonObject tremolo = obj["tremolo"].toObject();
+    if (tremolo.contains("depth")) {
+        const float position = static_cast<float>(tremolo["depth"].toDouble() / 100.0);
+        tremolo["depth"] = 100.0 * tr2::depth_from_pedal(tr2::SUPPLY, position);
+    }
+    if (tremolo.contains("wave")) {
+        const float position = static_cast<float>(tremolo["wave"].toDouble() / 100.0);
+        const float rate =
+            static_cast<float>(tremolo["rate"].toDouble(NAMConstants::TREMOLO_RATE_DEFAULT));
+        tremolo["wave"] = 100.0 * tr2::wave_from_pedal(tr2::SUPPLY, position, rate);
+    }
+    obj["tremolo"] = tremolo;
+    return obj;
+}
+
 QJsonObject upgrade(QJsonObject obj) {
+    obj = upgrade_tremolo(std::move(obj));
     QJsonObject delay = obj["delay"].toObject();
     if (!delay.contains("rightRatio")) {
         return obj;

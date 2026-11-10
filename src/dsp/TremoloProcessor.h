@@ -9,8 +9,9 @@
 namespace namx
 {
 
-// Tremolo: a model of a Boss TR-2 (Tr2Tremolo.h). Depth and Wave follow the pedal's knob maps
-// (0–100 % = 7:00–5:00), Rate is in Hz, and the audio gets the pedal's 70 Hz low cut. Stereo
+// Tremolo: a model of a Boss TR-2 (Tr2Tremolo.h). Depth and Wave are plain curves over the
+// pedal's range (0–100 %: Depth linear, Wave log from a triangle to as square as the pedal gets
+// at the rate), Rate is in Hz, and the audio gets the pedal's 70 Hz low cut. Stereo
 // runs a second gain 180° behind the first (auto-pan, like the other modulation effects).
 class TremoloProcessor : public EffectBase
 {
@@ -30,7 +31,7 @@ public:
     void set_depth_pct(float pct) {
         depth_pct.store(pct);
     }
-    // The TR-2's Wave knob, 0–100 %: triangle → square.
+    // Wave, 0–100 %: triangle → square.
     void set_wave_pct(float pct) {
         wave_pct.store(pct);
     }
@@ -76,8 +77,8 @@ private:
     }
 
     atomic<float> rate_hz{5.0f};
-    atomic<float> depth_pct{50.0f};
-    atomic<float> wave_pct{50.0f};
+    atomic<float> depth_pct{44.0f}; // the pedal's 12:00
+    atomic<float> wave_pct{45.0f}; // the pedal's 12:00 at 5 Hz
 
     float phase{0.0f};
     tr2::Coefficients coefficients;

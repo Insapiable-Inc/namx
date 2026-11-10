@@ -41,7 +41,9 @@ struct Applied
 };
 
 // Newest schema this build reads and writes.
-inline constexpr int VERSION = 2;
+// 3 (2026-11-09): the Tremolo's Depth and Wave are plain curves over the TR-2's range; until
+// then they were positions on its knobs (`upgrade` converts).
+inline constexpr int VERSION = 3;
 
 // Checks that `obj` is a preset this build can apply, before anything changes:
 // a supported `version` (absent = v1), at least one known setting, and the right
@@ -52,7 +54,8 @@ expected<void, QString> validate(const QJsonObject& obj, const ParamRegistry& pa
 
 // Rewrites keys older builds saved into today's (also for session state, which uses the
 // same keys): the Delay's `rightRatio` (R Time as a % of Time, until 2026-10-12) becomes
-// `rightTime` in ms and `rightSyncNote` (the note nearest that share of the Time note).
+// `rightTime` in ms and `rightSyncNote` (the note nearest that share of the Time note); before
+// version 3, the Tremolo's Depth and Wave (positions on the TR-2's knobs) become today's.
 QJsonObject upgrade(QJsonObject obj);
 
 // Applies all registry parameters to their widgets (the engine follows via
