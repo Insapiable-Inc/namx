@@ -32,7 +32,12 @@ Specs (JSON objects in a plan):
     {"type": "file", "path": "captures/di/phrases.wav"}       # a recording (capture.py di);
                                                                # "start" and "seconds" play
                                                                # an excerpt of it (faded
-                                                               # 10 ms at each cut)
+                                                               # 10 ms at each cut); "probe":
+                                                               # {"freq": 9000, "level_db":
+                                                               # -30} a steady sine under it
+                                                               # (re the reference whatever
+                                                               # the file's level_db): the
+                                                               # pedal's gain read all along
 
 plus optional "level_db" (default 0) and "tail" (seconds after the signal, default 1).
 A file's path is relative to the repository; it holds the guitar as it reached the pedal,
@@ -66,7 +71,7 @@ TYPES = {
     "file": {"path"},
 }
 OPTIONAL = {"level_db", "tail", "seed", "gap_seconds", "repick"}
-FILE_OPTIONAL = {"start", "seconds"}  # an excerpt of the recording
+FILE_OPTIONAL = {"start", "seconds", "probe"}  # an excerpt of the recording; a sine under it
 REPICK_SECONDS = 0.002  # a re-picked string: the ringing note dies in the pick's 2 ms
 
 
@@ -190,7 +195,8 @@ def describe(spec):
                 f"{repick}){level_text}")
     if kind == "file":
         excerpt = f" from {spec['start']:g} s" if spec.get("start") else ""
-        return f"{spec['path']}{excerpt}, {body_seconds(spec):.1f} s{level_text}"
+        probe = f" + {spec['probe']['freq']:g} Hz probe" if "probe" in spec else ""
+        return f"{spec['path']}{excerpt}, {body_seconds(spec):.1f} s{level_text}{probe}"
     if kind == "steps":
         gap = spec.get("gap_seconds", 0)
         gap_text = f" + {gap:g} s gaps" if gap else ""
@@ -292,12 +298,21 @@ def body(spec, rate):
         if file_rate != rate or x.ndim != 1:
             raise ValueError(f"{spec['path']}: needs mono at {rate} Hz (it is {file_rate} Hz"
                              f"{'' if x.ndim == 1 else ', not mono'})")
-        if FILE_OPTIONAL & spec.keys():
+        if {"start", "seconds"} & spec.keys():
             first = int(spec.get("start", 0) * rate)
             x = x[first:first + int(body_seconds(spec) * rate)].copy()
             fade = np.linspace(0, 1, int(FADE_SECONDS * rate))
             x[:len(fade)] *= fade
             x[-len(fade):] *= fade[::-1]
+        if "probe" in spec:
+            probe = spec["probe"]
+            if probe.keys() != {"freq", "level_db"}:
+                raise ValueError("a probe needs freq and level_db")
+            tone = np.sin(2 * np.pi * probe["freq"] * np.arange(len(x)) / rate)
+            fade = np.linspace(0, 1, int(FADE_SECONDS * rate))
+            tone[:len(fade)] *= fade
+            tone[-len(fade):] *= fade[::-1]
+            x = x + tone * 10 ** ((probe["level_db"] - spec.get("level_db", 0)) / 20)
         return x
     if kind == "plucks":
         period = int(spec["period"] * rate)
