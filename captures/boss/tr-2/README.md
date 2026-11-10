@@ -387,7 +387,22 @@ Two shapes the user saw in the figures, both real, neither modelled:
   corner, sagging to 1.065 over 70 ms; the model rounds into it over 30 ms). This is open question
   1 below. Putting the top clamp after the follower (a ceiling the control may pass before the
   follower, the clip after it) was fitted with the rest: the fit sets it back to the frozen
-  arrangement. Still open. Not in NAM-X: the Tremolo is frozen, the candidate waits for the user.
+  arrangement. Still open.
+
+**In NAM-X since 2026-11-09** (the user; branch `dsp/tremolo-tr2`): the candidate is the Tremolo's
+model (`src/dsp/Tr2Tremolo.h`; the C++ agrees with the fitted model to 0.0003 of full gain on
+every take), and its Depth and Wave knobs are plain curves over the pedal's range instead of
+positions on its pots — the user's rule: a knob's ends are the pedal's, every sound in between
+must be reachable, where on the travel it sits is the pot's business (and the middle positions
+were set by eye anyway; the pedal's Wave does nothing past ~3:30). Depth: linear in D, the top
+level T following the pedal's path against D. Wave: log in G from 0.6086 to the top at the
+current rate. The pedal's 12:00 sits at Depth 44 %, Wave 45 % (at 5 Hz): the defaults. Presets
+and sessions saved before (preset version < 3) are converted to the same sound
+(`tr2::depth_from_pedal`, `wave_from_pedal`); `render_tr2` takes a capture's pedal positions
+the same way. On the focused reamp's guitar takes the square settings' gain cycle went from
+0.019 to 0.014 (Wave 5:00) and 0.031 to 0.008 (Rate 9:00 · Wave 5:00 · Depth 3:00) of full gain.
+The band scores in dB there (0.8–2.6) barely move: they are read where the pedal is 40–60 dB
+down and the model silent, which says nothing about the sound.
 
 ## Open questions
 
