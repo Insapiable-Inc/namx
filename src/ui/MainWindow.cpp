@@ -1413,8 +1413,7 @@ void MainWindow::setup_ui() {
                 engine->get_eq().set_slider(ge7::BAND_COUNT, v);
             });
         level->set_scroll_step(0.1);
-        level->setToolTip("The Equalizer's output level, in dB. Like the pedal, it clips a "
-                          "little over the guitar's peak: big boosts need Level down");
+        level->setToolTip("The Equalizer's output level, in dB");
         // Each band's frequency sits under its gain.
         QWidget* col =
             make_effect_row("Equalizer", sw_eq_enable, {gains[0], gains[1], gains[2], gains[3]});
