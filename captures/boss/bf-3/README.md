@@ -227,6 +227,67 @@ panel in `bf-3.json` → `model_fit`).
 within 0.00 dB at 250 Hz–10 kHz. No wet-only trick as on the CE-5; what B itself carries
 is still unknown.
 
+## On guitar: the focused session (2026-11-10)
+
+[`2026-11-10-focused/`](2026-11-10-focused/): 33 takes (`tools/capture/plans/bf-3-focused.json`), the
+adapter, **both outputs recorded** (Output A on input 2, Output B on input 1). Guitar excerpts
+(mostly at −12 dB: the output's clip sits just over a guitar's peak and a flanger's peaks add
+7 dB) over an 8 kHz probe tone 30 dB under the guitar's peak. Tools:
+`tools/capture/render_bf3.cpp` (NAM-X's Flanger offline), `tools/capture/bf3/focused.py`
+(scores and plots: `fit/focused-TAKE.png`).
+
+On the output the probe is the dry plus the flanged copy, D + W·e^(−jωd): it runs on a circle
+about the dry, and its angle is the delay at every moment (modulo 0.125 ms; one constant per
+take is unknown).
+
+**What the pedal does**
+
+- **Output B is the same flanger, its sweep an eighth of a cycle ahead of Output A's**: the same
+  shape, swing (to a µs) and levels (dry −0.14 / −0.20 dB, the copy 5.46 dB under it at 8 kHz on
+  both), at every Rate; with the delay standing still B equals A (correlation 1.000). That is
+  the pedal's stereo.
+- **The sweep's law holds, its numbers move a little**: the triangle through a one-pole
+  low-pass, then to a power (against five other structures on the four Rates at Depth 5:00:
+  46 µs rms; an exponential 166, a reciprocal 320, smoothing after the power 167). Fitted:
+  the low-pass at 1.655 Hz (was 1.53), the power 2.62 at Depth 5:00 and 2.45 at 12:00 (was 2.5
+  everywhere), the swing at Depth 5:00 14.41 ms (was 14.58). The rates: 0.3263 Hz at 12:00,
+  10.000 Hz at 5:00.
+- **Res**: at 3:00 the knob set by hand explains what is left (matched, the whole output cancels
+  to −33 dB); fully clockwise the loop is a little stronger than October's figure (0.89 a pass
+  at 1 kHz with the refit's tone, not 0.849: −32 dB against −18.5).
+- **The clip**: funk at full level with the delay standing still cancels as well as at −12 dB
+  (−33.5 dB): the output's hard clip is where the model has it.
+
+**The models against it** — Output A whole (dry and copy), under 5 kHz, the model on the
+pedal's own sweep and its Manual, Depth and Res matched to what the pedal did (all three are
+set by hand). `was`: Standard as NAM-X has it; `now`: Standard (refit) with the sweep's new
+numbers.
+
+| Takes | residual, dB: was → now | bands, dB rms: was → now | sweep, µs rms: was → now |
+|---|---|---|---|
+| the delay standing still, six takes (Manual 7:00, 12:00, 3:00; Res 3:00, 5:00; full level) | −8 to −14 → −32 to −35 | 1.9–3.8 → 0.17–0.27 | — |
+| Depth 12:00, five takes | −11 to −13 → −17 to −19 | 1.8–2.5 → 0.6–0.9 | 34–45 → 31–35 |
+| Depth 12:00 with Res 3:00 / 5:00 | −7 / −3 → −11 to −12 / −5.5 | 2.4–3.2 → 0.9–1.2 | 34–43 → 30–34 |
+| Depth 5:00 | −6 → −16 | 2.5 → 0.8 | 176 → 74 |
+| Depth 5:00, Rate 3:00 (two takes) | −8 → −20 to −22 | 1.1–1.9 → 0.4–0.6 | 84–88 → 20–22 |
+| Depth 5:00, Rate 5:00 | −8.5 → −31 | 1.5 → 0.19 | 21 → 3.4 |
+
+The standing takes settle the October question: **the refit is the pedal** (Standard's bass is
+3–6 dB off from 80 to 250 Hz: its tone matched the copy's level, not its phase against the
+dry). With the sweep moving what is left is the sweep's shape: 30–75 µs on swings of 4 to
+13 ms, about 1 % of where the notches sit — a regular pattern over the cycle (the pedal's top
+a little lower and narrower), not yet in the law. With Res up that error is multiplied round
+the loop.
+
+**ULTRA** on the same takes: −11 to −13 dB with the delay standing still (bass 5–8 dB low: it
+still uses Standard's tone). The refit's tone alone mends the bass but not the residual
+(−12 to −15 dB): its three taps need their own timing and levels checked. Open.
+
+**The candidate** (in the working tree, not committed until the user decides): the sweep's
+numbers above, Res's top, the LFO's phase in double precision (a float lost up to 5 % of the
+slowest rate). Not yet: Standard replaced by the refit, a Stereo mode (the pedal's: the second
+side an eighth of a cycle ahead), Ultra.
+
 ## ULTRA (first look)
 
 **Three taps instead of one.** At Res minimum the wet is three copies of the input at
