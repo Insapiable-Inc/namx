@@ -830,18 +830,18 @@ void MainWindow::describe_controls() {
     show_clock(knob_ch_ce5_low, true);
     show_clock(knob_ch_ce5_high, true);
 
-    // Tremolo (TR-2)
+    // Tremolo (TR-2): Depth and Wave are plain curves over the pedal's range, in %.
     new_name |= describe(knob_tr_rate, "Rate",
                          "The TR-2's Rate: how fast the volume pulses. Sync locks it to the tempo");
     new_name |= describe(knob_tr_depth, "Depth",
-                         "The TR-2's Depth: how deep the pulse is; fully up it chops to near "
-                         "silence");
-    new_name |=
-        describe(knob_tr_wave, "Wave",
-                 "The TR-2's Wave: the pulse's shape, from a smooth triangle (7:00) to a hard "
-                 "on/off square (5:00)");
-    show_clock(knob_tr_depth, true);
-    show_clock(knob_tr_wave, true);
+                         "How far the TR-2's pulse dips, from nothing (0 %) to the pedal's "
+                         "deepest (100 %), evenly. With Wave up, the dip reaches silence only "
+                         "near full Depth, as on the pedal");
+    new_name |= describe(knob_tr_wave, "Wave",
+                         "The pulse's shape, from a smooth triangle (0 %) to as hard an on/off "
+                         "square as the pedal gets (100 %; slow rates get squarer than fast "
+                         "ones, as on the pedal). An even curve over the pedal's range, not "
+                         "its knob's positions");
 
     // Delay (DD-8)
     new_name |= describe(knob_del_mix, "E.Level",
@@ -3265,6 +3265,7 @@ void MainWindow::save_session_state() {
     }
     pending_settings.clear();
     s.beginGroup("session");
+    s.setValue("version", PresetSerializer::VERSION); // what the values below mean
     for (const auto& p : params) {
         const QString path = p.group.isEmpty() ? p.key : p.group + "/" + p.key;
         s.setValue(path, p.knob ? QVariant(p.knob->value()) : QVariant(p.toggle->isChecked()));
@@ -3288,6 +3289,22 @@ void MainWindow::save_session_state() {
 void MainWindow::restore_session_state() {
     QSettings s;
     s.beginGroup("session");
+    // A session from before preset version 3: the Tremolo's Depth and Wave were positions on
+    // the TR-2's knobs.
+    if (s.value("version", 2).toInt() < 3 && s.contains("tremolo/depth")) {
+        QJsonObject tremolo;
+        for (const char* key : {"depth", "wave", "rate"}) {
+            if (s.contains(QString("tremolo/") + key)) {
+                tremolo[key] = s.value(QString("tremolo/") + key).toDouble();
+            }
+        }
+        tremolo =
+            PresetSerializer::upgrade(QJsonObject{{"tremolo", tremolo}})["tremolo"].toObject();
+        for (auto it = tremolo.begin(); it != tremolo.end(); ++it) {
+            s.setValue("tremolo/" + it.key(), it.value().toDouble());
+        }
+    }
+    s.setValue("version", PresetSerializer::VERSION);
     // Session keys are preset keys: an old session's Delay R Time goes through the
     // same upgrade as an old preset's.
     if (s.contains("delay/rightRatio")) {

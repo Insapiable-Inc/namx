@@ -2,9 +2,11 @@
 // through the processor exactly as the app runs it, mono, for checking it against the pedal
 // (tools/capture/tr2/focused.py).
 //
-//   render_tr2 RATE_HZ DEPTH_PCT WAVE_PCT < mono.f32 > mono.f32
+//   render_tr2 RATE_HZ DEPTH_POSITION WAVE_POSITION < mono.f32 > mono.f32
 //
-// The knobs as the app has them: Rate in Hz, Depth and Wave 0–100 % (7:00–5:00). The LFO starts
+// Rate in Hz; Depth and Wave as set on the pedal for a capture, 0–100 % of the knob's travel
+// (7:00–5:00), given to the processor as NAM-X's own knobs (tr2::depth_from_pedal,
+// wave_from_pedal: the same sound; NAM-X's knobs are plain curves, not the pot's). The LFO starts
 // at phase 0 with the first sample: pad the input's start to place it. Input and output: raw
 // float32 mono at 48 kHz, processed in 256-frame blocks. Build from the repository root:
 //
@@ -18,16 +20,20 @@
 
 int main(int argc, char** argv) {
     if (argc != 4) {
-        std::fprintf(stderr, "usage: render_tr2 RATE_HZ DEPTH_PCT WAVE_PCT < mono.f32 > mono.f32\n");
+        std::fprintf(stderr,
+                     "usage: render_tr2 RATE_HZ DEPTH_POSITION WAVE_POSITION < mono.f32 > mono.f32\n");
         return 2;
     }
     namx::TremoloProcessor tremolo;
     tremolo.set_sample_rate(48000.0);
     tremolo.set_enabled(true);
     tremolo.set_stereo_mode(false);
-    tremolo.set_rate_hz(std::strtof(argv[1], nullptr));
-    tremolo.set_depth_pct(std::strtof(argv[2], nullptr));
-    tremolo.set_wave_pct(std::strtof(argv[3], nullptr));
+    const float rate = std::strtof(argv[1], nullptr);
+    const namx::tr2::Voicing& m = namx::tr2::SUPPLY;
+    tremolo.set_rate_hz(rate);
+    tremolo.set_depth_pct(100.0f * namx::tr2::depth_from_pedal(m, std::strtof(argv[2], nullptr) / 100.0f));
+    tremolo.set_wave_pct(100.0f *
+                         namx::tr2::wave_from_pedal(m, std::strtof(argv[3], nullptr) / 100.0f, rate));
     std::vector<float> in;
     float buf[4096];
     size_t got;
