@@ -171,6 +171,14 @@ measured one; what a knob means changed:
   default: 91, 196, 370, 729, 1529, 3281 Hz and the shelf), its sqrt(L / C) kept, so the same Q.
 - **Level is its gain in dB** (the pedal's slider: most of its range next to the centre).
 
+- **No clip** (the user, the same day): the pedal's ceiling is its 9 V op-amps running out of
+  swing, not the equalizer's sound, and where it would sit in NAM-X (after the amp, re an
+  assumed guitar peak) is a guess. The Equalizer is linear at any setting; the output limiter
+  ends the chain. The focused reamps (`2026-11-09-focused`, on a battery by mistake, 8.45 V, and
+  `-focused-psu`, the adapter, 9.33 V) are where the ceiling was last looked at: on guitar the
+  pedal peaks at +2.2 to +2.6 / −3.0 to −3.1 dB re the guitar's peak on the adapter, 1.7 dB
+  lower on the battery; the +1.8 dB above was read on steady sines.
+
 Keys: `eq/gain1` … `eq/gain7`, `eq/level`, `eq/freq1` … `eq/freq7`. A preset or session saved
 on the printed scale (`eq/ge7Hz100` … `eq/ge7Level`) is converted on load to the dB its marks
 gave (`ge7::printed_mark_db`, `PresetSerializer::upgrade`): the same sound, but for the 0.1 dB
