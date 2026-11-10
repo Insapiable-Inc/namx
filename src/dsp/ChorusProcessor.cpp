@@ -115,13 +115,12 @@ void ChorusProcessor::process_block_stereo_out(float* l, float* r, size_t nframe
         tone_state[1] = tone_state[0];
         right_stale = false;
     }
-    // The mono pedal on each side, from one line: the right side's sweep behind the left's.
+    // The mono pedal on each side, from one line: the right side's sweep half a cycle behind.
     const Block b = block_settings();
-    const float offset = std::clamp(stereo_offset.load(), 0.0f, 0.5f);
     for (size_t i = 0; i < nframes; ++i) {
         const float phase = static_cast<float>(lfo_phase);
         const Output o = process_sample(line_l, tone_state[0], l[i], phase, b);
-        const float right_phase = phase >= offset ? phase - offset : phase + 1.0f - offset;
+        const float right_phase = phase >= 0.5f ? phase - 0.5f : phase + 0.5f;
         l[i] = o.dry + o.wet;
         r[i] = o.dry + read_wet(line_l, tone_state[1], right_phase, b);
         advance_lfo(b);
