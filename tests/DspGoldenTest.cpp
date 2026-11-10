@@ -319,15 +319,17 @@ static unique_ptr<EQProcessor> make_eq_ge7() {
     return fx;
 }
 
-// The CE-5 type: mono mode with the filters open, and stereo mode (the pedal's two outputs)
-// with both filters part-way down, deeper and faster; the test signal reaches both clips.
+// The CE-5 type: mono mode with the filters open, and stereo mode (the right side's sweep half
+// a cycle behind) with both filters part-way down, deeper and faster; the test signal reaches
+// both clips. Depth and Level at the pedal's 12:00 / 3:00 and 5:00.
 static unique_ptr<ChorusProcessor> make_chorus_ce5(bool stereo) {
     auto fx = make_unique<ChorusProcessor>();
     fx->set_stereo_mode(stereo);
-    fx->set_mix_pct(100.0f);
+    fx->set_level_db(ce5::level_db_from_pedal(1.0f));
+    fx->set_depth_pct(100.0f * ce5::depth_from_pedal(0.5f));
     if (stereo) {
         fx->set_rate_hz(2.0f);
-        fx->set_depth_pct(80.0f);
+        fx->set_depth_pct(100.0f * ce5::depth_from_pedal(0.8f));
         fx->set_low_pct(50.0f);
         fx->set_high_pct(40.0f);
     }

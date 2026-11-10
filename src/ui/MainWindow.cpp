@@ -810,15 +810,16 @@ void MainWindow::describe_controls() {
                          "more vocal sweep. 90 % is the pedal fully clockwise");
 
     // Chorus (CE-5)
-    new_name |= describe(knob_ch_mix, "E.Level",
-                         "The CE-5's E.Level: how loud the chorus is beside your dry signal. The "
-                         "dry always stays at full level, and the chorus never quite mutes");
+    new_name |=
+        describe(knob_ch_mix, "Level",
+                 "How loud the chorus is beside your dry signal, in dB (the CE-5's E.Level "
+                 "range). The dry always stays at full level; fully down the chorus is off");
     new_name |= describe(knob_ch_rate, "Rate",
                          "The CE-5's Rate: how fast the chorus moves; the knob turns like the "
                          "pedal's (0.25 Hz at 7:00, 5.9 Hz at 5:00). Sync locks it to the tempo");
     new_name |= describe(knob_ch_depth, "Depth",
-                         "The CE-5's Depth: how deep the pitch wobble is; at 0 there's barely any "
-                         "movement");
+                         "How deep the pitch wobble is, over the CE-5's Depth range; at 0 there's "
+                         "barely any movement");
     new_name |=
         describe(knob_ch_ce5_low, "Low",
                  "The CE-5's Low filter (the outer knob): fully clockwise is open; turning it "
@@ -1521,7 +1522,10 @@ void MainWindow::setup_ui() {
         knob_ch_depth =
             new KnobWidget("Depth", CHORUS_DEPTH_MIN, CHORUS_DEPTH_MAX, CHORUS_DEPTH_DEFAULT, "%");
         knob_ch_mix =
-            new KnobWidget("Mix", CHORUS_MIX_MIN, CHORUS_MIX_MAX, CHORUS_MIX_DEFAULT, "%");
+            new KnobWidget("Level", CHORUS_LEVEL_MIN, CHORUS_LEVEL_MAX, CHORUS_LEVEL_DEFAULT, "dB");
+        knob_ch_mix->set_value_formatter([](double v) {
+            return v <= CHORUS_LEVEL_MIN ? QString("Off") : QString("%1 dB").arg(v, 0, 'f', 1);
+        });
         // Rate turns like the CE-5's: 0.25 Hz at 7:00, 0.86 Hz at 12:00, 5.9 Hz at 5:00.
         std::array<KnobWidget::TaperPoint, ce5::RATE_HZ.size()> rate_curve{};
         for (size_t i = 0; i < rate_curve.size(); ++i) {
@@ -3189,6 +3193,22 @@ void MainWindow::restore_session_state() {
     s.beginGroup("session");
     // A session from before preset version 3: the Tremolo's Depth and Wave were positions on
     // the TR-2's knobs.
+    // … from before version 5 the Chorus's Depth and Mix were positions on the CE-5's knobs,
+    if (s.value("version", 2).toInt() < 5 &&
+        (s.contains("chorus/depth") || s.contains("chorus/mix"))) {
+        QJsonObject chorus;
+        for (const char* key : {"depth", "mix"}) {
+            if (s.contains(QString("chorus/") + key)) {
+                chorus[key] = s.value(QString("chorus/") + key).toDouble();
+            }
+        }
+        chorus =
+            PresetSerializer::upgrade(QJsonObject{{"version", 4}, {"chorus", chorus}})["chorus"]
+                .toObject();
+        for (auto it = chorus.begin(); it != chorus.end(); ++it) {
+            s.setValue("chorus/" + it.key(), it.value().toDouble());
+        }
+    }
     // … and from before version 4 the Delay's Feedback and Mix were positions on the DD-8's.
     if (s.value("version", 2).toInt() < 4 &&
         (s.contains("delay/feedback") || s.contains("delay/mix"))) {
@@ -3437,7 +3457,7 @@ void MainWindow::register_parameters() {
         e->get_chorus().set_depth_pct(static_cast<float>(v));
     });
     knob_param("chorus", "mix", knob_ch_mix, [e](double v) {
-        e->get_chorus().set_mix_pct(static_cast<float>(v));
+        e->get_chorus().set_level_db(static_cast<float>(v));
     });
 
     toggle_param("tremolo", "enabled", sw_tremolo_enable, [e](bool b) {

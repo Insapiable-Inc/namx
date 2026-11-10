@@ -48,11 +48,13 @@ constexpr double CHORUS_RATE_DEFAULT = 1.0;
 
 constexpr double CHORUS_DEPTH_MIN = 0.0;
 constexpr double CHORUS_DEPTH_MAX = 100.0;
-constexpr double CHORUS_DEPTH_DEFAULT = 50.0;
+constexpr double CHORUS_DEPTH_DEFAULT = 58.0; // the CE-5's Depth at 12:00
 
-constexpr double CHORUS_MIX_MIN = 0.0;
-constexpr double CHORUS_MIX_MAX = 100.0;
-constexpr double CHORUS_MIX_DEFAULT = 50.0;
+// Level: the chorus re the dry, dB. The CE-5's E.Level spans -21.2 (it never mutes) to +2.35;
+// the bottom of ours is Off.
+constexpr double CHORUS_LEVEL_MIN = -24.0;
+constexpr double CHORUS_LEVEL_MAX = 2.4;
+constexpr double CHORUS_LEVEL_DEFAULT = -10.8; // the CE-5's E.Level at 12:00, the knob's centre
 
 // Flanger
 // Flanging is a slow sweep; beyond ~2 Hz it turns into warbly vibrato.

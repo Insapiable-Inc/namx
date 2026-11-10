@@ -8,6 +8,7 @@
 #include <QJsonValue>
 
 #include "AudioEngine.h"
+#include "Ce5Chorus.h"
 #include "Common.h"
 #include "Constants.h"
 #include "Dd8Delay.h"
@@ -227,11 +228,34 @@ static QJsonObject upgrade_delay_knobs(QJsonObject obj) {
     return obj;
 }
 
+// Until preset version 5 the Chorus's Depth and Mix (0–100 %) were positions on the CE-5's
+// Depth and E.Level knobs (7:00–5:00): each becomes the value that sounds the same on today's
+// plain curves (Depth along the sweep's width, Mix as the chorus's level in dB).
+static QJsonObject upgrade_chorus_knobs(QJsonObject obj) {
+    if (obj["version"].toDouble(1.0) >= 5.0 || !obj.contains("chorus")) {
+        return obj;
+    }
+    using namespace NAMConstants;
+    QJsonObject chorus = obj["chorus"].toObject();
+    if (chorus.contains("depth")) {
+        const float position = static_cast<float>(chorus["depth"].toDouble() / 100.0);
+        chorus["depth"] = 100.0 * static_cast<double>(ce5::depth_from_pedal(position));
+    }
+    if (chorus.contains("mix")) {
+        const float position = static_cast<float>(chorus["mix"].toDouble() / 100.0);
+        chorus["mix"] = std::clamp(static_cast<double>(ce5::level_db_from_pedal(position)),
+                                   CHORUS_LEVEL_MIN, CHORUS_LEVEL_MAX);
+    }
+    obj["chorus"] = chorus;
+    return obj;
+}
+
 QJsonObject upgrade(QJsonObject obj) {
     upgrade_reverb_type(obj);
     obj = upgrade_eq(std::move(obj));
     obj = upgrade_tremolo(std::move(obj));
     obj = upgrade_delay_knobs(std::move(obj));
+    obj = upgrade_chorus_knobs(std::move(obj));
     QJsonObject delay = obj["delay"].toObject();
     if (!delay.contains("rightRatio")) {
         return obj;
