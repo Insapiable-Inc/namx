@@ -126,6 +126,35 @@ lies on the pedal's curve. In NAM-X since this session: the refit's asymptote is
 
 ![Sustain and Attack at 5:00, funk: the gain over time](2026-11-11-focused/fit/gain-s0500-a0500-funk.png)
 
+### Attack in between (2026-11-11-attack, 10 takes)
+
+The user asked about plots where the models ran a few tenths of a dB under the pedal wherever
+the gain sat at its top; the offset followed Attack. Plan `cs-3-attack.json`: the stabs over
+the probe at eight Attack positions with Sustain at 5:00 (the in-between angles approximate:
+each take gives its own recovery time and its own top gain, and NAM-X's Release is in ms, not
+in positions), four recoveries a take:
+
+| Attack | 7:00 | 9:00 | ~10:30 | 12:00 | ~1:30 | 3:00 | ~4:00 | 5:00 |
+|---|---|---|---|---|---|---|---|---|
+| T, ms (the four within 1 %) | 1152 | 870 | 424 | 300 | 207 | 142 | 106 | 99.5 |
+| the gain with nothing played, dB re 12:00 | −0.63 | −0.48 | −0.16 | 0 | +0.16 | +0.31 | +0.43 | +0.45 |
+| the asymptote over it, dB | 8.4 | 8.2 | 7.9 | 7.7 | 7.5 | 7.2 | 7.0 | 6.9 |
+
+**The most gain there is rises as the release gets faster: a straight line in log T**, 0.442 dB
+per e-fold, within 0.04 dB at all eight. The asymptote itself hardly moves (0.35 dB over the
+travel). In the refit: `REFIT_GAIN_DB_PER_E`, and `REFIT_RELEASE_MS` from this table (9:00 and
+3:00 had been October's unvalidated ones: 920 and 144). On the focused session the recoveries
+at Attack 5:00 went from 0.61–0.64 dB rms to 0.19, at 7:00 from 0.27–0.42 to 0.21–0.33; every
+take's is now within 0.08–0.45 dB.
+
+**Open: the detector on chords.** A 1 kHz staircase at Sustain 7:00 (`s0700-steps-1k`): on a
+steady tone the pedal starts limiting about 1 dB *before* the model (gain re the quiet steps at
+−12 dB: −2.26 against −1.31; above it both fall a dB per dB). Yet on the focused session's
+chords at that setting the model dips 0.3–1 dB on the loudest moments where the pedal doesn't
+move. So the pedal's detector answers a steady tone more and a chord's peaks less than a fast
+peak detector does (October's 110 Hz packet said the same of low notes). Not pursued: under
+1 dB, at Sustain 7:00 only.
+
 ## Tone
 
 Quiet sweeps (−24 dB) at Sustain 7:00, where the compressor isn't working: a **tilt around
