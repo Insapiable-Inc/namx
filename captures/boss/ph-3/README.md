@@ -229,6 +229,27 @@ spacing**, on the same Rate scale as the Stage modes —
 Rise reversed, at the same speed. Measured from the phase of the pattern's repeat along log
 frequency, unwrapped over time (cross-correlating frames is too coarse at Rate 8:00).
 
+**Depth is not dead in Rise and Fall (2026-11-11, the focused session's tone and guitar takes
+at Depth 7:00, and October's noise takes read again per band).** It never changes the speed,
+but it changes the notches and the level:
+
+| | Depth 7:00 | Depth 12:00 | Depth 5:00 |
+|---|---|---|---|
+| level re bypass, noise, 200 Hz – 12 kHz bands | +2.2 to +4.9 dB | +1.9 to +4.9 dB | −0.7 to +2.0 dB |
+| a tone through the cycle (7:00: the nine tones; 5:00: October's bands) | tops +4 to +10 dB, dips of 1.5 to 21 dB | — | deep notches (−30 dB and under) |
+
+At 7:00 on guitar the pedal's Rise and Fall are **+6.4 dB** re bypass (`rise-chords-m12`,
+`fall-chords-m12`); NAM-X's, fitted at Depth 5:00 with Depth doing nothing, +0.5 dB with deep
+notches (the tone takes: 8.4 dB rms). 7:00 and 12:00 are the same within 0.3 dB per band, so
+the change comes between 12:00 and 5:00: its law needs tone takes at 12:00, 3:00 and 5:00.
+Fall is Rise run backwards to the plot's width. Not modelled.
+
+The same guitar takes, level re bypass, pedal / NAM-X: 4 Stage +0.8 / +0.7, at Depth 12:00
+0.0 / 0.0, 8 Stage 0.0 / −0.2, 10 Stage +0.3 / +0.5, 12 Stage +1.0 / +1.2, Step +0.2 / −0.2,
+8 Stage Res 5:00 +2.3 / +1.7, 4 Stage Res 5:00 **+4.6 / +2.1** (the unsolved structure: what
+it adds below the corner). Step's tone takes don't fold on the sweep's cycle (the hold isn't
+locked to it): not scored.
+
 ### Step
 
 ![PH-3 Step: the staircases and the hold time against Rate](2026-10-28/fit/ph-3-step.svg)
