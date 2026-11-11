@@ -44,12 +44,10 @@ void CompressorProcessor::process_channel(float* buf, size_t nframes, int ch) {
     // Levels below are re REFERENCE_DBFS.
     const float sustain_db = cs3::CEILING_DB - threshold;
     const float makeup = makeup_db.load() + cs3::knob_map(cs3::TONE_GAIN_DB, tone_knob);
-    // The refit's release (dBFS): toward a floor below the knee, the threshold.
+    // The refit's release (dBFS): toward a fixed floor, below the knee at any Sustain.
     const bool refit = last_type == CS3_REFIT;
     const float q_rel = std::exp(-1000.0f / (fs * cs3::knob_map_log(cs3::REFIT_RELEASE_MS, knob)));
-    const float floor_dbfs =
-        threshold + cs3::REFERENCE_DBFS -
-        (cs3::REFIT_FLOOR_DB_SLOW + knob * (cs3::REFIT_FLOOR_DB_FAST - cs3::REFIT_FLOOR_DB_SLOW));
+    const float floor_dbfs = cs3::REFIT_FLOOR_DB + cs3::REFERENCE_DBFS;
     const float floor = std::exp2(floor_dbfs * (1.0f / DB_PER_OCTAVE));
     float& e = env[ch];
     float most_reduction = 0.0f;
