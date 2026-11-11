@@ -65,14 +65,20 @@ constexpr std::array<float, 5> ATTACK_TAU_MS{1.97f, 1.82f, 1.87f, 1.68f, 1.58f};
 constexpr std::array<float, 5> RELEASE_TAU_MS{189.1f, 145.9f, 49.6f, 24.3f, 16.4f};
 
 // The refit's release: T, the time scale of the dB relaxation (not the 63 % recovery, which
-// depends on the drop) — 7:00 and 5:00 fitted, 9:00 … 3:00 from the original jumps alone; log
-// interpolation — and the level it relaxes toward. That level is fixed, whatever Sustain is
+// depends on the drop), each position's from four recoveries at Sustain 5:00 (the session
+// 2026-11-11-attack: exponentials within 0.02–0.06 dB, the four within 1 % of each other;
+// October's crossed fit gave 1203 and 99.8 ms at the ends); log interpolation — and the level
+// it relaxes toward. That level is fixed, whatever Sustain is
 // (the focused session, 2026-11-11: after a chord the gain climbs in dB toward one asymptote,
 // 7.7 dB over the most gain Sustain 5:00 gives, and stops where Sustain puts it; exponentials
 // to it fit the recoveries at Sustain 5:00 within 0.03 dB with T = 300 and 100 ms at Attack
 // 12:00 and 5:00, the table's own). Until then it sat 24–27 dB under the threshold: right at
 // Sustain 12:00, where it was fitted, too fast a recovery with Sustain up.
-constexpr std::array<float, 5> REFIT_RELEASE_MS{1202.63f, 920.0f, 307.0f, 144.0f, 99.82f};
+constexpr std::array<float, 5> REFIT_RELEASE_MS{1152.0f, 870.0f, 300.0f, 142.0f, 99.5f};
+// The most gain there is (the gain with nothing played) rises as the release gets faster: over
+// the eight Attack positions of 2026-11-11 a straight line in log T, within 0.04 dB (1.08 dB
+// from 7:00 to 5:00). dB per e-fold of T, re Attack 12:00.
+constexpr float REFIT_GAIN_DB_PER_E = 0.442f;
 constexpr float REFIT_FLOOR_DB = -57.5f; // re REFERENCE_DBFS
 
 // Tone (after the VCA, by the schematic): a 38 Hz low cut and an 18 kHz roll-off, fixed, and two low shelves (656 Hz,

@@ -42,11 +42,15 @@ void CompressorProcessor::process_channel(float* buf, size_t nframes, int ch) {
     const float threshold = std::clamp(threshold_db.load() - cs3::REFERENCE_DBFS,
                                        cs3::THRESHOLD_LOW_DB, cs3::THRESHOLD_HIGH_DB);
     // Levels below are re REFERENCE_DBFS.
-    const float sustain_db = cs3::CEILING_DB - threshold;
+    const bool refit = last_type == CS3_REFIT;
+    const float refit_ms = cs3::knob_map_log(cs3::REFIT_RELEASE_MS, knob);
+    // The refit: the most gain there is rises a little as the release gets faster.
+    const float sustain_db =
+        cs3::CEILING_DB - threshold +
+        (refit ? cs3::REFIT_GAIN_DB_PER_E * std::log(cs3::REFIT_RELEASE_MS[2] / refit_ms) : 0.0f);
     const float makeup = makeup_db.load() + cs3::knob_map(cs3::TONE_GAIN_DB, tone_knob);
     // The refit's release (dBFS): toward a fixed floor, below the knee at any Sustain.
-    const bool refit = last_type == CS3_REFIT;
-    const float q_rel = std::exp(-1000.0f / (fs * cs3::knob_map_log(cs3::REFIT_RELEASE_MS, knob)));
+    const float q_rel = std::exp(-1000.0f / (fs * refit_ms));
     const float floor_dbfs = cs3::REFIT_FLOOR_DB + cs3::REFERENCE_DBFS;
     const float floor = std::exp2(floor_dbfs * (1.0f / DB_PER_OCTAVE));
     float& e = env[ch];
