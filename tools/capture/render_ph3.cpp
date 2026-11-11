@@ -27,9 +27,12 @@ int main(int argc, char** argv) {
     namx::PhaserProcessor phaser;
     phaser.set_type(std::atoi(argv[1]));
     phaser.set_rate_hz(std::strtof(argv[2], nullptr));
-    phaser.set_depth_pct(100.0f * std::strtof(argv[3], nullptr));
-    phaser.set_feedback_pct(static_cast<float>(namx::NAMConstants::PHASER_FEEDBACK_MAX) *
-                            std::strtof(argv[4], nullptr));
+    // NAM-X's knobs are the travel and the loop's gain: the values a pedal position stands for.
+    const namx::ph3::Voicing& v =
+        namx::ph3::voicing(std::clamp(std::atoi(argv[1]), 1, 7) - 1);
+    phaser.set_depth_pct(100.0f * namx::ph3::depth_from_pedal(std::strtof(argv[3], nullptr)));
+    phaser.set_feedback_pct(100.0f *
+                            namx::ph3::feedback_from_pedal(v, std::strtof(argv[4], nullptr)));
     phaser.set_sample_rate(48000.0);
     phaser.set_enabled(true);
     std::vector<float> in;

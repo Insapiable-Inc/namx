@@ -280,9 +280,10 @@ static unique_ptr<PhaserProcessor> make_phaser_ph3(int type, bool stereo) {
     fx->set_type(type);
     fx->set_stereo_mode(stereo);
     fx->set_rate_hz(type == PhaserProcessor::PH3_STEP ? 4.0f : 1.0f);
-    fx->set_depth_pct(80.0f);
+    fx->set_depth_pct(100.0f * ph3::depth_from_pedal(0.8f)); // the pedal's Depth at 3:00
     const bool res = type == PhaserProcessor::PH3_4_STAGE || type == PhaserProcessor::PH3_8_STAGE;
-    fx->set_feedback_pct(res ? 70.0f : 0.0f);
+    const ph3::Voicing& v = ph3::voicing(type - PhaserProcessor::FIRST_TYPE);
+    fx->set_feedback_pct(res ? 100.0f * ph3::feedback_from_pedal(v, 70.0f / 90.0f) : 0.0f);
     return fx;
 }
 

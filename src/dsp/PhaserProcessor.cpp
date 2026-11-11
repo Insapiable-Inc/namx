@@ -69,7 +69,7 @@ void PhaserProcessor::type_edge(int current_type) {
 
 void PhaserProcessor::control(int mode, size_t voice_count, float offset, size_t samples,
                               float rate, float depth) {
-    // Advance the clocks by `samples`, then point the voices' sections at where they are.
+    // `depth`: the position on the pedal's Depth (Rise and Fall's mix). Advance the clocks by `samples`, then point the voices' sections at where they are.
     const float fs = static_cast<float>(sample_rate);
     const int glide = fresh ? 0 : static_cast<int>(samples);
     fresh = false;
@@ -118,11 +118,10 @@ void PhaserProcessor::render(float* l, float* r, size_t nframes, bool stereo_lfo
     const int mode = last_type - FIRST_TYPE;
     const ph3::Voicing& v = ph3::voicing(mode);
     const float rate = std::max(rate_hz.load(), 0.0f);
-    const float depth = depth_pct.load() / 100.0f;
-    const float res = std::clamp(
-        feedback_pct.load() / static_cast<float>(NAMConstants::PHASER_FEEDBACK_MAX), 0.0f, 1.0f);
-    sweep.set(v, depth, rate);
-    const float k_target = ph3::knob_map(ph3::RES_K, res) / ph3::RES_K.back() * v.k_full;
+    const float travel = std::clamp(depth_pct.load() / 100.0f, 0.0f, 1.0f);
+    const float depth = ph3::depth_position(travel); // Rise / Fall: tabulated by position
+    sweep.set(v, travel, rate);
+    const float k_target = std::clamp(feedback_pct.load() / 100.0f, 0.0f, ph3::LOOP_GAIN_TOP);
     const float s_target = 1.0f - (1.0f - v.s_full) * k_target / v.k_full;
     const size_t voice_count = r != nullptr ? 2 : 1;
     const float offset = stereo_lfo ? 0.5f : 0.0f; // Rise / Fall: half a spacing
