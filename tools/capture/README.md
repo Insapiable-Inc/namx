@@ -298,8 +298,10 @@ structure, Res is closer on 8 Stage, 4 Stage Res is closed as it is (three attem
 other phaser types are there), Depth works in Rise and Fall. All of it is merged into
 `pedals/all` and `build-release/namx` is that build; nothing is pushed. **Waiting for the user:**
 a listen to the Phaser (every mode; Rise and Fall with Depth turned down; Step, which runs on
-the refitted 8 Stage). **Then:** the Phaser's knobs in real units (Depth as the share of the
-travel, Feedback as the loop's gain) with preset version 8, and the CS-3's focused plan. Lessons
+the refitted 8 Stage). **Done since:** the Phaser's knobs in real units (Depth 0–100 % = the share of the
+travel, Feedback = the loop's gain per pass, 0–75 %, the same in every mode) with preset
+version 8; the sound at a pedal position is unchanged (the golden test's entries didn't
+move). **Then:** the CS-3's focused plan. Lessons
 of the day: a sweep take must be aligned by its loopback to a fraction of a sample before any
 complex fit (whole-sample latencies cost 10-50 %); a tone's response over the cycle drawn in
 the complex plane (a circle: centre = the steady part, radius = the moving part) reads a mix

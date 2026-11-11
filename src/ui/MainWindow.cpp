@@ -806,12 +806,14 @@ void MainWindow::describe_controls() {
                          "climbs or falls; in Step, how fast it steps). All the way down is Stop, "
                          "the pedal's 7:00: the sweep freezes where it is");
     new_name |= describe(knob_ph_depth, "Depth",
-                         "The PH-3's Depth: how wide the sweep is. At 0 the sweep stands still, a "
-                         "fixed filter tone. In Rise and Fall: how deep the notches are, fully up "
-                         "the deepest; turned down they get shallower and the sound louder");
+                         "How much of its travel the sweep covers, over the PH-3's Depth range. At "
+                         "0 the sweep stands still, a fixed filter tone. In Rise and Fall: how "
+                         "deep the notches are, fully up the deepest; turned down they get "
+                         "shallower and the sound louder");
     new_name |= describe(knob_ph_feedback, "Res",
-                         "The PH-3's Res: feeds the sound back for deeper notches and a sharper, "
-                         "more vocal sweep. 90 % is the pedal fully clockwise");
+                         "The PH-3's Res: feeds the sound back for sharper peaks and a more vocal "
+                         "sweep. The value is how much comes back on each pass; the pedal fully "
+                         "clockwise is 66 to 74 %, by mode");
 
     // Chorus (CE-5)
     new_name |=
@@ -3230,6 +3232,23 @@ void MainWindow::restore_session_state() {
                       .toObject();
         for (auto it = flanger.begin(); it != flanger.end(); ++it) {
             s.setValue("flanger/" + it.key(), it.value().toDouble());
+        }
+    }
+    // from before version 8 the Phaser's Depth and Feedback were positions on the PH-3's,
+    if (const int saved = s.value("version", 2).toInt(); saved < 8) {
+        QJsonObject phaser;
+        for (const char* key : {"depth", "feedback", "type"}) {
+            if (s.contains(QString("phaser/") + key)) {
+                phaser[key] = s.value(QString("phaser/") + key).toDouble();
+            }
+        }
+        phaser =
+            PresetSerializer::upgrade(QJsonObject{{"version", saved}, {"phaser", phaser}})["phaser"]
+                .toObject();
+        for (const char* key : {"depth", "feedback"}) {
+            if (phaser.contains(key)) {
+                s.setValue(QString("phaser/") + key, phaser[key].toDouble());
+            }
         }
     }
     // … and from before version 4 the Delay's Feedback and Mix were positions on the DD-8's.

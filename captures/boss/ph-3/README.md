@@ -493,8 +493,17 @@ Phaser types PH-3 4/8/10/12 Stage, Rise, Fall, Step (2026-10-29, `src/dsp/Ph3Pha
 Phase 90 model and the Mix knob are gone). **By ear (user, 2026-10-29):
 "sounds real good in all modes", even at maximum Depth and Rate.** Afterwards, the user asked
 for Rate to reach 0: it now goes down to **Stop** in every Phaser type, the sweep frozen where
-it is (the PH-3's 7:00; 70bbe04). Feedback's 90 % stays the pedal's Res fully clockwise, and
-the pedal never self-oscillates either. How the study maps onto the code:
+it is (the PH-3's 7:00; 70bbe04). The pedal never self-oscillates, and neither does the model.
+
+**The knobs since 2026-11-11** (preset version 8; older presets and sessions are converted,
+`ph3::depth_from_pedal`, `feedback_from_pedal`) are plain curves, not the pedal's rotation:
+**Depth** 0–100 % is the share of the travel D (the pedal's 7:00, 9:00, 12:00, 3:00, 5:00 =
+0, 12, 48, 78, 100 %; in Rise and Fall the same value walks the pedal's mix path,
+`ph3::depth_position`); **Feedback** is the loop's gain per pass k in %, 0–75, the same in
+every mode (the pedal's Res fully clockwise: 4 Stage 66.4, 8 Stage and Step 74.3, 10 Stage,
+Rise and Fall 68.1, 12 Stage 70.6; its 12:00 is 0.635 of that). The top of the knob is a little
+past the pedal's own in every mode but 8 Stage. The sound at a pedal position is what it was
+(the golden test's Phaser entries did not move). How the study maps onto the code:
 
 - **Mix and tone refitted** to the corrected responses with the sections held (dry, wet,
   high-pass, first-order shelf; dB clipped at −30, 40 Hz–18 kHz): 4 Stage 0.757/0.757, 52 Hz,

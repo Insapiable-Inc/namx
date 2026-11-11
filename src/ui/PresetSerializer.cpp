@@ -15,6 +15,7 @@
 #include "Dd8Delay.h"
 #include "Ge7Eq.h"
 #include "KnobWidget.h"
+#include "Ph3Phaser.h"
 #include "TempoSync.h"
 #include "ToggleSwitch.h"
 #include "Tr2Tremolo.h"
@@ -296,6 +297,29 @@ static QJsonObject upgrade_flanger(QJsonObject obj) {
     return obj;
 }
 
+// Until preset version 8 the Phaser's Depth (0–100 %) and Feedback (0–90 %) were positions on
+// the PH-3's Depth and Res knobs: each becomes the value that sounds the same on today's plain
+// curves (Depth as the share of the sweep's travel, Feedback as the loop's gain per pass in %,
+// in the preset's own mode).
+static QJsonObject upgrade_phaser(QJsonObject obj) {
+    if (obj["version"].toDouble(1.0) >= 8.0 || !obj.contains("phaser")) {
+        return obj;
+    }
+    QJsonObject phaser = obj["phaser"].toObject();
+    const int type = std::clamp(static_cast<int>(phaser["type"].toDouble(1.0)), 1, ph3::MODE_COUNT);
+    if (phaser.contains("depth")) {
+        const float position = static_cast<float>(phaser["depth"].toDouble() / 100.0);
+        phaser["depth"] = 100.0 * static_cast<double>(ph3::depth_from_pedal(position));
+    }
+    if (phaser.contains("feedback")) {
+        const float position = static_cast<float>(phaser["feedback"].toDouble() / 90.0);
+        phaser["feedback"] =
+            100.0 * static_cast<double>(ph3::feedback_from_pedal(ph3::voicing(type - 1), position));
+    }
+    obj["phaser"] = phaser;
+    return obj;
+}
+
 QJsonObject upgrade(QJsonObject obj) {
     upgrade_reverb_type(obj);
     obj = upgrade_eq(std::move(obj));
@@ -303,6 +327,7 @@ QJsonObject upgrade(QJsonObject obj) {
     obj = upgrade_delay_knobs(std::move(obj));
     obj = upgrade_chorus_knobs(std::move(obj));
     obj = upgrade_flanger(std::move(obj));
+    obj = upgrade_phaser(std::move(obj));
     QJsonObject delay = obj["delay"].toObject();
     if (!delay.contains("rightRatio")) {
         return obj;

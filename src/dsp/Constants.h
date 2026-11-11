@@ -86,10 +86,10 @@ constexpr double PHASER_RATE_DEFAULT = 0.4;
 
 constexpr double PHASER_DEPTH_MIN = 0.0;
 constexpr double PHASER_DEPTH_MAX = 100.0;
-constexpr double PHASER_DEPTH_DEFAULT = 50.0;
+constexpr double PHASER_DEPTH_DEFAULT = 48.0; // the PH-3's Depth at 12:00
 
 constexpr double PHASER_FEEDBACK_MIN = 0.0;
-constexpr double PHASER_FEEDBACK_MAX = 90.0; // the PH-3's Res fully clockwise
+constexpr double PHASER_FEEDBACK_MAX = 75.0; // the loop's gain per pass (ph3::LOOP_GAIN_TOP)
 constexpr double PHASER_FEEDBACK_DEFAULT = 0.0;
 
 // Tremolo

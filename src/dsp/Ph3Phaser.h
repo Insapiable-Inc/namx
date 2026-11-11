@@ -217,6 +217,8 @@ constexpr float LADDER_WET_TOP_OFF_HZ = 20000.0f; // from here up the wet's low-
 
 // Res: the loop's gain (8 Stage's ladder; ≈ 0.7 · fraction^0.6), scaled to each mode's k_full.
 constexpr std::array<float, 5> RES_K{0.0f, 0.245f, 0.443f, 0.634f, 0.698f};
+// The most the loop's gain may be, in any mode: just over the largest k_full (8 Stage's).
+constexpr float LOOP_GAIN_TOP = 0.75f;
 
 // Step: the hold against the LFO's rate; above the last, the LFO period / 8.
 constexpr std::array<float, 5> STEP_HZ{0.047f, 0.225f, 0.394f, 0.654f, 1.77f};
@@ -248,6 +250,29 @@ float log_interpolate(const std::array<float, N>& xs, const std::array<float, N>
     return ys[i] + t * (ys[i + 1] - ys[i]);
 }
 
+// NAM-X's knobs are plain curves, not the pedal's rotation: Depth is the share of the travel
+// (D), Feedback the loop's gain per pass (k), the same in every mode. These give the value
+// that sounds like a position (0–1 = 7:00–5:00) on the pedal's Depth and Res (older presets
+// were saved that way), and the Depth position a travel stands for (Rise and Fall's mix is
+// tabulated by position: the knob walks the pedal's path).
+inline float depth_from_pedal(float position) {
+    return knob_map(DEPTH_TRAVEL, position);
+}
+
+inline float depth_position(float travel) {
+    const float d = std::clamp(travel, 0.0f, 1.0f);
+    size_t i = 0;
+    while (i + 2 < DEPTH_TRAVEL.size() && d > DEPTH_TRAVEL[i + 1]) {
+        ++i;
+    }
+    const float t = (d - DEPTH_TRAVEL[i]) / (DEPTH_TRAVEL[i + 1] - DEPTH_TRAVEL[i]);
+    return KNOB_AT[i] + t * (KNOB_AT[i + 1] - KNOB_AT[i]);
+}
+
+inline float feedback_from_pedal(const Voicing& v, float position) {
+    return knob_map(RES_K, position) / RES_K.back() * v.k_full;
+}
+
 inline float step_hold_ms(float rate_hz) {
     if (rate_hz > STEP_HZ.back()) {
         return 1000.0f / (8.0f * rate_hz);
@@ -270,11 +295,11 @@ struct Sweep
     float from = 0.0f, to = 1.0f; // the fast-Rate range
     const std::array<float, 17>* shape = nullptr;
 
-    void set(const Voicing& v, float depth_fraction, float rate_hz) {
+    void set(const Voicing& v, float new_travel, float rate_hz) {
         shape = &v.shape;
         low_hz = v.low_hz;
         log_span = std::log(v.high_hz / v.low_hz);
-        travel = knob_map(DEPTH_TRAVEL, std::clamp(depth_fraction, 0.0f, 1.0f));
+        travel = std::clamp(new_travel, 0.0f, 1.0f);
         from = log_interpolate(FAST_HZ, FAST_FROM, rate_hz, false);
         to = log_interpolate(FAST_HZ, FAST_TO, rate_hz, false);
         // The rest corner's place on the curve, turned back into a position on the travel.
@@ -507,7 +532,8 @@ struct Voice
         }
     }
 
-    // Rise / Fall: Depth's mix and the wet's low-pass (`at_once`: no glide of the gains).
+    // Rise / Fall: the mix and the wet's low-pass at a position of the pedal's Depth
+    // (`at_once`: no glide of the gains).
     void ladder_depth(float depth_fraction, float fs, bool at_once) {
         ladder_dry_target = knob_map(LADDER_DRY, depth_fraction);
         ladder_wet_target = knob_map(LADDER_WET, depth_fraction);
