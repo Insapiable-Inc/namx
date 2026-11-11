@@ -9,6 +9,7 @@ Measured 2026-10-28 on a 9 V supply, mono (Input → Output; the PH-3 has one ou
 | [`2026-10-28-slow/`](2026-10-28-slow/) | Rate 7:00 for four minutes, Rate 8:00 in every mode (`plans/ph-3-slow.json`, 9 takes) |
 | [`2026-10-28-followup/`](2026-10-28-followup/) | fast Rates, 8 and 10 Stage frozen at several sweep points, Rise at more Rates (`plans/ph-3-followup.json`, 14 takes) |
 | [`2026-10-28-followup2/`](2026-10-28-followup2/) | Step at six Rates, 12 Stage frozen at four points, the 8 Stage Res ladder, Res off/on pairs at frozen points (`plans/ph-3-followup2.json`, 29 takes) |
+| [`2026-11-10-res4/`](2026-11-10-res4/) | 4 Stage with Res at five standing points: Res 7:00, 12:00 and 5:00 at each (`plans/ph-3-res4.json`, 17 takes) |
 
 Same rig and playback level as the other pedals ([`tools/capture/README.md`](../../../tools/capture/README.md)).
 Analysis: `tools/capture/analyze_ph3.py <the five sessions>` →
@@ -302,6 +303,37 @@ three sections, dry outside, one sample of delay" works (k 0.71, s 0.58, HP 103 
 modelled.
 
 ### 4 Stage Res: not solved
+
+**2026-11-10, the standing points** (session `2026-11-10-res4`, `tools/capture/ph3/res4.py`,
+`fit/res4-slide.png`): the sweep stopped at five corners — 85, 307, 1110, 1667 and 4532 Hz — and
+each read with Res at 7:00, 12:00 and 5:00, Rate untouched.
+
+- **Align each take by its loopback to a fraction of a sample.** With the sidecars' whole-sample
+  latencies the Res-off takes fit K·(1 + A⁴) to 10–50 %; aligned, to **0.05–0.17 %** at all
+  five corners (one shared tone K). A stopped sweep stays put (point 1 read again: 0.6 %).
+- **What Res adds follows the corner.** Drawn against frequency / corner the five points lie on
+  each other at both Res positions; the only fixed part found is the loop's high-pass (about
+  100 Hz: the point at 85 Hz resonates less, +9 dB against +15 to +17). Yesterday's "some of it
+  is fixed in frequency" came from the sweeping take, not from the pedal.
+- **The loop is the plain one:** its poles sit where A⁴ = 1/k at every corner, k = 0.78 at
+  Res 5:00 and 0.47 at 12:00, the same at each point.
+- **On top of it, two more orders that sweep:** per point, order 6–7 in the stage variable fits
+  to 0.2–2 % (order 4: 10–20 %). In units of the corner, at Res 5:00: the lower notch untouched
+  (±0.41j), the top notch's zero moved off the axis (−0.3 ± 2.25j), a zero pair in the right
+  half plane (1.4 ± 1.45j) and a pole pair at −0.7 ± 1.4j; at 12:00 the same, milder. Close to
+  the plain loop in series with one second-order section, (0.37 + 1.2A + A²)/(1 + 0.46A + 0.35A²)
+  in the stage A — 6 dB more below the corner than above, a whole turn of phase.
+- **Not one network, though:** that section's numbers drift with the corner (its poles at 2.1,
+  1.56, 1.56 and 2.4 times the corner at 307, 1110, 1667 and 4532 Hz), and nothing fitted to all
+  five points together gets under 9–14 % — six stages with free output and feedback taps, the
+  loop's fixed filter left free per frequency, a loop delay, two extra stages on a corner of
+  their own (no preferred corner: the fit is flat). The plain loop on the same data: 17–95 %.
+
+So the pedal's 4 Stage with Res is the plain loop plus something of second order that follows
+the sweep without being a fixed network of identical stages. Still not found. What would work
+without knowing it: the plain loop times a second-order section in two more sweeping stages,
+its four numbers tabulated against Res and the corner — an imitation, and it needs Res positions
+between 7:00 and 12:00 that this session doesn't have.
 
 **2026-11-10, on first-order stages** (the standing sweeps of 2026-10-28 at Res 9:00, 12:00,
 3:00, 5:00 against Res 7:00, and the focused session's tones; scratch scripts, not kept):
