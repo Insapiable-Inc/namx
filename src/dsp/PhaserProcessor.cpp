@@ -68,7 +68,7 @@ void PhaserProcessor::type_edge(int current_type) {
 }
 
 void PhaserProcessor::control(int mode, size_t voice_count, float offset, size_t samples,
-                              float rate) {
+                              float rate, float depth) {
     // Advance the clocks by `samples`, then point the voices' sections at where they are.
     const float fs = static_cast<float>(sample_rate);
     const int glide = fresh ? 0 : static_cast<int>(samples);
@@ -81,6 +81,7 @@ void PhaserProcessor::control(int mode, size_t voice_count, float offset, size_t
         ladder_position += mode == ph3::RISE ? step : -step;
         ladder_position -= ladder * std::floor(ladder_position / ladder);
         for (size_t c = 0; c < voice_count; ++c) {
+            voices[c].ladder_depth(depth, fs, glide == 0);
             voices[c].ladder_to(ladder_position + static_cast<float>(c) * offset, fs, glide);
         }
         return;
@@ -127,7 +128,7 @@ void PhaserProcessor::render(float* l, float* r, size_t nframes, bool stereo_lfo
     const float offset = stereo_lfo ? 0.5f : 0.0f; // Rise / Fall: half a spacing
     for (size_t i = 0; i < nframes;) {
         const size_t m = std::min(CONTROL, nframes - i);
-        control(mode, voice_count, offset, m, rate);
+        control(mode, voice_count, offset, m, rate, depth);
         for (size_t j = i; j < i + m; ++j) {
             loop_k += glide_k * (k_target - loop_k);
             out_s += glide_k * (s_target - out_s);

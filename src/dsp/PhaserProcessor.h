@@ -12,7 +12,7 @@ namespace namx
 {
 
 // Phaser: a model of a Boss PH-3 Phase Shifter's seven modes (Ph3Phaser.h). Depth is the
-// pedal's Depth (nothing in Rise and Fall), Feedback its Res (90 % = fully clockwise), Rate in
+// pedal's Depth (in Rise and Fall: how deep the notches are and how loud), Feedback its Res (90 % = fully clockwise), Rate in
 // Hz down to Stop (the sweep frozen where it is). Stereo runs the right channel's LFO half a
 // cycle behind (the pedal itself is mono).
 class PhaserProcessor : public EffectBase
@@ -101,7 +101,8 @@ private:
     static constexpr size_t CONTROL = 16;
 
     void type_edge(int current_type);
-    void control(int mode, size_t voice_count, float offset, size_t samples, float rate);
+    void control(int mode, size_t voice_count, float offset, size_t samples, float rate,
+                 float depth);
 };
 
 } // namespace namx

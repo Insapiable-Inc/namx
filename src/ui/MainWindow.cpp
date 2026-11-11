@@ -807,7 +807,8 @@ void MainWindow::describe_controls() {
                          "the pedal's 7:00: the sweep freezes where it is");
     new_name |= describe(knob_ph_depth, "Depth",
                          "The PH-3's Depth: how wide the sweep is. At 0 the sweep stands still, a "
-                         "fixed filter tone");
+                         "fixed filter tone. In Rise and Fall: how deep the notches are, fully up "
+                         "the deepest; turned down they get shallower and the sound louder");
     new_name |= describe(knob_ph_feedback, "Res",
                          "The PH-3's Res: feeds the sound back for deeper notches and a sharper, "
                          "more vocal sweep. 90 % is the pedal fully clockwise");
@@ -902,12 +903,6 @@ void MainWindow::update_inactive_controls() {
     set_inactive(knob_del_right_time, knob_del_right_time, mono_delay, why_mono);
     KnobWidget* right_note = sync_of(knob_del_right_time).note_knob;
     set_inactive(right_note, right_note, mono_delay, why_mono);
-
-    const long phaser_type = std::lround(knob_ph_type->value());
-    set_inactive(knob_ph_depth, knob_ph_depth,
-                 phaser_type == PhaserProcessor::PH3_RISE ||
-                     phaser_type == PhaserProcessor::PH3_FALL,
-                 "the PH-3's Rise and Fall sweep endlessly: Depth does nothing there");
 }
 
 void MainWindow::setup_ui() {

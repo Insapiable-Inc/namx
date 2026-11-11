@@ -29,7 +29,7 @@ namespace namx
 //              in it) and is still not the pedal's: see the study.
 //   Step       the 8 Stage sweep, its LFO sampled and held (hold from the Rate)
 //   Rise / Fall   a barber pole: notches 1.88 octaves apart sliding one spacing per LFO
-//                 period; Depth does nothing. Not the pedal's structure (a ladder of
+//                 period; Depth sets how deep the notches are and how loud it is (below). Not the pedal's structure (a ladder of
 //                 second-order sections, re-seated from one end to the other).
 //
 // With Res off the stage chains follow the pedal's nine tones over the whole cycle within
@@ -203,6 +203,17 @@ constexpr std::array<float, 5> DEPTH_TRAVEL{0.0f, 0.12f, 0.48f, 0.78f, 1.0f};
 constexpr std::array<float, 3> FAST_HZ{4.64f, 12.1f, 21.5f};
 constexpr std::array<float, 3> FAST_FROM{0.0f, 0.207f, 0.332f};
 constexpr std::array<float, 3> FAST_TO{1.0f, 0.929f, 0.862f};
+
+// Rise / Fall: Depth never changes the speed, but it changes the mix (the session of
+// 2026-11-11: nine tones at each of Depth's positions). Fully up the dry and the wet are
+// equal: deep notches, about bypass level. Turned down both grow and the dry more, and the
+// wet loses its top: at 7:00 shallow notches, 5 dB louder, nothing moving above 4 kHz. The
+// gains put each position's loudness step re 5:00 on the pedal's (tones within 0.2 dB, the
+// guitar at 7:00 0.5 dB under); 5:00 is the October fit.
+constexpr std::array<float, 5> LADDER_DRY{1.677f, 1.342f, 1.029f, 0.824f, 0.757f};
+constexpr std::array<float, 5> LADDER_WET{1.117f, 1.188f, 1.029f, 0.824f, 0.757f};
+constexpr std::array<float, 5> LADDER_WET_TOP_HZ{3800.0f, 4400.0f, 5800.0f, 13500.0f, 30000.0f};
+constexpr float LADDER_WET_TOP_OFF_HZ = 20000.0f; // from here up the wet's low-pass is out
 
 // Res: the loop's gain (8 Stage's ladder; ≈ 0.7 · fraction^0.6), scaled to each mode's k_full.
 constexpr std::array<float, 5> RES_K{0.0f, 0.245f, 0.443f, 0.634f, 0.698f};
@@ -399,6 +410,37 @@ struct FirstOrder
     }
 };
 
+// A second-order Butterworth low-pass (RBJ), or nothing (`off`).
+struct LowPass
+{
+    float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
+    float x1 = 0.0f, x2 = 0.0f, y1 = 0.0f, y2 = 0.0f;
+    bool off = true;
+
+    float process(float x) {
+        const float y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1;
+        x1 = x;
+        y2 = y1;
+        y1 = y;
+        return off ? x : y;
+    }
+
+    void clear() {
+        x1 = x2 = y1 = y2 = 0.0f;
+    }
+
+    void design(float hz, float fs) {
+        const float w = 2.0f * std::numbers::pi_v<float> * std::min(hz, 0.45f * fs) / fs;
+        const float alpha = std::sin(w) / std::numbers::sqrt2_v<float>;
+        const float a0 = 1.0f + alpha;
+        b1 = (1.0f - std::cos(w)) / a0;
+        b0 = b2 = 0.5f * b1;
+        a1 = -2.0f * std::cos(w) / a0;
+        a2 = (1.0f - alpha) / a0;
+    }
+};
+
 // One channel of the pedal.
 struct Voice
 {
@@ -415,6 +457,9 @@ struct Voice
     std::array<float, LADDER> exponent{}; // Rise / Fall: each section's place on the ladder
     std::array<float, LADDER> weight{}; // … and how much of it is heard (0 at the ends)
     float held = 0.0f; // Step: the sampled LFO
+    LowPass ladder_top; // Rise / Fall: the wet's low-pass (Depth)
+    float ladder_dry = LADDER_DRY.back(), ladder_wet = LADDER_WET.back(); // … and its mix
+    float ladder_dry_target = LADDER_DRY.back(), ladder_wet_target = LADDER_WET.back();
 
     void reset() {
         for (AllPass& s : ap) {
@@ -428,6 +473,7 @@ struct Voice
         }
         loop_parked.clear();
         hp.clear();
+        ladder_top.clear();
         shelf.clear();
         for (FirstOrder& f : loop_hp) {
             f.clear();
@@ -461,6 +507,21 @@ struct Voice
         }
     }
 
+    // Rise / Fall: Depth's mix and the wet's low-pass (`at_once`: no glide of the gains).
+    void ladder_depth(float depth_fraction, float fs, bool at_once) {
+        ladder_dry_target = knob_map(LADDER_DRY, depth_fraction);
+        ladder_wet_target = knob_map(LADDER_WET, depth_fraction);
+        if (at_once) {
+            ladder_dry = ladder_dry_target;
+            ladder_wet = ladder_wet_target;
+        }
+        const float top = knob_map(LADDER_WET_TOP_HZ, depth_fraction);
+        ladder_top.off = top >= LADDER_WET_TOP_OFF_HZ;
+        if (!ladder_top.off) {
+            ladder_top.design(top, fs);
+        }
+    }
+
     // Rise / Fall: the ladder at `position` (in spacings, 0–LADDER); a section that wrapped
     // round to the other end starts there at once, seated.
     void ladder_to(float position, float fs, int samples) {
@@ -491,7 +552,10 @@ struct Voice
                 a += weight[i] * (ap[i].process(a) - a);
             }
             fb[0] = a;
-            return s * shelf.process(hp.process(v.dry * in + v.wet * a));
+            ladder_dry += 0.002f * (ladder_dry_target - ladder_dry);
+            ladder_wet += 0.002f * (ladder_wet_target - ladder_wet);
+            return s *
+                   shelf.process(hp.process(ladder_dry * in + ladder_wet * ladder_top.process(a)));
         }
         coefficient += coefficient_step;
         float core;
