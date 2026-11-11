@@ -29,7 +29,7 @@ constexpr double GATE_RELEASE_DEFAULT = 100.0;
 // The CS-3's spans (Cs3Compressor.h): Sustain 5:00 … 7:00 as the input level that reaches the
 // ceiling (REFERENCE_DBFS + THRESHOLD_LOW_DB / _HIGH_DB), Attack 5:00 … 7:00 as the gain's
 // recovery (RECOVERY_MS). The default Threshold is Sustain 7:00, as the old −20 dB clamped to.
-constexpr double COMP_THRESH_MIN = -52.83;
+constexpr double COMP_THRESH_MIN = -55.73;
 constexpr double COMP_THRESH_MAX = -20.26;
 constexpr double COMP_THRESH_DEFAULT = -20.26;
 

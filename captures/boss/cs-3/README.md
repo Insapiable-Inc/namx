@@ -7,6 +7,7 @@ Measured 2026-10-27 on a 9 V supply, mono (Input → Output):
 | [`2026-10-27/`](2026-10-27/) | the static curve per Sustain position, attack and release per Attack position, picked notes, Tone, Level, noise |
 | [`2026-10-30-detector-check/`](2026-10-30-detector-check/) | two new level packets at 110 Hz and 1 kHz, Attack extremes; fixed-release generalization check |
 | [`2026-10-30-detector-crossed/`](2026-10-30-detector-crossed/) | crossed starting/destination levels at 1 kHz; return-to-minimum gain repeat and frozen hypothesis test |
+| [`2026-11-11-focused/`](2026-11-11-focused/) | guitar excerpts over a quiet probe at Sustain 7:00, 12:00, 5:00 and Attack 7:00, 12:00, 5:00: the gain over time on real playing, both models against it |
 
 Same rig and playback level as the other pedals ([`tools/capture/README.md`](../../../tools/capture/README.md)).
 Plan: `tools/capture/plans/cs-3.json` (31 takes, every knob at 12:00 unless a take says
@@ -73,6 +74,57 @@ the note, then the note holds level — 0.1 dB of decay from 100 to 500 ms where
 note drops 5.8 dB. Attack hardly changes single notes this far apart (the gain recovers
 between them at every position); its fast release is what keeps every pick's attack in
 fast playing, as the manual says.
+
+## On guitar: the focused session (2026-11-11)
+
+Plan `tools/capture/plans/cs-3-focused.json`, 27 takes, Level and Tone at 12:00 throughout:
+excerpts of the guitar DI dataset over a 9 kHz probe 50 dB under the guitar's peak (60 dB with
+Sustain at 5:00), which sits under the threshold at every setting. A compressor is a gain that
+moves, so the effect alone is that gain over time: read on the guitar where it plays (the
+output's level over the dry's) and on the probe between hits (the recovery, to the hundredth
+of a dB). Tools: `tools/capture/render_cs3.cpp` (NAM-X's Compressor offline),
+`tools/capture/cs3/focused.py [--plot]` (the table below; `fit/gain-TAKE.png`).
+
+**The method holds:** the stabs with and without the probe give the same gain (the probe
+doesn't change what the pedal does), and the funk take played twice gives the same numbers.
+
+**What the pedal does that the models didn't:**
+
+- **The recovery heads for one fixed level, whatever Sustain is.** After a chord the gain
+  climbs in dB along an exponential toward an asymptote 7.7 dB over the most gain Sustain 5:00
+  gives, and stops where Sustain puts its ceiling on the gain. At Sustain 5:00 exponentials to
+  that asymptote fit the eight recoveries within 0.02–0.06 dB, with T = 300 ms at Attack 12:00
+  and 100 ms at 5:00: the refit's own time scales, found in October on other signals. At
+  Sustain 12:00 the stop comes on the steep part of the curve (a sharp corner); at 5:00 near
+  its flat end (a round one). The refit had the asymptote 24–27 dB under the threshold, which
+  is the same place at Sustain 12:00 (where it was fitted) and 17 dB too low at 5:00.
+- **Sustain 5:00 has 2.9 dB more gain** than October read: the probe shows the gain with
+  nothing played, and October's quietest staircase step (−48 dB) was compressed already.
+- Small, not modelled: the gain with nothing played moves with Attack (+0.5 dB at 5:00,
+  −0.6 dB at 7:00 re 12:00, at either Sustain).
+
+**The models against the pedal** (the model's Level matched once for the session; gain
+difference on the guitar and on the probe in dB rms, the waveform's residual in dB):
+
+| take | CS-3: guitar | probe | residual | refit, fixed asymptote: guitar | probe | residual |
+|---|---|---|---|---|---|---|
+| Sustain 7:00, funk | 0.72 | 0.20 | −28.8 | 0.78 | 0.17 | −27.9 |
+| all 12:00, stabs | 0.25 | 0.53 | −26.8 | 0.28 | 0.16 | −26.5 |
+| all 12:00, funk | 0.73 | 1.64 | −21.0 | 0.37 | 0.25 | −23.7 |
+| all 12:00, lead (held out) | 0.42 | 0.70 | −24.7 | 0.42 | 0.19 | −24.8 |
+| Attack 7:00, funk | 1.08 | 2.13 | −19.6 | 0.55 | 0.27 | −25.2 |
+| Attack 7:00, chords | 0.35 | 2.11 | −25.8 | 0.33 | 0.41 | −26.4 |
+| Attack 5:00, funk | 0.66 | 0.86 | −21.6 | 0.40 | 0.61 | −24.7 |
+| Sustain 5:00, stabs | 0.35 | 2.83 | −18.6 | 0.46 | 0.10 | −23.3 |
+| Sustain 5:00, lead (held out) | 0.71 | 4.31 | −18.8 | 0.56 | 0.41 | −22.6 |
+| Sustain 5:00, Attack 5:00, funk | 1.08 | 5.12 | −15.4 | 0.64 | 0.32 | −21.9 |
+
+(The refit before this session, on the last three: probe 3.25, 3.19, 3.70.) The first CS-3
+type recovers too early between strokes at every setting; the refit with the fixed asymptote
+lies on the pedal's curve. In NAM-X since this session: the refit's asymptote is fixed
+(`REFIT_FLOOR_DB`), and the Threshold knob reaches 2.9 dB lower (Sustain 5:00).
+
+![Sustain and Attack at 5:00, funk: the gain over time](2026-11-11-focused/fit/gain-s0500-a0500-funk.png)
 
 ## Tone
 

@@ -27,7 +27,7 @@ namespace namx
 //
 // CS-3 (refit) is the 2026-10-30 research candidate (tools/research/CS3_CROSSED_VALIDATION.html),
 // beside CS-3 for an A/B: the same attack, ceiling and tone, but the detector releases in dB,
-// relaxing toward a floor far below the knee and caught again by the input on the way:
+// relaxing toward a fixed floor far below the knee and caught again by the input on the way:
 //   env_dB → floor + (env_dB − floor) · exp(−1/(fs·T))      while |x| < env
 //   env    = max(|x|, that)
 // One curve then explains both the long and the short recoveries the pedal shows after
@@ -47,8 +47,10 @@ constexpr float CEILING_DB = -14.25f;
 constexpr float SLOPE = 0.0117f;
 
 // Sustain 7:00 … 5:00 as thresholds (re REFERENCE_DBFS): the input level that reaches the
-// ceiling. The Threshold knob is clamped to this span.
-constexpr float THRESHOLD_LOW_DB = -46.83f; // Sustain 5:00
+// ceiling. The Threshold knob is clamped to this span. 5:00 is from the focused session's probe
+// (60 dB under the guitar's peak: the gain with nothing played, 2.9 dB over October's reading,
+// whose quietest step was compressed already).
+constexpr float THRESHOLD_LOW_DB = -49.73f; // Sustain 5:00
 constexpr float THRESHOLD_HIGH_DB = -14.26f; // Sustain 7:00
 
 // Knob maps at 7:00, 9:00, 12:00, 3:00, 5:00 (fraction of the rotation), linear in between.
@@ -63,12 +65,15 @@ constexpr std::array<float, 5> ATTACK_TAU_MS{1.97f, 1.82f, 1.87f, 1.68f, 1.58f};
 constexpr std::array<float, 5> RELEASE_TAU_MS{189.1f, 145.9f, 49.6f, 24.3f, 16.4f};
 
 // The refit's release: T, the time scale of the dB relaxation (not the 63 % recovery, which
-// depends on the drop) — 7:00 and 5:00 fitted, 9:00 … 3:00 from the original jumps alone,
-// unvalidated; log interpolation — and the floor it relaxes toward, in dB below the knee
-// (the input level that reaches the ceiling), fitted at 7:00 and 5:00, linear in between.
+// depends on the drop) — 7:00 and 5:00 fitted, 9:00 … 3:00 from the original jumps alone; log
+// interpolation — and the level it relaxes toward. That level is fixed, whatever Sustain is
+// (the focused session, 2026-11-11: after a chord the gain climbs in dB toward one asymptote,
+// 7.7 dB over the most gain Sustain 5:00 gives, and stops where Sustain puts it; exponentials
+// to it fit the recoveries at Sustain 5:00 within 0.03 dB with T = 300 and 100 ms at Attack
+// 12:00 and 5:00, the table's own). Until then it sat 24–27 dB under the threshold: right at
+// Sustain 12:00, where it was fitted, too fast a recovery with Sustain up.
 constexpr std::array<float, 5> REFIT_RELEASE_MS{1202.63f, 920.0f, 307.0f, 144.0f, 99.82f};
-constexpr float REFIT_FLOOR_DB_SLOW = 26.84f; // Attack 7:00
-constexpr float REFIT_FLOOR_DB_FAST = 24.38f; // Attack 5:00
+constexpr float REFIT_FLOOR_DB = -57.5f; // re REFERENCE_DBFS
 
 // Tone (after the VCA, by the schematic): a 38 Hz low cut and an 18 kHz roll-off, fixed, and two low shelves (656 Hz,
 // 5.5 kHz) whose gains follow the knob — a tilt around 1 kHz (within 0.2–0.3 dB rms; refitted
