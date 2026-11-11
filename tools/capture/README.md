@@ -301,7 +301,16 @@ a listen to the Phaser (every mode; Rise and Fall with Depth turned down; Step, 
 the refitted 8 Stage). **Done since:** the Phaser's knobs in real units (Depth 0–100 % = the share of the
 travel, Feedback = the loop's gain per pass, 0–75 %, the same in every mode) with preset
 version 8; the sound at a pedal position is unchanged (the golden test's entries didn't
-move). **Then:** the CS-3's focused plan. Lessons
+move). **The CS-3, 2026-11-11** (two sessions, `captures/boss/cs-3/README.md` → On guitar):
+the gain over time read on the guitar and on a probe under the threshold; the recovery heads
+for a fixed level whatever Sustain is, Sustain 5:00 has 2.9 dB more gain, the most gain rises
+with a faster release; the refit with those is the Compressor (the first type and the Type knob
+gone, Release = the recovery's time scale, preset version 9). Lessons: a probe under the
+threshold reads a compressor's recovery to 0.01 dB; when the knob in NAM-X is in real units, a
+take that measures its own value (here T) makes the pedal's knob angle irrelevant; say how
+sure each claim is before proposing a fix (an offset that follows where the Level was matched
+is not a model error). **Waiting for the user:** a listen to the Phaser and the Compressor
+(the guitar's battery is dead). **Then:** the AW-3's focused plan. Lessons
 of the day: a sweep take must be aligned by its loopback to a fraction of a sample before any
 complex fit (whole-sample latencies cost 10-50 %); a tone's response over the cycle drawn in
 the complex plane (a circle: centre = the steady part, radius = the moving part) reads a mix

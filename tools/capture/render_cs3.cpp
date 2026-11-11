@@ -2,10 +2,10 @@
 // signal through the processor exactly as the app runs it, mono, for checking it against the
 // pedal (tools/capture/cs3/focused.py).
 //
-//   render_cs3 TYPE THRESHOLD_DBFS RELEASE_MS TONE_PCT < mono.f32 > mono.f32
+//   render_cs3 THRESHOLD_DBFS RELEASE_MS TONE_PCT < mono.f32 > mono.f32
 //
-// TYPE 1 = CS-3, 2 = CS-3 (refit). The knobs as NAM-X has them: Threshold in dBFS, Release in
-// ms, Tone 0–100 % (50 = the pedal's 12:00); Level at 0 dB (the pedal at full Level). Input and
+// The knobs as NAM-X has them: Threshold in dBFS, Release in ms (the recovery's time scale: the
+// pedal's Attack 7:00, 12:00, 5:00 = 1152, 300, 99.5), Tone 0–100 % (50 = the pedal's 12:00); Level at 0 dB (the pedal at full Level). Input and
 // output: raw float32 mono at 48 kHz in NAM-X's scale, 256-frame blocks. Build from the
 // repository root:
 //
@@ -18,17 +18,15 @@
 #include "CompressorProcessor.h"
 
 int main(int argc, char** argv) {
-    if (argc != 5) {
+    if (argc != 4) {
         std::fprintf(
-            stderr,
-            "usage: render_cs3 TYPE THRESHOLD_DBFS RELEASE_MS TONE_PCT < mono.f32 > mono.f32\n");
+            stderr, "usage: render_cs3 THRESHOLD_DBFS RELEASE_MS TONE_PCT < mono.f32 > mono.f32\n");
         return 2;
     }
     namx::CompressorProcessor compressor;
-    compressor.set_type(std::atoi(argv[1]));
-    compressor.set_threshold(std::strtof(argv[2], nullptr));
-    compressor.set_release(std::strtof(argv[3], nullptr));
-    compressor.set_tone_pct(std::strtof(argv[4], nullptr));
+    compressor.set_threshold(std::strtof(argv[1], nullptr));
+    compressor.set_release(std::strtof(argv[2], nullptr));
+    compressor.set_tone_pct(std::strtof(argv[3], nullptr));
     compressor.set_makeup(0.0f);
     compressor.set_sample_rate(48000.0);
     compressor.set_enabled(true);

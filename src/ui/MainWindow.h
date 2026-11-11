@@ -337,7 +337,6 @@ private:
     KnobWidget* knob_comp_thresh = nullptr;
     KnobWidget* knob_comp_release = nullptr;
     KnobWidget* knob_comp_makeup = nullptr;
-    KnobWidget* knob_comp_type = nullptr;
     KnobWidget* knob_comp_cs3_tone = nullptr;
 
     ToggleSwitch* sw_wah_enable = nullptr;

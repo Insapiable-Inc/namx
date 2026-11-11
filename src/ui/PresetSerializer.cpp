@@ -12,6 +12,7 @@
 #include "Ce5Chorus.h"
 #include "Common.h"
 #include "Constants.h"
+#include "Cs3Compressor.h"
 #include "Dd8Delay.h"
 #include "Ge7Eq.h"
 #include "KnobWidget.h"
@@ -320,6 +321,22 @@ static QJsonObject upgrade_phaser(QJsonObject obj) {
     return obj;
 }
 
+// Until preset version 9 the Compressor's Release was the gain's 63 % recovery after a 30 dB
+// drop (44–458 ms over the CS-3's Attack knob): it becomes the time scale of the recovery at
+// the same position of that knob (99.5–1152 ms).
+static QJsonObject upgrade_compressor(QJsonObject obj) {
+    if (obj["version"].toDouble(1.0) >= 9.0 || !obj.contains("compressor")) {
+        return obj;
+    }
+    QJsonObject compressor = obj["compressor"].toObject();
+    if (compressor.contains("release")) {
+        const float recovery = static_cast<float>(compressor["release"].toDouble());
+        compressor["release"] = static_cast<double>(cs3::release_from_recovery(recovery));
+    }
+    obj["compressor"] = compressor;
+    return obj;
+}
+
 QJsonObject upgrade(QJsonObject obj) {
     upgrade_reverb_type(obj);
     obj = upgrade_eq(std::move(obj));
@@ -328,6 +345,7 @@ QJsonObject upgrade(QJsonObject obj) {
     obj = upgrade_chorus_knobs(std::move(obj));
     obj = upgrade_flanger(std::move(obj));
     obj = upgrade_phaser(std::move(obj));
+    obj = upgrade_compressor(std::move(obj));
     QJsonObject delay = obj["delay"].toObject();
     if (!delay.contains("rightRatio")) {
         return obj;
