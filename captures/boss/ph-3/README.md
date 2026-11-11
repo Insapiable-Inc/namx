@@ -10,6 +10,7 @@ Measured 2026-10-28 on a 9 V supply, mono (Input → Output; the PH-3 has one ou
 | [`2026-10-28-followup/`](2026-10-28-followup/) | fast Rates, 8 and 10 Stage frozen at several sweep points, Rise at more Rates (`plans/ph-3-followup.json`, 14 takes) |
 | [`2026-10-28-followup2/`](2026-10-28-followup2/) | Step at six Rates, 12 Stage frozen at four points, the 8 Stage Res ladder, Res off/on pairs at frozen points (`plans/ph-3-followup2.json`, 29 takes) |
 | [`2026-11-10-res4/`](2026-11-10-res4/) | 4 Stage with Res at five standing points: Res 7:00, 12:00 and 5:00 at each (`plans/ph-3-res4.json`, 17 takes) |
+| [`2026-11-11-rise/`](2026-11-11-rise/) | Depth in Rise and Fall: the nine tones at each of Depth's positions, the guitar at 5:00 (`plans/ph-3-rise.json`, 9 takes) |
 
 Same rig and playback level as the other pedals ([`tools/capture/README.md`](../../../tools/capture/README.md)).
 Analysis: `tools/capture/analyze_ph3.py <the five sessions>` →
@@ -241,8 +242,34 @@ but it changes the notches and the level:
 At 7:00 on guitar the pedal's Rise and Fall are **+6.4 dB** re bypass (`rise-chords-m12`,
 `fall-chords-m12`); NAM-X's, fitted at Depth 5:00 with Depth doing nothing, +0.5 dB with deep
 notches (the tone takes: 8.4 dB rms). 7:00 and 12:00 are the same within 0.3 dB per band, so
-the change comes between 12:00 and 5:00: its law needs tone takes at 12:00, 3:00 and 5:00.
-Fall is Rise run backwards to the plot's width. Not modelled.
+the change comes between 12:00 and 5:00 on noise. Fall is Rise run backwards to the plot's
+width.
+
+**The law (session `2026-11-11-rise`, `plans/ph-3-rise.json`: the nine tones at each of
+Depth's five positions).** Over the cycle each tone's response draws a circle in the complex
+plane, one turn per cycle at every Depth: a steady part (the centre) plus a moving part (the
+radius). Mid tones, re bypass:
+
+| Depth | 7:00 | 9:00 | 12:00 | 3:00 | 5:00 |
+|---|---|---|---|---|---|
+| steady part | 1.71 | 1.43 | 1.13 | 0.87 | 0.79 |
+| moving part | 1.16 | 1.28 | 1.29 | 1.12 | 1.03 |
+| moving part at 8.9 kHz re the mid tones | 0.09 | 0.12 | 0.24 | 0.43 | 0.61 |
+| loudness of the nine tones re bypass | +5.6 dB | +4.6 | +2.9 | +1.1 | +0.4 |
+
+Fully up the moving part is the larger: the circle goes round zero (deep notches, a double dip).
+Turned down the steady part grows past it (the circle misses zero: shallow notches, louder) and
+the moving part loses its top (nothing moves above about 4 kHz at 7:00). The notch spacing
+reads 1.86 to 1.98 octaves; each tone's notch comes up to 0.1 cycle off an even ladder.
+
+**In NAM-X** (`LADDER_DRY`, `LADDER_WET`, `LADDER_WET_TOP_HZ`): the ladder's dry and wet gains
+and a second-order low-pass on the wet per Depth position, 5:00 left as October's fit. Level
+over the cycle with each tone's timing free, was → now: 8.2 → 2.2 dB rms at 7:00, 6.4 → 3.0 at
+9:00, 4.8 → 4.2 at 12:00, unchanged at 3:00 and 5:00 (6.0, 6.7: the notches' shape, not the
+mix); loudness within 0.2 dB of the pedal's at every position (5:00: 0.3); on guitar at 7:00
++6.0 dB re bypass against the pedal's +6.45 (was +0.5), at 5:00 +0.5 against 0.0. Open: the
+notches' shape at the deep end (the pedal's wet is the larger there: a double dip) and their
+timing per tone.
 
 The same guitar takes, level re bypass, pedal / NAM-X: 4 Stage +0.8 / +0.7, at Depth 12:00
 0.0 / 0.0, 8 Stage 0.0 / −0.2, 10 Stage +0.3 / +0.5, 12 Stage +1.0 / +1.2, Step +0.2 / −0.2,
