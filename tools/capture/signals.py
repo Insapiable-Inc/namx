@@ -195,7 +195,8 @@ def describe(spec):
                 f"{repick}){level_text}")
     if kind == "file":
         excerpt = f" from {spec['start']:g} s" if spec.get("start") else ""
-        probe = f" + {spec['probe']['freq']:g} Hz probe" if "probe" in spec else ""
+        probe = (" + " + "/".join(f"{f:g}" for f in np.atleast_1d(spec["probe"]["freq"])) + " Hz probe"
+                 if "probe" in spec else "")
         return f"{spec['path']}{excerpt}, {body_seconds(spec):.1f} s{level_text}{probe}"
     if kind == "steps":
         gap = spec.get("gap_seconds", 0)
@@ -308,7 +309,8 @@ def body(spec, rate):
             probe = spec["probe"]
             if probe.keys() != {"freq", "level_db"}:
                 raise ValueError("a probe needs freq and level_db")
-            tone = np.sin(2 * np.pi * probe["freq"] * np.arange(len(x)) / rate)
+            tone = sum(np.sin(2 * np.pi * f * np.arange(len(x)) / rate)
+                       for f in np.atleast_1d(probe["freq"]))  # a list: each tone at level_db
             ramp = np.linspace(0, 1, int(FADE_SECONDS * rate))
             tone[:len(ramp)] *= ramp
             tone[-len(ramp):] *= ramp[::-1]
