@@ -147,6 +147,12 @@ travel). In the refit: `REFIT_GAIN_DB_PER_E`, and `REFIT_RELEASE_MS` from this t
 at Attack 5:00 went from 0.61–0.64 dB rms to 0.19, at 7:00 from 0.27–0.42 to 0.21–0.33; every
 take's is now within 0.08–0.45 dB.
 
+**In NAM-X since then (the user, 2026-11-11: "let's go with refit"):** the refit is the
+Compressor. The first CS-3 type and the Type knob are gone; Release is T, the time scale in
+the table above (99.5–1152 ms, default 300 = the pedal's 12:00); preset version 9 turns an
+older Release (the 63 % recovery after a 30 dB drop, 44–458 ms) into T at the same position of
+the pedal's knob. Not heard yet.
+
 **Open: the detector on chords.** A 1 kHz staircase at Sustain 7:00 (`s0700-steps-1k`): on a
 steady tone the pedal starts limiting about 1 dB *before* the model (gain re the quiet steps at
 −12 dB: −2.26 against −1.31; above it both fall a dB per dB). Yet on the focused session's
@@ -197,6 +203,8 @@ for the equations, prototype parameters, full residuals and validation gates. Ex
 captures constrain the next attack/recapture work; more CS-3 captures are not needed now.
 The original-jump numbers below describe the earlier calibration, not a general
 prediction guarantee. Production DSP is unchanged.
+
+*(History: the two sections below describe the first CS-3 type, removed 2026-11-11, and the refit as it was on 2026-10-30; the model as it is now is in "On guitar" above.)*
 
 The Compressor's **CS-3** type (`src/dsp/Cs3Compressor.h`, branch `dsp/compressor-cs3`;
 since 2026-11-03 the only compressor in NAM-X): a peak detector on |x| into a hard-knee

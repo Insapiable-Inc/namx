@@ -235,11 +235,10 @@ static unique_ptr<NoiseGateProcessor> make_gate_ns2() {
 
 // The CS-3 type: Sustain about 12:00, a fast Attack (short recovery), Tone brighter, some
 // Level; the test signal's swells cross the ceiling.
-static unique_ptr<CompressorProcessor> make_compressor_cs3(int type) {
+static unique_ptr<CompressorProcessor> make_compressor_cs3() {
     auto fx = make_unique<CompressorProcessor>();
-    fx->set_type(type);
     fx->set_threshold(-38.0f);
-    fx->set_release(62.0f);
+    fx->set_release(cs3::release_from_recovery(62.0f)); // the pedal's Attack at 3:00
     fx->set_tone_pct(70.0f);
     fx->set_makeup(10.0f);
     return fx;
@@ -487,12 +486,7 @@ void DspGoldenTest::initTestCase() {
     };
 
     both("gate-ns2", &make_gate_ns2);
-    both("compressor-cs3", [] {
-        return make_compressor_cs3(CompressorProcessor::CS3);
-    });
-    both("compressor-cs3-refit", [] {
-        return make_compressor_cs3(CompressorProcessor::CS3_REFIT);
-    });
+    both("compressor-cs3", &make_compressor_cs3);
     both("wah-aw3-up", [] {
         return make_wah_aw3(DynamicWahProcessor::AW3_UP);
     });
@@ -645,10 +639,7 @@ void DspGoldenTest::tuner_detects_pitch() {
 void DspGoldenTest::mono_to_stereo_edge() {
     const std::map<string, std::function<unique_ptr<EffectBase>()>> makers = {
         {"gate-ns2", make_gate_ns2},
-        {"compressor",
-         [] {
-             return make_compressor_cs3(CompressorProcessor::CS3);
-         }},
+        {"compressor", make_compressor_cs3},
         {"wah",
          [] {
              return make_wah_aw3(DynamicWahProcessor::AW3_UP);

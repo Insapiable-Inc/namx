@@ -743,8 +743,9 @@ void MainWindow::describe_controls() {
                          "level and a note holds longer before it fades (and the hiss comes up "
                          "with it)");
     new_name |= describe(knob_comp_release, "Attack",
-                         "The CS-3's Attack, shown as how long the volume takes to come back "
-                         "after a loud pick (44–458 ms). Short lets every pick's snap through — a "
+                         "The CS-3's Attack, shown as the pace at which the volume comes back "
+                         "after a loud pick (100–1150 ms: the time it takes to cover about two "
+                         "thirds of the way). Short lets every pick's snap through — a "
                          "spanky, percussive sound; long evens the notes out into a smooth, "
                          "squashed sustain");
     new_name |= describe(knob_comp_makeup, "Level", "The CS-3's Level: the output volume");
@@ -1157,23 +1158,6 @@ void MainWindow::setup_ui() {
         knob_comp_release->set_scroll_step(10.0);
         knob_comp_makeup->set_scroll_step(0.5);
 
-        knob_comp_type =
-            late_knob("compressor", "type",
-                      new KnobWidget("Type", CompressorProcessor::FIRST_TYPE,
-                                     CompressorProcessor::LAST_TYPE, CompressorProcessor::CS3, ""),
-                      [this](double v) {
-                          engine->get_comp().set_type(static_cast<int>(std::lround(v)));
-                      });
-        knob_comp_type->set_snap(1.0);
-        knob_comp_type->set_scroll_step(1.0);
-        knob_comp_type->set_value_formatter([](double v) {
-            return std::lround(v) == CompressorProcessor::CS3_REFIT ? QString("CS-3 (refit)")
-                                                                    : QString("CS-3");
-        });
-        knob_comp_type->setToolTip(
-            "CS-3: a model of a Boss CS-3 Compression Sustainer, measured from the real pedal — "
-            "a fixed output ceiling · CS-3 (refit): the CS-3 with the 2026-10-30 release refit, "
-            "to compare with CS-3");
         QWidget* col = make_effect_row("Compressor", sw_comp_enable,
                                        {knob_comp_thresh, knob_comp_release, knob_comp_makeup});
         gr_comp = new GainReductionMeter(20.0f, Theme::accent("comp"));
@@ -1185,7 +1169,6 @@ void MainWindow::setup_ui() {
                       });
         knob_comp_cs3_tone->set_scroll_step(1.0);
         append_to_row(col, knob_comp_cs3_tone);
-        append_to_row(col, knob_comp_type);
         Theme::tag_card(col, "comp");
 
         fx_cols[&engine->get_comp()] = col;
@@ -3250,6 +3233,16 @@ void MainWindow::restore_session_state() {
                 s.setValue(QString("phaser/") + key, phaser[key].toDouble());
             }
         }
+    }
+    // from before version 9 the Compressor's Release was the gain's 63 % recovery time,
+    if (const int saved = s.value("version", 2).toInt();
+        saved < 9 && s.contains("compressor/release")) {
+        const QJsonObject compressor{{"release", s.value("compressor/release").toDouble()}};
+        s.setValue("compressor/release",
+                   PresetSerializer::upgrade(
+                       QJsonObject{{"version", saved}, {"compressor", compressor}})["compressor"]
+                       .toObject()["release"]
+                       .toDouble());
     }
     // … and from before version 4 the Delay's Feedback and Mix were positions on the DD-8's.
     if (s.value("version", 2).toInt() < 4 &&

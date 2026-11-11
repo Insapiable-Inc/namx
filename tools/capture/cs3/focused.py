@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The CS-3 focused reamp against NAM-X's Compressor (CS-3 and CS-3 (refit)).
+"""The CS-3 focused reamp against NAM-X's Compressor (the CS-3 model). Set RENDER_CS3_WAS to an
+older render_cs3 that takes the same arguments to see it beside today's.
 
 A compressor is a gain that moves: the effect alone is that gain over time. It is read two ways,
 for the pedal and for each model alike (the model rendered from the same played signal):
@@ -31,8 +32,10 @@ PROBE_HZ = 9000.0
 # The pedal's knob positions as NAM-X's knobs (Cs3Compressor.h; Sustain 12:00 from the study's
 # static curve: 18.5 dB more gain than 7:00).
 THRESHOLD_DBFS = {"7:00": -20.26, "12:00": float(os.environ.get("CS3_T12", -38.76)), "5:00": float(os.environ.get("CS3_T5", -55.73))}
-RELEASE_MS = {"7:00": 458.0, "12:00": 124.0, "5:00": 44.0}
-MODELS = {"cs-3": 1, "refit": 2}
+RELEASE_MS = {"7:00": 1152.0, "12:00": 300.0, "5:00": 99.5}  # the recovery's time scale
+MODELS = {"namx": RENDER}
+if "RENDER_CS3_WAS" in os.environ:
+    MODELS["was"] = os.environ["RENDER_CS3_WAS"]
 SMOOTH = scipy.signal.butter(2, 60, "lowpass", fs=RATE, output="sos")
 LINE = scipy.signal.butter(4, 200, "lowpass", fs=RATE, output="sos")
 NOTCH = scipy.signal.butter(4, 6000, "lowpass", fs=RATE, output="sos")
@@ -51,7 +54,7 @@ def line(x):
 def render(played, meta, model):
     s = meta["settings"]
     scale = 10 ** ((REF_NAMX_DBFS - meta["ref_dbfs"]) / 20)
-    y = subprocess.run([RENDER, str(MODELS[model]), str(THRESHOLD_DBFS[s["Sustain"]]),
+    y = subprocess.run([MODELS[model], str(THRESHOLD_DBFS[s["Sustain"]]),
                         str(RELEASE_MS[s["Attack"]]), "50"], input=(played * scale).astype(np.float32).tobytes(),
                        capture_output=True, check=True).stdout
     return np.frombuffer(y, dtype=np.float32).astype(np.float64) / scale
@@ -142,7 +145,7 @@ def plot(e, level):
             continue
         shown = np.where(mask, ref, np.nan)[a:b]
         ax.plot(t[::step], shown[::step], color="k", lw=1.2, label="pedal")
-        for m, color in (("cs-3", "tab:red"), ("refit", "tab:blue")):
+        for m, color in zip(MODELS, ("tab:blue", "tab:red")):
             g = e["models"][m][0][reading] + level[m]
             ax.plot(t[::step], np.where(mask, g, np.nan)[a:b][::step], color=color, lw=0.9, label=m)
         ax.set_ylabel(label)
