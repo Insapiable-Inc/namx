@@ -481,10 +481,78 @@ Res sounds wrong by ear.
    a real lock at fast Rates.
 3. **12 Stage's second pass:** the LFO lag between the passes (frozen pairs at a known Rate
    before the freeze, or two sweeping takes and the fold).
-4. **Res in Rise** (needs an idea: the pattern never stops) and **Res and distortion**
+4. **Res in Rise** (the pattern does stop, at Rate 7:00: see the Res session below) and **Res and distortion**
    (reviews say more Res = more distortion; `s4-bursts-res-0500` against `s4-bursts` is there,
    not analysed).
 5. **Fast-Rate swing** stays a table.
+
+## Rise and Fall again: the Res session (`2026-11-11-res`, 118 takes)
+
+Why: a blind test (2026-11-11) found NAM-X's Fall far from the pedal with Res up. The takes are grouped
+by knob setting, only the Mode switch moving inside a group (`plans/ph-3-res.json`): a Res ladder at
+seven positions in every mode (Rate 12:00, Depth 5:00), the sweep stopped (Rate 7:00) at three, Depth at
+12:00 and 7:00, a fast Rate, and two settings of the user's own (V1, V2: **validation, in no fit**).
+Signals: nine quiet sines together; a sweep where the pedal stands still. Every take's mode was checked
+by its fingerprint; one was recorded twice in Fall (`a-res400-fall-again`).
+
+**The baseline is worse than thought, and not only with Res** (`tools/capture/ph3/baseline.py`: the real
+model rendered from the played tones, each tone's level over the cycle, dB rms, 197 Hz–5.1 kHz):
+
+| Take | NAM-X's Phaser, dB rms |
+|---|---:|
+| 8 Stage, Res 7:00 / 5:00 | 1.2 / 1.2 |
+| Rise, Depth 5:00, Res 7:00 / 12:00 / 3:00 / 5:00 | 8.9 / 7.9 / 9.2 / 10.5 |
+| Fall, Depth 5:00, Res 5:00 | 10.5 |
+| Rise, Depth 12:00 / 7:00, Res 12:00 | 5.9 / 4.2 |
+
+So Rise and Fall miss the pedal by 8–10 dB over the cycle at full Depth even with Res at its minimum:
+the ladder that carries them is not the pedal's, as its own comment says. The Stage modes hold.
+
+**What the pedal does, read without a model:**
+
+- **Rate 7:00 stops Rise and Fall too** (the study's open point: "the pattern never stops"). Rise and
+  Fall then give the same response to 0.2 % (`tools/capture/ph3/still.py`, `fit/still.png`): notches at
+  53, 199, 669, 2581 and 9622 Hz that hardly move with Res, and resonances at about 111, 390, 1106 and
+  1400, 3810, 12 280 Hz. The one at 390 Hz stands +9.6 / +18 / +27 dB at Res 12:00 / 3:00 / 5:00.
+- **Peak height by Res** (Rate 12:00, Depth 5:00, the tallest tone peak over the cycle), 7:00 … 5:00:
+  Rise and Fall +6.0, 7.3, 10.0, 12.7, 15.6, 19.7, 21.7 dB; 8 Stage +4.6, 5.7, 8.0, 9.7, 11.0, 12.5, 13.0.
+- **Res does not distort at these levels:** the tones 12 dB louder give the same peaks.
+- **One loop is not enough.** For 8 Stage the three still responses pass an exact test of "one feedback
+  loop, one gain" (1/H is linear in the gain: the three curves are dependent to 0.05 %). For Rise they
+  fail it (9 %).
+- **Two passes in series, a loop each** (`tools/capture/ph3/cycle.py`). Over the sweep cycle each tone's
+  complex gain has a one-sided Fourier series (the other side 35–60 dB down) that from its third term
+  on obeys a two-term recurrence (to 0.2–3 % from 331 Hz to 1.7 kHz): H is a ratio of two quadratics in
+  u = exp(j·2π·t/T), with **two poles in u of equal size**. Their size is each loop's gain at that tone:
+
+  | Res | 7:00 | 9:00 | 12:00 | 1:30 | 3:00 | 4:00 | 5:00 |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | loop gain, 577 Hz–1.7 kHz | ~0.2–0.3 | 0.31–0.42 | 0.56–0.62 | 0.66–0.76 | 0.78–0.85 | 0.89–0.92 | 0.92–0.94 |
+
+  NAM-X's ladder has one loop that tops out at 0.68. Even at Res 7:00 the pedal's loops are not shut.
+- **The second pass's resonance comes earlier in the cycle than the first's, more so higher up:**
+  17° at 331 Hz, 28° at 577 Hz, 57° at 997 Hz, 78° at 1.7 kHz, 99° at 3 kHz (the same in Rise and Fall,
+  within 1–5° over five Res positions), about the phase of one first-order all-pass near 2.2 kHz. At
+  331 Hz the two resonances fall together (one tall peak per cycle), from 1 kHz up they are two peaks.
+  The notches of the two passes do not split the same way, so the difference is in a feedback path.
+- **The dry is added outside each loop:** the zeros in u move out as Res rises (at 997 Hz from 0.7 to
+  2.7 and 6.3): the notches fill in as the resonance grows. With the dry inside they would stay put.
+  The wet stands about 10 % over the dry in each pass.
+- **Each cycle is the same** (peaks within 0.1–0.2 dB from cycle to cycle): nothing rotates over
+  several cycles.
+
+**Not there yet:** a model. A first two-pass engine (each pass `dry + wet · ladder / (1 − k · loop ·
+ladder)`, the present ladder in both, one more first-order stage in the first pass's feedback) reaches
+5.5–7.8 dB over the Res ladder: better than 7–10, far from 8 Stage's 1.2. What it lacks is the ladder
+itself: per tone the pedal's dry and wet shares change with frequency (at Res 7:00 the constant term is
+−12 dB at 1 kHz and −2 dB at 5 kHz), which a uniform ladder of equal sections with flat mixes does not
+give. Fits of whole structures to the still responses failed before the two passes were known (nine
+structures, 2.5–7 dB) and were not repeated with what is known now.
+
+**Next:** per tone and Res, each pass's dry, wet and loop terms from the poles and zeros in u (they are
+exact up to one rotation per take, shared by the nine tones); then filters that give those; then the
+time-domain engine, checked on Fall, on Depth 12:00 and 7:00, the fast Rate, the still responses, and
+last on V1 and V2. The Phaser is unchanged.
 
 ## In NAM-X
 
