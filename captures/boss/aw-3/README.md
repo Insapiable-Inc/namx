@@ -474,7 +474,25 @@ pedal leaves the top 120 ms after the loud noise ends and is 63 % back at 240 ms
 (both) leaves at 300 ms and is 63 % back at 440. Every jump in the fit was at Sens 12:00 to
 1:00: there the two-follower release fits (0.03–0.13), but it does not carry to more Sens —
 the model's control climbs far over the top with Sens and takes that long to come back, the
-pedal's does not. Open; jumps at other Sens positions are needed to fit it.
+pedal's does not.
+
+**The jumps session** (`2026-11-11-jumps`, 9 takes, `tools/capture/aw3/jumps.py`): quiet noise
+with three loud stretches (0, −12, −24 dB), Sens at 9:00, 12:00, 3:00 and 5:00, then Decay
+and Manual at their ends with Sens fully up. After the loud noise the filter leaves the top
+90 ms later at Sens 12:00 and 160–170 ms later at 3:00 and 5:00, and is 90 % back at about
+500 ms at every Sens, whatever the loud level was: the pedal's control does not climb with
+Sens. **In the model: a cap on the control** a quarter over what the top needs (`CONTROL_CAP`
+1.257, in control units; `tools/capture/aw3/fit_jumps.py` fits it with everything above).
+With it one set of values fits all of it — the guitar takes 0.06–0.26 octave, the staircases
+within 0.07, October's jumps 0.04–0.11, this session's eight takes 0.06–0.13 — and the
+values come back near October's (the Sens gains within 7 %, power 3.05, Decay 0.26 / 0.31 /
+0.32 / 0.74 / 1.36 s), except the detector's corners (969 Hz and 6.8 kHz), the attack
+(6.6 ms) and the fast share (8 %).
+
+On the validation session, through NAM-X's code at the user's settings: the return leaves
+the top at 100 ms, 63 % at 220, 90 % at 460 (pedal 120 / 240 / 520), the track 0.09 octave
+rms (0.34 without the cap); funk while playing 0.22, between hits 0.44.
+Down's cap (the same margin past its floor) is assumed, not measured.
 
 Also seen: the tones don't move the filter at Sens 12:00 beyond what the model says (rest
 261 Hz with them, 234 Hz at Sens 7:00); the funk take twice gives the same track; the model

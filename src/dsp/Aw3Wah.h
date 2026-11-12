@@ -61,26 +61,32 @@ constexpr float SHARP_DELTA = 1.049513f;
 // on noise, but a guitar moved the filter up to an octave less than the pedal's. The noise
 // jumps (the return after loud noise, five Decay positions and a sixth set blind) are in the
 // fit too: one release fitted the guitar or the jumps, the two followers side by side both.
-constexpr float DETECTOR_HP_HZ[2] = {819.78f, 7274.77f};
-constexpr float ATTACK_S = 0.00503f; // both followers
+// A second jumps session (Sens at four positions) gave the control's cap, CONTROL_CAP.
+constexpr float DETECTOR_HP_HZ[2] = {968.87f, 6800.26f};
+constexpr float ATTACK_S = 0.00657f; // both followers
 constexpr float FAST_RELEASE_S = 0.0005f;
-constexpr float FAST_SHARE = 0.11011f; // of the level the control sees
-constexpr float LEVEL_LIMIT = 0.02173f; // weighted 1 ms RMS, before Sens (-35 dB re peak)
+constexpr float FAST_SHARE = 0.07868f; // of the level the control sees
+constexpr float LEVEL_LIMIT = 0.02075f; // weighted 1 ms RMS, before Sens (-35 dB re peak)
 
 // Decay 7:00, 9:00, 12:00, 3:00, 5:00 → the second follower's release.
 constexpr int DECAY_POINTS = 5;
 constexpr float DECAY_KNOB[DECAY_POINTS] = {0.0f, 0.2f, 0.5f, 0.8f, 1.0f};
-constexpr float DECAY_S[DECAY_POINTS] = {0.25609f, 0.29806f, 0.26362f, 0.70782f, 1.33903f};
+constexpr float DECAY_S[DECAY_POINTS] = {0.25952f, 0.31132f, 0.31895f, 0.73711f, 1.36407f};
 
 // Sens 7:00 … 5:00 in hour steps → the envelope's gain in control units.
 constexpr int KNOB_POINTS = 11;
-constexpr float SENS_GAIN[KNOB_POINTS] = {0.0f,    46.11f,   257.45f,  271.65f,  290.34f, 816.48f,
-                                          982.18f, 1670.56f, 3065.18f, 4662.98f, 5596.52f};
+constexpr float SENS_GAIN[KNOB_POINTS] = {0.0f,    35.17f,   196.34f,  202.07f,  211.01f, 580.70f,
+                                          698.24f, 1187.09f, 2177.19f, 3338.28f, 4039.24f};
 
 // Control: Up/Sharp.
 constexpr float FLOOR_HZ = 191.338f;
-constexpr float POWER = 2.72546f;
+constexpr float POWER = 3.05072f;
 constexpr float TOP_HZ = 2249.33f;
+// The control stops a quarter over what the top needs (in control units), whatever Sens is:
+// after loud playing the filter leaves the top 90-170 ms later at every Sens (the jumps
+// session, 2026-11-11). Without it the control climbed with Sens and held the top up to half
+// a second longer. Down: the same margin past its floor (assumed, not measured).
+constexpr float CONTROL_CAP = 1.25722f;
 // Manual 7:00 … 5:00 in hour steps → Up's rest (pole) frequency.
 constexpr float UP_MANUAL_HZ[KNOB_POINTS] = {193.74f, 195.24f, 209.40f, 217.98f, 228.92f, 228.91f,
                                              233.21f, 253.60f, 295.46f, 387.83f, 523.62f};
@@ -127,6 +133,7 @@ struct Settings
     Mode mode = Mode::UP;
     float manual_offset = 0.0f; // control units
     float sens_gain = 0.0f;
+    float level_cap = LEVEL_LIMIT; // the most level the followers see
     float attack = 0.0f; // follower steps per 1 ms tick
     float fast_release = 0.0f;
     float decay = 0.0f;
@@ -145,6 +152,13 @@ struct Settings
                 std::pow(std::max(hourly(UP_MANUAL_HZ, m) - FLOOR_HZ, 0.0f), 1.0f / POWER);
         }
         sens_gain = hourly(SENS_GAIN, sens);
+        const float top = std::pow(TOP_HZ - FLOOR_HZ, 1.0f / POWER);
+        const float travel = mode == Mode::DOWN ? manual_offset : top - manual_offset;
+        level_cap = LEVEL_LIMIT;
+        if (sens_gain > 0.0f) {
+            level_cap = std::min(LEVEL_LIMIT,
+                                 std::max(travel + (CONTROL_CAP - 1.0f) * top, 0.0f) / sens_gain);
+        }
         attack = 1.0f - std::exp(-0.001f / ATTACK_S);
         fast_release = 1.0f - std::exp(-0.001f / FAST_RELEASE_S);
         decay = 1.0f -
@@ -238,7 +252,7 @@ private:
 
     void tick(const Settings& s, Channel& c) const {
         const float level =
-            std::min(std::sqrt(c.sum_squares / static_cast<float>(samples_per_tick)), LEVEL_LIMIT);
+            std::min(std::sqrt(c.sum_squares / static_cast<float>(samples_per_tick)), s.level_cap);
         c.sum_squares = 0.0f;
         c.count = 0;
         c.fast += (level - c.fast) * (level > c.fast ? s.attack : s.fast_release);
