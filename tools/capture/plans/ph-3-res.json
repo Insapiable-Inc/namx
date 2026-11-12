@@ -1,6 +1,6 @@
 {
   "pedal": "Boss PH-3 Phase Shifter — Res, above all in Rise and Fall (mono)",
-  "comment": "Why: with Res up, NAM-X's Rise and Fall are far from the pedal (a blind test, 2026-11-11: the pedal's peaks 16-25 dB over a baseline 8 dB under the dry, the model's about 13 over a baseline near it), and Res was never measured in those modes. Takes are grouped by knob setting: within a group only the Mode switch moves, so every mode sees exactly the same Rate, Depth and Res, and the 8 Stage take of a group says what loop gain that Res position really gave (in-between angles needn't be exact). The mode order runs forward in one group and backward in the next, so the switch never jumps back. Signals: nine quiet sines together (each tone's level on the output is the filter at its frequency at every moment; in Rise and Fall the pattern slides past each tone, which draws its whole shape); a sweep where the phaser stands still (Rate 7:00); the funk excerpt in one validation group. Part A: the Res ladder at seven positions, finer in the upper half where the model is worst, every mode, then the loudest setting again 12 dB up. Part D: the sweep stopped, Res at three positions (a still picture of the resonance; whether Rise stops at all is itself a question). Parts B and C: Depth at 12:00 and fully down. Part E: a fast Rate. Part V: two settings of the user's choice, in no fit. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise.",
+  "comment": "Why: with Res up, NAM-X's Rise and Fall are far from the pedal (a blind test, 2026-11-11: the pedal's peaks 16-25 dB over a baseline 8 dB under the dry, the model's about 13 over a baseline near it), and Res was never measured in those modes. Takes are grouped by knob setting: within a group only the Mode switch moves, so every mode sees exactly the same Rate, Depth and Res, and the 8 Stage take of a group says what loop gain that Res position really gave (in-between angles needn't be exact). The mode order runs forward in one group and backward in the next, so the switch never jumps back. Signals: nine quiet sines together (each tone's level on the output is the filter at its frequency at every moment; in Rise and Fall the pattern slides past each tone, which draws its whole shape); a sweep where the phaser stands still (Rate 7:00); the funk excerpt in one validation group. Part A: the Res ladder at seven positions, finer in the upper half where the model is worst, every mode, then the loudest setting again 12 dB up. Part D: the sweep stopped, Res at three positions (a still picture of the resonance; whether Rise stops at all is itself a question). Parts B and C: Depth at 12:00 and fully down. Part E: a fast Rate. Part V: two settings of the user's choice, in no fit. Clock positions: 7:00 = fully counter-clockwise, 5:00 = fully clockwise. The Mode switch's order on the pedal is 4, 8, 10, 12 Stage, Fall, Rise, Step: the groups follow it.",
   "quiet_dbfs": -60,
   "knobs": [
     "Mode",
@@ -164,9 +164,9 @@
       }
     },
     {
-      "name": "a-res700-rise",
+      "name": "a-res700-fall",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "7:00"
@@ -190,9 +190,9 @@
       }
     },
     {
-      "name": "a-res700-fall",
+      "name": "a-res700-rise",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "7:00"
@@ -269,9 +269,9 @@
       "note": "Res to 9:00."
     },
     {
-      "name": "a-res900-fall",
+      "name": "a-res900-rise",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "9:00"
@@ -295,9 +295,9 @@
       }
     },
     {
-      "name": "a-res900-rise",
+      "name": "a-res900-fall",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "9:00"
@@ -530,9 +530,9 @@
       }
     },
     {
-      "name": "a-res1200-rise",
+      "name": "a-res1200-fall",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "12:00"
@@ -556,9 +556,9 @@
       }
     },
     {
-      "name": "a-res1200-fall",
+      "name": "a-res1200-rise",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "12:00"
@@ -635,9 +635,9 @@
       "note": "Res to about 1:30 (by eye: the 8 Stage take reads what it gave)."
     },
     {
-      "name": "a-res130-fall",
+      "name": "a-res130-rise",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "1:30"
@@ -661,9 +661,9 @@
       }
     },
     {
-      "name": "a-res130-rise",
+      "name": "a-res130-fall",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "1:30"
@@ -896,9 +896,9 @@
       }
     },
     {
-      "name": "a-res300-rise",
+      "name": "a-res300-fall",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "3:00"
@@ -922,9 +922,9 @@
       }
     },
     {
-      "name": "a-res300-fall",
+      "name": "a-res300-rise",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "3:00"
@@ -1001,9 +1001,9 @@
       "note": "Res to about 4:00 (by eye)."
     },
     {
-      "name": "a-res400-fall",
+      "name": "a-res400-rise",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "4:00"
@@ -1027,9 +1027,9 @@
       }
     },
     {
-      "name": "a-res400-rise",
+      "name": "a-res400-fall",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "4:00"
@@ -1262,9 +1262,9 @@
       }
     },
     {
-      "name": "a-res500-rise",
+      "name": "a-res500-fall",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "5:00"
@@ -1288,9 +1288,9 @@
       }
     },
     {
-      "name": "a-res500-fall",
+      "name": "a-res500-rise",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "5:00"
@@ -1340,9 +1340,9 @@
       }
     },
     {
-      "name": "a-res0500-fall-loud",
+      "name": "a-res0500-rise-loud",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "5:00"
@@ -1367,9 +1367,9 @@
       "note": "Nothing turned but Mode: the same setting, the tones 12 dB louder (does Res distort?)."
     },
     {
-      "name": "a-res0500-rise-loud",
+      "name": "a-res0500-fall-loud",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "12:00",
         "Depth": "5:00",
         "Res": "5:00"
@@ -1419,9 +1419,9 @@
       }
     },
     {
-      "name": "d-stop-res500-fall-sweep",
+      "name": "d-stop-res500-rise-sweep",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "7:00",
         "Depth": "5:00",
         "Res": "5:00"
@@ -1437,9 +1437,9 @@
       "note": "Rate fully counter-clockwise (the sweep stops); Res still fully clockwise."
     },
     {
-      "name": "d-stop-res500-rise-sweep",
+      "name": "d-stop-res500-fall-sweep",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "7:00",
         "Depth": "5:00",
         "Res": "5:00"
@@ -1550,9 +1550,9 @@
       }
     },
     {
-      "name": "d-stop-res300-rise-sweep",
+      "name": "d-stop-res300-fall-sweep",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "7:00",
         "Depth": "5:00",
         "Res": "3:00"
@@ -1567,9 +1567,9 @@
       }
     },
     {
-      "name": "d-stop-res300-fall-sweep",
+      "name": "d-stop-res300-rise-sweep",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "7:00",
         "Depth": "5:00",
         "Res": "3:00"
@@ -1646,9 +1646,9 @@
       }
     },
     {
-      "name": "d-stop-res1200-rise-sweep",
+      "name": "d-stop-res1200-fall-sweep",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "7:00",
         "Depth": "5:00",
         "Res": "12:00"
@@ -1663,9 +1663,9 @@
       }
     },
     {
-      "name": "d-stop-res1200-fall-sweep",
+      "name": "d-stop-res1200-rise-sweep",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "7:00",
         "Depth": "5:00",
         "Res": "12:00"
@@ -1760,32 +1760,6 @@
       }
     },
     {
-      "name": "b-d1200-res1200-rise",
-      "settings": {
-        "Mode": "Rise",
-        "Rate": "12:00",
-        "Depth": "12:00",
-        "Res": "12:00"
-      },
-      "signal": {
-        "type": "sine",
-        "freq": [
-          113,
-          197,
-          331,
-          577,
-          997,
-          1723,
-          2971,
-          5147,
-          8887
-        ],
-        "seconds": 8,
-        "level_db": -30,
-        "tail": 1.0
-      }
-    },
-    {
       "name": "b-d1200-res1200-fall",
       "settings": {
         "Mode": "Fall",
@@ -1812,9 +1786,35 @@
       }
     },
     {
-      "name": "b-d1200-res300-fall",
+      "name": "b-d1200-res1200-rise",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
+        "Rate": "12:00",
+        "Depth": "12:00",
+        "Res": "12:00"
+      },
+      "signal": {
+        "type": "sine",
+        "freq": [
+          113,
+          197,
+          331,
+          577,
+          997,
+          1723,
+          2971,
+          5147,
+          8887
+        ],
+        "seconds": 8,
+        "level_db": -30,
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "b-d1200-res300-rise",
+      "settings": {
+        "Mode": "Rise",
         "Rate": "12:00",
         "Depth": "12:00",
         "Res": "3:00"
@@ -1839,9 +1839,9 @@
       "note": "Res to 3:00."
     },
     {
-      "name": "b-d1200-res300-rise",
+      "name": "b-d1200-res300-fall",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "12:00",
         "Depth": "12:00",
         "Res": "3:00"
@@ -1970,32 +1970,6 @@
       }
     },
     {
-      "name": "b-d1200-res500-rise",
-      "settings": {
-        "Mode": "Rise",
-        "Rate": "12:00",
-        "Depth": "12:00",
-        "Res": "5:00"
-      },
-      "signal": {
-        "type": "sine",
-        "freq": [
-          113,
-          197,
-          331,
-          577,
-          997,
-          1723,
-          2971,
-          5147,
-          8887
-        ],
-        "seconds": 8,
-        "level_db": -30,
-        "tail": 1.0
-      }
-    },
-    {
       "name": "b-d1200-res500-fall",
       "settings": {
         "Mode": "Fall",
@@ -2022,9 +1996,35 @@
       }
     },
     {
-      "name": "c-d0700-res500-fall",
+      "name": "b-d1200-res500-rise",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
+        "Rate": "12:00",
+        "Depth": "12:00",
+        "Res": "5:00"
+      },
+      "signal": {
+        "type": "sine",
+        "freq": [
+          113,
+          197,
+          331,
+          577,
+          997,
+          1723,
+          2971,
+          5147,
+          8887
+        ],
+        "seconds": 8,
+        "level_db": -30,
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "c-d0700-res500-rise",
+      "settings": {
+        "Mode": "Rise",
         "Rate": "12:00",
         "Depth": "7:00",
         "Res": "5:00"
@@ -2049,9 +2049,9 @@
       "note": "Depth fully counter-clockwise; Res stays fully clockwise."
     },
     {
-      "name": "c-d0700-res500-rise",
+      "name": "c-d0700-res500-fall",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "12:00",
         "Depth": "7:00",
         "Res": "5:00"
@@ -2180,32 +2180,6 @@
       }
     },
     {
-      "name": "c-d0700-res300-rise",
-      "settings": {
-        "Mode": "Rise",
-        "Rate": "12:00",
-        "Depth": "7:00",
-        "Res": "3:00"
-      },
-      "signal": {
-        "type": "sine",
-        "freq": [
-          113,
-          197,
-          331,
-          577,
-          997,
-          1723,
-          2971,
-          5147,
-          8887
-        ],
-        "seconds": 8,
-        "level_db": -30,
-        "tail": 1.0
-      }
-    },
-    {
       "name": "c-d0700-res300-fall",
       "settings": {
         "Mode": "Fall",
@@ -2232,9 +2206,35 @@
       }
     },
     {
-      "name": "c-d0700-res1200-fall",
+      "name": "c-d0700-res300-rise",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
+        "Rate": "12:00",
+        "Depth": "7:00",
+        "Res": "3:00"
+      },
+      "signal": {
+        "type": "sine",
+        "freq": [
+          113,
+          197,
+          331,
+          577,
+          997,
+          1723,
+          2971,
+          5147,
+          8887
+        ],
+        "seconds": 8,
+        "level_db": -30,
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "c-d0700-res1200-rise",
+      "settings": {
+        "Mode": "Rise",
         "Rate": "12:00",
         "Depth": "7:00",
         "Res": "12:00"
@@ -2259,9 +2259,9 @@
       "note": "Res to 12:00."
     },
     {
-      "name": "c-d0700-res1200-rise",
+      "name": "c-d0700-res1200-fall",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "12:00",
         "Depth": "7:00",
         "Res": "12:00"
@@ -2364,32 +2364,6 @@
       "note": "Rate to 3:00, Depth fully clockwise; Res stays at 12:00."
     },
     {
-      "name": "e-fast-res1200-rise",
-      "settings": {
-        "Mode": "Rise",
-        "Rate": "3:00",
-        "Depth": "5:00",
-        "Res": "12:00"
-      },
-      "signal": {
-        "type": "sine",
-        "freq": [
-          113,
-          197,
-          331,
-          577,
-          997,
-          1723,
-          2971,
-          5147,
-          8887
-        ],
-        "seconds": 6,
-        "level_db": -30,
-        "tail": 1.0
-      }
-    },
-    {
       "name": "e-fast-res1200-fall",
       "settings": {
         "Mode": "Fall",
@@ -2416,9 +2390,35 @@
       }
     },
     {
-      "name": "e-fast-res500-fall",
+      "name": "e-fast-res1200-rise",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
+        "Rate": "3:00",
+        "Depth": "5:00",
+        "Res": "12:00"
+      },
+      "signal": {
+        "type": "sine",
+        "freq": [
+          113,
+          197,
+          331,
+          577,
+          997,
+          1723,
+          2971,
+          5147,
+          8887
+        ],
+        "seconds": 6,
+        "level_db": -30,
+        "tail": 1.0
+      }
+    },
+    {
+      "name": "e-fast-res500-rise",
+      "settings": {
+        "Mode": "Rise",
         "Rate": "3:00",
         "Depth": "5:00",
         "Res": "5:00"
@@ -2443,9 +2443,9 @@
       "note": "Res fully clockwise."
     },
     {
-      "name": "e-fast-res500-rise",
+      "name": "e-fast-res500-fall",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "3:00",
         "Depth": "5:00",
         "Res": "5:00"
@@ -2600,9 +2600,9 @@
       }
     },
     {
-      "name": "v1-rise",
+      "name": "v1-fall",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "?",
         "Depth": "?",
         "Res": "?"
@@ -2626,9 +2626,9 @@
       }
     },
     {
-      "name": "v1-fall",
+      "name": "v1-rise",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "?",
         "Depth": "?",
         "Res": "?"
@@ -2698,9 +2698,9 @@
       }
     },
     {
-      "name": "v1-rise-funk",
+      "name": "v1-fall-funk",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "?",
         "Depth": "?",
         "Res": "?"
@@ -2718,9 +2718,9 @@
       }
     },
     {
-      "name": "v1-fall-funk",
+      "name": "v1-rise-funk",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "?",
         "Depth": "?",
         "Res": "?"
@@ -2765,9 +2765,9 @@
       "note": "Validation 2: Rate, Depth and Res wherever you like (not at an end stop or at 12:00), written down, not told; the same for this group's takes. Only Mode moves."
     },
     {
-      "name": "v2-fall",
+      "name": "v2-rise",
       "settings": {
-        "Mode": "Fall",
+        "Mode": "Rise",
         "Rate": "?",
         "Depth": "?",
         "Res": "?"
@@ -2791,9 +2791,9 @@
       }
     },
     {
-      "name": "v2-rise",
+      "name": "v2-fall",
       "settings": {
-        "Mode": "Rise",
+        "Mode": "Fall",
         "Rate": "?",
         "Depth": "?",
         "Res": "?"
