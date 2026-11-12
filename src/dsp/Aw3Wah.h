@@ -10,7 +10,8 @@
 //
 // Detector (shared by the modes): the input, high-passed twice (one pole each, so the
 // treble moves the filter more than the bass), is measured as RMS over 1 ms, limited, and
-// followed twice — a fast stage, then Decay's. The level opens a control that sets the
+// followed twice side by side — a fast follower (a ninth of the control) and Decay's. The
+// level opens a control that sets the
 // filter's frequency:
 //   Up, Sharp: f = min(top, floor + (manual_offset + Sens·env)^power)  — Manual sets the
 //              rest, the level pulls it up to a common 2.25 kHz top;
@@ -54,27 +55,38 @@ constexpr float SHARP_BETA = -0.117085f;
 constexpr float SHARP_GAMMA = 0.140122f;
 constexpr float SHARP_DELTA = 1.049513f;
 
-// Detector.
-constexpr float DETECTOR_HP_HZ[2] = {1168.34f, 9046.79f};
-constexpr float ATTACK_S = 0.0028159f; // both followers
-constexpr float FAST_RELEASE_S = 0.0166994f;
-constexpr float LEVEL_LIMIT = 0.0178814f; // weighted 1 ms RMS, before Sens (-35 dB re peak)
+// Detector: refitted 2026-11-11 to the focused session (the pedal's filter read over time on
+// guitar, tools/capture/aw3/focused.py) together with October's noise staircases. The first
+// fit, on white noise alone, weighted the treble far more (corners 1168 Hz and 9 kHz): right
+// on noise, but a guitar moved the filter up to an octave less than the pedal's. The noise
+// jumps (the return after loud noise, five Decay positions and a sixth set blind) are in the
+// fit too: one release fitted the guitar or the jumps, the two followers side by side both.
+// A second jumps session (Sens at four positions) gave the control's cap, CONTROL_CAP.
+constexpr float DETECTOR_HP_HZ[2] = {968.87f, 6800.26f};
+constexpr float ATTACK_S = 0.00657f; // both followers
+constexpr float FAST_RELEASE_S = 0.0005f;
+constexpr float FAST_SHARE = 0.07868f; // of the level the control sees
+constexpr float LEVEL_LIMIT = 0.02075f; // weighted 1 ms RMS, before Sens (-35 dB re peak)
 
 // Decay 7:00, 9:00, 12:00, 3:00, 5:00 → the second follower's release.
 constexpr int DECAY_POINTS = 5;
 constexpr float DECAY_KNOB[DECAY_POINTS] = {0.0f, 0.2f, 0.5f, 0.8f, 1.0f};
-constexpr float DECAY_S[DECAY_POINTS] = {0.26437f, 0.28912f, 0.29577f, 0.70780f, 1.35567f};
+constexpr float DECAY_S[DECAY_POINTS] = {0.25952f, 0.31132f, 0.31895f, 0.73711f, 1.36407f};
 
 // Sens 7:00 … 5:00 in hour steps → the envelope's gain in control units.
 constexpr int KNOB_POINTS = 11;
-constexpr float SENS_GAIN[KNOB_POINTS] = {0.0f,      35.218f,   196.629f, 197.480f,
-                                          201.347f,  541.335f,  651.964f, 1110.229f,
-                                          2039.480f, 3138.365f, 3810.880f};
+constexpr float SENS_GAIN[KNOB_POINTS] = {0.0f,    35.17f,   196.34f,  202.07f,  211.01f, 580.70f,
+                                          698.24f, 1187.09f, 2177.19f, 3338.28f, 4039.24f};
 
 // Control: Up/Sharp.
 constexpr float FLOOR_HZ = 191.338f;
-constexpr float POWER = 3.222556f;
+constexpr float POWER = 3.05072f;
 constexpr float TOP_HZ = 2249.33f;
+// The control stops a quarter over what the top needs (in control units), whatever Sens is:
+// after loud playing the filter leaves the top 90-170 ms later at every Sens (the jumps
+// session, 2026-11-11). Without it the control climbed with Sens and held the top up to half
+// a second longer. Down: the same margin past its floor (assumed, not measured).
+constexpr float CONTROL_CAP = 1.25722f;
 // Manual 7:00 … 5:00 in hour steps → Up's rest (pole) frequency.
 constexpr float UP_MANUAL_HZ[KNOB_POINTS] = {193.74f, 195.24f, 209.40f, 217.98f, 228.92f, 228.91f,
                                              233.21f, 253.60f, 295.46f, 387.83f, 523.62f};
@@ -121,6 +133,7 @@ struct Settings
     Mode mode = Mode::UP;
     float manual_offset = 0.0f; // control units
     float sens_gain = 0.0f;
+    float level_cap = LEVEL_LIMIT; // the most level the followers see
     float attack = 0.0f; // follower steps per 1 ms tick
     float fast_release = 0.0f;
     float decay = 0.0f;
@@ -139,6 +152,13 @@ struct Settings
                 std::pow(std::max(hourly(UP_MANUAL_HZ, m) - FLOOR_HZ, 0.0f), 1.0f / POWER);
         }
         sens_gain = hourly(SENS_GAIN, sens);
+        const float top = std::pow(TOP_HZ - FLOOR_HZ, 1.0f / POWER);
+        const float travel = mode == Mode::DOWN ? manual_offset : top - manual_offset;
+        level_cap = LEVEL_LIMIT;
+        if (sens_gain > 0.0f) {
+            level_cap = std::min(LEVEL_LIMIT,
+                                 std::max(travel + (CONTROL_CAP - 1.0f) * top, 0.0f) / sens_gain);
+        }
         attack = 1.0f - std::exp(-0.001f / ATTACK_S);
         fast_release = 1.0f - std::exp(-0.001f / FAST_RELEASE_S);
         decay = 1.0f -
@@ -169,6 +189,12 @@ struct Channel
     float step[5]{};
     float svf[4]{};
 
+    // The level the control sees: a small share that follows the playing at once, the rest
+    // through Decay.
+    float control() const {
+        return FAST_SHARE * fast + (1.0f - FAST_SHARE) * envelope;
+    }
+
     void reset() {
         *this = Channel{};
     }
@@ -190,7 +216,7 @@ public:
         const float ref = std::pow(10.0f, REFERENCE_DBFS / 20.0f);
         const float inv_ref = 1.0f / ref;
         if (!c.primed) {
-            targets(s, s.frequency(c.envelope), c.coef);
+            targets(s, s.frequency(c.control()), c.coef);
             c.primed = true;
         }
         for (size_t i = 0; i < nframes; ++i) {
@@ -226,13 +252,13 @@ private:
 
     void tick(const Settings& s, Channel& c) const {
         const float level =
-            std::min(std::sqrt(c.sum_squares / static_cast<float>(samples_per_tick)), LEVEL_LIMIT);
+            std::min(std::sqrt(c.sum_squares / static_cast<float>(samples_per_tick)), s.level_cap);
         c.sum_squares = 0.0f;
         c.count = 0;
         c.fast += (level - c.fast) * (level > c.fast ? s.attack : s.fast_release);
-        c.envelope += (c.fast - c.envelope) * (c.fast > c.envelope ? s.attack : s.decay);
+        c.envelope += (level - c.envelope) * (level > c.envelope ? s.attack : s.decay);
         float target[5];
-        targets(s, s.frequency(c.envelope), target);
+        targets(s, s.frequency(c.control()), target);
         const float per_sample = 1.0f / static_cast<float>(samples_per_tick);
         for (int j = 0; j < 5; ++j) {
             c.step[j] = (target[j] - c.coef[j]) * per_sample;

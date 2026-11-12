@@ -301,7 +301,7 @@ a listen to the Phaser (every mode; Rise and Fall with Depth turned down; Step, 
 the refitted 8 Stage). **Done since:** the Phaser's knobs in real units (Depth 0–100 % = the share of the
 travel, Feedback = the loop's gain per pass, 0–75 %, the same in every mode) with preset
 version 8; the sound at a pedal position is unchanged (the golden test's entries didn't
-move). **The CS-3, 2026-11-11** (two sessions, `captures/boss/cs-3/README.md` → On guitar):
+move). **The AW-3, 2026-11-11** (`captures/boss/aw-3/README.md` → On guitar): the filter's place over time read on five quiet tones between hits and on the guitar's own spectrum while it plays; the model's detector, fitted in October on noise alone, moved the filter up to an octave too little on a guitar; refitted to both. Lesson: a detector fitted on noise says little about a guitar — fit it on what will be played, and keep the noise as a check. For a resonant filter the waveform residual is useless (a few percent of frequency turns the phase): the track is the measure. Knobs in real units not done yet. **The CS-3, 2026-11-11** (two sessions, `captures/boss/cs-3/README.md` → On guitar):
 the gain over time read on the guitar and on a probe under the threshold; the recovery heads
 for a fixed level whatever Sustain is, Sustain 5:00 has 2.9 dB more gain, the most gain rises
 with a faster release; the refit with those is the Compressor (the first type and the Type knob
