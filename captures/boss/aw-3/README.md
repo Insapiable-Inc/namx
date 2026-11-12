@@ -460,6 +460,22 @@ is in the fit above (0.02 octave rms).
 | Down 12:00 on the guitar: stabs / funk / dynamics (never fitted) | 0.38 / 0.51 / 0.40 | 0.20 / 0.21 / 0.33 |
 | Sharp 12:00 on the guitar: stabs / funk (never fitted) | 0.57 / 0.73 | 0.23 / 0.27 |
 
+**Validation** (`2026-11-11-blind-2`, 5 takes, in no fit: the user set Up, Manual about
+11:00, Sens about 2:00, Decay about 8:00; read blind as Up, 12:00, 1:45, "7:00 to 12:00"):
+
+| Model at the user's settings, re the pedal, octaves rms | October's | refit |
+|---|---:|---:|
+| Funk, while playing | 0.41 | 0.17 |
+| Funk, between hits | 0.56 | 0.41 |
+| The return after loud noise (3.5 s) | 0.37 | 0.34 |
+
+The opening on a guitar holds on unseen settings. **The return does not:** at this Sens the
+pedal leaves the top 120 ms after the loud noise ends and is 63 % back at 240 ms; the model
+(both) leaves at 300 ms and is 63 % back at 440. Every jump in the fit was at Sens 12:00 to
+1:00: there the two-follower release fits (0.03–0.13), but it does not carry to more Sens —
+the model's control climbs far over the top with Sens and takes that long to come back, the
+pedal's does not. Open; jumps at other Sens positions are needed to fit it.
+
 Also seen: the tones don't move the filter at Sens 12:00 beyond what the model says (rest
 261 Hz with them, 234 Hz at Sens 7:00); the funk take twice gives the same track; the model
 lines up with the pedal 26–28 samples late (the pedal's 0.56 ms).
