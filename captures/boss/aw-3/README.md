@@ -410,6 +410,58 @@ reversed, from Manual's rest down to ~400 Hz; Sharp = Up's control with its own,
 frequency-independent filter shape. Up's model (above) is still provisional; Sharp's
 filter structure and Down's reversed frequency map are the parts to fit next.
 
+## On guitar: the focused session (`2026-11-11-focused`, 24 takes)
+
+Guitar excerpts over five quiet tones (331, 577, 997, 1723, 2971 Hz, each 50 dB under the
+guitar's peak), Up with every knob at its ends, Down and Sharp at 12:00
+(`tools/capture/aw3/focused.py`). The effect alone is where the filter sits over time, read
+two ways, for the pedal and the model alike:
+
+- **between hits, on the tones:** wherever the guitar leaves all five alone, each tone's
+  gain (output over dry) — the five gains place the filter (the frequency at which the
+  model's static filter fits them best; it fits the pedal's to 0.2–0.5 dB, so the filter's
+  shape holds while it moves);
+- **while playing, on the guitar:** the output's short spectrum over the dry's, fitted the
+  same way over the bins the guitar fills.
+
+![Up at 12:00, funk](2026-11-11-focused/fit/track-up-1200-funk.png)
+
+**What it showed:** the October model moved far too little on a guitar. On funk at 12:00
+the pedal's filter sweeps to 1.2–2.2 kHz on every chord; the model reached 600–1000 Hz
+(0.6–0.8 octave short on every guitar take, Down's mirrored: too high), and only the hardest
+hits met at the top. Its detector had been fitted on white noise alone, and weighted the
+treble heavily (two high-pass corners, 1168 Hz and 9 kHz): right for noise, where the treble
+is, but a guitar's level sits lower in frequency.
+
+**The refit** (`tools/capture/aw3/fit_detector.py`: the same detector structure, fitted to the
+pedal's track on the Up takes — lead, the funk repeat held out — together with October's
+noise staircases): the corners at 428 Hz and 7.5 kHz, the fast stage's release next to
+nothing (0.5 ms), the control's power 2.97, the Sens gains ×1.24–1.29, Decay's releases
+0.229 / 0.236 / 1.318 s at 7:00 / 12:00 / 5:00 (9:00 and 3:00 scaled along). The staircases
+still fit (every settled step within 0.1 octave).
+
+| Filter frequency, model re pedal, octaves rms | October's | refit |
+|---|---:|---:|
+| Up 12:00 on the guitar: funk / stabs / chords / lead (held out) | 0.78 / 0.60 / 0.36 / 0.67 | 0.25 / 0.22 / 0.16 / 0.30 |
+| Up, Manual 7:00 / 5:00, funk | 0.82 / 0.34 | 0.23 / 0.12 |
+| Up, Sens 5:00, dynamics: on the guitar / between notes | 0.25 / 0.44 | 0.18 / 0.11 |
+| Up, Decay 7:00 / 5:00, stabs, between hits | 0.07 / 0.21 | 0.06 / 0.11 |
+| Down 12:00 on the guitar: stabs / funk / dynamics (never fitted) | 0.38 / 0.51 / 0.40 | 0.18 / 0.18 / 0.31 |
+| Sharp 12:00 on the guitar: stabs / funk (never fitted) | 0.57 / 0.73 | 0.20 / 0.30 |
+
+Also seen: the tones don't move the filter at Sens 12:00 beyond what the model says (rest
+261 Hz with them, 234 Hz at Sens 7:00); the funk take twice gives the same track; the model
+lines up with the pedal 26–28 samples late (the pedal's 0.56 ms).
+
+**Open:**
+- Between quick hits (funk, lead) the pedal's filter stays 0.2–0.35 octave above the
+  model's on its way down: its return has a slower tail than one release gives.
+- The waveform doesn't cancel (−1 to −4 dB with the filter moving, −13 with it parked at
+  Sens 7:00): with a Q of 5–14 a few percent of frequency turns the phase round, and the
+  rest frequency is a hand-set knob. The track is the measure here, not the residual.
+- The two hard hits of `dynamics` at 12:00 read 0.5 octave apart for a moment at the
+  attack (the reading's 21 ms window on a fast sweep); not examined.
+
 ## Open, and a later NAM-X type
 
 - Resolve the long-Decay pluck timing and dynamic filter-state error before a faithful

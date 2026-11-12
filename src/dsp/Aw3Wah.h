@@ -54,26 +54,28 @@ constexpr float SHARP_BETA = -0.117085f;
 constexpr float SHARP_GAMMA = 0.140122f;
 constexpr float SHARP_DELTA = 1.049513f;
 
-// Detector.
-constexpr float DETECTOR_HP_HZ[2] = {1168.34f, 9046.79f};
-constexpr float ATTACK_S = 0.0028159f; // both followers
-constexpr float FAST_RELEASE_S = 0.0166994f;
-constexpr float LEVEL_LIMIT = 0.0178814f; // weighted 1 ms RMS, before Sens (-35 dB re peak)
+// Detector: refitted 2026-11-11 to the focused session (the pedal's filter read over time on
+// guitar, tools/capture/aw3/focused.py) together with October's noise staircases. The first
+// fit, on white noise alone, weighted the treble far more (corners 1168 Hz and 9 kHz): right
+// on noise, but a guitar moved the filter up to an octave less than the pedal's.
+constexpr float DETECTOR_HP_HZ[2] = {428.10f, 7503.54f};
+constexpr float ATTACK_S = 0.002315f; // both followers
+constexpr float FAST_RELEASE_S = 0.0005f;
+constexpr float LEVEL_LIMIT = 0.017144f; // weighted 1 ms RMS, before Sens (-35 dB re peak)
 
 // Decay 7:00, 9:00, 12:00, 3:00, 5:00 → the second follower's release.
 constexpr int DECAY_POINTS = 5;
 constexpr float DECAY_KNOB[DECAY_POINTS] = {0.0f, 0.2f, 0.5f, 0.8f, 1.0f};
-constexpr float DECAY_S[DECAY_POINTS] = {0.26437f, 0.28912f, 0.29577f, 0.70780f, 1.35567f};
+constexpr float DECAY_S[DECAY_POINTS] = {0.22930f, 0.24277f, 0.23613f, 0.63900f, 1.31830f};
 
 // Sens 7:00 … 5:00 in hour steps → the envelope's gain in control units.
 constexpr int KNOB_POINTS = 11;
-constexpr float SENS_GAIN[KNOB_POINTS] = {0.0f,      35.218f,   196.629f, 197.480f,
-                                          201.347f,  541.335f,  651.964f, 1110.229f,
-                                          2039.480f, 3138.365f, 3810.880f};
+constexpr float SENS_GAIN[KNOB_POINTS] = {0.0f,    45.26f,   252.69f,  253.56f,  258.33f, 693.93f,
+                                          834.97f, 1420.43f, 2606.83f, 3948.38f, 4717.78f};
 
 // Control: Up/Sharp.
 constexpr float FLOOR_HZ = 191.338f;
-constexpr float POWER = 3.222556f;
+constexpr float POWER = 2.966657f;
 constexpr float TOP_HZ = 2249.33f;
 // Manual 7:00 … 5:00 in hour steps → Up's rest (pole) frequency.
 constexpr float UP_MANUAL_HZ[KNOB_POINTS] = {193.74f, 195.24f, 209.40f, 217.98f, 228.92f, 228.91f,
