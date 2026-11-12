@@ -549,6 +549,13 @@ itself: per tone the pedal's dry and wet shares change with frequency (at Res 7:
 give. Fits of whole structures to the still responses failed before the two passes were known (nine
 structures, 2.5–7 dB) and were not repeated with what is known now.
 
+**The two settings of the user's own, read blind** (V1 and V2; told 2026-11-12, the answer not yet in):
+V1 Rate about 4:30 (the pattern runs at 17.5 Hz), Depth just over 7:00 (the Stage modes barely move:
+their tones swing 2–4 dB, against 20–35 at Depth 12:00 and up), Res 1:00–3:00; V2 Rate about 8:15 (0.064–
+0.072 cycles a second), Depth about 10:15 (from Rise's level), Res about 10:45 (from the Stage modes'
+peaks). The blind test before it (`../mystery/2026-11-11-mystery-3`: Fall, aimed at Rate 11:00, Depth
+1:00, Res 4:00) read Fall and Rate 10:45, and could not read Res or Depth through the model.
+
 **Next:** per tone and Res, each pass's dry, wet and loop terms from the poles and zeros in u (they are
 exact up to one rotation per take, shared by the nine tones); then filters that give those; then the
 time-domain engine, checked on Fall, on Depth 12:00 and 7:00, the fast Rate, the still responses, and

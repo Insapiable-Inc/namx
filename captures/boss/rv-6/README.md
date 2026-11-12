@@ -646,3 +646,14 @@ feedback, through one shifter at 150 ms latency, Tone a tilt):
    they played), so the block is a compromise between the bass and the climb's speed.
 5. **A fit by simulation** on the session's played files, measured with the same
    `--shimmer` code, on trends (A and B in power), not single cells.
+
+## A blind test (2026-11-11): validation for the focused session to come
+
+`../mystery/2026-11-11-mystery-2` (`../mystery/README.md`), in no fit: Room, with Time aimed at 1:30 and
+Tone and Level at 10:30. Read from the takes: Room (the tail starts about 60 ms after a click; the
+model's Room start correlates 0.37–0.40 with it, the other modes 0.03–0.05), Time 1:00, Tone 12:30,
+Level 9:50, the three knobs by matching the model's Room to the tail. So if the knobs stood where they
+were aimed: at Tone 10:30 the model's Room is 4–6 dB too dark at 4–8 kHz (Tone's curve was measured in
+Hall and Spring only), its tail at Time 1:30 about 18 % long (2.05 s for 60 dB against the pedal's 1.73
+around 1 kHz). Level was read 40 minutes low; whether that is the model or the knob is open. Dynamic and +Delay could not be told
+from Room: they were never measured. To check when the RV-6 gets its focused session.

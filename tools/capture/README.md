@@ -293,6 +293,43 @@ user (their sound is frozen: no change without asking). Everything is on `captur
 pushed. The Octave effect is out of NAM-X (the OC-5 study stays as a record). Presets are
 version 4. The CE-5 followed on 2026-11-10 (see the table: recorded, analysed, the Chorus refitted, its knobs in plain units and its stereo our own; the user: done — its sound is frozen too). The BF-3 followed the same day (the table) and the user signed the Flanger off: frozen as well. **Next pedal: the PH-3** (no focused plan written yet; the probe from the start, both outputs recorded).
 
+**Where we stopped, 2026-11-12 (after the AW-3, the blind tests and the PH-3's Res session):**
+- **AW-3:** the detector refitted on guitar, the control capped just over the top, validated on a blind
+  session kept out of every fit; merged into `pedals/all`, `build-release/namx` is that build. Left: its
+  knobs in real units (preset version 10), a listen; Down's cap is assumed.
+- **Blind tests** (`captures/boss/mystery/README.md`; `plans/mystery-reamp.json`, `reamp.py mystery
+  --session NAME`): the user sets a pedal and tells nothing; ten general takes; kept as validation.
+  Pedal right 7 of 7, mode 6 of 7. They found: the DD-8 holds in all five modes on guitar (done), the
+  BF-3's Depth unmeasured under 9:00, the RV-6's Tone in Room, the RT-2's Drive in Mode III, and the
+  PH-3's Rise and Fall.
+- **PH-3 Res session** (`captures/boss/ph-3/README.md` → Rise and Fall again): Rise and Fall are 8–10 dB
+  from the pedal over the cycle even with Res down; the pedal's structure there is read (two passes, a
+  loop each, the dry outside) but not modelled. **Next for it:** each pass's terms per tone, filters to
+  match, then the engine. The Phaser is unchanged.
+- **Then:** the Wah's knobs in real units, the RV-6's focused session. Chorus, Tremolo and EQ get no
+  blind test (the user: nearly perfect). Nothing pushed; everything on `captures/reamps`.
+
+Lessons of these two days:
+- **Hold a session back.** A model fitted to everything recorded looks fixed; the AW-3's return was
+  "fixed" on jumps at one Sens and failed at another. A blind session the fit never saw says so.
+- **Check a refit against every earlier session**, not the ones at hand (the AW-3's first refit was a
+  third too fast on October's jumps).
+- **Group takes by knob setting** and move only the mode switch inside a group, in the switch's own
+  order, back and forth: the same angles in every mode, and one calibrating mode in the group measures
+  what an in-between angle really gave. Many short takes are less tiring than a few long ones; a
+  hundred-odd is still a lot.
+- **Test a structure before fitting it.** With one feedback loop 1/H is linear in its gain: three
+  responses at three gains are linearly dependent (8 Stage: to 0.05 %), whatever is in the loop. A
+  swept effect's gain at one tone is periodic in the sweep: its Fourier series over the cycle and the
+  recurrence it obeys give the loops' number and gains directly (`ph3/cycle.py`). Whole-structure
+  least-squares fits started from guesses found nothing in a dozen tries.
+- **Keep the phase:** the pedal channel over the loopback channel, take by take, is free of latency and
+  of the recording's slips.
+- **Score the scorer** on a mode known to be right before believing a bad number (`ph3/baseline.py`:
+  8 Stage 1.2 dB, Rise 8.9).
+- **Never read a delay from a click**, nor a reverb's start from a take's first click (the marker's
+  tail). A stored setting nobody can see (the RT-2's Balance) can sit wrong for days: check it by sound.
+
 **Where we stopped, 2026-11-11 (the PH-3):** the Stage modes are on the pedal's measured
 structure, Res is closer on 8 Stage, 4 Stage Res is closed as it is (three attempts; the user:
 other phaser types are there), Depth works in Rise and Fall. All of it is merged into
