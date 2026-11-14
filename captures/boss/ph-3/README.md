@@ -653,6 +653,13 @@ plots in the session's `fit/`. First reading, no model yet:
   300 Hz to 4 kHz: about 0.55–0.65, 0.80–0.84, 0.90–0.93 (the tones: 0.6, 0.84, 0.94), their angles two
   straight lines in log frequency, the second ahead by 28° at 570 Hz, 57° at 1 kHz, 78° at 1.7 kHz, 98°
   at 3 kHz at every Res. Above 4.3 kHz one pole drops to 0.55–0.65 and its angle falls twice as fast.
+- **One loop gain still doesn't carry the Res ladder, even free at every frequency** (2026-11-14, scratch
+  `build-ph3/m2.py`): two looped stages and a fixed third, every term free per frequency (130 of them)
+  and only the four loop gains and the takes' rotations shared, leave 2.5–4 dB rms over the cycle at Res
+  12:00–5:00 and 5.5 dB at 7:00; with a straight share inside each loop 1.8–3.2 and 3.9. Each take alone
+  fits at its noise floor. So Res moves more than a loop gain (the stages' mixes too, as Depth does), and
+  the take at Res 7:00 is not the small-gain end of the others. An engine has to interpolate between
+  measured Res positions rather than follow one law.
 
 ## In NAM-X
 
