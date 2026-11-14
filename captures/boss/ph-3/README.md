@@ -635,6 +635,25 @@ sweeps, the tones (`baseline.py`), Fall, and last V1 and V2. **One short session
 direct** (four takes and a bypass): 60 s of noise in Rise at Rate 9:00, Depth 5:00, at Res 7:00, 12:00,
 3:00 and 5:00: the same reading then gives every stage's wet, band and loop at every frequency.
 
+### The noise session (`2026-11-14-noise`, `plans/ph-3-noise.json`, 7 takes, no xruns)
+
+A minute of white noise in Rise at Rate 9:00 (a 4.83 s cycle) per take: Res 7:00, 12:00, 3:00, 5:00 with
+Depth fully up, then Depth 12:00 and 7:00 with Res down. Read with `ph3/noise.py` (window 4096);
+plots in the session's `fit/`. First reading, no model yet:
+
+- **It repeats October.** Depth 5:00, Res 7:00 gives the table above within 0.3 dB at every frequency. So
+  October's slow take, logged at Depth 12:00, was at 5:00: the log was wrong, not the pedal.
+- **Depth takes stages out.** The terms re bypass at 1 kHz, unshifted / shifted once / twice / three
+  times: Depth 5:00 −12.7 / −4.5 / −5.6 / −16.1 dB; 12:00 −2.0 / +1.5 / −6.0 / −23.4; 7:00 +5.6 / +1.7 /
+  −16.5 / −19.3. Fully down one shifted term is left on a loud dry (+1 to +6 dB) and it fades above
+  3 kHz (−7 dB at 5 kHz, −21 at 10 kHz); at 12:00 there are two; fully up three. At 12:00 the stages'
+  bands read apart: one below about 300 Hz, one from 300 Hz to 1.3 kHz, one from 1.3 to 5 kHz, each with
+  wet = dry in its band.
+- **The loops at every frequency.** At Res 12:00, 3:00 and 5:00 the two poles are of equal size from
+  300 Hz to 4 kHz: about 0.55–0.65, 0.80–0.84, 0.90–0.93 (the tones: 0.6, 0.84, 0.94), their angles two
+  straight lines in log frequency, the second ahead by 28° at 570 Hz, 57° at 1 kHz, 78° at 1.7 kHz, 98°
+  at 3 kHz at every Res. Above 4.3 kHz one pole drops to 0.55–0.65 and its angle falls twice as fast.
+
 ## In NAM-X
 
 Phaser types PH-3 4/8/10/12 Stage, Rise, Fall, Step (2026-10-29, `src/dsp/Ph3Phaser.h`, branch
