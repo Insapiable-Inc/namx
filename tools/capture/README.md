@@ -306,6 +306,15 @@ version 4. The CE-5 followed on 2026-11-10 (see the table: recorded, analysed, t
   from the pedal over the cycle even with Res down; the pedal's structure there is read (two passes, a
   loop each, the dry outside) but not modelled. **Next for it:** each pass's terms per tone, filters to
   match, then the engine. The Phaser is unchanged.
+- **PH-3 Rise and Fall, 2026-11-13** (no takes; the study → Rise and Fall, read a third time): the wet is
+  shifted in frequency (one-sided at every tone), in **three** stages in series, each shifter fed a band
+  (the whole range; about 170 Hz – 3.3 kHz; a narrow one about 1 kHz) and the rest passing straight; the
+  loops' phase is a straight line in log frequency (−190° an octave). Read from October's noise takes at
+  every frequency (`ph3/noise.py`) and from the tones (`ph3/orders.py`). No model yet; every form that
+  carried one loop gain across the Res ladder per tone failed (listed in the study). **Next for it:** the
+  engine (one all-pass pair in quadrature, an oscillator, three stages with band filters and loops), or
+  first four 60 s noise takes in Rise (Rate 9:00, Depth 5:00, Res 7:00, 12:00, 3:00, 5:00) that would
+  give every stage's band and loop directly.
 - **Then:** the Wah's knobs in real units, the RV-6's focused session. Chorus, Tremolo and EQ get no
   blind test (the user: nearly perfect). Nothing pushed; everything on `captures/reamps`.
 
@@ -327,6 +336,13 @@ Lessons of these two days:
   of the recording's slips.
 - **Score the scorer** on a mode known to be right before believing a bad number (`ph3/baseline.py`:
   8 Stage 1.2 dB, Rise 8.9).
+- **White noise reads a moving effect at every frequency at once:** short-time cross-spectra against the
+  loopback, projected on the sweep's harmonics (`ph3/noise.py`). Nine tones could not place three stages'
+  bands in two sessions; a 60 s noise take from October did in an hour. Look for the take that answers
+  the question among those already recorded before fitting forms to too few points.
+- **Count the orders before naming a structure** (`ph3/orders.py`): the series over the cycle fitted
+  with ratios of polynomials of several degrees says how many stages and loops there are; "two passes"
+  was one stage short and every form built on it failed.
 - **Never read a delay from a click**, nor a reverb's start from a take's first click (the marker's
   tail). A stored setting nobody can see (the RT-2's Balance) can sit wrong for days: check it by sound.
 
