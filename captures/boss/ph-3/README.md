@@ -661,6 +661,9 @@ plots in the session's `fit/`. First reading, no model yet:
   the take at Res 7:00 is not the small-gain end of the others. An engine has to interpolate between
   measured Res positions rather than follow one law.
 
+**Closed (the user, 2026-11-14):** Rise and Fall stay as they are in NAM-X; the readings above are kept as a
+record. Not to be reopened unasked.
+
 ## In NAM-X
 
 Phaser types PH-3 4/8/10/12 Stage, Rise, Fall, Step (2026-10-29, `src/dsp/Ph3Phaser.h`, branch

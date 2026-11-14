@@ -315,6 +315,9 @@ version 4. The CE-5 followed on 2026-11-10 (see the table: recorded, analysed, t
   engine (one all-pass pair in quadrature, an oscillator, three stages with band filters and loops), or
   first four 60 s noise takes in Rise (Rate 9:00, Depth 5:00, Res 7:00, 12:00, 3:00, 5:00) that would
   give every stage's band and loop directly.
+  **2026-11-14:** those takes were recorded (`2026-11-14-noise`); no single loop law carries the Res
+  ladder (2–4 dB even with every term free per frequency). The user closed it: Rise and Fall stay as
+  they are. Next is the Wah's knobs.
 - **Then:** the Wah's knobs in real units, the RV-6's focused session. Chorus, Tremolo and EQ get no
   blind test (the user: nearly perfect). Nothing pushed; everything on `captures/reamps`.
 
