@@ -1,36 +1,45 @@
 module namx.dsp.equalizer;
 
-import namx.dsp.core : Routing, referenceDbfs;
-import namx.dsp.knobs : knobMap;
+import namx.dsp.core : Routing;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : tptLowPass;
-import namx.dsp.math : pi, cos, pow, sin, tan;
+import namx.dsp.math : pi, cos, hypot, log10, pow, sin, tan;
 import std.algorithm : clamp, max, min;
 import std.math : abs, isFinite;
 
-/// The GE-7's sliders: seven bands — 100, 200, 400, 800 Hz, 1.6, 3.2 and 6.4 kHz — then Level.
+/// The GE-7's sliders: seven bands — six peaks, then the shelf — then Level.
 enum bandCount = 7;
 enum sliderCount = bandCount + 1;
+private enum shelfBand = bandCount - 1;
 
-/// The sliders' travel: the pedal's printed scale, flat at 0.
-private enum float lowestMark = -15;
-private enum float highestMark = 15; /// ditto
+/// The sliders' travel, dB; flat at 0.
+private enum float lowestDb = -15;
+private enum float highestDb = 15; /// ditto
+
+/// How far a band's frequency moves from the pedal's: an octave either way.
+private enum double frequencySpan = 2.0;
 
 /// The cuts' spans; at the outer end each is off.
 private enum float lowCutOffHz = 20;
 private enum float lowestHighCutHz = 2000; /// ditto
 private enum float highCutOffHz = 20_000; /// ditto
 
-/// The Equalizer: a model of a Boss GE-7 Equalizer — its seven sliders and Level on the
-/// pedal's printed scale — then a Low Cut and a High Cut (2nd-order Butterworth, the Audio EQ
-/// Cookbook's; 20 Hz / 20 kHz = off), in that order (EQProcessor.h, Ge7Eq.h). No stereo
-/// output: a stereo input runs each channel through its own state, anything else is mono.
-/// The filters are designed again only when a setting changes.
+/// The Equalizer: a model of a Boss GE-7 Equalizer — its seven bands and Level in dB, each
+/// band's frequency movable an octave either way — then a Low Cut and a High Cut (2nd-order
+/// Butterworth, the Audio EQ Cookbook's; 20 Hz / 20 kHz = off), in that order (EQProcessor.h,
+/// Ge7Eq.h). No stereo output: a stereo input runs each channel through its own state,
+/// anything else is mono. The filters are designed again only when a setting changes.
 struct EqualizerParameters
 {
     bool enabled = true; // on in a new session, as in the app
-    /// On the printed scale: the bands from 100 Hz up, then Level.
-    @Knob("Slider", lowestMark, highestMark) double[sliderCount] sliders = 0;
+    /// dB: the bands from the lowest up, then Level. A band's is what it does at its own
+    /// frequency (the shelf: far above it) with the others at 0.
+    @Knob("Slider", lowestDb, highestDb) double[sliderCount] sliders = 0;
+    /// The bands' frequencies: the pedal's by default, each held within an octave of its own.
+    @Knob("Frequency", defaultBandHz[0] / frequencySpan,
+        defaultBandHz[shelfBand] * frequencySpan, "Hz",
+        Taper.logarithmic)
+    double[bandCount] frequenciesHz = defaultBandHz;
     @Knob("Low Cut", lowCutOffHz, 500, "Hz", Taper.logarithmic) double lowCutHz = lowCutOffHz;
     @Knob("High Cut", lowestHighCutHz, highCutOffHz, "Hz", Taper.logarithmic)
     double highCutHz = highCutOffHz;
@@ -48,43 +57,39 @@ private struct Resonator
     double resistance; // in series
 }
 
-/// 100 Hz … 3.2 kHz as fitted: each resonance within 10 % of its label, nearly equal parts.
+/// The six LC bands as fitted (each resonance within 10 % of the pedal's label, nearly equal
+/// parts), but for the series resistance: the pedal's bands reach 12.5–15.6 dB (0.035–0.038
+/// fitted), and each is set here so the slider's end is 15 dB. Up to ±12 dB a band stays
+/// within 0.1 dB of the pedal's circuit at every frequency.
 private static immutable Resonator[6] resonators = [
-    Resonator(91.073, 0.103959, 0.0350521),
-    Resonator(195.793, 0.104971, 0.0354248),
-    Resonator(369.663, 0.114781, 0.0355095),
-    Resonator(728.969, 0.123768, 0.0368241),
-    Resonator(1529.48, 0.100821, 0.0355075),
-    Resonator(3280.54, 0.121532, 0.0375891),
+    Resonator(91.073, 0.103959, 0.0377153),
+    Resonator(195.793, 0.104971, 0.0319805),
+    Resonator(369.663, 0.114781, 0.0298748),
+    Resonator(728.969, 0.123768, 0.0291675),
+    Resonator(1529.48, 0.100821, 0.0299833),
+    Resonator(3280.54, 0.121532, 0.0326445),
 ];
 
-/// The 6.4 kHz slider's RC in place of a resonator (a high shelf): its corner relative to its
-/// own resistance, and that resistance.
-private enum double shelfHz = 3889.31;
-private enum double shelfResistance = 0.0831582;
+/// The top slider's RC in place of a resonator (a high shelf): its reactance is
+/// shelfReactanceHz / f with the frequency at shelfHz — the pedal's slider says 6.4 kHz, and
+/// that is where the shelf reaches half its dB — and its series resistance (the pedal's:
+/// 0.0832).
+private enum double shelfHz = 6400.0;
+private enum double shelfReactanceHz = 323.428;
+private enum double shelfResistance = 0.0727768;
 
-/// The printed marks and what each one is, fitted to the marks session (the study's "The
-/// sliders' law": the marks aren't the dB they say, and boosts move faster than cuts): the
-/// band sliders' wiper (0 the cut end, 1 the boost end; one law for all seven) and Level's dB.
-private static immutable double[9] marks = [-15.0, -10.0, -7.5, -5.0, 0.0, 5.0, 7.5, 10.0, 15.0];
-private static immutable double[9] bandWipers = [
-    0.0, 0.035153, 0.059777, 0.130915, 0.5, 0.92429, 0.965621, 0.984501, 1.0,
+/// The bands' frequencies on the pedal.
+private enum double[bandCount] defaultBandHz = [
+    resonators[0].hz, resonators[1].hz, resonators[2].hz, resonators[3].hz,
+    resonators[4].hz, resonators[5].hz, shelfHz,
 ];
-private static immutable double[9] levelDb = [
-    -14.74, -13.41, -11.5, -10.77, 0.0, 8.63, 11.67, 12.75, 14.73,
-];
+private static immutable double[bandCount] bandHz = defaultBandHz; /// ditto
 
-/// The wiper never quite reaches a pot's end, as in the fit (tools/capture/analyze_ge7.py).
+/// The wiper never quite reaches a pot's end.
 private enum double wiperMargin = 1e-6;
 
 /// Level's top end: the op-amp's gain-bandwidth over the stage's noise gain.
 private enum double levelGainBandwidthHz = 105_543.0;
-
-/// Every stage clips at one ceiling, +1.8 dB over the guitar's peak (`referenceDbfs`)
-/// whatever the sliders and Level.
-private enum double ceilingDb = 1.8;
-/// The soft clip's exponent: nearly hard, rounded.
-private enum double clipKnee = 10.0;
 
 /// The bilinear prewarp's tangent stays finite: a corner at or past Nyquist (at a low rate)
 /// stops just below it.
@@ -97,8 +102,100 @@ private enum double butterworthQ = 0.7071;
 private enum double lowCutBypassHz = lowCutOffHz + 0.5;
 private enum double highCutBypassHz = highCutOffHz - 1.0;
 
-private double wiper(double mark) @safe pure nothrow @nogc {
-    return clamp(knobMap(marks, bandWipers, mark), wiperMargin, 1.0 - wiperMargin);
+/// A complex number, for the circuit's impedances (std.complex divides in another order
+/// than the C++'s runtime, and the sliders' scale is solved from these).
+private struct Phasor
+{
+    double re = 0;
+    double im = 0;
+
+    double size() const @safe pure nothrow @nogc {
+        return hypot(re, im);
+    }
+
+    /// `numerator / this`, Smith's way.
+    Phasor under(double numerator) const @safe pure nothrow @nogc {
+        if (abs(re) < abs(im)) {
+            const ratio = re / im;
+            const denominator = re * ratio + im;
+            return Phasor(numerator * ratio / denominator, -numerator / denominator);
+        }
+        const ratio = im / re;
+        const denominator = im * ratio + re;
+        return Phasor(numerator / denominator, -(numerator * ratio) / denominator);
+    }
+}
+
+/// The circuit in the frequency domain, for the sliders' dB scale: what a band does at its
+/// own frequency with the other wipers centred.
+private struct Circuit
+{
+    double[bandCount] hz;
+
+    /// The bands at `frequenciesHz`, each held within an octave of the pedal's.
+    this(ref const double[bandCount] frequenciesHz) @safe pure nothrow @nogc {
+        foreach (band, ref frequency; hz) {
+            frequency = clamp(frequenciesHz[band], bandHz[band] / frequencySpan,
+                bandHz[band] * frequencySpan);
+        }
+    }
+
+    static double resistance(size_t band) @safe pure nothrow @nogc {
+        return band == shelfBand ? shelfResistance : resonators[band].resistance;
+    }
+
+    /// A branch's series impedance at f.
+    Phasor impedance(size_t band, double f) const @safe pure nothrow @nogc {
+        if (band == shelfBand) {
+            return Phasor(shelfResistance, -shelfReactanceHz * hz[band] / shelfHz / f);
+        }
+        return Phasor(resonators[band].resistance,
+            resonators[band].impedance * (f / hz[band] - hz[band] / f));
+    }
+
+    /// 1 + what the other branches, centred, add to both sides at `band`'s own frequency (the
+    /// shelf's is far above every band: nothing).
+    Phasor others(size_t band) const @safe pure nothrow @nogc {
+        auto sum = Phasor(1.0, 0.0);
+        if (band == shelfBand) {
+            return sum;
+        }
+        foreach (other; 0 .. bandCount) {
+            if (other != band) {
+                auto branch = impedance(other, hz[band]);
+                branch.re += 0.25;
+                const added = branch.under(0.5 * feedResistance);
+                sum.re += added.re;
+                sum.im += added.im;
+            }
+        }
+        return sum;
+    }
+
+    /// The band's gain (dB) at its own frequency with its wiper at x, given `others(band)`.
+    static double gainDb(size_t band, double x, Phasor rest) @safe pure nothrow @nogc {
+        const b = feedResistance / (resistance(band) + x * (1.0 - x));
+        const boosted = Phasor(rest.re + x * b, rest.im).size;
+        const cut = Phasor(rest.re + (1.0 - x) * b, rest.im).size;
+        return 20.0 * log10(boosted / cut);
+    }
+
+    /// The wiper that gives `db`: the gain rises with x and mirrors about the centre.
+    double wiper(size_t band, double db) const @safe pure nothrow @nogc {
+        const rest = others(band);
+        const target = abs(db);
+        double low = 0.5;
+        double high = 1.0 - wiperMargin;
+        foreach (_; 0 .. 40) {
+            const middle = 0.5 * (low + high);
+            if (gainDb(band, middle, rest) < target) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        return db < 0.0 ? 1.0 - low : low;
+    }
 }
 
 private double dbToLinear(double db) @safe pure nothrow @nogc {
@@ -108,15 +205,6 @@ private double dbToLinear(double db) @safe pure nothrow @nogc {
 /// The bilinear transform's prewarped gain g for a corner at `hz`.
 private double prewarp(double hz, double sampleRate) @safe pure nothrow @nogc {
     return tan(min(pi * hz / sampleRate, prewarpLimit));
-}
-
-/// The rounded clip toward ±ceiling; exact (to 0.0004 dB) under half of it.
-private double clip(double v, double ceiling) @safe pure nothrow @nogc {
-    const a = abs(v) / ceiling;
-    if (a < 0.5) {
-        return v;
-    }
-    return v / pow(1.0 + pow(a, clipKnee), 1.0 / clipKnee);
 }
 
 /// A band's branch: Simper's state-variable filter, whose band-pass is k·v1, and the slider's
@@ -130,12 +218,12 @@ private struct Band
     double cut = 0; // R(1 − x)/r: into the loop
     double boost = 0; // R·x/r: to the output
 
-    static Band design(ref const Resonator resonator, double x, double sampleRate)
+    static Band design(ref const Resonator resonator, double x, double hz, double sampleRate)
         @safe pure nothrow @nogc {
         Band band;
         const r = resonator.resistance + x * (1.0 - x);
         band.k = r / resonator.impedance;
-        const g = prewarp(resonator.hz, sampleRate);
+        const g = prewarp(hz, sampleRate);
         band.a1 = 1.0 / (1.0 + g * (g + band.k));
         band.a2 = g * band.a1;
         band.a3 = g * band.a2;
@@ -145,7 +233,7 @@ private struct Band
     }
 }
 
-/// The 6.4 kHz slider's branch: the RC's high-pass (the input less a one-pole low-pass) and
+/// The top slider's branch: the RC's high-pass (the input less a one-pole low-pass) and
 /// the slider's two arms.
 private struct Shelf
 {
@@ -153,10 +241,10 @@ private struct Shelf
     double cut = 0;
     double boost = 0;
 
-    static Shelf design(double x, double sampleRate) @safe pure nothrow @nogc {
+    static Shelf design(double x, double hz, double sampleRate) @safe pure nothrow @nogc {
         Shelf shelf;
         const r = shelfResistance + x * (1.0 - x);
-        const g = prewarp(shelfHz * shelfResistance / r, sampleRate);
+        const g = prewarp(shelfReactanceHz * hz / shelfHz / r, sampleRate);
         shelf.gain = g / (1.0 + g);
         shelf.cut = feedResistance * (1.0 - x) / r;
         shelf.boost = feedResistance * x / r;
@@ -180,7 +268,8 @@ private struct Ge7Channel
 }
 
 /// The GE-7, fitted to captures of the real pedal (captures/boss/ge-7/README.md,
-/// tools/capture/analyze_ge7.py — 60 sweeps within 0.23 dB rms).
+/// tools/capture/analyze_ge7.py — 60 sweeps within 0.23 dB rms; on guitar 0.1–0.3 dB, against
+/// 0.14 for the pedal twice: tools/capture/ge7/).
 ///
 /// The pedal is the classic one-op-amp graphic EQ: seven slider pots between the op-amp's two
 /// inputs, each wiper into a series resonator to ground. With the inputs at one voltage V,
@@ -190,39 +279,48 @@ private struct Ge7Channel
 ///
 /// x = a slider's wiper (0 = the cut end, 1 = the boost end), B = 1 / (Z + x(1 − x)) its
 /// branch's admittance. For the six LC bands B is a band-pass whose Q falls with x(1 − x) —
-/// the bands narrow as they're pushed; the 6.4 kHz slider has an RC instead (a high shelf).
+/// the bands narrow as they're pushed; the top slider has an RC instead (a high shelf).
 /// The bands interact through the shared V, as in the pedal.
+///
+/// The controls aren't the pedal's panel (its printed marks aren't the dB they say, and most
+/// of a slider's effect sits next to its centre): a band's slider is in dB, and `design`
+/// finds the wiper that gives it; every band reaches ±15; Level is its gain in dB.
 ///
 /// Each B is a zero-delay-feedback filter (Simper's SVF, the shelf a one-pole), so its output
 /// is affine in the current V: the loop is solved per sample in closed form, then the filters
 /// advance. Digital warping of the bands' skirts: within 0.4 dB of the circuit below 5 kHz,
 /// up to ~1.4 dB at 8–12 kHz with mixed settings.
 ///
-/// Then Level (its dB per printed mark, measured; its top end rolls off over GBW / gain) and
-/// the ceiling, after each stage.
+/// Then Level (its top end rolls off over GBW / gain). The pedal's ceiling isn't modelled:
+/// its op-amps clip a little over a guitar's peak, a 9 V supply's limit and not the
+/// equalizer's sound.
 private struct Ge7
 {
     Band[resonators.length] bands;
     Shelf shelf;
     double level = 1;
     double levelLowPass = 1; // the one-pole's g / (1 + g); 1: off
-    double ceiling = 1;
 
-    /// The pedal with its `sliders` on the printed scale.
-    static Ge7 design(ref const double[sliderCount] sliders, double sampleRate)
-        @safe pure nothrow @nogc {
+    /// The pedal with its `sliders` in dB and its bands at `frequenciesHz`.
+    static Ge7 design(ref const double[sliderCount] sliders,
+        ref const double[bandCount] frequenciesHz, double sampleRate) @safe pure nothrow @nogc {
         Ge7 pedal;
-        foreach (i, ref band; pedal.bands) {
-            band = Band.design(resonators[i], wiper(sliders[i]), sampleRate);
+        const circuit = Circuit(frequenciesHz);
+        double wiper(size_t band) {
+            return circuit.wiper(band, clamp(sliders[band], cast(double) lowestDb,
+                cast(double) highestDb));
         }
-        pedal.shelf = Shelf.design(wiper(sliders[bandCount - 1]), sampleRate);
-        pedal.level = dbToLinear(knobMap(marks, levelDb, sliders[bandCount]));
+        foreach (i, ref band; pedal.bands) {
+            band = Band.design(resonators[i], wiper(i), circuit.hz[i], sampleRate);
+        }
+        pedal.shelf = Shelf.design(wiper(shelfBand), circuit.hz[shelfBand], sampleRate);
+        pedal.level = dbToLinear(clamp(sliders[bandCount], cast(double) lowestDb,
+            cast(double) highestDb));
         const levelHz = levelGainBandwidthHz / max(1.0, pedal.level); // over its noise gain
         if (levelHz < 0.45 * sampleRate) {
             const g = prewarp(levelHz, sampleRate);
             pedal.levelLowPass = g / (1.0 + g);
         }
-        pedal.ceiling = dbToLinear(referenceDbfs + ceilingDb);
         return pedal;
     }
 
@@ -252,11 +350,11 @@ private struct Ge7
         }
         output += shelf.boost * (v - tptLowPass(channel.shelf, v, shelf.gain));
 
-        output = clip(output, ceiling) * level;
+        output *= level;
         if (levelLowPass < 1.0) {
             output = tptLowPass(channel.levelLowPass, output, levelLowPass);
         }
-        return cast(float) clip(output, ceiling);
+        return cast(float) output;
     }
 }
 
@@ -364,10 +462,11 @@ struct Equalizer
     /// silence.
     private Block configure(in EqualizerParameters parameters) @safe nothrow @nogc {
         if (designed && parameters.sliders == applied.sliders &&
+            parameters.frequenciesHz == applied.frequenciesHz &&
             parameters.lowCutHz == applied.lowCutHz && parameters.highCutHz == applied.highCutHz) {
             return Block();
         }
-        pedal = Ge7.design(parameters.sliders, sampleRate);
+        pedal = Ge7.design(parameters.sliders, parameters.frequenciesHz, sampleRate);
         if (lowCut.design(CutKind.low, parameters.lowCutHz, sampleRate)) {
             foreach (ref channel; channels) {
                 channel.lowCut = CutHistory.init;
@@ -399,7 +498,7 @@ struct Equalizer
 
 @safe unittest {
     // Flat, the circuit is transparent (each slider's arms are equal, so the loop gives back
-    // its input): under the clip the output is the input, to rounding. `expand` is mono.
+    // its input): the output is the input, to rounding. `expand` is mono.
     Equalizer eq;
     eq.prepare(48_000);
     EqualizerParameters flat;

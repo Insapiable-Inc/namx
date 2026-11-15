@@ -33,6 +33,7 @@ private extern (C) pure nothrow @nogc @trusted
     pragma(mangle, "tan") double cTan(double);
     pragma(mangle, "atan2f") float cAtan2(float, float);
     pragma(mangle, "atan2") double cAtan2(double, double);
+    pragma(mangle, "hypot") double cHypot(double, double);
 }
 
 /// π as the C++ has it (`std::numbers::pi`), and in float for the designs done in float.
@@ -57,6 +58,9 @@ T pow(T)(const T x, const T y) if (isFloating!T)
 /// ditto
 T atan2(T)(const T y, const T x) if (isFloating!T)
     => __ctfe ? cast(T) std.math.atan2(y, x) : cAtan2(y, x);
+/// √(x² + y²): a complex number's size, as the C++'s `std::abs` computes it.
+double hypot(const double x, const double y) @safe pure nothrow @nogc
+    => __ctfe ? std.math.hypot(x, y) : cHypot(x, y);
 
 @safe unittest {
     assert(exp(0.0f) == 1 && pow(2.0, 10.0) == 1024 && log10(100.0f) == 2);
