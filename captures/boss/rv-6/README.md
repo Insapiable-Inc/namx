@@ -815,3 +815,16 @@ a new engine, and needs no new capture to start. One thing may not fit: the held
 have their knee 20–40 dB down, the bursts' 15–20, and a linear tank should show the opposite
 order. If one set of constants can't serve both, that is the case for a session of short
 single-pitch bursts.
+
+**From the web** (searched 2026-11-15; no patent, no one else's measurements):
+
+- Roland's RV-6 Service Notes (Aug. 2015, 17058986E0), the digital sheet: the DSP is a
+  UPD800402GJ on a **16.9344 MHz** crystal (384 × 44.1 kHz), with an SDRAM and a stereo codec;
+  the dry path is analog, summed with the DAC at the output op-amps. So the pedal runs at
+  44.1 kHz or a multiple; the notes don't state the rate.
+- Boss's later Shimmers give the pitched part a sustain of its own: the RV-500's Release
+  ("the length of the reverberation (PITCH)"), the SH-4d's Pitch Feedback ("the proportion of
+  the delay sound that is fed back into pitch shift"). Not the RV-6, but the same kind of loop
+  the 2026-11-01 session read from it.
+- Boss on the RV-6: "many parameters are simultaneously adjusted inside" per knob position, so
+  Time and Tone each move several things at once.
