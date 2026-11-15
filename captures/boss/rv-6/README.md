@@ -658,7 +658,7 @@ Hall and Spring only), its tail at Time 1:30 about 18 % long (2.05 s for 60 dB a
 around 1 kHz). Level was read 40 minutes low; whether that is the model or the knob is open. Dynamic and +Delay could not be told
 from Room: they were never measured. To check when the RV-6 gets its focused session.
 
-## The focused session: recorded 2026-11-15, not analysed yet
+## The focused session: recorded and scored 2026-11-15, nothing fitted yet
 
 Plan [`rv-6-focused.json`](../../../tools/capture/plans/rv-6-focused.json): 123 takes, 96 min of
 audio (two to two and a half hours at the pedal; takes already recorded are skipped, so it can be
@@ -710,10 +710,83 @@ the burst, Hall's tail is 69 dB under the burst at Time 7:00, 44 at 12:00, 38 at
 −24, −12 and 0 dB within about 1 dB (the wet is linear at a guitar's level); on guitar in Room at
 noon the wet alone (the take minus the bypass take) is 10.5 dB under the dry.
 
-To deal with before any score: **one-sample slips** in about 30 of the 123 takes (PipeWire, a
-sample repeated mid-take, both channels together; the takes are long), and `scorecard.slips`
-misreads this session: on the sweep the loopback's delay moves with frequency (about a sample
-between 300 Hz and 3 kHz, several under 100 Hz) and it calls that a slip in nearly every take, at
-the same two places. Read the slips against the median of all takes at each block (300 Hz – 3 kHz)
-and undo only those. The latency also changed between takes (448–457 or 576–584 samples; each
-take's sidecar has its own).
+### Scored, 2026-11-15
+
+Tools: [`rv6/takes.py`](../../../tools/capture/rv6/takes.py) (the takes made comparable),
+[`rv6/focused.py`](../../../tools/capture/rv6/focused.py) (the numbers: `measure`, `floor`,
+`report`), [`rv6/plots.py`](../../../tools/capture/rv6/plots.py) (a page per mode:
+[Modulate](2026-11-15-focused/fit/focused-modulate.png), [Spring](2026-11-15-focused/fit/focused-spring.png),
+[Plate](2026-11-15-focused/fit/focused-plate.png), [Hall](2026-11-15-focused/fit/focused-hall.png),
+[Room](2026-11-15-focused/fit/focused-room.png), [Shimmer](2026-11-15-focused/fit/focused-shimmer.png));
+the numbers per take in [`fit/focused.json`](2026-11-15-focused/fit/focused.json). Nothing in
+`src/` changed.
+
+**The takes, made comparable.**
+
+- *Slips:* 30 of the 123 takes have one sample repeated somewhere (PipeWire; all three channels
+  together). `scorecard.slips` can't read this session — along a sweep the loopback's delay moves
+  with frequency (about a sample between 300 Hz and 3 kHz), which it calls a slip in nearly every
+  take — so each block's lag is compared with the median of all the takes' at that block, and a
+  slip is placed to the sample by the loopback above 200 Hz (one in a sweep's last seconds, where
+  no lag is read, left the dry 25 dB up at 10 kHz until it was placed there).
+- *The dry:* `level-0700-hall` (E.Level fully down) gives the dry path per output, its sweep
+  deconvolved into a 4096-tap FIR; taken out of the bypass takes it leaves them 58–61 dB down
+  (`scorecard.chain_filter`, a Welch estimate, left 10 dB on a sweep: don't use it on one). The
+  wet is the recording minus that.
+- *The model:* `render_rv6` from each take's played signal at the take's knobs (7:00, 9:00,
+  12:00, 3:00, 5:00 = 0, 0.2, 0.5, 0.8, 1), its wet through the same FIR. The marker is silenced
+  in what the model is fed: it went to the loopback only, and its tail in the model made a first
+  burst read 20 dB hot until it was.
+
+**The scorer against the pedal itself** (in place of October's Hall and the blind Room, which
+have another layout: the first block's sweeps against the last block's, the same settings two
+hours apart). Room, Hall, Plate, Spring: level within 0.1 dB, tone within 0.2 dB rms (Spring 1.7:
+bands with next to nothing in them), the response's first 400 ms equal to −38…−44 dB (Room −15:
+its response is shorter than the window). Modulate and Shimmer are not time-invariant (the
+waveform differs entirely, +2 and −4 dB) but level and tone repeat within 0.2 and 0.4 dB. Hall's
+RT60s read the same from the burst's tail and from the sweep's response (3.64 s at 1 kHz both);
+the burst's are used everywhere (the sweep's are nonsense in Spring, whose response is a chirp).
+Window by window a guitar through two different tanks differs by 4–6 dB rms whatever the fit, so
+on guitar the bands' means are scored, not the windows.
+
+**One block is not what its name says:** the six `tone-0900-*` takes were recorded with Tone at
+12:00 (the pedal's response equals the noon take's within 0.3 dB in the five modes that can be
+compared). Tone 9:00 is measured only in `check-a` (with E.Level and Time at 3:00): there the
+guitar's bands sit within 1.2–2.7 dB rms. Six takes to redo if Tone 9:00 matters.
+
+**What holds** (Modulate, Spring, Plate, Hall, Room):
+
+- *Level* at E.Level 12:00, 3:00, 5:00: within 0.9 dB on bursts and 0.3 dB on guitar (Modulate at
+  5:00 +1.9 on guitar).
+- *The wet is linear* at a guitar's level: the wet's energy re the burst's is the same at −24,
+  −12 and 0 dB within 0.5–1.2 dB (the loudest a little low; 1.9 dB in Modulate at E.Level 5:00).
+- *Tone at 12:00, 3:00, 5:00:* within 0.6–1.2 dB rms over the third octaves in every mode, so
+  October's Hall curve holds in the other modes on the bright side; and Tone at 5:00 does the
+  same thing at Time 7:00 and 5:00 within 0.3 dB (a filter after the tank).
+- *Decay* from Time 12:00 up, 500 Hz – 4 kHz: Plate, Hall and Room within 9 %; Spring within 8 %
+  but its 4 kHz octave 22 % short at 3:00 and 5:00; Modulate 2–18 % short (worst at 2–8 kHz at
+  3:00 and 5:00).
+- *The start* at noon is the pedal's (−36 to −47 dB; Room −15), and the two outputs' likeness
+  matches (0 in every mode but Spring's 0.45, the model's 0.45).
+- *On guitar* the bands' means sit within 1.2–2.3 dB rms (the median over each mode's takes).
+
+**What doesn't:**
+
+| | the pedal | the model |
+|---|---|---|
+| E.Level 9:00 | | 1.3–3.4 dB quiet in every mode, on bursts and on guitar, and again in `check-b` (set anew: 1.8–4.5): the Level law is about 2.4 dB low there |
+| Tone 7:00, under 250 Hz | a bass lift that depends on the mode: +21 dB at 80 Hz in Plate, +12 in Room, +10 in Hall re noon, none in Modulate and Spring; in Plate, Hall and Room the two outputs become alike there (correlation 0.2–0.5 from 0), and it changes with Time (±2.5 dB) | one curve for every mode (+5 to +7 at 80 Hz): 14 dB short in Plate at 80 Hz, 4 short in Hall and Room, 6–7 too much in Modulate and Spring |
+| Tone 7:00, the top | the notch at 4 kHz 3–5 dB deeper in Modulate, Spring, Room; Spring loses 12 dB more at 10 kHz | |
+| Time 7:00 and 9:00 | the same within 10 % (Hall 0.55 / 0.61 s, Room 0.40 / 0.42, Plate 0.74 / 0.77 at 1 kHz) | Hall 11–31 % long with another swell (its peak 5 dB low and early); Room 22–31 % long under 250 Hz and at 8 kHz; Plate 8–19 % short under 1 kHz; Modulate 8–20 % long at 9:00 |
+| the start off noon | | degrades with Time (−15 to −26 dB at 3:00 and 5:00; Hall and Plate −2 to −9 at 7:00) and with Tone at 7:00 (−3 to −9): the measured start is noon's |
+| low octaves | | 125–250 Hz off by 10–30 % in places (Spring 250 Hz 12–29 % long, Plate 125 Hz +28 % at 5:00, Room 125 Hz −26 % at noon); a single burst reads those bands roughly |
+| **Shimmer** | after a burst the tail lasts 6.4 s at 1 kHz at noon (1.9 at 7:00, 8.3 at 3:00) | 2.9 s at noon (1.0 at 7:00; right only at 5:00), a taller first peak, and on the guitar's stabs 7–9 dB quiet at E.Level 9:00, 3:00, 5:00 (−1.7 over the four excerpts at noon), `check-a` −16; bands' means 4 dB rms. It was fitted to held notes and plucks; on bursts and stabs it is far off |
+
+Not looked at yet: the held notes (Modulate's wander, Shimmer's octaves), the lead and funk
+excerpts one by one, Output B beyond its level and likeness.
+
+**Proposed fixes** (the next session; constants and tables only, each a change to what the
+Reverb sounds like): the Level law's 9:00 point (+2.4 dB); Tone below noon per mode under 250 Hz
+(Plate, Room, Hall more, Modulate and Spring less) and the 4 kHz notch's depth; the Time law's
+bottom in Hall (and its swell there), Room and Plate; Shimmer's tail against a burst below Time
+3:00 — the one that may not be a constant.
