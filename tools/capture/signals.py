@@ -39,6 +39,12 @@ Specs (JSON objects in a plan):
                                                                # the file's level_db): the
                                                                # pedal's gain read all along
 
+    {"type": "sequence", "parts": [{…}, {…}]}                  # several signals in one
+                                                               # take, each at its own
+                                                               # level_db and followed by
+                                                               # its own tail (part_starts
+                                                               # says where each begins)
+
 plus optional "level_db" (default 0) and "tail" (seconds after the signal, default 1).
 A file's path is relative to the repository; it holds the guitar as it reached the pedal,
 scaled so 1.0 is the guitar's peak, at the rig's rate, and plays at the level it was played.
@@ -69,6 +75,7 @@ TYPES = {
     "plucks": {"freq", "period", "count", "decay_seconds"},
     "pluck-train": {"freq", "onsets", "decay_seconds", "seconds"},
     "file": {"path"},
+    "sequence": {"parts"},
 }
 OPTIONAL = {"level_db", "tail", "seed", "gap_seconds", "repick"}
 FILE_OPTIONAL = {"start", "seconds", "probe"}  # an excerpt of the recording; a sine under it
@@ -79,6 +86,13 @@ def validate(spec):
     kind = spec.get("type")
     if kind not in TYPES:
         raise ValueError(f"unknown signal type {kind!r} (known: {', '.join(TYPES)})")
+    if kind == "sequence":
+        if not spec.get("parts") or any(part.get("type") == "sequence" for part in spec["parts"]):
+            raise ValueError("a sequence needs parts, none of them a sequence")
+        if "level_db" in spec:
+            raise ValueError("a sequence has no level_db of its own: each part has one")
+        for part in spec["parts"]:
+            validate(part)
     missing = TYPES[kind] - spec.keys()
     if missing:
         raise ValueError(f"{kind} signal needs {', '.join(sorted(missing))}")
@@ -117,7 +131,19 @@ def pluck_freqs(spec):
     return spec["freq"]
 
 
+def part_starts(spec):
+    """Where each part of a sequence begins, seconds from the signal's start."""
+    starts, at = [], 0.0
+    for part in spec["parts"]:
+        starts.append(at)
+        at += body_seconds(part) + part.get("tail", DEFAULT_TAIL_SECONDS)
+    return starts
+
+
 def body_seconds(spec):
+    if spec["type"] == "sequence":  # every part with its tail
+        last = spec["parts"][-1]
+        return part_starts(spec)[-1] + body_seconds(last) + last.get("tail", DEFAULT_TAIL_SECONDS)
     if spec["type"] == "clicks":
         return spec["period"] * spec["count"]
     if spec["type"] in ("steps", "noise-steps"):
@@ -143,6 +169,9 @@ def silent_windows(spec):
     must be silent there too."""
     windows = []
     kind = spec["type"]
+    if kind == "sequence":
+        for start, part in zip(part_starts(spec), spec["parts"]):
+            windows += [(start + a, start + b) for a, b in silent_windows(part)]
     if kind in ("steps", "noise-steps") and spec.get("gap_seconds", 0) > 0.1:
         period = spec["step_seconds"] + spec["gap_seconds"]
         for i in range(len(spec["levels_db"])):
@@ -171,6 +200,9 @@ def describe(spec):
     level = spec.get("level_db", 0)
     level_text = f" at {level:+g} dB" if level else ""
     kind = spec["type"]
+    if kind == "sequence":
+        return f"{len(spec['parts'])} signals, {body_seconds(spec):.0f} s: " + "; ".join(
+            f"{describe(part)} + {part.get('tail', DEFAULT_TAIL_SECONDS):g} s" for part in spec["parts"])
     if kind == "sine":
         if isinstance(spec["freq"], list):
             notes = "/".join(f"{f:g}" for f in spec["freq"])
@@ -258,6 +290,12 @@ def body(spec, rate):
     """The signal itself, peak 1 (silence: zeros; steps: peak per its levels; a file: 1 is
     the guitar's peak)."""
     kind = spec["type"]
+    if kind == "sequence":  # each part at its own level, then its tail of silence
+        pieces = []
+        for part in spec["parts"]:
+            pieces += [body(part, rate) * 10 ** (part.get("level_db", 0) / 20),
+                       np.zeros(int(part.get("tail", DEFAULT_TAIL_SECONDS) * rate))]
+        return np.concatenate(pieces)
     if kind == "sine":
         t = np.arange(int(spec["seconds"] * rate)) / rate
         freqs = spec["freq"] if isinstance(spec["freq"], list) else [spec["freq"]]
