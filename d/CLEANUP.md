@@ -93,9 +93,23 @@ DSP 6,991 lines of code. Next, the user's pick:
   namx-d never played live (`bash d/app/build.sh`, then `build-d/namx-d --model F.nam --ir
   F.wav` — the user runs it, never against their server from a session).
 
+**2026-11-14:** `pedals/all` merged in again and the five effects the user has signed off
+in the C++ brought up to it, bit for bit: the Tremolo (the rail, Wave against the rate, plain
+curves), the Equalizer (dB sliders solved from the circuit, a frequency per band, no clip),
+the Chorus (the refit, real units, our stereo), the Flanger (the refit as Standard, Ultra as
+two stages in series, Stereo, real units) and the Delay (the loop session's engine, the
+DD-8's stereo, Level in dB, Feedback per round). The Compressor, Phaser, Wah and Rotary are
+behind the C++ and out of the parity run until they're settled there (PORTING.txt, "Behind
+the C++"). The parity run is 65 cases now: the count below is **96** (48 exact cases × 2
+builds), the md5 unchanged. The cleanup list is as it was; §7's "the chorus's `settings`
+side effect" still stands (`tone.setKnobs` in `configure`), and the chorus, flanger and
+delay each write their own `process` now (a stereo output of their own). That leaves
+`mixin Channels`' per-sample form (`next` / `tick`) and its `widen` hook without a user:
+remove them, or give those three a shared shape again (a new §3 item).
+
 Checking that a refactor moved nothing: `NAMX_D_BUILD=$PWD/build-d bash d/tests/test-dsp.sh
-> build-d/dsp.log 2>&1`, then `grep -cE " 0 \(tolerance 0\)" build-d/dsp.log` must stay 124
-(62 exact cases × 2 builds) and `grep -E "tolerance" build-d/dsp.log | awk '$2 != 0 {print
+> build-d/dsp.log 2>&1`, then `grep -cE " 0 \(tolerance 0\)" build-d/dsp.log` must stay 96
+(48 exact cases × 2 builds; 124 before 2026-11-14) and `grep -E "tolerance" build-d/dsp.log | awk '$2 != 0 {print
 $1, $2}' | sort | uniq | md5sum` must stay `1d8e23319d421c195edc1106b5b3d6eb` (the 17
 RV-6 cases' errors, unmoved). Never edit files while a background test-all compiles them.
 

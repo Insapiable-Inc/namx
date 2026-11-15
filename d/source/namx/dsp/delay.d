@@ -719,14 +719,16 @@ struct Delay
     delay.process(left[], right[], Routing.expand, parameters);
     assert(left[480] != 0 && right[480] == 0);
     assert(right[960] != 0 && right[960] == left[480]);
-    foreach (sample; left[481 + 64 .. 1400]) {
-        assert(sample == 0); // the next round starts R Time after the click, and a little late
+    // Once the filters' ringing is over the left stays quiet until the next round, which
+    // starts R Time after the click (and a little late).
+    foreach (sample; left[700 .. 1400]) {
+        assert(abs(sample) < 1e-5f);
     }
     float later = 0;
     foreach (sample; left[1400 .. 1500]) {
         later = max(later, abs(sample));
     }
-    assert(later > 0);
+    assert(later > 1e-3f);
 }
 
 @safe unittest {

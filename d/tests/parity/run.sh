@@ -3,8 +3,9 @@
 #   d/tests/parity/run.sh [case…]           every case, or the named ones
 # Narrower builds (while one effect's port is in progress) through the environment, each a
 # space-separated list:
-#   PARITY_CPP     the C++ case files     (default: d/tests/parity/*.cpp but reference.cpp)
-#   PARITY_TESTS   the D test modules     (default: d/tests/parity/*_test.d)
+#   PARITY_CPP     the C++ case files     (default: d/tests/parity/*.cpp but reference.cpp
+#                  and the effects in `behind`, below)
+#   PARITY_TESTS   the D test modules     (default: d/tests/parity/*_test.d but theirs)
 #   PARITY_MODULES the D modules to build (default: d/source/namx/dsp/*.d but engine.d and
 #                  amplifier.d, which need the NAM modules)
 #   NAMX_D_BUILD   the build directory (default build-d/ at the repository root)
@@ -17,12 +18,24 @@ out=${PARITY_OUT:-$scratch}
 mkdir -p "$out"
 rm -f "$out"/*.bin # a kept directory's references from an earlier, wider run aren't current
 
+# The effects whose C++ has moved on since their D port (PORTING.txt, "Behind the C++"): their
+# cases are left out until the D catches up — name their files in PARITY_CPP and PARITY_TESTS
+# to run them anyway.
+behind=(compressor phaser rotary wah)
+is_behind() {
+    local stem
+    stem=$(basename "$1")
+    stem=${stem%.cpp}
+    stem=${stem%_test.d}
+    [[ " ${behind[*]} " == *" $stem "* ]]
+}
+
 if [[ -n "${PARITY_CPP:-}" ]]; then
     read -r -a cpp_cases <<< "$PARITY_CPP"
 else
     cpp_cases=()
     for file in d/tests/parity/*.cpp; do
-        if [[ "$file" != */reference.cpp ]]; then
+        if [[ "$file" != */reference.cpp ]] && ! is_behind "$file"; then
             cpp_cases+=("$file")
         fi
     done
@@ -30,7 +43,12 @@ fi
 if [[ -n "${PARITY_TESTS:-}" ]]; then
     read -r -a d_tests <<< "$PARITY_TESTS"
 else
-    d_tests=(d/tests/parity/*_test.d)
+    d_tests=()
+    for file in d/tests/parity/*_test.d; do
+        if ! is_behind "$file"; then
+            d_tests+=("$file")
+        fi
+    done
 fi
 if [[ -n "${PARITY_MODULES:-}" ]]; then
     read -r -a d_modules <<< "$PARITY_MODULES"

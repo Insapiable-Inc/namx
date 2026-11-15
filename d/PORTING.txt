@@ -1,5 +1,6 @@
 NAM-X D DSP port
-Branch: port/d-core-dsp, on pedals/all (the rack of Boss pedal models, 2026-11-03)
+Branch: port/d-core-dsp, on pedals/all (the rack of Boss pedal models; merged again
+2026-11-14 — see "Behind the C++" for what the D hasn't followed yet)
 
 Build (Linux, installed DMD/Phobos, LDC and C++ toolchain; vendored dependencies)
   cmake -S d -B build-d -DCMAKE_BUILD_TYPE=Release
@@ -59,8 +60,8 @@ Design and host contract
   generates it from their per-channel kernel — a Channel struct, configure
   (once per block) and run (a channel over the block), or next and tick (a
   clock both channels share, then each channel per sample) — plus widen for a
-  stereo output. The phaser, tremolo, rotary, delay, reverb, volume and the
-  native-backed stages keep their own process.
+  stereo output. The phaser, tremolo, chorus, flanger, rotary, delay, reverb,
+  volume and the native-backed stages keep their own process.
 - prepare() allocates and requires stopped processing. reset()/process() do not
   allocate D GC memory and are declared nothrow @nogc. Pure D modules use @safe
   where practical. Foreign calls and publication deliberately remain @system.
@@ -104,17 +105,21 @@ Migration map (all src/dsp responsibilities)
   KnobWidget::set_taper, the    dsp/knobs.d (knobMap, knobMapLog, clockPositions)
     pedals' knob tables
   VolumeProcessor.*             dsp/volume.d
-  TremoloProcessor.*, Tr2Tremolo.h            dsp/tremolo.d (TR-2)
+  TremoloProcessor.*, Tr2Tremolo.h            dsp/tremolo.d (TR-2; as of 2026-11-14)
   NoiseGateProcessor.*, Ns2Gate.h             dsp/gate.d (NS-2)
-  CompressorProcessor.*, Cs3Compressor.h      dsp/compressor.d (CS-3; not its refit)
-  EQProcessor.*, Ge7Eq.h                      dsp/equalizer.d (GE-7, Low/High Cut)
-  DynamicWahProcessor.*, Aw3Wah.h             dsp/wah.d (AW-3)
-  ChorusProcessor.*, Ce5Chorus.h              dsp/chorus.d (CE-5)
-  FlangerProcessor.*, Bf3Flanger.h            dsp/flanger.d (BF-3; not its refit)
-  PhaserProcessor.*, Ph3Phaser.h              dsp/phaser.d (PH-3)
-  OctaveProcessor.*, YinPitch.h               not ported: the OC-5 was dropped (2026-11-05)
-  RotaryProcessor.*                           dsp/rotary.d
-  DelayProcessor.*, Dd8Delay.h                dsp/delay.d (DD-8)
+  CompressorProcessor.*, Cs3Compressor.h      dsp/compressor.d (CS-3; behind the C++)
+  EQProcessor.*, Ge7Eq.h                      dsp/equalizer.d (GE-7, Low/High Cut; as of
+                                                2026-11-14)
+  DynamicWahProcessor.*, Aw3Wah.h             dsp/wah.d (AW-3; behind the C++)
+  ChorusProcessor.*, Ce5Chorus.h              dsp/chorus.d (CE-5; as of 2026-11-14)
+  FlangerProcessor.*, Bf3Flanger.h            dsp/flanger.d (BF-3; as of 2026-11-14)
+  PhaserProcessor.*, Ph3Phaser.h              dsp/phaser.d (PH-3; behind the C++)
+  OctaveProcessor.*, YinPitch.h               not ported: the OC-5 was dropped (2026-11-05;
+                                                the C++ removed it too, 2026-11-10)
+  RotaryProcessor.*, Rt2Rotary.*              dsp/rotary.d (behind the C++: still NAM-X's own
+                                                Leslie model, which the C++ replaced with the
+                                                RT-2)
+  DelayProcessor.*, Dd8Delay.h                dsp/delay.d (DD-8; as of 2026-11-14)
   ReverbProcessor.*, Rv6Reverb.h,             dsp/reverb.d, dsp/rv6tanks.d,
     Rv6Early.h, Rv6EarlyData.h,                 dsp/rv6early.d, dsp/rv6voicings.d,
     ReverbAlgorithms.h, GrainShifter.h          dsp/grainshifter.d (RV-6; its fits in
@@ -156,12 +161,33 @@ The D port is Linux only and all D: C is reached only through libjack's API
 NAM core as the parity references. The C++ application/UI is unchanged and isn't wired to this D engine; there
 is no D GUI yet.
 
+Behind the C++
+The five effects the user has signed off in the C++ (frozen there: the Equalizer, the
+Tremolo, the Delay, the Chorus and the Flanger) were brought up to it on 2026-11-14 and
+match it bit for bit. Four others changed in the C++ after their D port and are still being
+worked on there, so the D keeps the older model until each is settled:
+  compressor.d   the first CS-3 (the C++: the refit — a detector relaxing in dB toward a
+                 fixed floor, Release as its time scale, no Type)
+  phaser.d       October's PH-3 (the C++: the Stage modes refitted, Depth and Feedback as
+                 plain curves, Depth's mix in Rise/Fall)
+  wah.d          October's AW-3 (the C++: the detector and control law refitted)
+  rotary.d       NAM-X's own Leslie model (the C++: the RT-2, Rt2Rotary.*)
+Their parity cases can't pass (and the compressor's and the rotary's no longer compile
+against the C++): d/tests/parity/run.sh leaves them out (`behind`). Their own unit tests
+still run. Porting one: bring the module up to the C++, update its two parity files, take
+it off `behind`.
+The pedal-position conversions the C++ keeps for old presets (tr2::depth_from_pedal,
+ce5::level_db_from_pedal, dd8::feedback_pct_from_pedal, ge7::printed_mark_db …) aren't
+ported: the D has no presets yet.
+
 Behavior and numerical differences
 - DSP coefficients, fits, tunings, stable effect IDs, default routing, dynamics
   curves, metronome sounds, loudness normalization and limiter ceiling follow
   the C++ implementation.
 - Explicit routing derives stereo output from the left mono input; callers do
   not have to initialize the right input in mono mode.
+- The delay with its Stereo switch off treats a stereo input's two sides alike (the C++
+  inverts the right line's modulation there too; delay.d's last unit test).
 - RightChannel follows EffectBase's right_fed rule exactly: mono blocks leave
   the right state stale and the first stereo-input block after them syncs it
   (sync_right_channel: a copy of the left state, or a clear). What an expanded
@@ -176,8 +202,8 @@ Behavior and numerical differences
   original eight-lane C++ layout; performance needs measurement on target CPUs.
 
 Tolerances
-62 of the 79 cases match the C++ bit for bit, in both builds (harness.d's
-`exact`). The transcendental functions are the C library's, as the C++'s are
+48 of the 65 cases that run match the C++ bit for bit, in both builds (harness.d's
+`exact`; 21 more cases belong to the effects behind the C++ and are left out). The transcendental functions are the C library's, as the C++'s are
 (namx.dsp.math: expf, sinf, powf …, float or double as the C++ calls them);
 with Phobos' own, which round some results differently in the last bit, loops
 with gain grew those bits to 1e-4–6.5e-4 (the CS-3, the CE-5, the BF-3, the
@@ -206,6 +232,10 @@ DMD (2.113) behaviours to keep in mind; each one moved a result from the C++'s:
   their float roundings: `1.0f / 3.222556f` in an enum comes out an ulp off.
   Fitted scalars live in static immutable structs and arrays (not folded); the
   values derived from them are computed at run time.
+- The same when a float constant becomes a double at compile time: an enum float passed
+  to a double parameter arrives as its decimal value (1.655), not the float's (1.65499997…).
+  The flanger's smoothing corner came out an ulp off that way; it is a static immutable
+  field now, converted at run time.
 - With -O -inline, DMD 2.113 crashed (illegal instruction, the compiler itself) on a double
   converted straight to size_t inside an inlined loop (nam/resampler.d). Convert through long:
   cast(size_t) cast(long) x.
