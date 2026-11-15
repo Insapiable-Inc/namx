@@ -17,6 +17,8 @@ private extern (C) pure nothrow @nogc @trusted
     pragma(mangle, "exp2") double cExp2(double);
     pragma(mangle, "logf") float cLog(float);
     pragma(mangle, "log") double cLog(double);
+    pragma(mangle, "log1pf") float cLog1p(float);
+    pragma(mangle, "log1p") double cLog1p(double);
     pragma(mangle, "log2f") float cLog2(float);
     pragma(mangle, "log2") double cLog2(double);
     pragma(mangle, "log10f") float cLog10(float);
@@ -43,6 +45,7 @@ private enum isFloating(T) = is(T == float) || is(T == double);
 T exp(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.exp(x) : cExp(x);
 T exp2(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.exp2(x) : cExp2(x); /// ditto
 T log(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.log(x) : cLog(x); /// ditto
+T log1p(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.log1p(x) : cLog1p(x); /// ditto
 T log2(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.log2(x) : cLog2(x); /// ditto
 T log10(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.log10(x) : cLog10(x); /// ditto
 T sin(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.sin(x) : cSin(x); /// ditto

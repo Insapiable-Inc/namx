@@ -45,7 +45,8 @@ fi
 
 # The C++ effects under test (no Qt, backends or NAM core), at -O2 without the app's -march:
 # the reference for the arithmetic, not the speed.
-cpp_sources=(src/dsp/{Chorus,Compressor,Delay,Drive,DynamicWah,EQ,Flanger,NoiseGate,Phaser,Reverb,Rotary,Tremolo,Volume}Processor.cpp)
+cpp_sources=(src/dsp/{Chorus,Compressor,Delay,Drive,DynamicWah,EQ,Flanger,NoiseGate,Phaser,Reverb,Rotary,Tremolo,Volume}Processor.cpp
+    src/dsp/Rt2Rotary.cpp)
 
 c++ -std=c++23 -O2 -DNAM_SAMPLE_FLOAT -Isrc/dsp -Id/tests/parity \
     -isystem external/chowdsp_wdf/include -isystem external/signalsmith-stretch/include \

@@ -19,3 +19,12 @@ static parity::Case expanded{"tremolo-tr2-stereo", [](FILE* file) {
                                  configure(tremolo);
                                  parity::render(file, tremolo, true);
                              }};
+
+// Wave up and Depth down, slow: the rail under the squared wave, and Wave's top at a low rate.
+static parity::Case rail{"tremolo-tr2-rail", [](FILE* file) {
+                             namx::TremoloProcessor tremolo;
+                             tremolo.set_rate_hz(2.0f);
+                             tremolo.set_depth_pct(30.0f);
+                             tremolo.set_wave_pct(100.0f);
+                             parity::render(file, tremolo);
+                         }};
