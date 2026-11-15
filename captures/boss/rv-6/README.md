@@ -790,3 +790,28 @@ Reverb sounds like): the Level law's 9:00 point (+2.4 dB); Tone below noon per m
 (Plate, Room, Hall more, Modulate and Spring less) and the 4 kHz notch's depth; the Time law's
 bottom in Hall (and its swell there), Room and Plate; Shimmer's tail against a burst below Time
 3:00 — the one that may not be a constant.
+
+**Shimmer's burst, read closer** (the same day; the 1 kHz octave's envelope after the −12 dB
+burst, dB, pedal / model):
+
+| | 0.2 s | 0.4 s | 1 s | 2 s | 4 s | 6 s |
+|---|---:|---:|---:|---:|---:|---:|
+| noon | −60.5 / −55.9 | −61.9 / −61.8 | −73.8 / −83.2 | −83.9 / −90.0 | −96.8 / −103.2 | −106.8 / −115.2 |
+| Tone 7:00 (no octave) | −64.3 / −64.2 | −64.6 / −65.4 | −68.5 / −72.5 | −75.0 / −83.8 | −89.0 / −105.1 | −100.8 / −123.1 |
+| Time 5:00 | −76.1 / −60.8 | −71.6 / −65.0 | −74.5 / −86.7 | −84.9 / −91.2 | −92.4 / −94.1 | −102.4 / −102.7 |
+
+- At noon the two late slopes agree (about −6.5 dB/s from 2 s on). The miss is the first second:
+  the model starts 4.6 dB hot and drops 27 dB where the pedal drops 13, so its lingering part
+  sits 6–8 dB low. The "6.4 s against 2.9" above is that, read between −5 and −25 dB.
+- With the octave off (Tone 7:00) the pedal is one slope, about −6.5 dB/s; the model falls at
+  −10 and faster. The plain tank under the Shimmer is too short at noon.
+- At Time 3:00 and 5:00 the pedal swells: 1 kHz peaks at 0.4–0.7 s and is 13–16 dB quieter at
+  0.1 s than at noon. The model starts at the same level at every Time.
+- On every burst the model is 5–15 dB bright above 5 kHz.
+
+The structure of 2026-11-01 (the octave forward, a share recirculated, a second tank that
+lingers) can express all four, so this is a refit with bursts and stabs among the targets, not
+a new engine, and needs no new capture to start. One thing may not fit: the held notes' tails
+have their knee 20–40 dB down, the bursts' 15–20, and a linear tank should show the opposite
+order. If one set of constants can't serve both, that is the case for a session of short
+single-pitch bursts.
