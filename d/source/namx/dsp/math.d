@@ -13,6 +13,8 @@ private extern (C) pure nothrow @nogc @trusted
 {
     pragma(mangle, "expf") float cExp(float);
     pragma(mangle, "exp") double cExp(double);
+    pragma(mangle, "expm1f") float cExpm1(float);
+    pragma(mangle, "expm1") double cExpm1(double);
     pragma(mangle, "exp2f") float cExp2(float);
     pragma(mangle, "exp2") double cExp2(double);
     pragma(mangle, "logf") float cLog(float);
@@ -44,6 +46,7 @@ private enum isFloating(T) = is(T == float) || is(T == double);
 
 /// The function, in float or double.
 T exp(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.exp(x) : cExp(x);
+T expm1(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.expm1(x) : cExpm1(x); /// ditto
 T exp2(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.exp2(x) : cExp2(x); /// ditto
 T log(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.log(x) : cLog(x); /// ditto
 T log1p(T)(const T x) if (isFloating!T) => __ctfe ? cast(T) std.math.log1p(x) : cLog1p(x); /// ditto
