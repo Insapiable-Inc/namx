@@ -658,7 +658,7 @@ Hall and Spring only), its tail at Time 1:30 about 18 % long (2.05 s for 60 dB a
 around 1 kHz). Level was read 40 minutes low; whether that is the model or the knob is open. Dynamic and +Delay could not be told
 from Room: they were never measured. To check when the RV-6 gets its focused session.
 
-## The focused session: planned 2026-11-15, not recorded yet
+## The focused session: recorded 2026-11-15, not analysed yet
 
 Plan [`rv-6-focused.json`](../../../tools/capture/plans/rv-6-focused.json): 123 takes, 96 min of
 audio (two to two and a half hours at the pedal; takes already recorded are skipped, so it can be
@@ -701,3 +701,19 @@ the Time law, Level); no engine rebuild: a tail whose texture constants can't fi
 as a known miss and the user asked. The scoring tool comes first and needs no pedal: prove it on
 October's Hall at noon and on the blind Room session before trusting a number. Knobs in real
 units (Time in seconds, Level in dB) are an open question to the user.
+
+**Recorded 2026-11-15** as `2026-11-15-focused`: all 123 takes, the adapter, both outputs, no
+xruns, no clipping (the highest peak on the pedal's inputs −15.5 dBFS). A first look, nothing
+fitted: the wet is there in all six modes on both outputs and follows the knobs (one second after
+the burst, Hall's tail is 69 dB under the burst at Time 7:00, 44 at 12:00, 38 at 5:00; E.Level
+5:00 is 13 dB over 12:00 in Modulate and Spring); the tail's level re the burst is the same at
+−24, −12 and 0 dB within about 1 dB (the wet is linear at a guitar's level); on guitar in Room at
+noon the wet alone (the take minus the bypass take) is 10.5 dB under the dry.
+
+To deal with before any score: **one-sample slips** in about 30 of the 123 takes (PipeWire, a
+sample repeated mid-take, both channels together; the takes are long), and `scorecard.slips`
+misreads this session: on the sweep the loopback's delay moves with frequency (about a sample
+between 300 Hz and 3 kHz, several under 100 Hz) and it calls that a slip in nearly every take, at
+the same two places. Read the slips against the median of all takes at each block (300 Hz – 3 kHz)
+and undo only those. The latency also changed between takes (448–457 or 576–584 samples; each
+take's sidecar has its own).
