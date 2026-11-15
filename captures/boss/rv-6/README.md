@@ -657,3 +657,47 @@ were aimed: at Tone 10:30 the model's Room is 4–6 dB too dark at 4–8 kHz (To
 Hall and Spring only), its tail at Time 1:30 about 18 % long (2.05 s for 60 dB against the pedal's 1.73
 around 1 kHz). Level was read 40 minutes low; whether that is the model or the knob is open. Dynamic and +Delay could not be told
 from Room: they were never measured. To check when the RV-6 gets its focused session.
+
+## The focused session: planned 2026-11-15, not recorded yet
+
+Plan [`rv-6-focused.json`](../../../tools/capture/plans/rv-6-focused.json): 123 takes, 96 min of
+audio (two to two and a half hours at the pedal; takes already recorded are skipped, so it can be
+split), both outputs, the adapter. To record:
+
+    tools/capture/reamp.py rv-6 --plan focused --session 2026-11-15-focused
+
+(the session's name is free: use the day it is recorded). The interface has to be on the capture
+profile first.
+
+**The layout** (the user: freeze the knobs and change the mode in consecutive takes; a Mode change
+also clears the tail): E.Level, Tone and Time are set once per block and only Mode turns from take
+to take, up the dial in one block and down it in the next; 20 blocks of six takes. A take is a
+`sequence` (new in `signals.py`: several signals in one take, each with its own level and tail;
+`signals.part_starts` says where each begins), every signal followed by silence as long as that
+mode's tail at that Time: a −24 dB sweep, a 50 ms noise burst (October's), in Modulate and Shimmer
+a held note (1 kHz / 330 Hz), the guitar's stabs at full level. The marker goes to the loopback
+only.
+
+**The blocks:** bypass and the dry with E.Level off; everything at 12:00 (bursts at −24 / −12 /
+0 dB: is the wet linear?; then stabs, chords, the lead, quiet funk); Time at 3:00, 5:00, 7:00,
+9:00; Tone at 9:00, 7:00, 3:00, 5:00; Tone's ends at Time's ends (does Tone act after the tank in
+every mode?); E.Level at 5:00, 3:00, 9:00; two settings with all three knobs off 12:00, kept out
+of every fit (`check-a`, `check-b`); the first block again at the end.
+
+**What it is for** (what October left unmeasured): Tone's curve per mode (measured in Hall only;
+the blind test's Room 4–6 dB too dark at 4–8 kHz), the decay per band at every Time, Level and
+whether the wet is linear at a guitar's level, Tone against Time, and the model against the pedal
+on guitar, never compared.
+
+**The scoring** (a tail can't be matched sample for sample: the tanks aren't the pedal's
+algorithm), per mode, on the wet alone: the start (the first 350–800 ms, the pedal's own measured
+start in the model: a waveform residual), the decay per octave band, the wet's third-octave level
+over time, the two outputs' correlation. Done means, at the measured positions: decay within 10 %
+per octave band, level within 1 dB per third octave, the start no worse than at noon today.
+
+**The budget** (after the PH-3's Rise and Fall): one session for the scoring tool and the plots,
+one for fixes and A/B pairs. Fixes are tables and constants (Tone per mode, loss ratios per band,
+the Time law, Level); no engine rebuild: a tail whose texture constants can't fix is written down
+as a known miss and the user asked. The scoring tool comes first and needs no pedal: prove it on
+October's Hall at noon and on the blind Room session before trusting a number. Knobs in real
+units (Time in seconds, Level in dB) are an open question to the user.
