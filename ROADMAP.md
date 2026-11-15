@@ -1514,6 +1514,16 @@ carries the final name.
   Transpose: the faint beat on long held chords). One optional flag on
   `make_effect_row`, colors from `Theme`. The whole app being pre-1.0 already says
   "experimental", so this is for individual features once that's no longer true.
+- **A Level knob on the cards without one** (user, 2026-11-15, nice to have): the Phaser
+  is easy to clip with and has no gain of its own — the model has no clip, so what clips
+  is whatever comes after it: the Stage modes sum dry and wet at full level (up to +6 dB
+  between the notches), Feedback at 75 % adds up to about 12 dB at its resonances,
+  Rise / Fall is up to 5.6 dB louder with Depth down. The pedal does the same and its
+  9 V rails catch it. Not the only card with the problem: every pedal model without an
+  output level (Phaser, Flanger, Wah, Tremolo, …) gets a Level in dB after the effect,
+  0 by default — the sound at 0 unchanged, so no preset version bump; like the
+  Equalizer's Level. Chosen over an automatic make-up, modelling the pedal's ceiling,
+  or capping Feedback. Range to settle per card (about −18 to +6).
 - *(Superseded 2026-10-03: Transpose runs on the filter-bank shifter — Phase 22.)* **Transpose latency** (measured 2026-10-01): pitch is accurate (median within ±0.3 cents
   over 110–330 Hz, −12…+12 st; brief ±10–15 cent wobble at crossfades when shifting up),
   but a shift costs ~30 ms of latency (50 ms window; 3 ms at 0 st) — noticeable for
