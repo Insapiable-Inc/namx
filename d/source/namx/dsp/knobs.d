@@ -35,6 +35,27 @@ if (n >= 2) {
     return exp(knobMap(positions, logs, fraction));
 }
 
+/// The other way: the fraction of the rotation where a knob measured at `positions` gives
+/// `value` (`values` rising or falling; the value held inside them), linear between the
+/// measured points or, with `logarithmic`, in the logarithm.
+float knobPosition(bool logarithmic = false, size_t n)(ref const float[n] positions,
+    ref const float[n] values, float value) @safe pure nothrow @nogc
+if (n >= 2) {
+    import std.algorithm : max, min;
+    const rising = values[n - 1] > values[0];
+    const v = clamp(value, min(values[0], values[n - 1]), max(values[0], values[n - 1]));
+    size_t i = 0;
+    while (i + 2 < n && (rising ? v > values[i + 1] : v < values[i + 1])) {
+        ++i;
+    }
+    static if (logarithmic) {
+        const t = (log(v) - log(values[i])) / (log(values[i + 1]) - log(values[i]));
+    } else {
+        const t = (v - values[i]) / (values[i + 1] - values[i]);
+    }
+    return positions[i] + t * (positions[i + 1] - positions[i]);
+}
+
 /// y at `x` on a table of rising positive `xs`, interpolated in the logarithm of x (rates,
 /// frequencies) and, with `logY`, of y too; x is held at the table's ends.
 float logInterpolate(bool logY = false, size_t n)(ref const float[n] xs, ref const float[n] ys,
@@ -60,4 +81,8 @@ if (n >= 2) {
     assert(knobMap(clockPositions, rate, 2.0f) == 5.934f);
     assert(isClose(knobMap(clockPositions, rate, 0.35f), (0.375f + 0.858f) / 2));
     assert(isClose(knobMapLog(clockPositions, rate, 0.5f), 0.858f));
+    assert(knobPosition(clockPositions, rate, 0.858f) == 0.5f);
+    assert(knobPosition!true(clockPositions, rate, 99.0f) == 1.0f);
+    static immutable float[5] falling = [14.0f, 9.0f, 2.0f, 0.7f, 0.4f];
+    assert(isClose(knobPosition(clockPositions, falling, 11.5f), 0.1f));
 }
