@@ -2,7 +2,7 @@ module namx.dsp.core;
 
 import namx.dsp.math : floatPi, pi, exp, pow;
 import std.algorithm : clamp, min;
-import std.math : isFinite;
+import std.math : floor, isFinite;
 
 /// What the effects share: how a block reaches them (`Routing`), the right channel's
 /// bookkeeping (`RightChannel`), a delay line, and float math as the C++ does it. An effect's
@@ -130,6 +130,25 @@ struct DelayLine
         const newer = at(whole);
         return newer + (at(whole + 1) - newer) * (delay - whole);
     }
+
+    /// As `interpolate`, through the four neighbouring samples (third-order Lagrange): a read
+    /// between samples loses far less treble (half a sample: −0.1 dB at 6 kHz of 48, where
+    /// the straight line loses 0.7), which matters where the read is inside a loop. On a
+    /// whole delay it is that sample. The delay is held between 1 and length − 3.
+    float interpolateCubic(float delay) const @safe nothrow @nogc
+    in (isFinite(delay) && samples.length >= 5) {
+        delay = clamp(delay, 1.0f, cast(float)(samples.length - 3));
+        const float whole = floor(delay);
+        const f = delay - whole;
+        const i = cast(size_t) cast(long) whole;
+        const a = at(i - 1);
+        const b = at(i);
+        const c = at(i + 1);
+        const d = at(i + 2);
+        return a * (-f * (f - 1.0f) * (f - 2.0f) / 6.0f) +
+               b * ((f + 1.0f) * (f - 1.0f) * (f - 2.0f) / 2.0f) +
+               c * (-(f + 1.0f) * f * (f - 2.0f) / 2.0f) + d * ((f + 1.0f) * f * (f - 1.0f) / 6.0f);
+    }
 }
 
 /// A hard-played guitar's peak: the level every pedal model's fit is relative to (the fits'
@@ -200,6 +219,13 @@ float dbToGain(float db) @safe pure nothrow @nogc {
     assert(line.at(0) == 6 && line.at(3) == 3 && line.oldest() == 3);
     assert(line.interpolate(0.5f) == 5.5f);
     assert(line.interpolate(-1) == 6);
+    float[8] longer;
+    auto cubic = DelayLine(longer[]);
+    foreach (i; 1 .. 9) {
+        cubic.push(cast(float) i * i);
+    }
+    assert(cubic.interpolateCubic(2) == cubic.at(2));
+    assert(cubic.interpolateCubic(2.5f) == 30.25f); // a parabola is read exactly: 5.5²
     line.clear();
     assert(line.at(0) == 0);
 }

@@ -3,17 +3,17 @@
 
 using namx::DelayProcessor;
 
-// The C++ golden test's settings (tests/DspGoldenTest.cpp): Time 180 ms, R Time 270 ms,
-// Feedback 70 %, Mix 80 %.
+// Time 180 ms, R Time 270 ms, Feedback 70 %, Level 0 dB: the stimulus reaches the clip and
+// the line's limit.
 static void golden(DelayProcessor& delay, int type) {
     delay.set_type(type);
     delay.set_time(180.0f);
     delay.set_right_time(270.0f);
     delay.set_feedback_pct(70.0f);
-    delay.set_mix_pct(80.0f);
+    delay.set_level_db(0.0f);
 }
 
-// Every DD-8 mode at the golden settings, mono and in stereo (two lines: Time, R Time).
+// Every DD-8 mode at those settings, mono and in stereo (one loop, heard at Time and R Time).
 static void render_golden(FILE* file, int type, bool stereo) {
     DelayProcessor delay;
     golden(delay, type);
@@ -51,38 +51,46 @@ static parity::Case mod_stereo{"delay-dd8-mod-stereo", [](FILE* file) {
                                    render_golden(file, DelayProcessor::DD8_MOD, true);
                                }};
 
-// Standard at Feedback 5:00 (the repeats hold) with both cuts in the loop: each repeat
-// thinner and darker than the last.
-static parity::Case cuts{"delay-dd8-cuts", [](FILE* file) {
+// Standard at Feedback 100 % (the repeats hold), R Time before Time: the left tap is the
+// later one, and the loop's.
+static parity::Case hold{"delay-dd8-hold", [](FILE* file) {
                              DelayProcessor delay;
                              golden(delay, DelayProcessor::DD8_STANDARD);
-                             delay.set_feedback_pct(90.0f);
-                             delay.set_low_cut(300.0f);
-                             delay.set_high_cut(2500.0f);
-                             parity::render(file, delay);
+                             delay.set_right_time(60.0f);
+                             delay.set_feedback_pct(100.0f);
+                             parity::render(file, delay, true);
                          }};
 
-// Tape in stereo with the cuts in.
-static parity::Case tape_stereo_cuts{"delay-dd8-tape-stereo-cuts", [](FILE* file) {
-                              DelayProcessor delay;
-                              golden(delay, DelayProcessor::DD8_TAPE);
-                              delay.set_feedback_pct(80.0f);
-                              delay.set_low_cut(200.0f);
-                              delay.set_high_cut(4000.0f);
-                              parity::render(file, delay, true);
-                          }};
+// Tape in stereo at the DD-8's own times (R Time twice Time), short: the wander on both taps.
+static parity::Case tape_pairs{"delay-dd8-tape-pairs", [](FILE* file) {
+                                   DelayProcessor delay;
+                                   golden(delay, DelayProcessor::DD8_TAPE);
+                                   delay.set_time(45.0f);
+                                   delay.set_right_time(90.0f);
+                                   delay.set_feedback_pct(85.0f);
+                                   delay.set_level_db(-12.0f);
+                                   parity::render(file, delay, true);
+                               }};
 
-// Analog at Feedback 5:00 (its slow runaway, held by the soft clip) and Level 5:00, in stereo,
-// over the dynamic stimulus: the tails run on through the quiet passages.
+// Analog at Feedback 100 % and Level at its top, in stereo, over the dynamic stimulus: the
+// tails run on through the quiet passages, into the line's soft limit.
 static parity::Case tails{"delay-dd8-tails", [](FILE* file) {
                               DelayProcessor delay;
                               golden(delay, DelayProcessor::DD8_ANALOG);
                               delay.set_time(120.0f);
                               delay.set_right_time(200.0f);
-                              delay.set_feedback_pct(90.0f);
-                              delay.set_mix_pct(100.0f);
+                              delay.set_feedback_pct(100.0f);
+                              delay.set_level_db(6.0f);
                               parity::render(file, delay, true, true);
                           }};
+
+// Level off: the dry alone.
+static parity::Case off{"delay-dd8-off", [](FILE* file) {
+                            DelayProcessor delay;
+                            golden(delay, DelayProcessor::DD8_WARM);
+                            delay.set_level_db(-30.0f);
+                            parity::render(file, delay);
+                        }};
 
 // The knobs turned during each rate's render: Time and R Time at block 48 (the repeats glide
 // to the new times), MODE at block 96 (Mod's voicing starts from rest on Standard's

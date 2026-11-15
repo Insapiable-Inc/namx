@@ -1,8 +1,8 @@
 module namx.dsp.filters;
 
 import namx.dsp.core : limitedCorner;
-import namx.dsp.math : floatPi, pi, cos, pow, sin;
-import std.math : sqrt, hypot;
+import namx.dsp.math : floatPi, pi, cos, hypot, pow, sin, tan;
+import std.math : sqrt;
 
 /// RBJ biquads (the Audio EQ Cookbook's designs) for the pedal voicings fitted to captures:
 /// a voicing describes its filters as data, they are designed once per sample rate and run
@@ -16,6 +16,8 @@ enum FilterKind : ubyte
     peak,
     lowShelf,
     highShelf,
+    lowPass1, /// first-order (q and gainDb unused)
+    highPass1, /// ditto
 }
 
 /// One biquad of a chain, as a voicing describes it.
@@ -83,6 +85,23 @@ struct Biquad
                 na0 = (a + 1.0) - (a - 1.0) * c + root;
                 na1 = 2.0 * ((a - 1.0) - (a + 1.0) * c);
                 na2 = (a + 1.0) - (a - 1.0) * c - root;
+                break;
+            }
+            case FilterKind.lowPass1: {
+                const k = tan(w / 2.0);
+                nb0 = nb1 = k;
+                na0 = 1.0 + k;
+                na1 = k - 1.0;
+                na2 = 0.0;
+                break;
+            }
+            case FilterKind.highPass1: {
+                const k = tan(w / 2.0);
+                nb0 = 1.0;
+                nb1 = -1.0;
+                na0 = 1.0 + k;
+                na1 = k - 1.0;
+                na2 = 0.0;
                 break;
             }
             case FilterKind.none:
@@ -219,6 +238,15 @@ struct BiquadChain(size_t capacity)
             magnitude *= section.magnitude(unityHz, sampleRate);
         }
         gain = cast(float)(1.0 / magnitude);
+    }
+
+    /// |H| of the whole chain at `hz`.
+    double magnitude(double hz, double sampleRate) const @safe pure nothrow @nogc {
+        double result = gain;
+        foreach (ref section; active) {
+            result *= section.magnitude(hz, sampleRate);
+        }
+        return result;
     }
 
     inout(Biquad)[] active() inout return @safe pure nothrow @nogc {

@@ -4,9 +4,8 @@ import namx.dsp.core : Routing;
 import namx.dsp.delay;
 import parity.harness;
 
-/// delay.cpp's golden(): the C++ golden test's settings (tests/DspGoldenTest.cpp) — Time
-/// 180 ms, R Time 270 ms, Feedback 70 %, Mix 80 % — with the Stereo switch as the C++ render
-/// sets it (on only in the stereo cases).
+/// delay.cpp's golden(): Time 180 ms, R Time 270 ms, Feedback 70 %, Level 0 dB — with the
+/// Stereo switch as the C++ render sets it (on only in the stereo cases).
 private DelayParameters golden(DelayMode mode, bool stereo = false) @safe pure nothrow @nogc {
     DelayParameters parameters = {
         enabled: true,
@@ -15,7 +14,7 @@ private DelayParameters golden(DelayMode mode, bool stereo = false) @safe pure n
         timeMs: 180,
         rightTimeMs: 270,
         feedbackPercent: 70,
-        levelPercent: 80,
+        levelDb: 0,
     };
     return parameters;
 }
@@ -72,27 +71,32 @@ shared static this() {
     register("delay-dd8-mod-stereo", exact,
              (expected) => render(golden(DelayMode.mod, true), expected));
 
-    register("delay-dd8-cuts", exact, (expected) {
-        auto parameters = golden(DelayMode.standard);
-        parameters.feedbackPercent = 90;
-        parameters.lowCutHz = 300;
-        parameters.highCutHz = 2500;
+    register("delay-dd8-hold", exact, (expected) {
+        auto parameters = golden(DelayMode.standard, true);
+        parameters.rightTimeMs = 60;
+        parameters.feedbackPercent = 100;
         return render(parameters, expected);
     });
-    register("delay-dd8-tape-stereo-cuts", exact, (expected) {
+    register("delay-dd8-tape-pairs", exact, (expected) {
         auto parameters = golden(DelayMode.tape, true);
-        parameters.feedbackPercent = 80;
-        parameters.lowCutHz = 200;
-        parameters.highCutHz = 4000;
+        parameters.timeMs = 45;
+        parameters.rightTimeMs = 90;
+        parameters.feedbackPercent = 85;
+        parameters.levelDb = -12;
         return render(parameters, expected);
     });
     register("delay-dd8-tails", exact, (expected) {
         auto parameters = golden(DelayMode.analog, true);
         parameters.timeMs = 120;
         parameters.rightTimeMs = 200;
-        parameters.feedbackPercent = 90;
-        parameters.levelPercent = 100;
+        parameters.feedbackPercent = 100;
+        parameters.levelDb = 6;
         return render(parameters, expected, true);
+    });
+    register("delay-dd8-off", exact, (expected) {
+        auto parameters = golden(DelayMode.warm);
+        parameters.levelDb = -30;
+        return render(parameters, expected);
     });
     register("delay-dd8-turns", exact, (expected) {
         TurnedKnobs knobs;
