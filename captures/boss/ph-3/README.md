@@ -481,10 +481,188 @@ Res sounds wrong by ear.
    a real lock at fast Rates.
 3. **12 Stage's second pass:** the LFO lag between the passes (frozen pairs at a known Rate
    before the freeze, or two sweeping takes and the fold).
-4. **Res in Rise** (needs an idea: the pattern never stops) and **Res and distortion**
+4. **Res in Rise** (the pattern does stop, at Rate 7:00: see the Res session below) and **Res and distortion**
    (reviews say more Res = more distortion; `s4-bursts-res-0500` against `s4-bursts` is there,
    not analysed).
 5. **Fast-Rate swing** stays a table.
+
+## Rise and Fall again: the Res session (`2026-11-11-res`, 118 takes)
+
+Why: a blind test (2026-11-11) found NAM-X's Fall far from the pedal with Res up. The takes are grouped
+by knob setting, only the Mode switch moving inside a group (`plans/ph-3-res.json`): a Res ladder at
+seven positions in every mode (Rate 12:00, Depth 5:00), the sweep stopped (Rate 7:00) at three, Depth at
+12:00 and 7:00, a fast Rate, and two settings of the user's own (V1, V2: **validation, in no fit**).
+Signals: nine quiet sines together; a sweep where the pedal stands still. Every take's mode was checked
+by its fingerprint; one was recorded twice in Fall (`a-res400-fall-again`).
+
+**The baseline is worse than thought, and not only with Res** (`tools/capture/ph3/baseline.py`: the real
+model rendered from the played tones, each tone's level over the cycle, dB rms, 197 Hz–5.1 kHz):
+
+| Take | NAM-X's Phaser, dB rms |
+|---|---:|
+| 8 Stage, Res 7:00 / 5:00 | 1.2 / 1.2 |
+| Rise, Depth 5:00, Res 7:00 / 12:00 / 3:00 / 5:00 | 8.9 / 7.9 / 9.2 / 10.5 |
+| Fall, Depth 5:00, Res 5:00 | 10.5 |
+| Rise, Depth 12:00 / 7:00, Res 12:00 | 5.9 / 4.2 |
+
+So Rise and Fall miss the pedal by 8–10 dB over the cycle at full Depth even with Res at its minimum:
+the ladder that carries them is not the pedal's, as its own comment says. The Stage modes hold.
+
+**What the pedal does, read without a model:**
+
+- **Rate 7:00 stops Rise and Fall too** (the study's open point: "the pattern never stops"). Rise and
+  Fall then give the same response to 0.2 % (`tools/capture/ph3/still.py`, `fit/still.png`): notches at
+  53, 199, 669, 2581 and 9622 Hz that hardly move with Res, and resonances at about 111, 390, 1106 and
+  1400, 3810, 12 280 Hz. The one at 390 Hz stands +9.6 / +18 / +27 dB at Res 12:00 / 3:00 / 5:00.
+- **Peak height by Res** (Rate 12:00, Depth 5:00, the tallest tone peak over the cycle), 7:00 … 5:00:
+  Rise and Fall +6.0, 7.3, 10.0, 12.7, 15.6, 19.7, 21.7 dB; 8 Stage +4.6, 5.7, 8.0, 9.7, 11.0, 12.5, 13.0.
+- **Res does not distort at these levels:** the tones 12 dB louder give the same peaks.
+- **One loop is not enough.** For 8 Stage the three still responses pass an exact test of "one feedback
+  loop, one gain" (1/H is linear in the gain: the three curves are dependent to 0.05 %). For Rise they
+  fail it (9 %).
+- **Two passes in series, a loop each** (`tools/capture/ph3/cycle.py`). Over the sweep cycle each tone's
+  complex gain has a one-sided Fourier series (the other side 35–60 dB down) that from its third term
+  on obeys a two-term recurrence (to 0.2–3 % from 331 Hz to 1.7 kHz): H is a ratio of two quadratics in
+  u = exp(j·2π·t/T), with **two poles in u of equal size**. Their size is each loop's gain at that tone:
+
+  | Res | 7:00 | 9:00 | 12:00 | 1:30 | 3:00 | 4:00 | 5:00 |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | loop gain, 577 Hz–1.7 kHz | ~0.2–0.3 | 0.31–0.42 | 0.56–0.62 | 0.66–0.76 | 0.78–0.85 | 0.89–0.92 | 0.92–0.94 |
+
+  NAM-X's ladder has one loop that tops out at 0.68. Even at Res 7:00 the pedal's loops are not shut.
+- **The second pass's resonance comes earlier in the cycle than the first's, more so higher up:**
+  17° at 331 Hz, 28° at 577 Hz, 57° at 997 Hz, 78° at 1.7 kHz, 99° at 3 kHz (the same in Rise and Fall,
+  within 1–5° over five Res positions), about the phase of one first-order all-pass near 2.2 kHz. At
+  331 Hz the two resonances fall together (one tall peak per cycle), from 1 kHz up they are two peaks.
+  The notches of the two passes do not split the same way, so the difference is in a feedback path.
+- **The dry is added outside each loop:** the zeros in u move out as Res rises (at 997 Hz from 0.7 to
+  2.7 and 6.3): the notches fill in as the resonance grows. With the dry inside they would stay put.
+  The wet stands about 10 % over the dry in each pass.
+- **Each cycle is the same** (peaks within 0.1–0.2 dB from cycle to cycle): nothing rotates over
+  several cycles.
+
+**Not there yet:** a model. A first two-pass engine (each pass `dry + wet · ladder / (1 − k · loop ·
+ladder)`, the present ladder in both, one more first-order stage in the first pass's feedback) reaches
+5.5–7.8 dB over the Res ladder: better than 7–10, far from 8 Stage's 1.2. What it lacks is the ladder
+itself: per tone the pedal's dry and wet shares change with frequency (at Res 7:00 the constant term is
+−12 dB at 1 kHz and −2 dB at 5 kHz), which a uniform ladder of equal sections with flat mixes does not
+give. Fits of whole structures to the still responses failed before the two passes were known (nine
+structures, 2.5–7 dB) and were not repeated with what is known now.
+
+**The two settings of the user's own, read blind** (V1 and V2; told 2026-11-12, the answer not yet in):
+V1 Rate about 4:30 (the pattern runs at 17.5 Hz), Depth just over 7:00 (the Stage modes barely move:
+their tones swing 2–4 dB, against 20–35 at Depth 12:00 and up), Res 1:00–3:00; V2 Rate about 8:15 (0.064–
+0.072 cycles a second), Depth about 10:15 (from Rise's level), Res about 10:45 (from the Stage modes'
+peaks). The blind test before it (`../mystery/2026-11-11-mystery-3`: Fall, aimed at Rate 11:00, Depth
+1:00, Res 4:00) read Fall and Rate 10:45, and could not read Res or Depth through the model.
+
+**Next:** per tone and Res, each pass's dry, wet and loop terms from the poles and zeros in u (they are
+exact up to one rotation per take, shared by the nine tones); then filters that give those; then the
+time-domain engine, checked on Fall, on Depth 12:00 and 7:00, the fast Rate, the still responses, and
+last on V1 and V2. The Phaser is unchanged. (2026-11-13: "two passes" is one stage short, and the per-tone
+route is replaced by noise takes read at every frequency: the next section.)
+
+## Rise and Fall, read a third time (2026-11-13): frequency shifters, three stages
+
+No new takes: the Res session's tones, and October's noise takes in Rise read in a new way. Still no model;
+the Phaser is unchanged. What is known now:
+
+- **The wet is shifted in frequency, not swept.** Each tone's series over the cycle is one-sided at all nine
+  tones and every Res, 5.1 and 8.9 kHz included (the other side 28–48 dB down): a tone comes out with
+  copies a whole number of sweep rates above it (Rise) or below (Fall) and none on the other side. A
+  single-sideband shifter does that at any frequency; real all-pass sections sliding along the spectrum
+  cannot where the ladder is uneven, and NAM-X's ladder is that kind of engine. Stopped (Rate 7:00), Rise
+  and Fall give the same complex response within 2.6 % from 60 Hz to 10 kHz: the oscillator stops where
+  the two directions coincide.
+- **Third order, not second** (`tools/capture/ph3/orders.py`: each tone's series fitted with ratios of
+  polynomials in u, relative error). Three zeros and three poles reach the takes' floor (0.0–0.9 %) at
+  every tone and Res, in Rise and in Fall. Two and two leave 11 % at 3 kHz and 7 % at 5 kHz with Res at
+  5:00. With Res at 7:00 the series stops after u³ (the next term 20 dB down; a cubic polynomial is within
+  0.5–2 %): three stages, each a dry + shifted mix, the loops nearly shut.
+- **Noise reads the stages at every frequency** (`tools/capture/ph3/noise.py`: short-time cross-spectra of
+  the pedal channel against the loopback, projected on the cycle's harmonics, over the bypass take's). On
+  `2026-10-28-modes/rise-rate-1200` (12 s) it gives the Res session's tone values within about 1 dB at all
+  nine tones; `2026-10-28-slow/rise-rate-0800` (60 s, a 21 s cycle) is the clean one
+  (`fit/noise-stages-*.png`), re bypass:
+
+  | Hz | 100 | 200 | 300 | 450 | 700 | 1 k | 1.5 k | 2.2 k | 3.3 k | 5 k | 7.5 k | 10 k |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+  | unshifted, dB | −6.6 | −6.8 | −7.0 | −9.0 | −9.8 | −12.4 | −9.0 | −6.5 | −4.5 | −2.7 | −1.7 | −0.8 |
+  | shifted once | −5.4 | −3.3 | −1.1 | −1.4 | −3.6 | −4.4 | −2.7 | −1.5 | −0.7 | −0.6 | −1.8 | −4.3 |
+  | twice | −18.6 | −8.5 | −5.0 | −4.4 | −6.1 | −5.4 | −6.2 | −8.5 | −11.2 | −11.9 | −14.3 | −21.6 |
+  | three times | −26 | −25 | −21 | −17 | −16 | −16 | −18 | −20 | −20 | −29 | −27 | −34 |
+
+  The second shift lives between about 300 Hz and 3 kHz, the third between 450 Hz and 2 kHz, and the
+  unshifted part rises to bypass level at the top. Factored per frequency (the stages share their phase
+  network, so their wet-over-dry ratios come out without knowing it): **one stage over the whole range**
+  (wet = dry from 100 Hz to 7.5 kHz, 0.65 at 10 kHz), **one between about 170 Hz and 3.3 kHz** (0.2 at
+  100 Hz, 0.5 at 150 Hz, 1 from 300 Hz to 2.2 kHz, 0.8 at 3.3 kHz, 0.5 at 5 kHz, 0.25 at 10 kHz), **one
+  narrow about 1 kHz** (0.4 at 450 Hz, 0.7 at 700 Hz, about 1 at 1 kHz, 0.4 at 1.5 kHz, 0.25 at 2.2 kHz,
+  under 0.15 below 300 Hz and from 5 kHz). Each stage's shifter gets a band; what it doesn't get passes
+  straight (the unshifted part is the product of the stages' straight shares: one stage alone at the
+  bottom, all three near 1 kHz, hardly any at the top). Between 450 Hz and 1.5 kHz the three are alike
+  and the factoring can't tell them apart: the curves there are a guess.
+- **The loops, from noise at Res 5:00** (`noise.py poles`, `2026-10-28-modes/rise-depth-0500-res-0500`,
+  `fit/noise-poles-*.png`): two poles in u of equal size (0.85–0.93) from 400 Hz to 4 kHz, their angles
+  **straight lines in log frequency, −190° an octave**, from 300 Hz to 4 kHz: the shifters' phase network.
+  The second leads the first by 35° from 300 to 700 Hz, 59° at 1 kHz, 81° at 1.7 kHz, 98° at 3 kHz, 115°
+  at 4 kHz (the tones gave 28, 57, 78, 100): what a second-order low-pass about 2–2.6 kHz in one stage's
+  band filter would add. Above 4.3 kHz the two-pole reading breaks down (the third loop shows).
+- **Over the Res ladder** (the tones, each take's poles and zeros by algebra): the two poles' angles don't
+  move from Res 12:00 up (within 1°); their sizes at 1 kHz are 0.31 and 0.35 at Res 7:00, 0.39 / 0.41,
+  0.62 / 0.59, 0.75 / 0.73, 0.84 / 0.83, 0.91 / 0.91, 0.94 / 0.94 at 5:00, and at 5:00 both are 0.92–0.95
+  from 577 Hz to 5 kHz. The unshifted term moves with Res where the stages' bands end: −4.4 dB at 1.7 kHz,
+  +8.5 dB at 5.1 kHz, a turn of 58° at 3 kHz from Res 7:00 to 5:00, nothing at 577 and 997 Hz: the
+  straight share is inside the loops.
+
+**What did not work (so it isn't tried again):** carrying one loop gain across the seven Res takes with a
+fixed form per tone. Two looped stages with the dry outside (3–9 % at 577 and 997 Hz, far worse above,
+against 0.2–1 % for each take alone), an all-pass in u inside each loop, a loop round a mix of straight
+and shifted signal, two looped stages plus a fixed third: none under 2–6 % at the best tones, and free
+fits wandered. Two-stage models with smooth filters scored 4.6 dB (plain) and 3.8 dB (band-split) on the
+level over the cycle, against the Phaser's 8–10: not worth an engine. The per-tone data cannot place
+three stages' bands; the noise takes can.
+
+**Not settled:** which stage carries which loop, and the third stage's loop; how the bands' straight
+shares are made (complement of the band filter, or their own filters); Depth (the two noise takes, logged
+at Depth 5:00 and 12:00, give the same terms within 0.3 dB, while the tones of `2026-11-11-rise` moved by
+3 dB between those positions: one log may be wrong; `cycle.py` on those tone takes would say).
+
+**Next:** the engine in the time domain: one pair of all-pass chains in quadrature (phase −190° an octave)
+and an oscillator for the shift; three stages in series, each `dry + wet · (straight share + shift(band
+share))` with its loop; bands from `noise.py stages`, loop gains from the Res ladder, checked on the still
+sweeps, the tones (`baseline.py`), Fall, and last V1 and V2. **One short session would make the fit
+direct** (four takes and a bypass): 60 s of noise in Rise at Rate 9:00, Depth 5:00, at Res 7:00, 12:00,
+3:00 and 5:00: the same reading then gives every stage's wet, band and loop at every frequency.
+
+### The noise session (`2026-11-14-noise`, `plans/ph-3-noise.json`, 7 takes, no xruns)
+
+A minute of white noise in Rise at Rate 9:00 (a 4.83 s cycle) per take: Res 7:00, 12:00, 3:00, 5:00 with
+Depth fully up, then Depth 12:00 and 7:00 with Res down. Read with `ph3/noise.py` (window 4096);
+plots in the session's `fit/`. First reading, no model yet:
+
+- **It repeats October.** Depth 5:00, Res 7:00 gives the table above within 0.3 dB at every frequency. So
+  October's slow take, logged at Depth 12:00, was at 5:00: the log was wrong, not the pedal.
+- **Depth takes stages out.** The terms re bypass at 1 kHz, unshifted / shifted once / twice / three
+  times: Depth 5:00 −12.7 / −4.5 / −5.6 / −16.1 dB; 12:00 −2.0 / +1.5 / −6.0 / −23.4; 7:00 +5.6 / +1.7 /
+  −16.5 / −19.3. Fully down one shifted term is left on a loud dry (+1 to +6 dB) and it fades above
+  3 kHz (−7 dB at 5 kHz, −21 at 10 kHz); at 12:00 there are two; fully up three. At 12:00 the stages'
+  bands read apart: one below about 300 Hz, one from 300 Hz to 1.3 kHz, one from 1.3 to 5 kHz, each with
+  wet = dry in its band.
+- **The loops at every frequency.** At Res 12:00, 3:00 and 5:00 the two poles are of equal size from
+  300 Hz to 4 kHz: about 0.55–0.65, 0.80–0.84, 0.90–0.93 (the tones: 0.6, 0.84, 0.94), their angles two
+  straight lines in log frequency, the second ahead by 28° at 570 Hz, 57° at 1 kHz, 78° at 1.7 kHz, 98°
+  at 3 kHz at every Res. Above 4.3 kHz one pole drops to 0.55–0.65 and its angle falls twice as fast.
+- **One loop gain still doesn't carry the Res ladder, even free at every frequency** (2026-11-14, scratch
+  `build-ph3/m2.py`): two looped stages and a fixed third, every term free per frequency (130 of them)
+  and only the four loop gains and the takes' rotations shared, leave 2.5–4 dB rms over the cycle at Res
+  12:00–5:00 and 5.5 dB at 7:00; with a straight share inside each loop 1.8–3.2 and 3.9. Each take alone
+  fits at its noise floor. So Res moves more than a loop gain (the stages' mixes too, as Depth does), and
+  the take at Res 7:00 is not the small-gain end of the others. An engine has to interpolate between
+  measured Res positions rather than follow one law.
+
+**Closed (the user, 2026-11-14):** Rise and Fall stay as they are in NAM-X; the readings above are kept as a
+record. Not to be reopened unasked.
 
 ## In NAM-X
 

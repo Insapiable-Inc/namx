@@ -400,3 +400,13 @@ kHz) against Standard's 1.21/1.52, the 80–200 Hz band 0.4–0.5 dB against 4.2
 10–16 kHz band ~0.4 dB worse. The C++ matches the research's transfer function to 0.0003 dB
 rms at a frozen delay; stable at 44.1/48/96 kHz with Res maximum and a 10 Hz sweep. Fitted
 at 48 kHz only; the moving comb at guitar level is unvalidated. Not heard yet.
+
+## A blind test (2026-11-11)
+
+`../mystery/2026-11-11-mystery` (`../mystery/README.md`), in no fit: Standard, aimed at Manual 1:30,
+Res 4:00, Depth 8:00, Rate 10:30. Read: Standard, Manual 1:50 (the comb's delay 1.04–1.10 ms), Res
+4:30–5:00 (about 85 % a pass, from peaks +18 dB and notches −9 dB), Rate 10:45 (a sweep every 4.6 s),
+Depth 7:05–7:15: the delay swung only 0.06 ms, where the straight line from 7:00 (none) to 9:00 (1.1 ms)
+gives 0.55 at 8:00. Depth was never measured between 7:00 and 9:00; the Flanger's Depth is in real
+units, so this touches only the conversion of old presets. The model was not rendered against this
+session.

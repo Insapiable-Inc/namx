@@ -722,3 +722,33 @@ best signal in the session, but at Feedback 3:00 they ring through the whole tak
 focused session of 2026-11-09 has them too: a model rendered from the same played file gets them
 as well, so the comparison stands, but "each repeat alone in the gap" doesn't).
 
+## Validation: a blind test and the same knobs in every mode (2026-11-11)
+
+In no fit. The fifth blind test (`../mystery/2026-11-11-mystery-5`, `../mystery/README.md`) was this pedal
+in Warm with Level about 1:00, Feedback about 1:30 and Time about 2:00, by eye; the user then recorded
+Standard, Analog, Tape and Mod at the same knobs, untouched (`2026-11-11-samesettings`,
+`plans/dd-8-samesettings.json`, 21 takes: clicks, a 1 kHz staircase, plucks, funk and stabs per mode,
+every take with its Warm twin in the blind session). The delay read 535.4–535.8 ms.
+
+The first repeat of a funk stab re the dry stab, dB, by octave from 125 Hz to 4 kHz (the model rendered
+from the same played file at Level 1:00, Feedback 1:30 and the measured time):
+
+| Mode | Pedal | NAM-X |
+|---|---|---|
+| Standard | −7.5 −7.5 −7.5 −7.5 −7.4 −5.9 | −6.0 −6.1 −6.2 −6.2 −6.0 −4.8 |
+| Warm | −7.6 −7.7 −8.3 −9.0 −9.8 −7.6 | −6.2 −6.4 −6.9 −7.7 −8.3 −5.9 |
+| Analog | −7.4 −7.2 −6.9 −6.1 −5.9 −20.5 | −6.0 −5.9 −5.6 −4.8 −4.1 −19.0 |
+| Tape | −9.0 −5.6 −4.6 −4.3 −4.7 −8.3 | −6.6 −3.9 −3.0 −2.9 −3.4 −6.6 |
+| Mod | −7.4 −7.4 −7.5 −7.5 −7.4 −5.6 | −5.9 −6.0 −6.2 −6.2 −6.0 −4.8 |
+
+- **One offset fits all five modes** (1.4 dB in level, and 0.5 dB more lost per further repeat: 4.6
+  against 4.1), as it must with the knobs untouched: knob positions, not modes. With it out, each mode's
+  tone is within about 0.5 dB of the pedal's; the largest leftover is Tape's 125 Hz, about 1 dB.
+- **Warm's tilt is the model's:** 2.2 dB from 125 Hz to 2 kHz on the pedal, 2.1 in NAM-X.
+- **Timing:** Standard, Warm and Analog repeat on the same sample after every click; Tape and Mod move by
+  up to 0.7 ms, as modelled.
+- **Clicks mislead.** After a one-sample click the pedal's first repeat is about 13 dB under the click
+  in every mode (a guitar's: 7.5) and thinner in the bass; the model gives about 6 for both. Read that
+  way, Warm looked like Standard and Level an hour and a half low. Not pursued: a click is not a guitar.
+
+The Delay stays as it is (the user, 2026-11-11: done).

@@ -209,3 +209,19 @@ them).
 - The horn: least squares leaves ~5 dB of its error to a per-angle model; its low-end leak
   (an 8th-order crossover, or the filters held at the crossover).
 - The stop ↔ 10 Hz take for the inertia laws.
+
+## A blind test (2026-11-11)
+
+`../mystery/2026-11-11-mystery-4` (`../mystery/README.md`), in no fit: Mode III, Fast on, Fast 8:00, Slow
+11:00, Rise/Fall SLOW, Level 1:00, the Drive Knob toggle on DRIVE with the ring at 10:00. Read: Mode III
+(the drum's tone fits the model's Mode III to 0.5 dB rms, Modes I and II to 1.1–1.2; a second harmonic
+at −40 dB on a 440 Hz tone), Fast on with Fast at 7:30 (the drum turns at 2.646 Hz, the horn then at
+2.88), Level about 12:00, and **Balance fully to the drum**: the horn was 50 dB down at 4 kHz. With the
+toggle on DRIVE the ring had left Balance where it was last stored, most likely at the isolated-rotor
+session's drum-alone takes: the pedal had been without its horn since, and nothing on it shows that.
+
+- **Drive in Mode III is too strong in the model on the drum:** at Drive 10:00 the pedal compresses
+  loud noise by 1.3 / 3.2 / 4.8 / 3.8 dB at −18 / −12 / −6 / 0 dB; the model by about 3 / 7 / 11 / 17,
+  and matches only with Drive nearly off (7:30–8:00, which is how it was read). Open.
+- The drum's pattern repeats once a turn, as the study has it (the speed rings were first reported the
+  other way round: the inner knob is Fast).
