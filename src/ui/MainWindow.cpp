@@ -743,8 +743,9 @@ void MainWindow::describe_controls() {
                          "level and a note holds longer before it fades (and the hiss comes up "
                          "with it)");
     new_name |= describe(knob_comp_release, "Attack",
-                         "The CS-3's Attack, shown as how long the volume takes to come back "
-                         "after a loud pick (44–458 ms). Short lets every pick's snap through — a "
+                         "The CS-3's Attack, shown as the pace at which the volume comes back "
+                         "after a loud pick (100–1150 ms: the time it takes to cover about two "
+                         "thirds of the way). Short lets every pick's snap through — a "
                          "spanky, percussive sound; long evens the notes out into a smooth, "
                          "squashed sustain");
     new_name |= describe(knob_comp_makeup, "Level", "The CS-3's Level: the output volume");
@@ -783,15 +784,18 @@ void MainWindow::describe_controls() {
     // Flanger (BF-3)
     new_name |=
         describe(knob_fl_range, "Manual",
-                 "The BF-3's Manual: where the sweep sits. Low is a short delay — bright and "
-                 "metallic (the pedal fully clockwise); 100 % the long, low, jet-like end "
-                 "(fully counter-clockwise). With Depth at 0 it sets a fixed tone");
+                 "The BF-3's Manual: where the sweep sits, as the flanged copy's delay with "
+                 "Depth at 0. Short is bright and metallic (the pedal fully clockwise); long the "
+                 "low, jet-like end (fully counter-clockwise). With Depth at 0 it sets a fixed "
+                 "tone");
     new_name |= describe(knob_fl_feedback, "Res",
-                         "The BF-3's Res: how much of the flanged sound is fed back. Up = a "
-                         "sharper, ringing, whistling sweep (it never runs away into oscillation)");
+                         "The BF-3's Res: how much of the flanged sound is fed back, as the gain "
+                         "of each pass round the loop. Up = a sharper, ringing, whistling sweep; "
+                         "89 % is the pedal's most (it never runs away into oscillation)");
     new_name |=
         describe(knob_fl_depth, "Depth",
-                 "The BF-3's Depth: how far the sweep travels from Manual. 0 % holds it still");
+                 "How far the sweep travels from Manual, over the BF-3's Depth range. 0 % holds "
+                 "it still");
     new_name |= describe(knob_fl_rate, "Rate",
                          "The BF-3's Rate: how fast the sweep goes up and down, from one sweep "
                          "in 18 s to ten a second; the knob turns like the pedal's. Sync locks it "
@@ -803,56 +807,65 @@ void MainWindow::describe_controls() {
                          "climbs or falls; in Step, how fast it steps). All the way down is Stop, "
                          "the pedal's 7:00: the sweep freezes where it is");
     new_name |= describe(knob_ph_depth, "Depth",
-                         "The PH-3's Depth: how wide the sweep is. At 0 the sweep stands still, a "
-                         "fixed filter tone");
+                         "How much of its travel the sweep covers, over the PH-3's Depth range. At "
+                         "0 the sweep stands still, a fixed filter tone. In Rise and Fall: how "
+                         "deep the notches are, fully up the deepest; turned down they get "
+                         "shallower and the sound louder");
     new_name |= describe(knob_ph_feedback, "Res",
-                         "The PH-3's Res: feeds the sound back for deeper notches and a sharper, "
-                         "more vocal sweep. 90 % is the pedal fully clockwise");
+                         "The PH-3's Res: feeds the sound back for sharper peaks and a more vocal "
+                         "sweep. The value is how much comes back on each pass; the pedal fully "
+                         "clockwise is 66 to 74 %, by mode");
 
     // Chorus (CE-5)
-    new_name |= describe(knob_ch_mix, "E.Level",
-                         "The CE-5's E.Level: how loud the chorus is beside your dry signal. The "
-                         "dry always stays at full level, and the chorus never quite mutes");
+    new_name |=
+        describe(knob_ch_mix, "Level",
+                 "How loud the chorus is beside your dry signal, in dB (the CE-5's E.Level "
+                 "range). The dry always stays at full level; fully down the chorus is off");
     new_name |= describe(knob_ch_rate, "Rate",
                          "The CE-5's Rate: how fast the chorus moves; the knob turns like the "
                          "pedal's (0.25 Hz at 7:00, 5.9 Hz at 5:00). Sync locks it to the tempo");
     new_name |= describe(knob_ch_depth, "Depth",
-                         "The CE-5's Depth: how deep the pitch wobble is; at 0 there's barely any "
-                         "movement");
+                         "How deep the pitch wobble is, over the CE-5's Depth range; at 0 there's "
+                         "barely any movement");
     new_name |=
-        describe(knob_ch_ce5_low, "Low",
-                 "The CE-5's Low filter (the outer knob): fully clockwise is open; turning it "
-                 "down thins the chorus's bass (the dry isn't touched)");
+        describe(knob_ch_ce5_low, "Low Cut",
+                 "Thins the chorus's bass below this frequency (the CE-5's Low filter; the dry "
+                 "isn't touched). Under about 100 Hz the cut is only a few dB deep. All the way "
+                 "down is Off");
     new_name |=
-        describe(knob_ch_ce5_high, "High",
-                 "The CE-5's High filter (the inner knob): fully clockwise is open; turning it "
-                 "down darkens the chorus (the dry isn't touched)");
-    show_clock(knob_ch_ce5_low, true);
-    show_clock(knob_ch_ce5_high, true);
+        describe(knob_ch_ce5_high, "High Cut",
+                 "Darkens the chorus above this frequency (the CE-5's High filter, a gentle "
+                 "slope; the dry isn't touched). All the way up is Off");
 
-    // Tremolo (TR-2)
+    // Tremolo (TR-2): Depth and Wave are plain curves over the pedal's range, in %.
     new_name |= describe(knob_tr_rate, "Rate",
                          "The TR-2's Rate: how fast the volume pulses. Sync locks it to the tempo");
     new_name |= describe(knob_tr_depth, "Depth",
-                         "The TR-2's Depth: how deep the pulse is; fully up it chops to near "
-                         "silence");
-    new_name |=
-        describe(knob_tr_wave, "Wave",
-                 "The TR-2's Wave: the pulse's shape, from a smooth triangle (7:00) to a hard "
-                 "on/off square (5:00)");
-    show_clock(knob_tr_depth, true);
-    show_clock(knob_tr_wave, true);
+                         "How far the TR-2's pulse dips, from nothing (0 %) to the pedal's "
+                         "deepest (100 %), evenly. With Wave up, the dip reaches silence only "
+                         "near full Depth, as on the pedal");
+    new_name |= describe(knob_tr_wave, "Wave",
+                         "The pulse's shape, from a smooth triangle (0 %) to as hard an on/off "
+                         "square as the pedal gets (100 %; slow rates get squarer than fast "
+                         "ones, as on the pedal). An even curve over the pedal's range, not "
+                         "its knob's positions");
 
     // Delay (DD-8)
     new_name |= describe(knob_del_mix, "E.Level",
-                         "The DD-8's E.Level: how loud the repeats are. Your dry signal always "
-                         "stays at full level");
+                         "The DD-8's E.Level: how loud the first repeat is against your dry "
+                         "signal, in dB (the same in every mode; all the way down is Off). The "
+                         "dry always stays at full level");
     new_name |= describe(knob_del_feedback, "F.Back",
-                         "The DD-8's F.Back: how many repeats. Fully up (90 %, the pedal's 5:00) "
-                         "they never fade; in Analog they slowly build up");
+                         "The DD-8's F.Back: how much of each repeat comes back — 50 % halves "
+                         "every repeat (about ten until they are gone), 75 % gives about 24, "
+                         "100 % never fades. The same in every mode, so switching modes shows "
+                         "what each does to the repeats");
     new_name |= describe(knob_del_time, sw_delay_stereo->isChecked() ? "L/Mono Time" : "Time",
-                         "The DD-8's Time: the gap between repeats (with Stereo on, the left "
-                         "side's). Sync locks it to the tempo as a note value");
+                         "The DD-8's Time: the gap between repeats. With Stereo on, when the "
+                         "left side repeats (R Time is when the right does): with R Time at "
+                         "twice this, the repeats bounce left, right, left… and last about "
+                         "twice as long, as on the pedal with both outputs connected. Sync "
+                         "locks it to the tempo as a note value");
 
     // Reverb (RV-6): Mix, Decay and Damping are the pedal's Level, Time and Tone.
     {
@@ -881,30 +894,6 @@ void MainWindow::describe_controls() {
         }
     }
 
-    // Octave (OC-5): Vintage's −2 OCT is Poly's Range.
-    const bool poly = std::lround(knob_octave_mode->value()) == OctaveProcessor::POLY;
-    new_name |= describe(knob_octave_direct, "Direct",
-                         "The OC-5's Direct: your dry signal's level; 12:00 is unity");
-    new_name |=
-        describe(knob_octave_down, "−1 OCT", "The OC-5's −1 OCT: the octave below, its level");
-    new_name |=
-        describe(knob_octave_up, "+1 OCT", "The OC-5's +1 OCT: the octave above, its level");
-    if (poly) {
-        new_name |=
-            describe(knob_octave_down2, "Range",
-                     "The OC-5's Range (Poly): the highest note the octave below still follows. At "
-                     "7:00 only the lowest note of a chord, as a clean sine an octave under it; "
-                     "12:00 shifts notes up to about 520 Hz, 5:00 up to about 1.1 kHz");
-    } else {
-        new_name |=
-            describe(knob_octave_down2, "−2 OCT",
-                     "The OC-5's −2 OCT (Vintage): two octaves below, its level — the big, buzzy "
-                     "sub");
-    }
-    for (KnobWidget* k :
-         {knob_octave_direct, knob_octave_down, knob_octave_up, knob_octave_down2}) {
-        show_clock(k, true);
-    }
     if (new_name) {
         fit_to_font(); // a longer name may need a wider text column
     }
@@ -917,12 +906,6 @@ void MainWindow::update_inactive_controls() {
     set_inactive(knob_del_right_time, knob_del_right_time, mono_delay, why_mono);
     KnobWidget* right_note = sync_of(knob_del_right_time).note_knob;
     set_inactive(right_note, right_note, mono_delay, why_mono);
-
-    const long phaser_type = std::lround(knob_ph_type->value());
-    set_inactive(knob_ph_depth, knob_ph_depth,
-                 phaser_type == PhaserProcessor::PH3_RISE ||
-                     phaser_type == PhaserProcessor::PH3_FALL,
-                 "the PH-3's Rise and Fall sweep endlessly: Depth does nothing there");
 }
 
 void MainWindow::setup_ui() {
@@ -1143,59 +1126,6 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_transpose()] = col;
     }
 
-    // Octave (the Boss OC-5's controls; 50 % = 12:00)
-    {
-        OctaveProcessor& oct = engine->get_octave();
-        KnobWidget* direct = late_knob(
-            "octave", "direct", new KnobWidget("Direct", 0.0, 100.0, 50.0, "%"), [&oct](double v) {
-                oct.set_direct_pct(static_cast<float>(v));
-            });
-        direct->setToolTip("The dry signal's level (50 % = the pedal's 12:00: unity). The "
-                           "pedal's dry clips at −8 dB under a hard-played guitar's peak");
-        KnobWidget* down = late_knob(
-            "octave", "down", new KnobWidget("−1 Oct", 0.0, 100.0, 50.0, "%"), [&oct](double v) {
-                oct.set_down_pct(static_cast<float>(v));
-            });
-        down->setToolTip("One octave down: its level (50 % = 12:00)");
-        KnobWidget* up = late_knob("octave", "up", new KnobWidget("+1 Oct", 0.0, 100.0, 0.0, "%"),
-                                   [&oct](double v) {
-                                       oct.set_up_pct(static_cast<float>(v));
-                                   });
-        up->setToolTip("One octave up: its level");
-        knob_octave_down2 = late_knob(
-            "octave", "down2", new KnobWidget("−2/Range", 0.0, 100.0, 0.0, "%"), [&oct](double v) {
-                oct.set_down2_pct(static_cast<float>(v));
-            });
-        knob_octave_mode =
-            late_knob("octave", "mode",
-                      new KnobWidget("Mode", 0.0, OctaveProcessor::MODE_COUNT - 1.0, 0.0, ""),
-                      [&oct](double v) {
-                          oct.set_mode(static_cast<int>(std::lround(v)));
-                      });
-        knob_octave_mode->set_snap(1.0);
-        knob_octave_mode->set_scroll_step(1.0);
-        knob_octave_mode->set_value_formatter([](double v) {
-            return std::lround(v) == OctaveProcessor::POLY ? QString("Poly") : QString("Vintage");
-        });
-        knob_octave_mode->setToolTip(
-            "A model of a Boss OC-5 Octave, measured from the real pedal. Vintage: an "
-            "analog-style divider (the OC-2's sound) — square-wave subs that follow one note, "
-            "the lowest; play single notes. Poly: a polyphonic shifter, chords too");
-        for (KnobWidget* k : {direct, down, up, knob_octave_down2}) {
-            k->set_scroll_step(1.0);
-        }
-        knob_octave_direct = direct;
-        knob_octave_down = down;
-        knob_octave_up = up;
-        connect(knob_octave_mode, &KnobWidget::value_changed, this,
-                &MainWindow::update_inactive_controls);
-        QWidget* col = make_effect_row("Octave", sw_octave_enable, {direct, down, up});
-        append_to_row(col, knob_octave_down2);
-        append_to_row(col, knob_octave_mode);
-        Theme::tag_card(col, "octave");
-        fx_cols[&oct] = col;
-    }
-
     // Noise Gate: the Boss NS-2 (Ns2Gate.h)
     {
         using namespace NAMConstants;
@@ -1228,23 +1158,6 @@ void MainWindow::setup_ui() {
         knob_comp_release->set_scroll_step(10.0);
         knob_comp_makeup->set_scroll_step(0.5);
 
-        knob_comp_type =
-            late_knob("compressor", "type",
-                      new KnobWidget("Type", CompressorProcessor::FIRST_TYPE,
-                                     CompressorProcessor::LAST_TYPE, CompressorProcessor::CS3, ""),
-                      [this](double v) {
-                          engine->get_comp().set_type(static_cast<int>(std::lround(v)));
-                      });
-        knob_comp_type->set_snap(1.0);
-        knob_comp_type->set_scroll_step(1.0);
-        knob_comp_type->set_value_formatter([](double v) {
-            return std::lround(v) == CompressorProcessor::CS3_REFIT ? QString("CS-3 (refit)")
-                                                                    : QString("CS-3");
-        });
-        knob_comp_type->setToolTip(
-            "CS-3: a model of a Boss CS-3 Compression Sustainer, measured from the real pedal — "
-            "a fixed output ceiling · CS-3 (refit): the CS-3 with the 2026-10-30 release refit, "
-            "to compare with CS-3");
         QWidget* col = make_effect_row("Compressor", sw_comp_enable,
                                        {knob_comp_thresh, knob_comp_release, knob_comp_makeup});
         gr_comp = new GainReductionMeter(20.0f, Theme::accent("comp"));
@@ -1256,7 +1169,6 @@ void MainWindow::setup_ui() {
                       });
         knob_comp_cs3_tone->set_scroll_step(1.0);
         append_to_row(col, knob_comp_cs3_tone);
-        append_to_row(col, knob_comp_type);
         Theme::tag_card(col, "comp");
 
         fx_cols[&engine->get_comp()] = col;
@@ -1368,42 +1280,58 @@ void MainWindow::setup_ui() {
     // EQ: the Boss GE-7 (Ge7Eq.h), then the Low and High Cut
     {
         using namespace NAMConstants;
-        // The sliders (keys stay: preset data): the bands, then Level.
-        static const std::array<std::pair<const char*, const char*>, ge7::SLIDER_COUNT> GE7{{
-            {"ge7Hz100", "100"},
-            {"ge7Hz200", "200"},
-            {"ge7Hz400", "400"},
-            {"ge7Hz800", "800"},
-            {"ge7Hz1600", "1.6k"},
-            {"ge7Hz3200", "3.2k"},
-            {"ge7Hz6400", "6.4k"},
-            {"ge7Level", "Level"},
-        }};
-        QList<KnobWidget*> sliders;
-        for (size_t i = 0; i < GE7.size(); ++i) {
-            KnobWidget* k =
-                late_knob("eq", GE7[i].first,
-                          new KnobWidget(GE7[i].second, ge7::SLIDER_MIN, ge7::SLIDER_MAX, 0.0, ""),
+        // The bands' names: their frequencies as measured on the pedal (its panel says 100,
+        // 200, 400, 800, 1.6k, 3.2k, 6.4k); the last is a shelf.
+        static const std::array<const char*, ge7::BAND_COUNT> BANDS{
+            "91", "196", "370", "729", "1.5k", "3.3k", "6.4k",
+        };
+        QList<KnobWidget*> gains, freqs;
+        for (size_t i = 0; i < ge7::BAND_COUNT; ++i) {
+            const bool shelf = i == ge7::SHELF;
+            KnobWidget* gain =
+                late_knob("eq", QString("gain%1").arg(i + 1),
+                          new KnobWidget(BANDS[i], ge7::SLIDER_MIN, ge7::SLIDER_MAX, 0.0, "dB"),
                           [this, i](double v) {
                               engine->get_eq().set_slider(i, v);
                           });
-            k->set_scroll_step(1.0);
-            k->setToolTip(i + 1 < GE7.size()
-                              ? QString("A model of a Boss GE-7 Equalizer, measured from the real "
-                                        "pedal: its %1 Hz slider, on the printed scale (-15 to "
-                                        "+15; the marks give a little less or more than they "
-                                        "say, and the bands interact and narrow as they're "
-                                        "pushed, as on the real pedal)%2")
-                                    .arg(GE7[i].second)
-                                    .arg(i == 6 ? " — a shelf: everything above it" : "")
-                              : QString("The GE-7's Level slider, on its printed scale (-15 to "
-                                        "+15 dB; most of its range is near the centre, as on the "
-                                        "real pedal)"));
-            sliders.push_back(k);
+            gain->set_scroll_step(0.1);
+            gain->setToolTip(
+                shelf ? QString("The top band of a Boss GE-7 Equalizer, measured from the real "
+                                "pedal: a shelf, in dB — what everything far above its frequency "
+                                "gets (half of it at the frequency itself)")
+                      : QString("A band of a Boss GE-7 Equalizer, measured from the real pedal, "
+                                "in dB: what it does at its own frequency with the other bands "
+                                "at 0. As on the pedal, the bands narrow as they're pushed and "
+                                "neighbours add up"));
+            gains.push_back(gain);
+            KnobWidget* freq = late_knob("eq", QString("freq%1").arg(i + 1),
+                                         new KnobWidget(QString("%1 Freq").arg(BANDS[i]),
+                                                        ge7::BAND_HZ[i] / ge7::FREQUENCY_SPAN,
+                                                        ge7::BAND_HZ[i] * ge7::FREQUENCY_SPAN,
+                                                        ge7::BAND_HZ[i], "Hz"),
+                                         [this, i](double v) {
+                                             engine->get_eq().set_frequency(i, v);
+                                         });
+            freq->set_log_taper(true);
+            freq->set_value_formatter(hz_label());
+            freq->setToolTip(QString("Where the band above sits: the pedal's own frequency by "
+                                     "default, an octave either way%1")
+                                 .arg(shelf ? " (the shelf reaches half its dB here)" : ""));
+            freqs.push_back(freq);
         }
-        QWidget* col = make_effect_row("Equalizer", sw_eq_enable,
-                                       {sliders[0], sliders[1], sliders[2], sliders[3]});
-        add_detail_row(col, {sliders[4], sliders[5], sliders[6], sliders[7]});
+        KnobWidget* level = late_knob(
+            "eq", "level", new KnobWidget("Level", ge7::SLIDER_MIN, ge7::SLIDER_MAX, 0.0, "dB"),
+            [this](double v) {
+                engine->get_eq().set_slider(ge7::BAND_COUNT, v);
+            });
+        level->set_scroll_step(0.1);
+        level->setToolTip("The Equalizer's output level, in dB");
+        // Each band's frequency sits under its gain.
+        QWidget* col =
+            make_effect_row("Equalizer", sw_eq_enable, {gains[0], gains[1], gains[2], gains[3]});
+        add_detail_row(col, {freqs[0], freqs[1], freqs[2], freqs[3]});
+        add_detail_row(col, {gains[4], gains[5], gains[6], level});
+        add_detail_row(col, {freqs[4], freqs[5], freqs[6]});
         add_detail_row(
             col,
             {
@@ -1470,32 +1398,33 @@ void MainWindow::setup_ui() {
             switch (std::lround(v)) {
                 case FlangerProcessor::BF3_ULTRA:
                     return QString("Ultra");
-                case FlangerProcessor::BF3_STANDARD_REFIT:
-                    return QString("Standard (refit)");
                 default:
                     return QString("Standard");
             }
         });
         knob_fl_type->setToolTip(
             "A model of a Boss BF-3 Flanger, measured from the real pedal. Standard / Ultra: its "
-            "two modes (Ultra: four evenly spaced copies, a stronger comb; its Res is "
-            "approximate) · Standard (refit): Standard with the 2026-10-30 refit, truer in the "
-            "bass and with Res up, to compare with Standard. Range is the pedal's Manual (100 % = "
-            "the long, low end), Depth its Depth, Feedback its Res (0–99 %)");
-        QWidget* col = make_effect_row("Flanger", sw_flanger_enable,
-                                       {knob_fl_rate, knob_fl_depth, knob_fl_feedback});
+            "two modes (Ultra: four evenly spaced copies, a stronger comb; it is the less "
+            "exact of the two). Stereo is the pedal's two outputs: the same flanger on each "
+            "side, the right side's sweep an eighth of a cycle ahead");
+        QWidget* col =
+            make_effect_row("Flanger", sw_flanger_enable,
+                            {knob_fl_rate, knob_fl_depth, knob_fl_feedback}, &sw_flanger_stereo);
         add_tempo_sync(col, knob_fl_rate, "Rate", false, 1 /* 2 bars */, FLANGER_RATE_MIN,
                        FLANGER_RATE_MAX, [this](double v) {
                            engine->get_flanger().set_rate_hz(static_cast<float>(v));
                        });
         KnobWidget* range =
             late_knob("flanger", "range",
-                      new KnobWidget("Range", FLANGER_RANGE_MIN, FLANGER_RANGE_MAX,
-                                     FLANGER_RANGE_DEFAULT, "%"),
+                      new KnobWidget("Manual", FLANGER_MANUAL_MIN, FLANGER_MANUAL_MAX,
+                                     FLANGER_MANUAL_DEFAULT, "ms"),
                       [this](double v) {
-                          engine->get_flanger().set_range_pct(static_cast<float>(v));
+                          engine->get_flanger().set_manual_ms(static_cast<float>(v));
                       });
-        range->set_scroll_step(1.0);
+        range->set_log_taper(true);
+        range->set_value_formatter([](double ms) {
+            return QString("%1 ms").arg(ms, 0, 'f', ms < 10.0 ? 2 : 1);
+        });
         knob_fl_range = range;
         append_to_row(col, range);
         append_to_row(col, knob_fl_type);
@@ -1576,7 +1505,10 @@ void MainWindow::setup_ui() {
         knob_ch_depth =
             new KnobWidget("Depth", CHORUS_DEPTH_MIN, CHORUS_DEPTH_MAX, CHORUS_DEPTH_DEFAULT, "%");
         knob_ch_mix =
-            new KnobWidget("Mix", CHORUS_MIX_MIN, CHORUS_MIX_MAX, CHORUS_MIX_DEFAULT, "%");
+            new KnobWidget("Level", CHORUS_LEVEL_MIN, CHORUS_LEVEL_MAX, CHORUS_LEVEL_DEFAULT, "dB");
+        knob_ch_mix->set_value_formatter([](double v) {
+            return v <= CHORUS_LEVEL_MIN ? QString("Off") : QString("%1 dB").arg(v, 0, 'f', 1);
+        });
         // Rate turns like the CE-5's: 0.25 Hz at 7:00, 0.86 Hz at 12:00, 5.9 Hz at 5:00.
         std::array<KnobWidget::TaperPoint, ce5::RATE_HZ.size()> rate_curve{};
         for (size_t i = 0; i < rate_curve.size(); ++i) {
@@ -1596,53 +1528,127 @@ void MainWindow::setup_ui() {
                        CHORUS_RATE_MAX, [this](double v) {
                            engine->get_chorus().set_rate_hz(static_cast<float>(v));
                        });
-        knob_ch_ce5_low = late_knob(
-            "chorus", "ce5Low", new KnobWidget("Low", 0.0, 100.0, 100.0, "%"), [this](double v) {
-                engine->get_chorus().set_low_pct(static_cast<float>(v));
-            });
-        knob_ch_ce5_low->set_scroll_step(1.0);
-        knob_ch_ce5_high = late_knob(
-            "chorus", "ce5High", new KnobWidget("High", 0.0, 100.0, 100.0, "%"), [this](double v) {
-                engine->get_chorus().set_high_pct(static_cast<float>(v));
-            });
-        knob_ch_ce5_high->set_scroll_step(1.0);
+        knob_ch_ce5_low =
+            late_knob("chorus", "ce5Low",
+                      new KnobWidget("Low Cut", CHORUS_LOW_CUT_MIN, CHORUS_LOW_CUT_MAX,
+                                     CHORUS_LOW_CUT_DEFAULT, "Hz"),
+                      [this](double v) {
+                          engine->get_chorus().set_low_cut_hz(static_cast<float>(v));
+                      });
+        knob_ch_ce5_low->set_log_taper(true);
+        knob_ch_ce5_low->set_value_formatter(hz_label(CHORUS_LOW_CUT_MIN + 0.5));
+        knob_ch_ce5_high =
+            late_knob("chorus", "ce5High",
+                      new KnobWidget("High Cut", CHORUS_HIGH_CUT_MIN, CHORUS_HIGH_CUT_MAX,
+                                     CHORUS_HIGH_CUT_DEFAULT, "Hz"),
+                      [this](double v) {
+                          engine->get_chorus().set_high_cut_hz(static_cast<float>(v));
+                      });
+        knob_ch_ce5_high->set_log_taper(true);
+        knob_ch_ce5_high->set_value_formatter(hz_label(-(CHORUS_HIGH_CUT_MAX - 1.0)));
         add_detail_row(col, {knob_ch_ce5_low, knob_ch_ce5_high});
         Theme::tag_card(col, "chorus");
 
         fx_cols[&engine->get_chorus()] = col;
     }
 
-    // Rotary speaker
+    // Rotary speaker: the Boss RT-2 (Rt2Rotary.h); the knobs carry the pedal's names
     {
         RotaryProcessor& rot = engine->get_rotary();
-        KnobWidget* mix = late_knob("rotary", "mix", new KnobWidget("Mix", 0.0, 100.0, 100.0, "%"),
-                                    [&rot](double v) {
-                                        rot.set_mix_pct(static_cast<float>(v));
-                                    });
-        mix->setToolTip("The speaker against the dry signal (100 % = the speaker only)");
+        auto speed = [](const std::array<float, 5>& curve) {
+            return [curve](double pct) {
+                const float hz = rt2::knob_law(curve, static_cast<float>(pct / 100.0));
+                if (hz <= 0.0f) {
+                    return QString("Stop");
+                }
+                return QString("%1 Hz").arg(hz, 0, 'f', hz < 1.0f ? 2 : 1);
+            };
+        };
+        KnobWidget* slow = late_knob(
+            "rotary", "slowSpeed", new KnobWidget("Slow", 0.0, 100.0, 50.0, "%"), [&rot](double v) {
+                rot.set_slow_pct(static_cast<float>(v));
+            });
+        slow->set_value_formatter(speed(rt2::SLOW_HZ));
+        slow->setToolTip("The RT-2's Slow: the horn's speed with Fast off (the drum turns a "
+                         "little slower). 7:00 stops the rotors; 12:00 about 0.8 turns a second");
+        KnobWidget* fast_knob = late_knob(
+            "rotary", "fastSpeed", new KnobWidget("Fast", 0.0, 100.0, 50.0, "%"), [&rot](double v) {
+                rot.set_fast_pct(static_cast<float>(v));
+            });
+        fast_knob->set_value_formatter(speed(rt2::FAST_HZ));
+        fast_knob->setToolTip("The RT-2's Fast: the horn's speed with Fast on, 2.5–10 turns a "
+                              "second (the drum a little slower)");
+        KnobWidget* drive = late_knob(
+            "rotary", "drive", new KnobWidget("Drive", 0.0, 100.0, 0.0, "%"), [&rot](double v) {
+                rot.set_drive_pct(static_cast<float>(v));
+            });
+        drive->set_value_formatter(clock_position);
+        drive->setToolTip("The RT-2's Drive: the amp's distortion, the volume held about even. At "
+                          "7:00 clean (Mode III always has a little)");
+        KnobWidget* level = late_knob(
+            "rotary", "level", new KnobWidget("Level", 0.0, 100.0, 50.0, "%"), [&rot](double v) {
+                rot.set_level_pct(static_cast<float>(v));
+            });
+        level->set_value_formatter(clock_position);
+        level->setToolTip("The RT-2's Level: the output volume (7:00 mutes)");
+        knob_rotary_type =
+            late_knob("rotary", "type",
+                      new KnobWidget("Mode", RotaryProcessor::FIRST_TYPE,
+                                     RotaryProcessor::LAST_TYPE, RotaryProcessor::MODE_I, ""),
+                      [&rot](double v) {
+                          rot.set_type(static_cast<int>(std::lround(v)));
+                      });
+        knob_rotary_type->set_snap(1.0);
+        knob_rotary_type->set_scroll_step(1.0);
+        knob_rotary_type->set_value_formatter([](double v) {
+            switch (std::lround(v)) {
+                case RotaryProcessor::MODE_II:
+                    return QString("II");
+                case RotaryProcessor::MODE_III:
+                    return QString("III");
+                default:
+                    return QString("I");
+            }
+        });
+        knob_rotary_type->setToolTip(
+            "A model of a Boss RT-2 Rotary Ensemble, measured from the real pedal. Its Mode: I, a "
+            "Leslie 122 as standard · II, the same with a wider range (a closer, cleaner horn) · "
+            "III, a strong sense of rotation and more distortion, drier and more present");
         KnobWidget* balance =
             late_knob("rotary", "balance", new KnobWidget("Balance", 0.0, 100.0, 50.0, "%"),
                       [&rot](double v) {
                           rot.set_balance_pct(static_cast<float>(v));
                       });
-        balance->setToolTip("Drum (bass rotor) against horn (treble rotor): 0 % = the drum only, "
-                            "50 % = both, 100 % = the horn only");
-        KnobWidget* width = late_knob(
-            "rotary", "width", new KnobWidget("Width", 0.0, 100.0, 70.0, "%"), [&rot](double v) {
-                rot.set_width_pct(static_cast<float>(v));
+        balance->set_value_formatter(clock_position);
+        balance->setToolTip("The RT-2's Balance (its Drive knob with the toggle on BALANCE): the "
+                            "bass rotor against the treble horn. 7:00 the drum alone, 12:00 both, "
+                            "5:00 the horn alone");
+        KnobWidget* rise = late_knob(
+            "rotary", "riseFall", new KnobWidget("Rise/Fall", 0.0, 1.0, 0.0, ""), [&rot](double v) {
+                rot.set_slow_ramps(std::lround(v) == 1);
             });
-        width->setToolTip("With Stereo on: how far apart the two microphones stand around the "
-                          "cabinet (100 % = either side)");
-        for (KnobWidget* k : {mix, balance, width}) {
+        rise->set_snap(1.0);
+        rise->set_scroll_step(1.0);
+        rise->set_value_formatter([](double v) {
+            return std::lround(v) == 1 ? QString("Slow") : QString("Fast");
+        });
+        rise->setToolTip("The RT-2's Rise/Fall Time switch: how the rotors change speed. Fast: "
+                         "the horn in about a quarter second, the drum in a second or two · "
+                         "Slow: the horn in a few seconds, the heavy drum coasting down for "
+                         "twenty and taking half a minute to get back up");
+        for (KnobWidget* k : {slow, fast_knob, drive, level, balance}) {
             k->set_scroll_step(1.0);
         }
-        QWidget* col =
-            make_effect_row("Rotary", sw_rotary_enable, {mix, balance, width}, &sw_rotary_stereo);
+        QWidget* col = make_effect_row("Rotary", sw_rotary_enable, {slow, fast_knob, drive, level},
+                                       &sw_rotary_stereo);
+        append_to_row(col, knob_rotary_type);
+        add_detail_row(col, {balance, rise});
         sw_rotary_fast = new ToggleSwitch;
         sw_rotary_fast->setCheckable(true);
         sw_rotary_fast->setToolTip(
-            "Fast: the rotors speed up to tremolo (the horn in about a second, the heavy drum "
-            "takes longer) · off: slow, chorale. Map it to a footswitch in MIDI → Mappings…");
+            "Fast: the rotors at the Fast speed (the RT-2's LED red) · off: at the Slow speed "
+            "(green), changing with the Rise/Fall time. Map it to a footswitch in MIDI → "
+            "Mappings…");
         put_in_sync_column(col, make_caption_switch(sw_rotary_fast, "Fast"));
         Theme::tag_card(col, "rotary");
         fx_cols[&rot] = col;
@@ -1685,17 +1691,24 @@ void MainWindow::setup_ui() {
             new KnobWidget("L/Mono Time", DELAY_TIME_MIN, DELAY_TIME_MAX, DELAY_TIME_DEFAULT, "ms");
         knob_del_feedback = new KnobWidget("Feedback", DELAY_FEEDBACK_MIN, DELAY_FEEDBACK_MAX,
                                            DELAY_FEEDBACK_DEFAULT, "%");
-        knob_del_mix = new KnobWidget("Mix", DELAY_MIX_MIN, DELAY_MIX_MAX, DELAY_MIX_DEFAULT, "%");
+        knob_del_mix =
+            new KnobWidget("Level", DELAY_LEVEL_MIN, DELAY_LEVEL_MAX, DELAY_LEVEL_DEFAULT, "dB");
+        knob_del_mix->set_value_formatter([](double v) {
+            return v <= DELAY_LEVEL_MIN ? QString("Off") : QString("%1 dB").arg(v, 0, 'f', 1);
+        });
         knob_del_time->set_scroll_step(1.0);
         knob_del_feedback->set_scroll_step(1.0);
         knob_del_mix->set_scroll_step(1.0);
 
-        // R Time: the right line's own time, synced by the row's Sync switch too; beside Time.
+        // R Time: when the right repeats (Stereo on); synced by the row's Sync switch too;
+        // beside Time.
         knob_del_right_time = new KnobWidget("R Time", DELAY_TIME_MIN, DELAY_TIME_MAX,
                                              DELAY_RIGHT_TIME_DEFAULT, "ms");
         knob_del_right_time->set_scroll_step(1.0);
         knob_del_right_time->setToolTip(
-            "Right repeat time (Stereo on): different from L/Mono Time for a wide, uneven bounce");
+            "Stereo on: when the right side repeats, as L/Mono Time is when the left does. Twice "
+            "L/Mono Time is the DD-8's own ping-pong (left, right, left… evenly); equal to it, "
+            "both sides repeat together");
         knob_del_type =
             late_knob("delay", "type",
                       new KnobWidget("Type", DelayProcessor::FIRST_TYPE, DelayProcessor::LAST_TYPE,
@@ -1727,43 +1740,6 @@ void MainWindow::setup_ui() {
                 engine->get_delay().set_right_time(static_cast<float>(v));
             },
             sync_of(knob_del_time).sync);
-        KnobWidget* low_cut = late_knob(
-            "delay", "lowCut",
-            new KnobWidget("Low Cut", LOW_CUT_MIN, DELAY_LOW_CUT_MAX, LOW_CUT_DEFAULT, "Hz"),
-            [this](double v) {
-                engine->get_delay().set_low_cut(static_cast<float>(v));
-            });
-        low_cut->set_log_taper(true);
-        low_cut->set_value_formatter(hz_label(LOW_CUT_MIN + 0.5));
-        low_cut->setToolTip(
-            "Removes bass from the repeats (inside the feedback, so each repeat gets thinner): "
-            "keeps them from muddying your playing. All the way down is Off");
-        KnobWidget* high_cut = late_knob(
-            "delay", "highCut",
-            new KnobWidget("High Cut", DELAY_HIGH_CUT_MIN, HIGH_CUT_MAX, HIGH_CUT_DEFAULT, "Hz"),
-            [this](double v) {
-                engine->get_delay().set_high_cut(static_cast<float>(v));
-            });
-        high_cut->set_log_taper(true);
-        high_cut->set_value_formatter(hz_label(-(HIGH_CUT_MAX - 1.0)));
-        high_cut->setToolTip("Darkens the repeats (inside the feedback, so each repeat gets "
-                             "darker, like an analog or tape echo). All the way up is Off");
-        add_detail_row(
-            col,
-            {
-                // GUIDELINE EXCEPTION (commented-out code, user's call 2026-10-01): Cross-feed is
-                // off — the stereo delay is two independent lines (its 0 % default, user
-                // 2026-10-12: L and R times set separately; it was ping-pong before).
-                // make_delay_pct_knob(
-                //     "crossFeed", "Cross-feed", DELAY_CROSS_MIN, DELAY_CROSS_MAX,
-                //     DELAY_CROSS_DEFAULT,
-                //     [this](double v) {
-                //         engine->get_delay().set_cross_feed(static_cast<float>(v));
-                //     },
-                //     "100 % = ping-pong between the sides · 0 % = two separate echoes"),
-                low_cut,
-                high_cut,
-            });
         sw_delay_stereo->setChecked(true);
         connect(sw_delay_stereo, &ToggleSwitch::toggled, this,
                 &MainWindow::update_inactive_controls);
@@ -1921,7 +1897,6 @@ void MainWindow::setup_ui() {
         {&engine->get_drive(), sw_drive_enable},
         {&engine->get_volume(), sw_volume_enable},
         {&engine->get_transpose(), sw_transpose_enable},
-        {&engine->get_octave(), sw_octave_enable},
     };
 
     for (const auto& [fx, enable] : fx_toggles) {
@@ -3183,6 +3158,7 @@ void MainWindow::save_session_state() {
     }
     pending_settings.clear();
     s.beginGroup("session");
+    s.setValue("version", PresetSerializer::VERSION); // what the values below mean
     for (const auto& p : params) {
         const QString path = p.group.isEmpty() ? p.key : p.group + "/" + p.key;
         s.setValue(path, p.knob ? QVariant(p.knob->value()) : QVariant(p.toggle->isChecked()));
@@ -3206,6 +3182,99 @@ void MainWindow::save_session_state() {
 void MainWindow::restore_session_state() {
     QSettings s;
     s.beginGroup("session");
+    // A session from before preset version 3: the Tremolo's Depth and Wave were positions on
+    // the TR-2's knobs.
+    // … from before version 5 the Chorus's Depth and Mix were positions on the CE-5's knobs,
+    // from before version 6 its Low and High too,
+    if (const int saved = s.value("version", 2).toInt(); saved < 6) {
+        QJsonObject chorus;
+        for (const char* key : {"depth", "mix", "ce5Low", "ce5High"}) {
+            if (s.contains(QString("chorus/") + key)) {
+                chorus[key] = s.value(QString("chorus/") + key).toDouble();
+            }
+        }
+        chorus =
+            PresetSerializer::upgrade(QJsonObject{{"version", saved}, {"chorus", chorus}})["chorus"]
+                .toObject();
+        for (auto it = chorus.begin(); it != chorus.end(); ++it) {
+            s.setValue("chorus/" + it.key(), it.value().toDouble());
+        }
+    }
+    // from before version 7 the Flanger's Range, Depth and Feedback were positions on the
+    // BF-3's knobs (and its type 3, the refit, is Standard now),
+    if (const int saved = s.value("version", 2).toInt();
+        saved < 7 || s.value("flanger/type").toInt() == 3) {
+        QJsonObject flanger;
+        for (const char* key : {"range", "depth", "feedback", "type"}) {
+            if (s.contains(QString("flanger/") + key)) {
+                flanger[key] = s.value(QString("flanger/") + key).toDouble();
+            }
+        }
+        flanger = PresetSerializer::upgrade(
+                      QJsonObject{{"version", saved}, {"flanger", flanger}})["flanger"]
+                      .toObject();
+        for (auto it = flanger.begin(); it != flanger.end(); ++it) {
+            s.setValue("flanger/" + it.key(), it.value().toDouble());
+        }
+    }
+    // from before version 8 the Phaser's Depth and Feedback were positions on the PH-3's,
+    if (const int saved = s.value("version", 2).toInt(); saved < 8) {
+        QJsonObject phaser;
+        for (const char* key : {"depth", "feedback", "type"}) {
+            if (s.contains(QString("phaser/") + key)) {
+                phaser[key] = s.value(QString("phaser/") + key).toDouble();
+            }
+        }
+        phaser =
+            PresetSerializer::upgrade(QJsonObject{{"version", saved}, {"phaser", phaser}})["phaser"]
+                .toObject();
+        for (const char* key : {"depth", "feedback"}) {
+            if (phaser.contains(key)) {
+                s.setValue(QString("phaser/") + key, phaser[key].toDouble());
+            }
+        }
+    }
+    // from before version 9 the Compressor's Release was the gain's 63 % recovery time,
+    if (const int saved = s.value("version", 2).toInt();
+        saved < 9 && s.contains("compressor/release")) {
+        const QJsonObject compressor{{"release", s.value("compressor/release").toDouble()}};
+        s.setValue("compressor/release",
+                   PresetSerializer::upgrade(
+                       QJsonObject{{"version", saved}, {"compressor", compressor}})["compressor"]
+                       .toObject()["release"]
+                       .toDouble());
+    }
+    // … and from before version 4 the Delay's Feedback and Mix were positions on the DD-8's.
+    if (s.value("version", 2).toInt() < 4 &&
+        (s.contains("delay/feedback") || s.contains("delay/mix"))) {
+        QJsonObject delay;
+        for (const char* key : {"feedback", "mix", "type"}) {
+            if (s.contains(QString("delay/") + key)) {
+                delay[key] = s.value(QString("delay/") + key).toDouble();
+            }
+        }
+        delay = PresetSerializer::upgrade(QJsonObject{{"version", 3}, {"delay", delay}})["delay"]
+                    .toObject();
+        for (const char* key : {"feedback", "mix"}) {
+            if (delay.contains(key)) {
+                s.setValue(QString("delay/") + key, delay[key].toDouble());
+            }
+        }
+    }
+    if (s.value("version", 2).toInt() < 3 && s.contains("tremolo/depth")) {
+        QJsonObject tremolo;
+        for (const char* key : {"depth", "wave", "rate"}) {
+            if (s.contains(QString("tremolo/") + key)) {
+                tremolo[key] = s.value(QString("tremolo/") + key).toDouble();
+            }
+        }
+        tremolo =
+            PresetSerializer::upgrade(QJsonObject{{"tremolo", tremolo}})["tremolo"].toObject();
+        for (auto it = tremolo.begin(); it != tremolo.end(); ++it) {
+            s.setValue("tremolo/" + it.key(), it.value().toDouble());
+        }
+    }
+    s.setValue("version", PresetSerializer::VERSION);
     // Session keys are preset keys: an old session's Delay R Time goes through the
     // same upgrade as an old preset's.
     if (s.contains("delay/rightRatio")) {
@@ -3227,6 +3296,22 @@ void MainWindow::restore_session_state() {
                    PresetSerializer::upgrade(QJsonObject{{"reverb", reverb}})["reverb"]
                        .toObject()["type"]
                        .toDouble());
+    }
+    // The same for the Equalizer's sliders saved on the GE-7's printed scale.
+    {
+        QJsonObject eq;
+        for (const char* key : PresetSerializer::EQ_PRINTED_KEYS) {
+            if (s.contains(QString("eq/") + key)) {
+                eq[key] = s.value(QString("eq/") + key).toDouble();
+                s.remove(QString("eq/") + key);
+            }
+        }
+        eq = PresetSerializer::upgrade(QJsonObject{{"eq", eq}})["eq"].toObject();
+        for (auto it = eq.begin(); it != eq.end(); ++it) {
+            if (!s.contains("eq/" + it.key())) {
+                s.setValue("eq/" + it.key(), it.value().toDouble());
+            }
+        }
     }
     for (const auto& p : params) {
         const QString path = p.group.isEmpty() ? p.key : p.group + "/" + p.key;
@@ -3293,10 +3378,6 @@ void MainWindow::register_parameters() {
     // Reverse: read by the MIDI mapper (MidiTarget::reverse), nothing for the engine.
     toggle_param("transpose", "reverse", sw_transpose_reverse, [](bool) {});
 
-    toggle_param("octave", "enabled", sw_octave_enable, [e](bool b) {
-        e->get_octave().set_enabled(b);
-    });
-
     toggle_param("noiseGate", "enabled", sw_gate_enable, [e](bool b) {
         e->get_gate().set_enabled(b);
     });
@@ -3334,6 +3415,9 @@ void MainWindow::register_parameters() {
 
     toggle_param("flanger", "enabled", sw_flanger_enable, [e](bool b) {
         e->get_flanger().set_enabled(b);
+    });
+    toggle_param("flanger", "stereo", sw_flanger_stereo, [e](bool b) {
+        e->get_flanger().set_stereo_mode(b);
     });
     knob_param("flanger", "rate", knob_fl_rate, synced_handler(knob_fl_rate));
     toggle_param("flanger", "sync", sync_of(knob_fl_rate).sync, synced_handler(knob_fl_rate));
@@ -3411,7 +3495,7 @@ void MainWindow::register_parameters() {
         e->get_chorus().set_depth_pct(static_cast<float>(v));
     });
     knob_param("chorus", "mix", knob_ch_mix, [e](double v) {
-        e->get_chorus().set_mix_pct(static_cast<float>(v));
+        e->get_chorus().set_level_db(static_cast<float>(v));
     });
 
     toggle_param("tremolo", "enabled", sw_tremolo_enable, [e](bool b) {
@@ -3448,7 +3532,7 @@ void MainWindow::register_parameters() {
         e->get_delay().set_feedback_pct(static_cast<float>(v));
     });
     knob_param("delay", "mix", knob_del_mix, [e](double v) {
-        e->get_delay().set_mix_pct(static_cast<float>(v));
+        e->get_delay().set_level_db(static_cast<float>(v));
     });
 
     toggle_param("reverb", "enabled", sw_reverb_enable, [e](bool b) {

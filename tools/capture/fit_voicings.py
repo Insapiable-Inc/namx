@@ -37,7 +37,12 @@ def biquad_db(kind, hz, q, gain_db, f):
         return np.zeros_like(f)
     w = 2 * np.pi * hz / RATE
     c, alpha, a = np.cos(w), np.sin(w) / (2 * q), 10 ** (gain_db / 40)
-    if kind == "low_pass":
+    k = np.tan(w / 2)
+    if kind == "low_pass_1":
+        b, d = [k, k, 0], [1 + k, k - 1, 0]
+    elif kind == "high_pass_1":
+        b, d = [1, -1, 0], [1 + k, k - 1, 0]
+    elif kind == "low_pass":
         b, d = [(1 - c) / 2, 1 - c, (1 - c) / 2], [1 + alpha, -2 * c, 1 - alpha]
     elif kind == "high_pass":
         b, d = [(1 + c) / 2, -(1 + c), (1 + c) / 2], [1 + alpha, -2 * c, 1 - alpha]

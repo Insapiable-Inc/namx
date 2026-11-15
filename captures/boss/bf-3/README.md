@@ -227,7 +227,93 @@ panel in `bf-3.json` → `model_fit`).
 within 0.00 dB at 250 Hz–10 kHz. No wet-only trick as on the CE-5; what B itself carries
 is still unknown.
 
+## On guitar: the focused session (2026-11-10)
+
+[`2026-11-10-focused/`](2026-11-10-focused/): 33 takes (`tools/capture/plans/bf-3-focused.json`), the
+adapter, **both outputs recorded** (Output A on input 2, Output B on input 1). Guitar excerpts
+(mostly at −12 dB: the output's clip sits just over a guitar's peak and a flanger's peaks add
+7 dB) over an 8 kHz probe tone 30 dB under the guitar's peak. Tools:
+`tools/capture/render_bf3.cpp` (NAM-X's Flanger offline), `tools/capture/bf3/focused.py`
+(scores and plots: `fit/focused-TAKE.png`).
+
+On the output the probe is the dry plus the flanged copy, D + W·e^(−jωd): it runs on a circle
+about the dry, and its angle is the delay at every moment (modulo 0.125 ms; one constant per
+take is unknown).
+
+**What the pedal does**
+
+- **Output B is the same flanger, its sweep an eighth of a cycle ahead of Output A's**: the same
+  shape, swing (to a µs) and levels (dry −0.14 / −0.20 dB, the copy 5.46 dB under it at 8 kHz on
+  both), at every Rate; with the delay standing still B equals A (correlation 1.000). That is
+  the pedal's stereo.
+- **The sweep's law holds, its numbers move a little**: the triangle through a one-pole
+  low-pass, then to a power (against five other structures on the four Rates at Depth 5:00:
+  46 µs rms; an exponential 166, a reciprocal 320, smoothing after the power 167). Fitted:
+  the low-pass at 1.655 Hz (was 1.53), the power 2.62 at Depth 5:00 and 2.45 at 12:00 (was 2.5
+  everywhere), the swing at Depth 5:00 14.41 ms (was 14.58). The rates: 0.3263 Hz at 12:00,
+  10.000 Hz at 5:00.
+- **Res**: at 3:00 the knob set by hand explains what is left (matched, the whole output cancels
+  to −33 dB); fully clockwise the loop is a little stronger than October's figure (0.89 a pass
+  at 1 kHz with the refit's tone, not 0.849: −32 dB against −18.5).
+- **The clip**: funk at full level with the delay standing still cancels as well as at −12 dB
+  (−33.5 dB): the output's hard clip is where the model has it.
+
+**The models against it** — Output A whole (dry and copy), under 5 kHz, the model on the
+pedal's own sweep and its Manual, Depth and Res matched to what the pedal did (all three are
+set by hand). `was`: Standard as NAM-X has it; `now`: Standard (refit) with the sweep's new
+numbers.
+
+| Takes | residual, dB: was → now | bands, dB rms: was → now | sweep, µs rms: was → now |
+|---|---|---|---|
+| the delay standing still, six takes (Manual 7:00, 12:00, 3:00; Res 3:00, 5:00; full level) | −8 to −14 → −32 to −35 | 1.9–3.8 → 0.17–0.27 | — |
+| Depth 12:00, five takes | −11 to −13 → −17 to −19 | 1.8–2.5 → 0.6–0.9 | 34–45 → 31–35 |
+| Depth 12:00 with Res 3:00 / 5:00 | −7 / −3 → −11 to −12 / −5.5 | 2.4–3.2 → 0.9–1.2 | 34–43 → 30–34 |
+| Depth 5:00 | −6 → −16 | 2.5 → 0.8 | 176 → 74 |
+| Depth 5:00, Rate 3:00 (two takes) | −8 → −20 to −22 | 1.1–1.9 → 0.4–0.6 | 84–88 → 20–22 |
+| Depth 5:00, Rate 5:00 | −8.5 → −31 | 1.5 → 0.19 | 21 → 3.4 |
+
+The standing takes settle the October question: **the refit is the pedal** (Standard's bass is
+3–6 dB off from 80 to 250 Hz: its tone matched the copy's level, not its phase against the
+dry). With the sweep moving what is left is the sweep's shape: 30–75 µs on swings of 4 to
+13 ms, about 1 % of where the notches sit — a regular pattern over the cycle (the pedal's top
+a little lower and narrower), not yet in the law. With Res up that error is multiplied round
+the loop.
+
+**ULTRA is two flangers in series** (the same day; `tools/capture/bf3/ultra.py`). On the same
+takes the three-tap model below reached −11 to −13 dB with the delay standing still, and the
+refit's tone alone didn't mend it. October's own ULTRA sweeps, read again:
+
+- three free taps (level and time each) fit to −16.7 / −18.3 dB (Manual 12:00 / 7:00), with the
+  third tap **56–60 µs later than three times the first** at both — a constant, the tone
+  filter's own delay;
+- `(a + b·T·z^(−d/2)) · (a + b·T·z^(−d))`, two of STANDARD's stages one after the other, fits to
+  −19.4 / −21.0 dB with one number fewer: its product is the dry and copies at d/2, d and
+  3d/2, the last through the tone twice (later and duller, as measured);
+- **Res is a loop in each stage**: with it the fit stays at the Res-minimum floor at every
+  position (−20.6, −20.3, −19.8, −19.2 dB for 9:00 … 5:00); a loop on the d stage alone
+  (October's reading) falls to −13.8 at 5:00, on the d/2 stage to −11.5, one round both to
+  −13.8. The loops' gain: 0.109, 0.293, 0.512, 0.674 — 0.755 of STANDARD's at each position.
+
+In NAM-X: the two stages (each dry −0.50 dB, wet −0.56 dB; the d/2 stage 6 µs short of half
+of d), the loops, STANDARD's sweep on d, one clip on the output. On guitar: **−23.4 dB** with
+the delay standing still, **−26.0** with Res at 3:00 (bands within 0.5–0.9 dB rms), and about
+**−20 dB** with the sweep moving (the first 11 s of the chords; its phase, Depth and Manual
+found on the take itself, the probe's path being no circle with three copies). No new
+captures were needed.
+
+**In NAM-X since the same day** (the user's decisions): Standard is the refit (the first
+Standard is gone; a preset's type 3 loads as Standard); the sweep's numbers above, Res's top and
+the LFO's phase in double precision (a float lost up to 5 % of the slowest rate); a Stereo
+switch: the pedal's two outputs, the right side an eighth of a cycle ahead (a stereo input still
+runs the mono pedal per channel); the knobs in real units on plain curves — Manual the copy's
+delay with Depth at 0 in ms (0.447–14.673, log), Depth linear in the swing, Feedback the gain
+per pass (0–89 %) — with presets and sessions from before version 7 converted. Through the new
+knobs the scores above are unchanged.
+
 ## ULTRA (first look)
+
+*(October's reading, kept as the record: three taps and a loop on the middle one. Superseded
+2026-11-10 — it is two flangers in series; see* On guitar *above.)*
 
 **Three taps instead of one.** At Res minimum the wet is three copies of the input at
 **d/2, d and 3d/2** after the dry, where d is STANDARD's delay for the same knobs (Manual
@@ -314,3 +400,13 @@ kHz) against Standard's 1.21/1.52, the 80–200 Hz band 0.4–0.5 dB against 4.2
 10–16 kHz band ~0.4 dB worse. The C++ matches the research's transfer function to 0.0003 dB
 rms at a frozen delay; stable at 44.1/48/96 kHz with Res maximum and a 10 Hz sweep. Fitted
 at 48 kHz only; the moving comb at guitar level is unvalidated. Not heard yet.
+
+## A blind test (2026-11-11)
+
+`../mystery/2026-11-11-mystery` (`../mystery/README.md`), in no fit: Standard, aimed at Manual 1:30,
+Res 4:00, Depth 8:00, Rate 10:30. Read: Standard, Manual 1:50 (the comb's delay 1.04–1.10 ms), Res
+4:30–5:00 (about 85 % a pass, from peaks +18 dB and notches −9 dB), Rate 10:45 (a sweep every 4.6 s),
+Depth 7:05–7:15: the delay swung only 0.06 ms, where the straight line from 7:00 (none) to 9:00 (1.1 ms)
+gives 0.55 at 8:00. Depth was never measured between 7:00 and 9:00; the Flanger's Depth is in real
+units, so this touches only the conversion of old presets. The model was not rendered against this
+session.

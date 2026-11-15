@@ -11,9 +11,11 @@
 namespace namx
 {
 
-// Phaser: a model of a Boss PH-3 Phase Shifter's seven modes (Ph3Phaser.h). Depth is the
-// pedal's Depth (nothing in Rise and Fall), Feedback its Res (90 % = fully clockwise), Rate in
-// Hz down to Stop (the sweep frozen where it is). Stereo runs the right channel's LFO half a
+// Phaser: a model of a Boss PH-3 Phase Shifter's seven modes (Ph3Phaser.h). Depth is the share
+// of the sweep's travel, 0–100 % over the pedal's Depth (in Rise and Fall: how deep the notches
+// are and how loud, along the pedal's path), Feedback the loop's gain per pass in % (the pedal's
+// Res fully clockwise is 66–74 %, by mode), Rate in Hz down to Stop (the sweep frozen where it
+// is). Stereo runs the right channel's LFO half a
 // cycle behind (the pedal itself is mono).
 class PhaserProcessor : public EffectBase
 {
@@ -73,11 +75,11 @@ protected:
 
 private:
     atomic<float> rate_hz{0.4f};
-    atomic<float> depth_pct{50.0f};
+    atomic<float> depth_pct{48.0f};
     atomic<float> feedback_pct{0.0f};
     atomic<int> type{PH3_4_STAGE};
 
-    float lfo_phase{0.0f};
+    double lfo_phase{0.0}; // a float's steps near 1 would cost a slow sweep some of its rate
 
     // r is null for mono; with stereo_lfo the right channel's LFO runs 180° behind.
     void render(float* l, float* r, size_t nframes, bool stereo_lfo);
@@ -101,8 +103,8 @@ private:
     static constexpr size_t CONTROL = 16;
 
     void type_edge(int current_type);
-    void control(const ph3::Voicing& v, int mode, size_t voice_count, float offset, size_t samples,
-                 float rate);
+    void control(int mode, size_t voice_count, float offset, size_t samples, float rate,
+                 float depth);
 };
 
 } // namespace namx

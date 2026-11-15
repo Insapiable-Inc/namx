@@ -337,7 +337,6 @@ private:
     KnobWidget* knob_comp_thresh = nullptr;
     KnobWidget* knob_comp_release = nullptr;
     KnobWidget* knob_comp_makeup = nullptr;
-    KnobWidget* knob_comp_type = nullptr;
     KnobWidget* knob_comp_cs3_tone = nullptr;
 
     ToggleSwitch* sw_wah_enable = nullptr;
@@ -348,6 +347,7 @@ private:
     KnobWidget* knob_wah_aw3_decay = nullptr;
 
     ToggleSwitch* sw_flanger_enable = nullptr;
+    ToggleSwitch* sw_flanger_stereo = nullptr;
     KnobWidget* knob_fl_rate = nullptr;
     KnobWidget* knob_fl_depth = nullptr;
     KnobWidget* knob_fl_feedback = nullptr;
@@ -367,6 +367,7 @@ private:
     ToggleSwitch* sw_rotary_enable = nullptr;
     ToggleSwitch* sw_rotary_stereo = nullptr;
     ToggleSwitch* sw_rotary_fast = nullptr;
+    KnobWidget* knob_rotary_type = nullptr;
     KnobWidget* knob_ch_rate = nullptr;
     KnobWidget* knob_ch_depth = nullptr;
     KnobWidget* knob_ch_mix = nullptr;
@@ -397,12 +398,6 @@ private:
     ToggleSwitch* sw_transpose_reverse = nullptr;
     ToggleSwitch* sw_transpose_continuous = nullptr;
     KnobWidget* knob_transpose_semis = nullptr;
-    ToggleSwitch* sw_octave_enable = nullptr;
-    KnobWidget* knob_octave_down2 = nullptr;
-    KnobWidget* knob_octave_direct = nullptr;
-    KnobWidget* knob_octave_down = nullptr;
-    KnobWidget* knob_octave_up = nullptr;
-    KnobWidget* knob_octave_mode = nullptr;
     ToggleSwitch* sw_drive_enable = nullptr;
     KnobWidget* knob_nam_input = nullptr;
     KnobWidget* knob_nam_output = nullptr;

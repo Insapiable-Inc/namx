@@ -11,9 +11,9 @@
 namespace namx
 {
 
-// Equalizer: a model of a Boss GE-7 Equalizer (Ge7Eq.h) — its seven sliders and Level on the
-// pedal's printed scale (−15…+15) — then a Low Cut and a High Cut (2nd-order Butterworth,
-// Audio EQ Cookbook; 20 Hz / 20 kHz = off).
+// Equalizer: a model of a Boss GE-7 Equalizer (Ge7Eq.h) — its seven bands and Level in dB
+// (−15…+15), each band's frequency movable an octave either way — then a Low Cut and a High
+// Cut (2nd-order Butterworth, Audio EQ Cookbook; 20 Hz / 20 kHz = off).
 // Lock-free: the GUI only stores the settings in atomics and bumps a version; the audio
 // thread owns every filter (coefficients and state) and recomputes the coefficients at the
 // top of the next block — no mutex, no skipped blocks, no shared filter state (code review
@@ -35,8 +35,10 @@ public:
     void sync_right_channel() override;
 
     void set_cut(Cut c, double hz);
-    // The sliders: 0–6 the bands (100 Hz … 6.4 kHz), 7 Level; the printed scale.
-    void set_slider(size_t slider, double mark);
+    // The sliders: 0–6 the bands (91 Hz … 3.3 kHz, then the shelf), 7 Level; dB.
+    void set_slider(size_t slider, double db);
+    // A band's frequency (ge7::BAND_HZ by default, an octave either way).
+    void set_frequency(size_t band, double hz);
 
 protected:
     void on_sample_rate_changed(double sr) override;
@@ -76,6 +78,7 @@ private:
     // Written by the GUI (any order), read by the audio thread after `version`.
     array<atomic<double>, CUTS> cut_hz{};
     array<atomic<double>, ge7::SLIDER_COUNT> slider{};
+    array<atomic<double>, ge7::BAND_COUNT> frequency{};
     atomic<unsigned> version{1}; // bumped after every write
     atomic<bool> reset_pending{false};
 

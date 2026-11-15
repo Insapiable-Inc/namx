@@ -28,6 +28,14 @@ collection of Boss pedals. Done so far: the TR-2 tremolo, the DD-8 delay, the CE
 | `fit_rv6_decay.py` | Fits the RV-6 tails' finer shape (`Rv6Reverb.h`'s DECAYS block: a second, slower tank under the first, the tank's own low and high RT ratios and a broad band of its own) for Room, Hall and Modulate by simulation (Plate keeps one tank): the octave bands' Schroeder curves (125 Hz–4 kHz, the pedal's noise taken off) after the measured start, at every Time position the sweeps have, against NAM-X through `render_rv6` (`decay.*=` overrides); `--held` adds the held notes' decay (from the IRs) to the targets; the plucks' notes reported; `--write`, `--evaluate`, `--report` |
 | `render_rv6.cpp` | One RV-6 mode through `rv6::Engine` offline, the dry plus Outputs A and B, Shimmer's shape and voicing overridable (`name=value`), for `fit_rv6_shimmer.py`; build command in its header |
 | `fit_rv6_shimmer.py` | Fits the RV-6 Shimmer (the SHIMMER block and its VOICINGS entry) by simulation: renders the Shimmer session's played files through `render_rv6`, measures them with `analyze_rv6.py`'s own line code against the pedal's (steady levels, decays, the 82 Hz pluck, the chord's and the fifth's lines, third-octave spectra held and in the tail, the octaves' spread), one fit per shifter grain (or block) and forward delay; `--write`, `--report`, `--figure`, `--evaluate` |
+| `fit_rt2.py` | The RT-2 Rotary Ensemble: from the isolated session's takes (each rotor alone, clean), the paths (each output's direct path tracked per angle bin, the room's reflections by a ridge search, the drum's V), their filters (multi-input least squares over angle components, ridge, low rank) and `--write` → `src/dsp/Rt2RotaryData.h`; `check MODE` scores the exported model |
+| `render_rt2.cpp` | The RT-2 engine (`rt2::Engine`) offline from a capture's played signal, the rotors started where the capture's were; build command in its header |
+| `rt2/` | The RT-2 study's analyses (run from the repository root; most render with `build-rt2/bin/render_rt2`): `reamp_ab.py` the reamps against the model (tone per output, level, stereo; WAV pairs in the session's `ab/`), `session1_modes.py` the first session's takes against it, `check_engine.py` the C++ engine against the Python model and the pedal, `balance_modes.py` each rotor alone against both (the Balance offsets), `rotor_rates.py` the noise takes' rotor rates, `drive_harmonics.py` + `drive_fit.py` the Drive's clipper from the 441 Hz steps |
+| `scorecard.py` | The one comparison of a model with its pedal, the same for every pedal (see Focused reamps): third-octave bands in 50 ms windows over the floor, the waveform's residual, the pedal against itself as the floor |
+| `ab.py` | Listening pairs for the focused reamps (GE-7, TR-2, DD-8): per guitar take, the pedal's recording and NAM-X's model rendered from the same played signal, as `<take>.pedal.wav` / `<take>.model.wav` in the session's `ab/` (git-ignored); one gain per pair; the TR-2's LFO placed on the pedal's, its probe tone notched out |
+| `render_dd8.cpp`, `dd8/` | The Delay (`DelayProcessor`, mono) offline at a take's mode, measured delay and the pedal's Level and Feedback positions; `dd8/focused.py` the marker's first repeat, the decay per repeat and the scorecard per take, `dd8/repeats.py` each stab's first three repeats per band, pedal against model, `dd8/stereo.py` the pedal's two outputs against NAM-X's Stereo (the renderer's fifth argument: R Time) |
+| `render_tr2.cpp`, `tr2/` | The Tremolo (`TremoloProcessor`) offline; `tr2/focused.py` reads the pedal's gain cycle from the probe, compares it with itself under guitar and with the model's, and scores the guitar takes with the model's LFO placed on the pedal's; `tr2/knobs.py` fits Depth and Wave per setting |
+| `render_ge7.cpp`, `ge7/` | The Equalizer (`EQProcessor`) offline at a capture's printed marks; `ge7/focused.py` scores a GE-7 focused session with the scorecard, `ge7/sliders.py` fits the slider positions per setting (how much of an error is the hand on the sliders) |
 | `plans/*.json` | One plan per pedal: the takes, their knob settings and signals |
 
 Needs Python with numpy, scipy, soundfile and matplotlib, plus the JACK client for Python
@@ -174,18 +182,251 @@ headroom (and an analog LFO's speed) between takes. The TR-2 session ran on a ba
 
 ### Reamp takes (guitar DI)
 
-For a by-ear A/B between a pedal and NAM-X's type of it, every pedal gets the same real
-guitar: `capture.py di SESSION captures/di/phrases.wav --seconds 45 --note "..."` records
-the guitar through the bypassed pedal (as it reaches a pedal's input), scaled so 1.0 is
-the rig's reference, and a `"file"` signal plays it back into each pedal exactly as hard as
-it was played. The plans `*-reamp.json` (and the reamp half of `cs-3-followup.json`,
-`bf-3-followup.json`) use `captures/di/phrases.wav`. The WAV is git-ignored like every
-capture (back it up: the A/B needs this very file); its `.json` is committed.
+For a by-ear A/B between a pedal and NAM-X's model of it, and for checking a model against
+real playing, every pedal gets the same guitar: **the DI dataset**, nine short files in
+`captures/di/`, recorded once (2026-11-07 on) and played into each pedal exactly as hard as
+they were played. `capture.py di SESSION captures/di/NAME.wav --seconds N --note "..."`
+records the guitar through a bypassed pedal (as it reaches a pedal's input), scaled so 1.0
+is the rig's reference. The WAVs are git-ignored like every capture — **back them up**: every
+A/B needs these very files; their `.json` are committed.
 
-What to play, ~40 s, the bridge humbucker as in the calibration: a palm-muted riff (~8 s),
-chords strummed and let ring out (~8 s), a single-note line (~8 s), short staccato chops,
-one note held until it dies, then ~4 s of the guitar untouched (its hum and hiss, for the
-NS-2). Start after a second of silence.
+| File | Seconds | What to play (bridge humbucker unless said, as in the calibration) |
+|---|---|---|
+| `noise` | 10 | guitar volume up, hands off the strings: its hum and hiss (the gate) |
+| `notes` | 90 | each string, low to high: open, 5th, 7th, 12th fret, picked medium, each left to ring ~3 s |
+| `dynamics` | 40 | one note in three registers (low E 3rd fret, D 7th, high E 12th), picked very soft to very hard in six steps, ~2 s apart |
+| `chords` | 60 | open chords (E, A, D, G, C, Em) strummed and let ring ~4 s each, then the same arpeggiated |
+| `chugs` | 25 | an E5 power chord: palm-muted 8th-note chugs for two bars, one open hit, silence; repeat |
+| `funk` | 25 | 16th-note strumming on one chord, mostly muted scratches |
+| `stabs` | 25 | one short chord stab on each bar's first click, muted at once; silence for the rest |
+| `lead` | 60 | a lead line across the neck; end on a held note |
+| `neck` | 40 | the neck pickup: the six open chords strummed, one every 4 clicks |
+
+`tools/capture/reamp.py di` walks through them in this order, saying what to play before each (with a
+click in the headphones); after each recording, and for one already recorded, Enter keeps it and r
+records it again. Every recording is saved as it ends: a run stopped with Ctrl+C resumes. Each recording starts on Enter; start playing after a second of
+silence.
+
+`tools/capture/reamp.py PEDAL` then plays the dataset into a pedal: it creates the day's
+session (`captures/boss/PEDAL/DATE-reamp`, ports and calibration from the rig, Output B
+recorded for the stereo pedals: CE-5, RV-6, RT-2) and runs `plans/PEDAL-reamp.json`: a bypass
+reference, the main setting with every segment, then 2–5 extra settings with the segments
+that show them (11–19 min of audio a pedal). Plans for the twelve pedals with a NAM-X model,
+generated together so they share one layout. The main setting's first take is music (the noise
+comes last), so a check on it can catch a wrong setting before the rest of the run: the RT-2's
+plan sets `outputs_differ`, and `run` flags a take with the effect on whose Outputs A and B come
+out the same.
+
+### Focused reamps (2026-11-09 on)
+
+The plain reamps say *that* a model is off, not *which part*: every model here was fitted and
+checked on test signals (sweeps, steps, plucks), and the first guitar through the NS-2, the RT-2
+and the RV-6's Shimmer showed errors those fits had hidden. A focused reamp is a short session of
+guitar excerpts arranged so each take shows one thing, scored the same way for every pedal. The
+user's rule (2026-11-09): which pedal needs work is decided by these numbers, not by ear.
+
+`tools/capture/reamp.py PEDAL --plan focused` runs `plans/PEDAL-focused.json` into the session
+`DATE-focused` (`--session NAME` for another folder, e.g. a redo). What a plan is made of:
+
+- **Excerpts** of the DI dataset, 10–25 s (`"start"`, `"seconds"` on a file signal): chords 0–25 s
+  (strummed: the widest spectrum, sustained), funk 0–12 s (the dataset's hottest peaks), chugs
+  0–10 s (the low strings), lead 2–22 s.
+- **A level ladder** (`"level_db"`: −24 / −12 / 0): what scales with the level is linear, what
+  doesn't is a clip, a threshold or a detector.
+- **The same take twice**: the pedal against itself, the floor under which a model's error can't
+  be told from the pedal's own.
+- **Held-out takes** (the lead excerpts): never used in a fit, only for the final number.
+- **A probe** for pedals whose gain or sweep runs free or follows the playing (`"probe": {"freq":
+  9000, "level_db": -30}` on a file signal: a steady sine under the guitar, at that level re the
+  reference whatever the file's own level): the pedal's gain is read from it at every moment,
+  guitar or not, also where a note has died into the noise. Each setting gets the probe alone
+  too. Where a pedal has a detector, one probe-only take must show it ignores the probe.
+
+**The scorecard** (`scorecard.py`): pedal and model through one causal third-octave bank
+(80 Hz–10 kHz), the level per band in 50 ms windows compared wherever either side is 12 dB over
+the rig's floor in that band; `d` = model − pedal in dB. Reported per take: `rms` (the headline),
+`p95`, `level` (one gain off), `tone` per band (a filter off), `residual` (the waveform's error
+after sub-sample alignment; time-invariant pedals only). `scorecard.load` undoes the one-sample
+slips PipeWire makes in the middle of about one take in six (found on the loopback channel; the
+sidecar it returns lists them under `slips`): a slip in the bypass take made the chain's estimate
+1.6 dB low at 9 kHz before that. The model's render goes through the bypass take's chain (a
+512-tap FIR) first. Each pedal needs an offline render of NAM-X's own processor (`render_*.cpp`)
+and a small script that feeds the scorecard (`ge7/focused.py` is the pattern).
+
+**Before a session**: the pedal on its **adapter** (the GE-7's first focused session ran on a
+battery by mistake: its ceiling sat 1.7 dB lower); the interface on the capture profile; the take
+count said out loud. **After**: the interface restored, the takes checked (xruns, slips), the
+scores, the sidecars committed on `captures/reamps`, then merged into `pedals/all`.
+
+**The order** (the user: easiest to hardest) and where each stands, 2026-11-09:
+
+| Pedal | Focused session | Result |
+|---|---|---|
+| GE-7 | done: `2026-11-09-focused` (battery, 8.45 V), `2026-11-09-focused-psu` (adapter, 9.33 V) | the linear model at the pedal's own floor on guitar (0.1–0.3 dB rms with the slider positions fitted, the pedal twice 0.14–0.17; hand-set sliders alone cost 0.3–1.1 dB). The Equalizer's controls then became ours (dB, ±15 on every band, movable frequencies) and its clip was removed (on guitar the pedal's ceiling sits at +2.2 to +2.6 / −3.0 dB re the guitar's peak, 1.7 dB lower on the battery); frozen (the GE-7 study, The controls, has the formulas) |
+| TR-2 | done: `2026-11-09-focused` (adapter; the probe) | the gain doesn't depend on what is played (each guitar take's gain cycle within 0.0006 of full gain of the probe-alone one), so the test-tone fit carries over whole; the model's cycle 0.007–0.031 rms of full gain from the pedal's (the study's own fit: median 0.013), worst on the square settings' edges; the knobs within 1 % of the plan; guitar bands 0.16–0.38 dB rms but for the square settings (0.8–2.6). Frozen, nothing changed (the TR-2 study, On guitar). A tone-only session on the square settings (`2026-11-09-edges`) then found the model's largest error — Wave up with Depth down: it dips to silence where the pedal stops at 0.34 — and a Wave top that falls with the rate; the refit fixes both without touching Wave 12:00 and below (the study, The square settings). In NAM-X since the same day, with Depth and Wave as plain curves over the pedal's range; frozen in that state |
+| DD-8 | done: `2026-11-09-focused` (16 takes, the adapter, Output A, the CARRYOVER switch on; no xruns, no slips), analysed 2026-11-10 (`render_dd8.cpp`, `dd8/focused.py`, `dd8/repeats.py`) | Standard, Warm and Mod: the repeats' tone right within 0.5 dB, their level 1.1–1.9 dB hot (mostly the hand on the steep Level knob), the decay within 0.35 dB per repeat, the clip's effect on the tone reproduced within 0.8 dB. **Analog**: the pedal's loop loses bass every pass and has a hump at 1.6 kHz the model lacks — at Feedback 3:00 the pedal rings on in the mids (−0.25 dB per repeat at 1.6 kHz) where the model fades evenly (−1.4). **Tape**: its band is inside the loop and narrower than the model's (+5 dB of bass and +4 dB of treble too much on the first repeat, more on each one). Nothing changed: a refit is the user's call (the DD-8 study, On guitar). The two Feedback 3:00 takes were still ringing when their 10 s tails ended (Standard 45 dB over the floor, Analog 57): the decay per repeat is all there, the very end isn't. The marker chirp went through the pedal and its repeats land on every take (the model's render gets them too: the scores stand): **delay and reverb plans need `marker_to_pedal: false`**. Stereo, a first look 2026-11-10 (`2026-11-10-stereo`, `-stereo-input-b`): fed through INPUT A it is a ping-pong in every mode (odd repeats on A, even on B, equal in pairs, the Feedback once per pair: one loop 2T long); fed through INPUT B alone, a wet/dry split (the DD-8 study, Stereo) |
+| CE-5 | done: `2026-11-10-focused` (both outputs: the chorus alone on A, the dry on B; 28 takes) and `2026-11-10-focused-mono` (the same takes, Output A alone); `render_ce5.cpp`, `ce5/focused.py`, `ce5/tone.py` | the probe (8 kHz) reads the sweep to under a microsecond: it doesn't depend on the playing, and its shape has a corner at the bottom too (the model rounded it: 50–93 µs rms off; a new law: 4–7). The wet clip sits after the Low and High filters; the chorus-alone output is flat to 8 kHz (the model 1–5 dB dark from 5 kHz). A candidate with all of it: the chorus alone cancels against the pedal's to −28 to −31 dB on moving takes (was −7 to −13), bands within 0.1–0.3 dB rms (were 0.7–1.5). In NAM-X since the same day (the user approved it on the plots; the CE-5 study, On guitar) |
+| BF-3 | recorded and analysed 2026-11-10: `2026-11-10-focused` (33 takes, both outputs); `render_bf3.cpp`, `bf3/focused.py` | Output B is the same flanger an eighth of a cycle ahead (the pedal's stereo). With the delay standing still Standard (refit) cancels against the pedal's whole output to −32 to −35 dB where Standard reaches −8 to −14 (its bass 3–6 dB off): the refit is the pedal. The sweep's law holds with new numbers; moving takes −16 to −31 dB (were −6 to −13), limited by 30–75 µs of sweep shape. Ultra is −11 to −13 dB: open. In NAM-X since the same day: the refit is Standard, the sweep's numbers, a Stereo switch (the pedal's), the knobs in real units (preset version 7). Ultra turned out to be two of Standard's flangers in series (d/2, then d, a Res loop in each): −23 to −26 dB standing, about −20 moving, where the three-tap model reached −11 to −13 (the BF-3 study, On guitar) |
+| PH-3 | recorded and half analysed 2026-11-10: `2026-11-10-focused` (38 takes, every mode; tone takes: nine sines together, the phaser's response at each at every moment); `render_ph3.cpp`, `ph3/focused.py`, `ph3/stages.py` | The Stage modes are chains of identical first-order all-pass stages on one sweeping corner (4: four; 8: six and two parked at 4.35 kHz; 10: six and four parked at 7.65 kHz; 12: six, run twice); Depth only shrinks the LFO's travel. A candidate on that structure follows the pedal's tones over the whole cycle within 0.4–1.3 dB with Res off (was 2–8.4). Res on 4 and 8 Stage, Step, Rise/Fall, the guitar takes: open (the PH-3 study) **2026-11-11:** two more sessions. `2026-11-10-res4` (17 takes: the sweep stopped at five corners, Res 7:00, 12:00, 5:00 at each; `ph3/res4.py`): what Res adds in 4 Stage follows the corner, the loop is the plain one (k 0.78 at 5:00), plus two more sweeping orders that no single network fits: 4 Stage Res is left as it is (the user: closed). `2026-11-11-rise` (9 takes): Depth is not dead in Rise and Fall: it sets the mix (deep notches at bypass level fully up, shallow and 5.6 dB louder at 7:00); now in the Phaser, 100 % unchanged. Step's tone takes don't fold on the cycle: not scored. |
+| CS-3, AW-3 | not planned yet | the probe reads the gain / the filter under playing |
+| RV-6 | not planned yet | |
+| NS-2 | not planned yet | the known gap: under the threshold (1.9–4.3 dB rms on the worst plain-reamp takes); a candidate control law waits to be heard (the NS-2 handoff) |
+| RT-2 | not planned yet | the known gap: Mode III's Drive, 7–17 dB short at 3–5 kHz on guitar: a level ladder |
+| OC-5 | dropped (the user, 2026-11-09); the Octave effect removed from NAM-X 2026-11-10 | |
+
+**Knob curves** (the user, 2026-11-04 and again 2026-11-09 — the rule for every pedal): we are
+learning the pedal's set of sounds, not its pots. A NAM-X knob is a plain linear or log curve
+whose two ends are the pedal's; every sound the pedal makes in between must be reachable, and
+where on the travel it sits doesn't matter (the pedal's sound at 9:00 may sit at 9:27 on ours).
+A knob that sets one quantity gets the plain curve in that quantity (the Tremolo's Wave: log in
+its squareness; the Equalizer's gains: dB); a knob that moves several together walks the pedal's
+own path through them at an even pace (the Tremolo's Depth: linear in D, the top level along the
+pedal's T-against-D). Consequences: a capture plan doesn't need exact angles between the stops
+("somewhere between 3:00 and 5:00" is a whole take: it only has to be reproducible by some knob
+value); the positions set by eye stop being errors; each model keeps a `…_from_pedal` conversion
+for captures and for settings saved on the old scale; tooltips don't quote clock positions for
+such knobs. `KNOBS.md` (branch `docs/knob-curves`) lists the knobs still on pedal positions.
+
+**Where we stopped, 2026-11-11**: the GE-7, the TR-2 and the DD-8 are done and approved by the
+user (their sound is frozen: no change without asking). Everything is on `captures/reamps`
+(8e22eaf) and merged into `pedals/all` (2b85e69); `build-release/namx` is that build; nothing is
+pushed. The Octave effect is out of NAM-X (the OC-5 study stays as a record). Presets are
+version 4. The CE-5 followed on 2026-11-10 (see the table: recorded, analysed, the Chorus refitted, its knobs in plain units and its stereo our own; the user: done — its sound is frozen too). The BF-3 followed the same day (the table) and the user signed the Flanger off: frozen as well. **Next pedal: the PH-3** (no focused plan written yet; the probe from the start, both outputs recorded).
+
+**Where we stopped, 2026-11-12 (after the AW-3, the blind tests and the PH-3's Res session):**
+- **AW-3:** the detector refitted on guitar, the control capped just over the top, validated on a blind
+  session kept out of every fit; merged into `pedals/all`, `build-release/namx` is that build. Left: its
+  knobs in real units (preset version 10), a listen; Down's cap is assumed.
+- **Blind tests** (`captures/boss/mystery/README.md`; `plans/mystery-reamp.json`, `reamp.py mystery
+  --session NAME`): the user sets a pedal and tells nothing; ten general takes; kept as validation.
+  Pedal right 7 of 7, mode 6 of 7. They found: the DD-8 holds in all five modes on guitar (done), the
+  BF-3's Depth unmeasured under 9:00, the RV-6's Tone in Room, the RT-2's Drive in Mode III, and the
+  PH-3's Rise and Fall.
+- **PH-3 Res session** (`captures/boss/ph-3/README.md` → Rise and Fall again): Rise and Fall are 8–10 dB
+  from the pedal over the cycle even with Res down; the pedal's structure there is read (two passes, a
+  loop each, the dry outside) but not modelled. **Next for it:** each pass's terms per tone, filters to
+  match, then the engine. The Phaser is unchanged.
+- **PH-3 Rise and Fall, 2026-11-13** (no takes; the study → Rise and Fall, read a third time): the wet is
+  shifted in frequency (one-sided at every tone), in **three** stages in series, each shifter fed a band
+  (the whole range; about 170 Hz – 3.3 kHz; a narrow one about 1 kHz) and the rest passing straight; the
+  loops' phase is a straight line in log frequency (−190° an octave). Read from October's noise takes at
+  every frequency (`ph3/noise.py`) and from the tones (`ph3/orders.py`). No model yet; every form that
+  carried one loop gain across the Res ladder per tone failed (listed in the study). **Next for it:** the
+  engine (one all-pass pair in quadrature, an oscillator, three stages with band filters and loops), or
+  first four 60 s noise takes in Rise (Rate 9:00, Depth 5:00, Res 7:00, 12:00, 3:00, 5:00) that would
+  give every stage's band and loop directly.
+  **2026-11-14:** those takes were recorded (`2026-11-14-noise`); no single loop law carries the Res
+  ladder (2–4 dB even with every term free per frequency). The user closed it: Rise and Fall stay as
+  they are. Next is the Wah's knobs.
+- **Then:** the Wah's knobs in real units, the RV-6's focused session. Chorus, Tremolo and EQ get no
+  blind test (the user: nearly perfect). Nothing pushed; everything on `captures/reamps`.
+
+Lessons of these two days:
+- **Hold a session back.** A model fitted to everything recorded looks fixed; the AW-3's return was
+  "fixed" on jumps at one Sens and failed at another. A blind session the fit never saw says so.
+- **Check a refit against every earlier session**, not the ones at hand (the AW-3's first refit was a
+  third too fast on October's jumps).
+- **Group takes by knob setting** and move only the mode switch inside a group, in the switch's own
+  order, back and forth: the same angles in every mode, and one calibrating mode in the group measures
+  what an in-between angle really gave. Many short takes are less tiring than a few long ones; a
+  hundred-odd is still a lot.
+- **Test a structure before fitting it.** With one feedback loop 1/H is linear in its gain: three
+  responses at three gains are linearly dependent (8 Stage: to 0.05 %), whatever is in the loop. A
+  swept effect's gain at one tone is periodic in the sweep: its Fourier series over the cycle and the
+  recurrence it obeys give the loops' number and gains directly (`ph3/cycle.py`). Whole-structure
+  least-squares fits started from guesses found nothing in a dozen tries.
+- **Keep the phase:** the pedal channel over the loopback channel, take by take, is free of latency and
+  of the recording's slips.
+- **Score the scorer** on a mode known to be right before believing a bad number (`ph3/baseline.py`:
+  8 Stage 1.2 dB, Rise 8.9).
+- **White noise reads a moving effect at every frequency at once:** short-time cross-spectra against the
+  loopback, projected on the sweep's harmonics (`ph3/noise.py`). Nine tones could not place three stages'
+  bands in two sessions; a 60 s noise take from October did in an hour. Look for the take that answers
+  the question among those already recorded before fitting forms to too few points.
+- **Count the orders before naming a structure** (`ph3/orders.py`): the series over the cycle fitted
+  with ratios of polynomials of several degrees says how many stages and loops there are; "two passes"
+  was one stage short and every form built on it failed.
+- **Never read a delay from a click**, nor a reverb's start from a take's first click (the marker's
+  tail). A stored setting nobody can see (the RT-2's Balance) can sit wrong for days: check it by sound.
+
+**Where we stopped, 2026-11-11 (the PH-3):** the Stage modes are on the pedal's measured
+structure, Res is closer on 8 Stage, 4 Stage Res is closed as it is (three attempts; the user:
+other phaser types are there), Depth works in Rise and Fall. All of it is merged into
+`pedals/all` and `build-release/namx` is that build; nothing is pushed. **Waiting for the user:**
+a listen to the Phaser (every mode; Rise and Fall with Depth turned down; Step, which runs on
+the refitted 8 Stage). **Done since:** the Phaser's knobs in real units (Depth 0–100 % = the share of the
+travel, Feedback = the loop's gain per pass, 0–75 %, the same in every mode) with preset
+version 8; the sound at a pedal position is unchanged (the golden test's entries didn't
+move). **The AW-3, 2026-11-11** (`captures/boss/aw-3/README.md` → On guitar): the filter's place over time read on five quiet tones between hits and on the guitar's own spectrum while it plays; the model's detector, fitted in October on noise alone, moved the filter up to an octave too little on a guitar; refitted to both. Lesson: a detector fitted on noise says little about a guitar — fit it on what will be played, and keep the noise as a check. For a resonant filter the waveform residual is useless (a few percent of frequency turns the phase): the track is the measure. Knobs in real units not done yet. **The CS-3, 2026-11-11** (two sessions, `captures/boss/cs-3/README.md` → On guitar):
+the gain over time read on the guitar and on a probe under the threshold; the recovery heads
+for a fixed level whatever Sustain is, Sustain 5:00 has 2.9 dB more gain, the most gain rises
+with a faster release; the refit with those is the Compressor (the first type and the Type knob
+gone, Release = the recovery's time scale, preset version 9). Lessons: a probe under the
+threshold reads a compressor's recovery to 0.01 dB; when the knob in NAM-X is in real units, a
+take that measures its own value (here T) makes the pedal's knob angle irrelevant; say how
+sure each claim is before proposing a fix (an offset that follows where the Level was matched
+is not a model error). **Waiting for the user:** a listen to the Phaser and the Compressor
+(the guitar's battery is dead). **Then:** the AW-3's focused plan. Lessons
+of the day: a sweep take must be aligned by its loopback to a fraction of a sample before any
+complex fit (whole-sample latencies cost 10-50 %); a tone's response over the cycle drawn in
+the complex plane (a circle: centre = the steady part, radius = the moving part) reads a mix
+law at a glance; say in the plan what differs between takes that look alike.
+
+What the DD-8 ended as, in short (the study: `captures/boss/dd-8/README.md`): one hard clip for
+all modes on each repeat after the mode's tone and gain; the line's own limit (Analog's a soft
+saturation); the feedback path 16 samples late per pass; Tape's wow a staircase of pitch on a
+0.186 s clock; Analog's and Tape's loops and Standard's and Warm's tone refitted through a wide
+window; Feedback = gain per round at the loop's loudest frequency, 0–100 % (100 holds, nothing
+grows), Level in dB (−30 Off … +6, default −12 at the centre), both the same in every mode; no
+Low/High Cut.
+
+**How to compare a model with its pedal** (what the DD-8 took two long days to arrive at: start
+here on the next pedal):
+
+1. **The effect alone**: subtract the dry (the played signal through the bypass take's chain,
+   `scorecard.chain_filter` / `through`) from the pedal's output and from the model's, and
+   compare those. Whole-output band levels hide the effect under the dry.
+2. **Waveform against waveform, and plot it, from the first pass**: the residual (model − pedal re
+   the pedal, dB) and a picture (envelopes, level per third octave and 20 ms, the difference
+   map, the two waveforms overlaid at a few moments: `dd8/loop.py --plot`, `ab_plot.py`). A
+   table of band levels matched within 1 dB while the timing was 17 samples a pass off.
+3. **Timing to a fraction of a sample**: each arrival against the dry and against the one
+   before it (cross-correlation, 8–16× oversampled). One sample is 8–10 dB of residual; slide
+   the model by the fraction of a sample the pedal is off before reading a residual.
+4. **Tone through a long window** (170 ms or more): a 21 ms window read every mode's lows 1 dB
+   or more high.
+5. **Anything nonlinear: a ladder** of short bursts from under to over the limit, at two
+   frequencies (one whose harmonics pass the effect's filters), with what follows each burst
+   in silence. It showed where the clip sits and that one clip serves every mode.
+6. **Anything that moves: a probe tone** under the guitar (−30 dB, above the guitar's band); its
+   phase on the effect's output is the delay moment by moment. It gave Mod's sweep to 17 µs and
+   Tape's staircase.
+7. **A knob that several takes share is set once and left**; a knob set by eye is matched to
+   what the pedal did (level, fade) before comparing: "apples to apples" (the user). Listening
+   pairs (`ab.py`, `dd8/loop.py --ab`) are rendered that way.
+8. **Per-pass or per-cycle quantities from long tails**, band by band: 0.01 dB precision.
+9. Plans for anything with a tail: `marker_to_pedal: false` on test signals (on guitar takes
+   the marker's repeats turned out to be a useful probe). The slip finder in `scorecard.load`
+   misreads takes with a steady tone (probe, sweep): load those as recorded (`dd8/loop.load`).
+10. When the user hears a difference the numbers don't show: look at the files they heard, and
+    plot them, before proposing a cause.
+
+**Open, for whenever** (none asked for now): the Delay's Feedback up to 110 % (the pedal's
+self-oscillation; the user: maybe later, not now), a headroom trim for its clip and a Dry
+switch (offered, not requested), its stereo at high level (the pedal's second pair isn't louder
+than Feedback allows; needs a two-output session), Analog's attack (5–8 dB short of the
+pedal's harmonics above 4 kHz; the 300 Hz ladders are the data), the pedal clears its line on
+a mode change (NAM-X keeps the repeats; the user hasn't chosen). Older: the NS-2 candidate's
+listening triples, the BF-3 and CS-3 "(refit)" types, the Equalizer's gain labels following a
+moved frequency, the TR-2's last details, the D port (none of November's changes), pushing.
+Found on the way: the Debug build's `--self-test-and-exit` aborts on an assertion in
+`KnobWidget::set_taper` (the Flanger's or Chorus's Rate knob); the Release build passes.
+
+**Headroom clips**: the user's stance (2026-11-09) is that a pedal clipping a little over a
+guitar's peak is a limit of its 9 V hardware, not its sound. The Equalizer's is gone. The
+BF-3's output clip, the CE-5's input and wet clips, the DD-8's input clip and the OC-5's are to
+be decided as each pedal's session comes up — ask then; the CS-3's ceiling and the RT-2's Drive
+are the effect and stay.
 
 ## Sessions and file formats
 
@@ -325,3 +566,17 @@ From the CS-3:
   listing's "(changed)" marks).
 - **A compressor needs time in the signal:** 1.5 s steps settle the static curve; a
   4 s jump each way shows attack and a release of up to ~0.8 s.
+
+From the RT-2:
+
+- **A knob with two functions keeps both values, and the toggle that picks one is easy to
+  leave on the wrong side.** The reamp ran twice with the Drive Knob toggle on BALANCE, so
+  every "Drive 7:00" take was Balance 7:00: the drum alone. Give a reset its own steps in the
+  note, and have the data check it: a plan's `outputs_differ` (the text to show) makes `run`
+  flag a take with the effect on whose Outputs A and B correlate over 0.99.
+- **A take can say what it must sound like** (`expect`, see `check_expect`): within N dB per
+  octave of an earlier clean take (`like`), one octave at least N dB under another (`below`:
+  a rotor alone), the outputs the same (`same`), plus a `hint`. The follow-up's isolated-rotor
+  takes ran at Drive 5:00 unnoticed — the ring moved Drive at its second take, so Mode II's
+  "horn alone" was both rotors — and were recorded again with these checks
+  (`plans/rt-2-isolated.json`).

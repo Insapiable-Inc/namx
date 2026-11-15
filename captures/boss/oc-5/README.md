@@ -1,5 +1,10 @@
 # Boss OC-5 Octave
 
+**Removed from NAM-X on 2026-11-10** (the user: a failed experiment): the Octave effect built
+from this study (`OctaveProcessor`, effect ID `octave`) is gone from the app; an old preset's or
+session's `octave` entries are ignored. The study and its data stay here as a record; where the
+text below says what NAM-X does, it describes the removed effect.
+
 Measured 2026-10-29 (mono, Input → Output, 9 V supply, GUITAR/BASS on GUITAR). Analysis:
 [`tools/capture/analyze_oc5.py`](../../../tools/capture/analyze_oc5.py) →
 [`2026-10-29/fit/oc-5.json`](2026-10-29/fit/oc-5.json) and the figure below. Levels are in

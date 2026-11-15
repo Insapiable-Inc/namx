@@ -10,30 +10,31 @@
 namespace namx
 {
 
-// The Boss CS-3 Compression Sustainer, fitted to captures of a real one (2026-10-27; the
-// study and its data are in captures/boss/cs-3/README.md, tools/capture/analyze_cs3.py
-// measures them). Analog: a VCA and a peak detector.
+// The Boss CS-3 Compression Sustainer, fitted to captures of a real one (2026-10-27 to
+// 2026-11-11; the study and its data are in captures/boss/cs-3/README.md). Analog: a VCA and a
+// peak detector.
 //
-//   env   = peak detector on |x| (charges at the attack rate, discharges at the release)
+//   env   = max(|x|, its own release): charges at the attack rate; released, it relaxes in dB
+//           toward a fixed floor far below the knee and is caught again by the input on the way:
+//             env_dB → floor + (env_dB − floor) · exp(−1/(fs·T))
 //   gain  = G − (1 − SLOPE) · max(0, env + G − CEILING)       (dB; a hard knee)
 //   out   = TONE( x · gain )
 //
-// G is Sustain: the gain before the ceiling, here expressed as the input level that
-// reaches the ceiling (G = CEILING − threshold), so the Compressor's Threshold knob keeps
-// its meaning. The ceiling is the pedal's output at full Level; the Compressor's Level
-// (makeup) adds to it. The pedal's Attack knob mostly sets the release, so it's read from
-// the Compressor's Release (the gain's 63 % recovery after a loud part); its clamp-down
-// time follows from the same knob position.
+// G is Sustain: the gain before the ceiling, here expressed as the input level that reaches the
+// ceiling (G = CEILING − threshold, plus a little that follows the release: below), so the
+// Compressor's Threshold knob keeps its meaning. The ceiling is the pedal's output at full
+// Level; the Compressor's Level (makeup) adds to it. The pedal's Attack knob mostly sets the
+// release: the Compressor's Release is T, the time scale of that relaxation, over the knob's
+// span; the clamp-down time follows from the same position.
 //
-// CS-3 (refit) is the 2026-10-30 research candidate (tools/research/CS3_CROSSED_VALIDATION.html),
-// beside CS-3 for an A/B: the same attack, ceiling and tone, but the detector releases in dB,
-// relaxing toward a floor far below the knee and caught again by the input on the way:
-//   env_dB → floor + (env_dB − floor) · exp(−1/(fs·T))      while |x| < env
-//   env    = max(|x|, that)
-// One curve then explains both the long and the short recoveries the pedal shows after
-// different drops (gain within 0.04–0.23 dB rms on drops it wasn't fitted to, against
-// 0.70–1.17 dB). Known misses: at fast Attack on low notes the compressed level is ~1 dB low,
-// the low-note distortion is higher than the pedal's, and pick spikes come out ~2 dB smaller.
+// On guitar (the focused session, 2026-11-11) the gain follows the pedal's within 0.2–0.8 dB rms
+// while it plays and within 0.1–0.45 dB through the recoveries between hits, at Sustain 7:00,
+// 12:00, 5:00 and Attack 7:00, 12:00, 5:00. Until 2026-11-11 this was the "CS-3 (refit)" type
+// beside a first CS-3 whose detector released in amplitude (one time constant: recoveries
+// 0.5–5 dB off); that one is gone. Known misses: on low notes at a fast release the compressed
+// level is ~1 dB low and the distortion higher than the pedal's, pick spikes come out ~2 dB
+// small, and at Sustain 7:00 the pedal's detector answers a steady tone 1 dB sooner and a
+// chord's peaks later.
 namespace cs3
 {
 
@@ -47,28 +48,32 @@ constexpr float CEILING_DB = -14.25f;
 constexpr float SLOPE = 0.0117f;
 
 // Sustain 7:00 … 5:00 as thresholds (re REFERENCE_DBFS): the input level that reaches the
-// ceiling. The Threshold knob is clamped to this span.
-constexpr float THRESHOLD_LOW_DB = -46.83f; // Sustain 5:00
+// ceiling. The Threshold knob is clamped to this span. 5:00 is from the focused session's probe
+// (60 dB under the guitar's peak: the gain with nothing played, 2.9 dB over October's reading,
+// whose quietest step was compressed already).
+constexpr float THRESHOLD_LOW_DB = -49.73f; // Sustain 5:00
 constexpr float THRESHOLD_HIGH_DB = -14.26f; // Sustain 7:00
 
 // Knob maps at 7:00, 9:00, 12:00, 3:00, 5:00 (fraction of the rotation), linear in between.
 constexpr std::array<float, 5> KNOB_AT{0.0f, 0.2f, 0.5f, 0.8f, 1.0f};
 
-// Attack: the gain's 63 % recovery after a 30 dB drop (ms, as measured — the Release
-// knob's scale), and the detector's time constants that reproduce it (ms), calibrated by
-// rendering this model against the pedal's −30/0/−30 dB jumps (gain envelopes within
-// 0.27–0.34 dB rms; recovery within 6 ms, clamp-down within 2 ms).
-constexpr std::array<float, 5> RECOVERY_MS{458.0f, 354.0f, 124.0f, 62.0f, 44.0f};
+// Attack 7:00 … 5:00. The detector's charge time (ms; calibrated in October by rendering
+// against the pedal's −30/0/−30 dB jumps: clamp-down within 2 ms), and T, the time scale of the
+// release's dB relaxation (not the 63 % recovery, which depends on the drop): each position's
+// from four recoveries at Sustain 5:00 (the session 2026-11-11-attack: exponentials within
+// 0.02–0.06 dB, the four within 1 % of each other), log interpolation. The level it relaxes
+// toward is fixed, whatever Sustain is: after a chord the gain climbs in dB toward one
+// asymptote, 7.7 dB over the most gain Sustain 5:00 gives, and stops where Sustain puts it.
 constexpr std::array<float, 5> ATTACK_TAU_MS{1.97f, 1.82f, 1.87f, 1.68f, 1.58f};
-constexpr std::array<float, 5> RELEASE_TAU_MS{189.1f, 145.9f, 49.6f, 24.3f, 16.4f};
-
-// The refit's release: T, the time scale of the dB relaxation (not the 63 % recovery, which
-// depends on the drop) — 7:00 and 5:00 fitted, 9:00 … 3:00 from the original jumps alone,
-// unvalidated; log interpolation — and the floor it relaxes toward, in dB below the knee
-// (the input level that reaches the ceiling), fitted at 7:00 and 5:00, linear in between.
-constexpr std::array<float, 5> REFIT_RELEASE_MS{1202.63f, 920.0f, 307.0f, 144.0f, 99.82f};
-constexpr float REFIT_FLOOR_DB_SLOW = 26.84f; // Attack 7:00
-constexpr float REFIT_FLOOR_DB_FAST = 24.38f; // Attack 5:00
+constexpr float FLOOR_DB = -57.5f; // re REFERENCE_DBFS
+constexpr std::array<float, 5> RELEASE_MS{1152.0f, 870.0f, 300.0f, 142.0f, 99.5f};
+// What the Release knob meant until preset version 9: the gain's 63 % recovery after a 30 dB
+// drop, at the same positions (release_from_recovery turns a saved value into T).
+constexpr std::array<float, 5> RECOVERY_MS{458.0f, 354.0f, 124.0f, 62.0f, 44.0f};
+// The most gain there is (the gain with nothing played) rises as the release gets faster: over
+// the eight Attack positions of 2026-11-11 a straight line in log T, within 0.04 dB (1.08 dB
+// from 7:00 to 5:00). dB per e-fold of T, re Attack 12:00.
+constexpr float GAIN_DB_PER_E = 0.442f;
 
 // Tone (after the VCA, by the schematic): a 38 Hz low cut and an 18 kHz roll-off, fixed, and two low shelves (656 Hz,
 // 5.5 kHz) whose gains follow the knob — a tilt around 1 kHz (within 0.2–0.3 dB rms; refitted
@@ -101,16 +106,27 @@ inline float knob_map_log(const std::array<float, 5>& map, float fraction) {
     return std::exp(knob_map(logs, fraction));
 }
 
-// The Attack knob's position for a recovery time (log interpolation, clamped to the span).
-inline float attack_fraction(float recovery_ms) {
-    const float x = std::log(std::clamp(recovery_ms, RECOVERY_MS.back(), RECOVERY_MS.front()));
-    for (size_t i = 0; i + 1 < RECOVERY_MS.size(); ++i) {
-        const float a = std::log(RECOVERY_MS[i]), b = std::log(RECOVERY_MS[i + 1]);
+// A position on a table of times (7:00 … 5:00, falling) for a time: log interpolation,
+// clamped to the span.
+inline float time_fraction(const std::array<float, 5>& table, float ms) {
+    const float x = std::log(std::clamp(ms, table.back(), table.front()));
+    for (size_t i = 0; i + 1 < table.size(); ++i) {
+        const float a = std::log(table[i]), b = std::log(table[i + 1]);
         if (x >= b) {
             return KNOB_AT[i] + (a - x) / (a - b) * (KNOB_AT[i + 1] - KNOB_AT[i]);
         }
     }
     return 1.0f;
+}
+
+// The Attack knob's position for a Release (T, ms).
+inline float attack_fraction(float release_ms) {
+    return time_fraction(RELEASE_MS, release_ms);
+}
+
+// The Release (T, ms) at the Attack position an older preset's recovery time stood for.
+inline float release_from_recovery(float recovery_ms) {
+    return knob_map_log(RELEASE_MS, time_fraction(RECOVERY_MS, recovery_ms));
 }
 
 inline FilterChain<TONE_SECTIONS> tone_chain(float fraction) {

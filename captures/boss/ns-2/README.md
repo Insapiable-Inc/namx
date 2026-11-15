@@ -9,6 +9,7 @@ Reduction unless a take says otherwise:
 | [`2026-10-27-dynamics/`](2026-10-27-dynamics/) | notes that decay like a real string per Threshold and Decay position, light picking, a phrase, a slow staircase at three Decay positions, Decay at Threshold 5:00 |
 | [`2026-10-30-threshold-locator/`](2026-10-30-threshold-locator/) | true bypass and 2 dB steps at Threshold 3:00; partial-opening trajectories above the coherent noise estimate |
 | [`2026-10-30-history/`](2026-10-30-history/) | matched quiet/loud history at −56/−54/−44 dB, both Decay extremes, and a closing true-bypass check |
+| [`2026-11-08-reamp/`](2026-11-08-reamp/) | the guitar DI dataset through the pedal (22 takes): every segment at Threshold and Decay 12:00, then Threshold 5:00 and 3:00 with Decay 7:00, 12:00, 3:00 — NAM-X's model against it below |
 
 Same rig and playback level as the other pedals ([`tools/capture/README.md`](../../../tools/capture/README.md)).
 Plans: `tools/capture/plans/ns-2.json` (36 takes), `ns-2-dynamics.json` (25). Analysis:
@@ -42,6 +43,139 @@ contains equations, rejected parameter sets and reproducible validation results.
 No additional captures are requested.
 
 ![NS-2: staircases per Threshold, the model against the pedal](2026-10-27/fit/ns-2.svg)
+
+## The reamp against NAM-X (2026-11-08)
+
+The guitar DI dataset through the pedal and through NAM-X's own processor
+(`tools/capture/render_ns2.cpp` runs `NoiseGateProcessor` as the app does;
+`tools/capture/ns2/reamp_ab.py` compares them and writes listening pairs to `2026-11-08-reamp/ab/`).
+The gain is the output re the open path (the bypass take's chain applied to the played signal), in
+20 ms windows, every side through one 60 Hz high-pass run forward only, the rig's floor
+(−110.6 dBFS) added to the model; scored where the open path is 12 dB over the floor, away from
+level jumps and the pedal's clicks.
+
+- **Over the threshold** — most of the playing at 12:00 and 3:00 — the model is the pedal: median
+  +0.0 to +0.2 dB, 95 % of windows within 0.3 dB, in all 18 playing takes; the whole takes' energy
+  within +0.1 to +0.2 dB.
+- **Under the threshold the pedal turns down a little more.** Note tails, the lead and the hiss
+  after stabs at 12:00: a median ~2.5 dB. Dying notes at 5:00: median +0.2 dB but p95 ~5 dB — the
+  pedal starts sliding a few dB under the threshold and falls faster, the model ends a note's last
+  second 3–7 dB higher. Muted funk scratches at 3:00, Decay 7:00: ~7 dB. Per take a median 0.75 dB
+  rms (worst the 3:00 / Decay 7:00 stabs, 7.5 dB).
+- **The detector hears bass less:** a dying note starts closing 3–7 dB under the threshold at
+  110–220 Hz, 7–12 dB under at 390–660 Hz, ~9 dB at the 1 kHz staircase (5:00).
+- **The open path is flat in playing:** with the same file, on re bypass +0.55 dB at 80 Hz, +0.31 at
+  2 kHz, +0.39 at 8 kHz, +0.44 at 12.5 kHz (35 dB over the floor at 8 kHz). The model's high shelf
+  (−1.2 dB at 8 kHz, −2.5 at 12.5, from the −12 dB sweeps above) makes it 1.5 dB darker at 8 kHz and
+  3–5 dB at 12.5 kHz. Likely the sweeps' level: at −12 dB re the guitar's peak a sweep's top
+  octaves are far hotter than a guitar's, and the open path already distorts near the peak (the
+  3 kHz fundamental 7 dB down at 0 dB) — slew limiting, not a filter. Not changed: the model's sound
+  was liked by ear (2026-11-03); an A/B first.
+- **Each switch steps the pedal's DC level:** through the interface's input coupling a ~1 Hz swing
+  (its peak −36 to −48 dB re the take's; bypass −75 dB), and its edge a click — up to −68 dBFS,
+  ~30 dB over the input, when it switches on small sounds before a stab. Not modelled.
+- The distortion at the guitar's full peak isn't reached: the DI segments peak 4.6–12.4 dB under
+  the reference.
+- Measuring a gate on music, two traps (both fell into here first, and the first report
+  overstated the 5:00 gap): a two-way high-pass carries each switch's DC step back before the
+  switch, and a floor read from a filtered stretch next to the marker came out 37 dB high (it
+  inflated the model wherever the pedal had cut deep); 10 ms windows of hiss 6 dB over the floor
+  scatter by several dB.
+
+### Refit, 2026-11-08: nothing closer on guitar
+
+`tools/capture/ns2/refit.py` (with `dataset.py`, `weighting.py`) scores a control law on every
+recording at once — the 48 older takes, the 10-30 history probes, the reamp; each set weighing
+alike — at a 1 ms control rate (within 0.04 dB of the processor; `refit.py check`). Tried: the six
+constants refitted; the switch holding fully open (the 5:00 staircase stays open 4.7 and 8.7 dB
+under the threshold, where the model already cuts); a ceiling on the cut (~35 dB); per-knob
+threshold corrections for the switch and the slope term; a bass cut before the detector (first and
+second order, 100–600 Hz; the older takes are tones, so for them a constant); an averaging
+detector (attack 0.25–4 ms); and the reduction per band (the same in every band: a plain gain, no
+closing low-pass). Median rms per take (`refit.py sweep`):
+
+| | older | history (mean) | reamp | reamp 5:00 notes / dynamics |
+|---|---|---|---|---|
+| NAM-X | 1.82 | 0.40 (2.56) | 0.75 | 1.93 / 1.89 |
+| extended law + threshold corrections, refitted | 1.69 | 0.33 (1.02) | 0.70 | 1.98 / 2.03 |
+| NAM-X's law, detector bass cut (1st order, 150 Hz) | 1.79 | 0.40 (2.56) | 0.61 | 1.72 / 1.68 |
+| NAM-X's law, detector attack 1 ms | 1.82 | 0.40 (2.56) | 0.66 | 1.65 / 1.88 |
+
+The refits mend the history probes (the creep up after quiet) and leave the playing as it was —
+the 5:00 takes a little worse; a detector change alone helps the playing by 0.15–0.2 dB, too little
+to hear. NAM-X's model stays. What it misses in playing is under the threshold, a few dB, which an
+amp's gain makes audible only in the tails and in the hiss between notes; the history probes'
+creep is still the clearest structural gap.
+
+The attempts, the evidence for a new law and how to continue: [`HANDOFF.md`](HANDOFF.md).
+
+### Offline control candidate: rectified average (2026-11-08)
+
+An A/B candidate is ready for listening; the application's default is unchanged. The user supplied
+the [NS-2 schematic](https://schematicsonline.com/wp-content/uploads/2022/11/Boss-NS-2-Noise-Supressor.pdf).
+Its rectifier, C19 charging/discharging network and linear-control VCA motivated examining the
+rectified waveform as well as its peak. The
+[Mitsubishi databook](https://bitsavers.trailing-edge.com/components/mitsubishi/_dataBooks/1995_Mitsubishi_Sound_Processor_ICs.pdf),
+M5207L01 section, printed pages 4-204–4-213, confirms the VCA's linear amplitude control.
+This candidate is an empirical reduction, **not a simulation of that circuit**. Initial fits of a
+latched expander and two reduced diode/capacitor laws failed the older-take and 5:00 guitar limits.
+
+The candidate retains the current peak, fast and slow followers, knob maps, open gain and output
+shelf. It adds a 20 ms causal mean-absolute follower, `M`. With `P` the existing peak follower:
+
+```
+C = max(0, 20 log10(P / M) - 6)        # excess peak/mean ratio, dB
+if E > T + 1.29:       G = 0
+elif E - 2 C < T - 9.18:
+                      G approaches -7.56 dB with tau = 4.42 * Decay
+otherwise:            G holds its present value
+gain = +0.6 dB + G - 0.889 * max(0, T - V)
+```
+
+There is no binary latch in this closing control: a brief crossing causes only the reduction
+accumulated during that crossing. Strong peaks still open immediately. A first version that
+latched after a crest-dependent crossing had larger audio-rate/surrogate differences and was
+rejected. The 20 ms / 6 dB / 2 constants come from a coarse neighborhood screen, not component
+values; nearby settings also improve the 5:00 takes. No thresholds were refitted.
+
+`python3 tools/capture/ns2/refit.py score candidate` reproduces the scores, and
+`python3 tools/capture/ns2/verify_candidate.py` checks the handoff's numerical gates (requiring
+both 5:00 takes below 1.8 dB to make “clearly under 1.9” concrete):
+
+| RMS error, dB | current | candidate |
+|---|---:|---:|
+| older median | 1.815 | 1.767 |
+| history median / mean | 0.400 / 2.559 | 0.400 / 2.559 |
+| reamp median | 0.750 | 0.713 |
+| 5:00 notes | 1.934 | 1.445 |
+| 5:00 dynamics | 1.892 | 1.561 |
+| 12:00 stabs | 4.303 | 3.820 |
+| 3:00, Decay 7:00 funk | 3.361 | 3.329 |
+
+No older take or history group gets worse (apart from floating-point rounding). The largest
+reamp take regression is 0.002 dB. These are scores on the measured set used for selection, not
+an independent holdout. The history creep remains unresolved, and the fast-Decay funk barely
+changes; the clearest improvement is in the 5:00 notes and dynamics.
+
+The scratch C++ processor matches the 1 ms law's per-take RMS **scores** within 0.045 dB on
+the reamp, 0.037 dB on older takes, and 0.032 dB on the two complete history takes. On the reamp,
+the largest median absolute window difference is 0.0013 dB; the largest RMS window difference
+is 0.096 dB, so this is not a claim that every window agrees within 0.05 dB. Reset, block
+partitioning, stereo independence and finite output pass at 44.1/48/96 kHz; the proposed
+processor's default path is identical to the original in those checks. The unchanged app passes
+87 golden tests. A scratch `namx-bench` comparison at 48 kHz / 128 frames gives 1.32 microseconds
+per block for the candidate and 1.14 for the current gate.
+
+Listening triples are local, under `2026-11-08-reamp/ab/control-candidate/`: `pedal`, `namx` and
+`candidate` for 5:00 notes, 12:00 stabs, and 3:00 / Decay 7:00 funk. Each triple uses one common
+gain. Every side has the same causal 60 Hz high-pass; both C++ model outputs go through the
+bypass-chain FIR and retain the original shelf. `manifest.json` records gains and file hashes.
+
+The C++ integration is prepared in `build-ns2/dsp-candidate.patch`, with its checked source in
+`build-ns2/proposed/`. It has **not** been applied to `src/`: the checkout remains on
+`captures/reamps`, pending the branch-switch permission required by the handoff. Detailed local
+records: `build-ns2/candidate-validation.json`, `conduction-check.json`, `candidate-smoke.log`,
+`candidate-bench.log`, `golden-test.log`, and `sweep-reproduced.log`.
 
 ## Send and Return
 

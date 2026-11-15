@@ -478,7 +478,7 @@ Default order (drag the ≡ grips to reorder any effect). The Volume Pedal sits 
 the effects loop, after the amp, so it swells the level without changing the amp's gain:
 
 ```
-input ─▶ Input Gain ─▶ Tuner ─▶ Transpose ─▶ Octave ─▶ Noise Gate ─▶ Compressor ─▶ Wah ─▶ Flanger ─▶ Phaser
+input ─▶ Input Gain ─▶ Tuner ─▶ Transpose ─▶ Noise Gate ─▶ Compressor ─▶ Wah ─▶ Flanger ─▶ Phaser
       ─▶ Overdrive ─▶ Amplifier (NAM) ─▶ Volume Pedal ─▶ Equalizer ─▶ Chorus ─▶ Rotary ─▶ Tremolo
       ─▶ Delay ─▶ Reverb ─▶ Cabinet (IR) ─▶ Output Gain ─▶ (+ metronome) ─▶ Limiter ─▶ output L/R
 ```
@@ -499,7 +499,6 @@ Plate, Hall and Room reverbs as the RV-6's, every other effect as the model's fi
 | Transpose | Mix, Semitones (±12); **Reverse** (pedal heel ↔ toe), **Fine** switch (off: whole semitones; on: smooth whammy-style bends between the steps, the shifter then stays active at 0 st) | — |
 | Overdrive | Level, Drive, Tone — a Tube Screamer circuit model (the op-amp + diode clipper as a wave digital filter, oversampled) | — |
 | Amplifier | On/Off, ‹ › through the library, Input, Level (see Parameters); the row shows the model and its metadata | — |
-| Octave | Direct, −1 OCT, +1 OCT, −2 OCT (Vintage) / Range (Poly), Mode (Vintage: an OC-2-style divider for single notes · Poly: chords too) — the Boss OC-5 | — |
 | Noise Gate | Threshold (where it opens, −74 … −32 dB), Decay — the Boss NS-2: it opens at once and turns the sound down gradually rather than muting it | — |
 | Compressor | Sustain, Attack, Level, Tone, Type (CS-3 / CS-3 (refit), a release refit to compare) — the Boss CS-3; a fixed ceiling, so Sustain is shown as the input level that reaches it | — |
 | Wah | Mix, Sens, Manual (where the filter rests — map an expression pedal; **Reverse** swaps heel and toe), Decay, Type (Up / Down / Sharp) — the Boss AW-3 Dynamic Wah | — |

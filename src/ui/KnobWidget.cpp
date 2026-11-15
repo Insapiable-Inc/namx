@@ -448,9 +448,13 @@ void KnobWidget::set_log_taper(bool on) {
 }
 
 void KnobWidget::set_taper(std::span<const TaperPoint> points) {
-    Q_ASSERT(points.empty() ||
-             (points.size() >= 2 && points.front().travel == 0.0 && points.front().value == min &&
-              points.back().travel == 1.0 && points.back().value == max && min > 0.0));
+    // The ends within a float's precision: the curves come from float tables (0.0553f isn't 0.0553).
+    [[maybe_unused]] const auto same = [](double a, double b) {
+        return std::abs(a - b) <= 1e-6 * std::abs(b);
+    };
+    Q_ASSERT(points.empty() || (points.size() >= 2 && points.front().travel == 0.0 &&
+                                same(points.front().value, min) && points.back().travel == 1.0 &&
+                                same(points.back().value, max) && min > 0.0));
     const double v = value();
     taper.assign(points.begin(), points.end());
     const bool blocked = dial->blockSignals(true);

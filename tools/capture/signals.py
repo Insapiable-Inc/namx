@@ -29,7 +29,15 @@ Specs (JSON objects in a plan):
                                                                # repick, each ends the last;
                                                                # freq may be a list, one per
                                                                # onset (equal onsets: a chord)
-    {"type": "file", "path": "captures/di/phrases.wav"}       # a recording (capture.py di)
+    {"type": "file", "path": "captures/di/phrases.wav"}       # a recording (capture.py di);
+                                                               # "start" and "seconds" play
+                                                               # an excerpt of it (faded
+                                                               # 10 ms at each cut); "probe":
+                                                               # {"freq": 9000, "level_db":
+                                                               # -30} a steady sine under it
+                                                               # (re the reference whatever
+                                                               # the file's level_db): the
+                                                               # pedal's gain read all along
 
 plus optional "level_db" (default 0) and "tail" (seconds after the signal, default 1).
 A file's path is relative to the repository; it holds the guitar as it reached the pedal,
@@ -63,6 +71,7 @@ TYPES = {
     "file": {"path"},
 }
 OPTIONAL = {"level_db", "tail", "seed", "gap_seconds", "repick"}
+FILE_OPTIONAL = {"start", "seconds", "probe"}  # an excerpt of the recording; a sine under it
 REPICK_SECONDS = 0.002  # a re-picked string: the ringing note dies in the pick's 2 ms
 
 
@@ -73,7 +82,8 @@ def validate(spec):
     missing = TYPES[kind] - spec.keys()
     if missing:
         raise ValueError(f"{kind} signal needs {', '.join(sorted(missing))}")
-    unknown = spec.keys() - TYPES[kind] - OPTIONAL - {"type"}
+    optional = OPTIONAL | FILE_OPTIONAL if kind == "file" else OPTIONAL
+    unknown = spec.keys() - TYPES[kind] - optional - {"type"}
     if unknown:
         raise ValueError(f"{kind} signal: unknown keys {', '.join(sorted(unknown))}")
 
@@ -115,7 +125,10 @@ def body_seconds(spec):
     if spec["type"] == "plucks":
         return spec["period"] * spec["count"]
     if spec["type"] == "file":
-        return soundfile.info(recording(spec)).duration
+        left = soundfile.info(recording(spec)).duration - spec.get("start", 0)
+        if left <= 0 or spec.get("seconds", left) > left + 1e-9:
+            raise ValueError(f"{spec['path']}: the excerpt runs past the recording's end")
+        return spec.get("seconds", left)
     return spec["seconds"]
 
 
@@ -181,7 +194,10 @@ def describe(spec):
         return (f"{spec['freq']:g} Hz plucks at {onsets} s (decay {spec['decay_seconds']:g} s"
                 f"{repick}){level_text}")
     if kind == "file":
-        return f"{spec['path']}, {body_seconds(spec):.1f} s{level_text}"
+        excerpt = f" from {spec['start']:g} s" if spec.get("start") else ""
+        probe = (" + " + "/".join(f"{f:g}" for f in np.atleast_1d(spec["probe"]["freq"])) + " Hz probe"
+                 if "probe" in spec else "")
+        return f"{spec['path']}{excerpt}, {body_seconds(spec):.1f} s{level_text}{probe}"
     if kind == "steps":
         gap = spec.get("gap_seconds", 0)
         gap_text = f" + {gap:g} s gaps" if gap else ""
@@ -283,6 +299,22 @@ def body(spec, rate):
         if file_rate != rate or x.ndim != 1:
             raise ValueError(f"{spec['path']}: needs mono at {rate} Hz (it is {file_rate} Hz"
                              f"{'' if x.ndim == 1 else ', not mono'})")
+        if {"start", "seconds"} & spec.keys():
+            first = int(spec.get("start", 0) * rate)
+            x = x[first:first + int(body_seconds(spec) * rate)].copy()
+            ramp = np.linspace(0, 1, int(FADE_SECONDS * rate))
+            x[:len(ramp)] *= ramp
+            x[-len(ramp):] *= ramp[::-1]
+        if "probe" in spec:
+            probe = spec["probe"]
+            if probe.keys() != {"freq", "level_db"}:
+                raise ValueError("a probe needs freq and level_db")
+            tone = sum(np.sin(2 * np.pi * f * np.arange(len(x)) / rate)
+                       for f in np.atleast_1d(probe["freq"]))  # a list: each tone at level_db
+            ramp = np.linspace(0, 1, int(FADE_SECONDS * rate))
+            tone[:len(ramp)] *= ramp
+            tone[-len(ramp):] *= ramp[::-1]
+            x = x + tone * 10 ** ((probe["level_db"] - spec.get("level_db", 0)) / 20)
         return x
     if kind == "plucks":
         period = int(spec["period"] * rate)

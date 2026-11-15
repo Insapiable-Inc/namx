@@ -29,13 +29,21 @@ y(t) = g(t) · HP70(x(t))
 
 1. **LFO phase:** φ(t) = frac(f·t), f = the rate in Hz.
 2. **Triangle:** tri(φ) = 1 − 4·min(φ, 1 − φ) — +1 at φ = 0, −1 at φ = ½.
-3. **Control signal:**
+3. **Wave: the squared wave, with a floor** (the floor since 2026-11-09):
 
    ```
-   v = u0 + D · ( G · (tri + β) − κ )
+   s  = G · (tri + β)
+   s' = rail + ln(1 + e^(r·(s − rail))) / r          ≈ max(s, rail), a rounded corner
    ```
 
-   G from the Wave knob, D from the Depth knob, u0, β, κ constants.
+   G from the Wave knob and the rate (below), β, rail, r constants.
+3b. **Control signal:**
+
+   ```
+   v = u0 + D · ( s' − κ )
+   ```
+
+   D from the Depth knob, u0, κ constants.
 4. **Soft clamp to [0, 1]:**
 
    ```
@@ -53,12 +61,38 @@ y(t) = g(t) · HP70(x(t))
 6. **Gain:** T · g, T (the level at the top of the cycle) from the Depth knob.
 7. **Tone, outside the LFO:** a first-order high-pass at ~70 Hz on the audio.
 
+**The knobs, as NAM-X has them since 2026-11-09** (x = the knob, 0–1; plain curves over the
+pedal's range, not positions on its pots — see The square settings):
+
+```
+G_top(f) = top_gain / (1 + f / f_c)                  how square Wave gets at rate f
+G        = G_min · (G_top(f) / G_min)^x_wave         Wave: log from the least square to the most
+D        = D_min + x_depth · (1 − D_min)             Depth: linear
+T        = the pedal's path T(D): straight lines through (D, T) at its five positions
+```
+
+**A position p on the pedal's own knob** (0–1 of its rotation: 7:00, 9:30, 12:00, 2:30, 5:00 at
+0, ¼, ½, ¾, 1), for captures and for settings saved before:
+
+```
+Wave:   p ≤ ½:  G = the table's 7:00, 9:30, 12:00 values, straight lines between
+        p > ½:  G = G(12:00) + h(p) · (G_top(f) − G(12:00)),   h(¾) = share,  h(1) = 1, straight lines
+        x_wave = ln(G / G_min) / ln(G_top(f) / G_min)
+Depth:  D = the table's values, straight lines between;   x_depth = (D − D_min) / (1 − D_min)
+```
+
 How the knobs work, in words:
 
 - **Wave is a plain gain on an offset triangle.** A small G keeps the triangle mostly
   inside the clamp's window: the gain follows it, a triangle (Wave 7:00). A large G
   overshoots both edges: the clamp flattens the top and the bottom into a square (Wave
-  5:00). There is no separate shaping circuit in the model; the clamp does it all.
+  5:00). How large G gets at the top falls with the rate (6.2 at 1.1 Hz, 4.2 at 5 Hz, 2.4 at
+  13.6 Hz): slow squares have steeper edges than a gain read at one rate would give.
+- **The rail keeps the squared wave from sinking without limit**, before Depth scales it:
+  with Wave up and Depth short of full the dip stops at a floor (0.34 of full gain at Depth
+  12:00) instead of reaching silence. At full Depth the clamp's bottom comes first, and at
+  Wave 12:00 and below the triangle's trough only just touches the rail's corner (under 0.01
+  of full gain).
 - **Depth pulls the whole swing towards a rest point above the clamp's top** (u0 > 1).
   At low Depth the control barely dips below 1: the gain hardly moves. At full Depth it
   dives below 0: the gain reaches silence for part of every cycle. The offset β makes
@@ -81,6 +115,16 @@ How the knobs work, in words:
 | s | 32.387 | 18.439 | clamp sharpness |
 | τ_down | 3.52 ms | 3.46 ms | follower time constant while the gain falls |
 | τ_up | 9.21 ms | 8.67 ms | follower time constant while the gain rises |
+| rail | −0.8342 | n/a | the squared wave's floor, before Depth (2026-11-09) |
+| r | 32 | n/a | the rail's corner sharpness (fixed, as sharp as the clamp's) |
+| top_gain | 7.224 | n/a | G at Wave's top as the rate goes to 0 (2026-11-09) |
+| f_c | 6.964 Hz | n/a | the rate at which that top has halved |
+| share | 0.585 | n/a | the pedal's Wave at 2:30: this far from its 12:00 value to the top |
+| G_min, D_min | 0.6086, 0.0278 | n/a | the bottoms of NAM-X's Wave and Depth curves: the pedal's 7:00 |
+
+The last five rows and the rail replace the supply column's Wave values at 2:30 and 5:00 in the
+table below (2.9215 and 3.5130: one value each, read at 5 Hz); the battery column is October's
+fit as it was.
 
 | Knob map, supply (battery) | 7:00 | 9:30 | 12:00 | 2:30 | 5:00 |
 |---|---|---|---|---|---|
@@ -262,10 +306,12 @@ Written by `fit_tr2.py` into each session's `fit/` (links: supply session):
 
 **In NAM-X:** the Tremolo is the TR-2 (`src/dsp/Tr2Tremolo.h`, used by `TremoloProcessor`;
 preset key `tremolo/wave`; the sine tremolo and its Type knob were removed on 2026-11-03),
-voiced by the **supply session's fit** — frozen since 2026-10-26 (branch `dsp/tremolo-tr2`). Depth and
-Wave are the pedal's knobs as 0–100 % of their rotation (7:00–5:00) through the maps
-above; Rate stays in Hz (the TR-2 spans 1.09–13.6 Hz of the Tremolo's 0.5–15). So Depth
-0 % keeps the pedal's small ripple, as the real one does. Stereo is the Tremolo's usual
+voiced by the **supply session's fit** (2026-10-26) with the 2026-11-09 refit of its square
+settings (branch `dsp/tremolo-tr2`; frozen in that state). Depth and Wave are plain curves over
+the pedal's range, 0–100 % (The model, the knobs; until 2026-11-09 they were the pedal's knobs
+as % of their rotation through the maps above, and presets saved then are converted); Rate
+stays in Hz (the TR-2 spans 1.09–13.6 Hz of the Tremolo's 0.5–15). So Depth 0 % keeps the
+pedal's small ripple, as the real one does. Stereo is the Tremolo's usual
 auto-pan: a second gain 180° apart with its own follower. DspGoldenTest guards it
 (`tremolo-tr2`, `tremolo-tr2-stereo`).
 
@@ -299,7 +345,111 @@ Everything runs per sample and is cheap (~0.1 % of a core): a phase accumulator,
 triangle, the soft clamp (one exp and one log: ln((1 + e^(s·v)) / (1 + e^(s·v − s))) / s,
 with s·v clamped to ±40 to keep e^x finite), the follower and a one-pole high-pass. The
 follower and the high-pass keep state per channel (and per LFO for the auto-pan). Knob
-positions map to G, D and T by interpolating the tables above.
+set G, D and T by the curves in The model (one pow per block for Wave); the rail adds one
+exp and one log per sample.
+
+## On guitar: the focused reamp (2026-11-09)
+
+Session [`2026-11-09-focused/`](2026-11-09-focused/) (22 takes, the adapter; plan
+`tools/capture/plans/tr-2-focused.json`): excerpts of the guitar DI dataset over a probe, a steady
+9 kHz sine 30 dB under the guitar's peak, from which the pedal's gain is read at every moment
+(the pedal channel's 9 kHz line over the played one's, re the bypass take's; steady to 0.0014 of
+full gain in bypass). Six settings, each with the probe alone and with guitar over it; knob
+positions 9:00 and 3:00 this time (the pointer horizontal: 20 and 80 % of the travel), which the
+model reaches by interpolating its maps. `tools/capture/tr2/focused.py` and `knobs.py`; the model
+is the frozen one, rendered by `tools/capture/render_tr2.cpp`. Nothing was changed.
+
+- **The gain doesn't care what is played.** Each guitar take's gain cycle against its setting's
+  probe-alone cycle: 0.0001–0.0006 of full gain, on chords, on the funk excerpt at −12 dB and at
+  full level, on the lead. So the study's fit on one 1 kHz sine at one level carries over to
+  guitar whole: the TR-2 is a gain driven by its LFO and nothing else.
+- **The model's cycle against the pedal's**, rms (largest) in units of full gain: 12:00 · 12:00 ·
+  12:00 0.012 (0.033); Depth 5:00 0.007 (0.017); Wave 7:00 0.016 (0.033); Rate 3:00 · Wave 7:00
+  0.023 (0.046); Wave 5:00 0.019 (0.073); Rate 9:00 · Wave 5:00 · Depth 3:00 0.031 (0.11). The
+  same size as the fit above (median 0.013); the worst are the square settings, at their edges
+  (open question 3).
+- **The knobs were where the plan says**: Depth and Wave fitted per setting land within 1.1 % of
+  the travel, but for Rate 3:00 · Wave 7:00 (Depth 96 % instead of 100: 0.023 → 0.010). What
+  remains is the model's shape, not the hand.
+- **The scorecard on the guitar takes** (the model's LFO placed on the pedal's, its rate the
+  take's; model − pedal per third-octave band in 50 ms windows): 0.16–0.22 dB rms at Wave 12:00,
+  0.35–0.38 at Wave 7:00, 0.8–1.2 at Wave 5:00, 2.6 at Rate 9:00 · Wave 5:00 · Depth 3:00 — in dB
+  the square settings' edges and their near-silent halves weigh most. Level within 0.2 dB.
+- **Rates**: 12:00 → 5.01 Hz (5.18 with Wave at 5:00), 3:00 → 9.81 Hz, 9:00 → 2.33 Hz.
+- **The on path** (Depth 7:00 against bypass, the same excerpt): +0.43 dB flat from 1 kHz up,
+  −2.5 dB at 80 Hz; the model +0.33 dB and −2.0 dB.
+
+## The square settings: the edges session and a candidate (2026-11-09)
+
+Session [`2026-11-09-edges/`](2026-11-09-edges/) (17 takes, the adapter; plan
+`tools/capture/plans/tr-2-edges.json`): a steady 9 kHz sine only — the focused reamp showed the gain
+doesn't depend on what is played — read 2.5 kHz either side (0.2 ms). Wave 5:00 at every Rate,
+Rate 9:00 across Wave (three positions between 3:00 and 5:00 set by eye), Wave 5:00 across Depth,
+two settings held out. It found two things the October sessions couldn't (they never had Wave up
+with Depth down, nor a slow square):
+
+1. **With Wave up and Depth down the dip has a floor.** Wave 5:00 · Depth 12:00 dips to 0.34 of
+   full gain, Wave 3:00 · Depth 12:00 the same; the frozen model, whose Depth scales a wave that
+   Wave has made as tall as it likes, dips to silence there (0.115 and 0.094 rms of full gain,
+   0.35 at worst: the model's largest error anywhere). A rail under the squared wave, before Depth
+   scales it, gives the floor.
+2. **How square Wave 5:00 is depends on the rate.** Fitted take by take, the Wave gain that
+   reproduces the edges falls from 6.5 at 1.1 Hz to 5.5 (2.3 Hz), 4.1 (5.1 Hz), 3.0 (9.9 Hz) and
+   2.6 (13.6 Hz): 7.2 / (1 + f / 7.0 Hz). The frozen map has one value, 3.5, read at 5 Hz where
+   the follower hides it: slow squares come out too soft (edges 1.4× slow), fast ones a little too
+   hard. Wave 3:00 follows the same law at 0.6–0.8 of the way from the 12:00 value to that top; the
+   positions by eye at about 3:30–4:30 sit at the top already (the knob does little past ~3:30).
+
+**The candidate** (`tools/capture/tr2/candidate.py`, the model in `tr2/model.py`; fitted on this
+session, the focused reamp's probe takes and the October supply session together): the frozen
+model with a rail at −0.834 under the squared wave and, above Wave 12:00, the map running from its
+12:00 value to a top of 7.224 / (1 + f / 6.964 Hz), 0.585 of the way at 2:30. Everything at Wave
+12:00 and below is the frozen model, unchanged. Over the 33 takes at marked positions: median
+0.0187 → 0.0138 of full gain, worst 0.115 → 0.025, no take worse by 0.001; the held-out pair
+0.094 → 0.018 and 0.019 → 0.015; the slow squares 0.056 → 0.019 (Rate 7:00) and 0.038 → 0.008
+(Rate 9:00).
+
+![The takes that say most](2026-11-09-edges/fit/tr-2-candidate.png)
+
+Every take: [edges](2026-11-09-edges/fit/tr-2-candidate-edges.png),
+[focused](2026-11-09-edges/fit/tr-2-candidate-focused.png),
+[October](2026-11-09-edges/fit/tr-2-candidate-october.png).
+
+Tried and dropped: letting the control sink under silence before the follower (a finite-time
+approach to silence: with the top right the fit sets it to nothing — the slow fall near silence in
+open question 3 was the Wave gain, not the follower); Wave as a blend of the triangle with a
+square (the fitted pair still moves with the rate). Why the top falls with the rate isn't known:
+the law is a description.
+
+Two shapes the user saw in the figures, both real, neither modelled:
+
+- **The valley with Wave up and Depth down is a shark fin pointing right**: after the fall the gain
+  keeps sinking, 0.39 → 0.353 → 0.343 → 0.337 over the valley's last 20 ms (about an 11 ms time
+  constant toward ~0.33), then turns up sharply; the candidate's floor is flat at 0.379 (0.04 high
+  at the deepest point, about 1 dB for a moment). A softer rail (sharpness 6.9 instead of 32) makes
+  the fin and takes those two takes from 0.022 / 0.018 to 0.020 / 0.017, but it reaches the
+  triangle's trough at Wave 12:00 · Depth 12:00, which sits at the rail's level, and costs those
+  settings 0.0007: no gain overall (median 0.0138 → 0.0140). Not used.
+- **The flat top arrives at a sharp corner, a little high** (Wave 12:00 · Depth 12:00: 1.072 at the
+  corner, sagging to 1.065 over 70 ms; the model rounds into it over 30 ms). This is open question
+  1 below. Putting the top clamp after the follower (a ceiling the control may pass before the
+  follower, the clip after it) was fitted with the rest: the fit sets it back to the frozen
+  arrangement. Still open.
+
+**In NAM-X since 2026-11-09** (the user; branch `dsp/tremolo-tr2`): the candidate is the Tremolo's
+model (`src/dsp/Tr2Tremolo.h`; the C++ agrees with the fitted model to 0.0003 of full gain on
+every take), and its Depth and Wave knobs are plain curves over the pedal's range instead of
+positions on its pots — the user's rule: a knob's ends are the pedal's, every sound in between
+must be reachable, where on the travel it sits is the pot's business (and the middle positions
+were set by eye anyway; the pedal's Wave does nothing past ~3:30). Depth: linear in D, the top
+level T following the pedal's path against D. Wave: log in G from 0.6086 to the top at the
+current rate. The pedal's 12:00 sits at Depth 44 %, Wave 45 % (at 5 Hz): the defaults. Presets
+and sessions saved before (preset version < 3) are converted to the same sound
+(`tr2::depth_from_pedal`, `wave_from_pedal`); `render_tr2` takes a capture's pedal positions
+the same way. On the focused reamp's guitar takes the square settings' gain cycle went from
+0.019 to 0.014 (Wave 5:00) and 0.031 to 0.008 (Rate 9:00 · Wave 5:00 · Depth 3:00) of full gain.
+The band scores in dB there (0.8–2.6) barely move: they are read where the pedal is 40–60 dB
+down and the model silent, which says nothing about the sound.
 
 ## Open questions
 

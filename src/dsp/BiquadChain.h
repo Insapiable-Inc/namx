@@ -22,6 +22,8 @@ enum class FilterKind : int
     PEAK,
     LOW_SHELF,
     HIGH_SHELF,
+    LOW_PASS_1, // first-order (q and gain_db unused)
+    HIGH_PASS_1,
 };
 
 // One biquad of a chain.
@@ -94,6 +96,23 @@ struct Biquad
                 na2 = (a + 1.0) - (a - 1.0) * c - root;
                 break;
             }
+            case FilterKind::LOW_PASS_1: {
+                const double k = std::tan(w / 2.0);
+                nb0 = nb1 = k;
+                na0 = 1.0 + k;
+                na1 = k - 1.0;
+                na2 = 0.0;
+                break;
+            }
+            case FilterKind::HIGH_PASS_1: {
+                const double k = std::tan(w / 2.0);
+                nb0 = 1.0;
+                nb1 = -1.0;
+                na0 = 1.0 + k;
+                na1 = k - 1.0;
+                na2 = 0.0;
+                break;
+            }
             case FilterKind::NONE:
                 break;
         }
@@ -136,6 +155,15 @@ struct BiquadChain
             magnitude *= sections[i].magnitude(unity_hz, sr);
         }
         gain = static_cast<float>(1.0 / magnitude);
+    }
+
+    // |H| of the whole chain at `hz`.
+    double magnitude(double hz, double sr) const {
+        double m = gain;
+        for (size_t i = 0; i < count; ++i) {
+            m *= sections[i].magnitude(hz, sr);
+        }
+        return m;
     }
 };
 

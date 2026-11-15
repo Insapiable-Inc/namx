@@ -141,7 +141,7 @@ The EQ's GE-7 type (`src/dsp/Ge7Eq.h`, branch `dsp/eq-ge7`); since 2026-11-03 th
 equalizer in NAM-X (the parametric EQ and the Type knob are gone): the 100–800 Hz sliders in
 the Equalizer card's main row, 1.6k–6.4k and Level in its first detail row (▾), on the
 pedal's printed scale, −15…+15, each mapped to the fitted wiper between the marks (Level to
-its measured dB).
+its measured dB) — until 2026-11-09, see "The controls" below.
 The circuit above is solved per sample: each branch is a zero-delay-feedback filter (a
 state-variable band-pass, the shelf a one-pole), so the shared loop through the op-amp
 closes in closed form and the bands interact as in the pedal. Against the fitted circuit:
@@ -151,3 +151,73 @@ with mixed settings, up to ~1.4 dB at 8–12 kHz (the digital filters' skirts ne
 the guitar's peak (re an assumed −6 dBFS post-amp peak) after each stage. Low Cut and High
 Cut follow it (the second detail row). The user, 2026-11-03: "despite not being 100 %
 accurate, all effects sound very good".
+
+### The controls: dB, ±15 on every band, movable frequencies (2026-11-09)
+
+The pedal's panel is not NAM-X's (the user: its imperfections aren't ours). The circuit is the
+measured one; what a knob means changed:
+
+- **A band's knob is in dB**: what the band does at its own frequency (the shelf: far above it;
+  half of it at 6.4 kHz) with the other bands at 0. `ge7::design` finds the wiper that gives it
+  (the gain rises with the wiper and mirrors about the centre: a bisection). Checked on the
+  digital filters: within 0.03 dB at every band's frequency from −15 to +15.
+- **Every band reaches ±15 dB.** The pedal's reach 12.5 (the shelf) to 15.6 (100 Hz) with the
+  others centred. Each branch's series resistance is set so its end of travel gives 15 (`rs`
+  beside `pedal_rs` in `Ge7Eq.h`): that changes a band only near the end — up to ±12 dB it is
+  within 0.1 dB of the pedal's circuit at every frequency (a mixed setting: 0.11 dB), and at
+  the very end the 800 Hz band's Q goes from 3.4 to 4.2. (Scaling each branch's coupling
+  instead moved every setting by up to 1.4 dB: not used.)
+- **Each band's frequency moves an octave either way** (a knob under its gain; the pedal's by
+  default: 91, 196, 370, 729, 1529, 3281 Hz and the shelf), its sqrt(L / C) kept, so the same Q.
+- **Level is its gain in dB** (the pedal's slider: most of its range next to the centre).
+
+- **No clip** (the user, the same day): the pedal's ceiling is its 9 V op-amps running out of
+  swing, not the equalizer's sound, and where it would sit in NAM-X (after the amp, re an
+  assumed guitar peak) is a guess. The Equalizer is linear at any setting; the output limiter
+  ends the chain. The focused reamps (`2026-11-09-focused`, on a battery by mistake, 8.45 V, and
+  `-focused-psu`, the adapter, 9.33 V) are where the ceiling was last looked at: on guitar the
+  pedal peaks at +2.2 to +2.6 / −3.0 to −3.1 dB re the guitar's peak on the adapter, 1.7 dB
+  lower on the battery; the +1.8 dB above was read on steady sines.
+
+**The model as NAM-X runs it** (`src/dsp/Ge7Eq.h`; impedances relative to the slider pot):
+
+```
+         1 + R · Σ x_k · B_k(s)
+H(s) = ───────────────────────────────          R = 0.336477
+         1 + R · Σ (1 − x_k) · B_k(s)
+
+B_k(s) = 1 / ( Z_k(s) + x_k (1 − x_k) )          x_k = band k's wiper: 0 cut, ½ flat, 1 boost
+
+bands 1–6:  Z_k(s) = rs_k + z0_k · (s/ω_k + ω_k/s)        ω_k = 2π f_k
+band 7:     Z_7(s) = rs_7 + 2π · 323.428 · (f_7 / 6400) / s        the shelf's RC
+Q_k = z0_k / (rs_k + x_k (1 − x_k))                        a band narrows as it is pushed
+```
+
+| Band | 1 | 2 | 3 | 4 | 5 | 6 | 7 (shelf) |
+|---|---|---|---|---|---|---|---|
+| f_k by default (Hz) | 91.073 | 195.793 | 369.663 | 728.969 | 1529.48 | 3280.54 | 6400 |
+| z0_k | 0.103959 | 0.104971 | 0.114781 | 0.123768 | 0.100821 | 0.121532 | n/a |
+| rs_k (every band reaches ±15 dB) | 0.0377153 | 0.0319805 | 0.0298748 | 0.0291675 | 0.0299833 | 0.0326445 | 0.0727768 |
+| rs_k as fitted to the pedal | 0.0350521 | 0.0354248 | 0.0355095 | 0.0368241 | 0.0355075 | 0.0375891 | 0.0831582 |
+
+The knobs:
+
+```
+gain g_k (dB, −15…+15):   x_k solves
+    20·log10 | (A_k + R·x·b) / (A_k + R·(1 − x)·b) | = |g_k|,     b = 1 / (rs_k + x(1 − x)),  x in [½, 1]
+    A_k = 1 + Σ_{j≠k} ½·R / ( Z_j(i·2π f_k) + ¼ )                 the other bands, centred, at f_k
+    (band 7: A = 1 — its dB is the shelf's level far above every band);   g_k < 0:  x_k → 1 − x_k
+frequency f_k:            the default, an octave either way (z0 kept: the same Q)
+Level L (dB, −15…+15):    y = LP( 10^(L/20) · H·x ),   LP one pole at 105.543 kHz / max(1, 10^(L/20))
+```
+
+then the Low Cut and High Cut (2nd-order Butterworth; 20 Hz and 20 kHz = off). No clip. In
+digital form each band is a zero-delay state-variable band-pass (Simper's), the shelf a one-pole,
+and the shared loop is solved exactly per sample. The pedal's printed marks, for a capture or a
+setting saved before: mark → wiper by the table in The sliders' law, then the dB that wiper gives
+in the pedal's circuit (the fitted rs row) with the others centred — `ge7::printed_mark_db`.
+
+Keys: `eq/gain1` … `eq/gain7`, `eq/level`, `eq/freq1` … `eq/freq7`. A preset or session saved
+on the printed scale (`eq/ge7Hz100` … `eq/ge7Level`) is converted on load to the dB its marks
+gave (`ge7::printed_mark_db`, `PresetSerializer::upgrade`): the same sound, but for the 0.1 dB
+above.

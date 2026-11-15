@@ -46,7 +46,6 @@
 #include "FlangerProcessor.h"
 #include "IRProcessor.h"
 #include "NoiseGateProcessor.h"
-#include "OctaveProcessor.h"
 #include "OutputLimiter.h"
 #include "PhaserProcessor.h"
 #include "ReverbProcessor.h"
@@ -236,11 +235,10 @@ static unique_ptr<NoiseGateProcessor> make_gate_ns2() {
 
 // The CS-3 type: Sustain about 12:00, a fast Attack (short recovery), Tone brighter, some
 // Level; the test signal's swells cross the ceiling.
-static unique_ptr<CompressorProcessor> make_compressor_cs3(int type) {
+static unique_ptr<CompressorProcessor> make_compressor_cs3() {
     auto fx = make_unique<CompressorProcessor>();
-    fx->set_type(type);
     fx->set_threshold(-38.0f);
-    fx->set_release(62.0f);
+    fx->set_release(cs3::release_from_recovery(62.0f)); // the pedal's Attack at 3:00
     fx->set_tone_pct(70.0f);
     fx->set_makeup(10.0f);
     return fx;
@@ -256,17 +254,19 @@ static unique_ptr<DynamicWahProcessor> make_wah_aw3(int type) {
     return fx;
 }
 
-// The BF-3 types: Standard at its defaults with Res up; Ultra with Manual long, Depth and Res
-// high and a fast Rate (the smoothing at work); the test signal reaches the clip.
+// The BF-3 types: Standard at the pedal's 12:00 Depth with Res up; Ultra with Manual long, Depth
+// and Res high and a fast Rate (the smoothing at work); the test signal reaches the clip. The
+// knobs at pedal positions, through the conversions.
 static unique_ptr<FlangerProcessor> make_flanger_bf3(int type, bool fast) {
     auto fx = make_unique<FlangerProcessor>();
     fx->set_type(type);
-    fx->set_feedback_pct(80.0f);
+    fx->set_depth_pct(100.0f * bf3::depth_from_pedal(0.5f));
+    fx->set_feedback_pct(100.0f * bf3::feedback_from_pedal(80.0f / 99.0f));
     if (fast) {
         fx->set_rate_hz(2.0f);
-        fx->set_depth_pct(90.0f);
-        fx->set_range_pct(80.0f);
-        fx->set_feedback_pct(95.0f);
+        fx->set_depth_pct(100.0f * bf3::depth_from_pedal(0.9f));
+        fx->set_manual_ms(bf3::manual_ms_from_pedal(0.2f));
+        fx->set_feedback_pct(100.0f * bf3::feedback_from_pedal(95.0f / 99.0f));
     }
     return fx;
 }
@@ -279,27 +279,22 @@ static unique_ptr<PhaserProcessor> make_phaser_ph3(int type, bool stereo) {
     fx->set_type(type);
     fx->set_stereo_mode(stereo);
     fx->set_rate_hz(type == PhaserProcessor::PH3_STEP ? 4.0f : 1.0f);
-    fx->set_depth_pct(80.0f);
-    fx->set_feedback_pct(type == PhaserProcessor::PH3_8_STAGE ? 70.0f : 0.0f);
+    fx->set_depth_pct(100.0f * ph3::depth_from_pedal(0.8f)); // the pedal's Depth at 3:00
+    const bool res = type == PhaserProcessor::PH3_4_STAGE || type == PhaserProcessor::PH3_8_STAGE;
+    const ph3::Voicing& v = ph3::voicing(type - PhaserProcessor::FIRST_TYPE);
+    fx->set_feedback_pct(res ? 100.0f * ph3::feedback_from_pedal(v, 70.0f / 90.0f) : 0.0f);
     return fx;
 }
 
-// The Octave's three engines: Vintage with every octave up (the divider, the +1 wave, the
-// dry clip), Poly with Range open (both shifters), Poly at Range 0 (the sine sub).
-static unique_ptr<OctaveProcessor> make_octave(int mode, float down2) {
-    auto fx = make_unique<OctaveProcessor>();
-    fx->set_mode(mode);
-    fx->set_up_pct(50.0f);
-    fx->set_down2_pct(down2);
-    return fx;
-}
-
-// The rotary speaker: slow in stereo (both microphones), and fast in mono (the Doppler at its
-// widest).
-static unique_ptr<RotaryProcessor> make_rotary(bool fast, bool stereo) {
+// The rotary speaker (the RT-2): Mode I slow in stereo (both microphones) and fast in mono
+// (the Doppler at its widest), and Mode III with Drive at 12:00 (the clipper) in stereo.
+static unique_ptr<RotaryProcessor>
+make_rotary(bool fast, bool stereo, int type = RotaryProcessor::MODE_I, float drive = 0.0f) {
     auto fx = make_unique<RotaryProcessor>();
     fx->set_fast(fast);
     fx->set_stereo_mode(stereo);
+    fx->set_type(type);
+    fx->set_drive_pct(drive);
     return fx;
 }
 
@@ -313,37 +308,43 @@ static unique_ptr<DriveProcessor> make_drive() {
     return fx;
 }
 
-// The GE-7: a mixed setting (boosts, cuts, the top shelf up, Level up) and the Low Cut.
+// The GE-7: a mixed setting (boosts, cuts, the top shelf down, Level up, two bands moved) and
+// the Low Cut.
 static unique_ptr<EQProcessor> make_eq_ge7() {
     auto fx = make_unique<EQProcessor>();
     const std::array<double, 8> sliders{-5.0, 10.0, 0.0, -10.0, 5.0, 15.0, -15.0, 5.0};
     for (size_t i = 0; i < sliders.size(); ++i) {
         fx->set_slider(i, sliders[i]);
     }
+    fx->set_frequency(1, 250.0);
+    fx->set_frequency(4, 1100.0);
     fx->set_cut(EQProcessor::Cut::LOW, 80.0);
     return fx;
 }
 
-// The CE-5 type: mono mode with the filters open, and stereo mode (the pedal's two outputs)
-// with both filters part-way down, deeper and faster; the test signal reaches both clips.
+// The CE-5 type: mono mode with the filters open, and stereo mode (the right side's sweep half
+// a cycle behind) with both filters part-way down, deeper and faster; the test signal reaches
+// both clips. Depth and Level at the pedal's 12:00 / 3:00 and 5:00.
 static unique_ptr<ChorusProcessor> make_chorus_ce5(bool stereo) {
     auto fx = make_unique<ChorusProcessor>();
     fx->set_stereo_mode(stereo);
-    fx->set_mix_pct(100.0f);
+    fx->set_level_db(ce5::level_db_from_pedal(1.0f));
+    fx->set_depth_pct(100.0f * ce5::depth_from_pedal(0.5f));
     if (stereo) {
         fx->set_rate_hz(2.0f);
-        fx->set_depth_pct(80.0f);
-        fx->set_low_pct(50.0f);
-        fx->set_high_pct(40.0f);
+        fx->set_depth_pct(100.0f * ce5::depth_from_pedal(0.8f));
+        fx->set_low_cut_hz(ce5::low_hz_from_pedal(0.5f));
+        fx->set_high_cut_hz(ce5::high_hz_from_pedal(0.4f));
     }
     return fx;
 }
 
 static unique_ptr<TremoloProcessor> make_tremolo_tr2(bool stereo) {
     auto fx = make_unique<TremoloProcessor>();
+    // Wave up with Depth short of full: the dip's floor and the squareness at this rate.
     fx->set_rate_hz(7.0f);
-    fx->set_depth_pct(85.0f);
-    fx->set_wave_pct(70.0f);
+    fx->set_depth_pct(60.0f);
+    fx->set_wave_pct(85.0f);
     fx->set_stereo_mode(stereo);
     return fx;
 }
@@ -356,8 +357,8 @@ static unique_ptr<DelayProcessor> make_delay_dd8(int type, bool stereo) {
     fx->set_stereo_mode(stereo);
     fx->set_time(180.0f);
     fx->set_right_time(270.0f);
-    fx->set_feedback_pct(70.0f);
-    fx->set_mix_pct(80.0f);
+    fx->set_feedback_pct(65.0f);
+    fx->set_level_db(0.0f);
     return fx;
 }
 
@@ -485,12 +486,7 @@ void DspGoldenTest::initTestCase() {
     };
 
     both("gate-ns2", &make_gate_ns2);
-    both("compressor-cs3", [] {
-        return make_compressor_cs3(CompressorProcessor::CS3);
-    });
-    both("compressor-cs3-refit", [] {
-        return make_compressor_cs3(CompressorProcessor::CS3_REFIT);
-    });
+    both("compressor-cs3", &make_compressor_cs3);
     both("wah-aw3-up", [] {
         return make_wah_aw3(DynamicWahProcessor::AW3_UP);
     });
@@ -506,8 +502,13 @@ void DspGoldenTest::initTestCase() {
     both("flanger-bf3-ultra-fast", [] {
         return make_flanger_bf3(FlangerProcessor::BF3_ULTRA, true);
     });
-    both("flanger-bf3-standard-refit", [] {
-        return make_flanger_bf3(FlangerProcessor::BF3_STANDARD_REFIT, false);
+    both("flanger-bf3-stereo", [] {
+        auto fx = make_flanger_bf3(FlangerProcessor::BF3_STANDARD, true);
+        fx->set_stereo_mode(true);
+        return fx;
+    });
+    both("phaser-ph3-4-res", [] {
+        return make_phaser_ph3(PhaserProcessor::PH3_4_STAGE, false);
     });
     both("phaser-ph3-8-res", [] {
         return make_phaser_ph3(PhaserProcessor::PH3_8_STAGE, false);
@@ -526,6 +527,9 @@ void DspGoldenTest::initTestCase() {
     });
     both("rotary-fast", [] {
         return make_rotary(true, false);
+    });
+    both("rotary-m3-drive", [] {
+        return make_rotary(false, true, RotaryProcessor::MODE_III, 50.0f);
     });
     both("drive", &make_drive);
     both("eq-ge7", &make_eq_ge7);
@@ -556,15 +560,6 @@ void DspGoldenTest::initTestCase() {
     }
     both("transpose-down", &make_transpose_down);
     both("transpose-up", &make_transpose_up);
-    both("octave-vintage", [] {
-        return make_octave(OctaveProcessor::VINTAGE, 50.0f);
-    });
-    both("octave-poly", [] {
-        return make_octave(OctaveProcessor::POLY, 100.0f);
-    });
-    both("octave-poly-sine", [] {
-        return make_octave(OctaveProcessor::POLY, 0.0f);
-    });
     both("volume", &make_volume);
     both("cabinet", [ir_a, ir_b] {
         return make_cabinet(ir_a, ir_b);
@@ -644,10 +639,7 @@ void DspGoldenTest::tuner_detects_pitch() {
 void DspGoldenTest::mono_to_stereo_edge() {
     const std::map<string, std::function<unique_ptr<EffectBase>()>> makers = {
         {"gate-ns2", make_gate_ns2},
-        {"compressor",
-         [] {
-             return make_compressor_cs3(CompressorProcessor::CS3);
-         }},
+        {"compressor", make_compressor_cs3},
         {"wah",
          [] {
              return make_wah_aw3(DynamicWahProcessor::AW3_UP);

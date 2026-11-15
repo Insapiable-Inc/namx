@@ -353,3 +353,402 @@ them.
 
 So Shimmer is a delay feeding an octave-up diffuser: a reverb-style effect. Not pursued
 further (2026-10-27): NAM-X's Reverb and Delay Shimmers cover that ground.
+
+## On guitar: the focused reamp (2026-11-09)
+
+Session [`2026-11-09-focused/`](2026-11-09-focused/) (16 takes; the adapter, OUTPUT A alone, the
+CARRYOVER switch on; plan `tools/capture/plans/dd-8-focused.json`): the DI dataset's stabs (short
+chords, each followed by nearly two seconds of silence) through Standard, Analog, Tape, Warm and
+Mod. NAM-X's processor is rendered from each take's played signal (`tools/capture/render_dd8.cpp`:
+the take's mode, the delay measured on the take, Mix and Feedback at the pedal's Level and
+Feedback positions) and compared repeat by repeat (`tools/capture/dd8/repeats.py`: each stab's
+1st, 2nd and 3rd repeat per third-octave band re the stab itself, so the difference is the wet's
+alone) and as a whole (`dd8/focused.py`: the marker's first repeat, the decay per repeat after the
+guitar stops, the scorecard). Nothing was changed in the models.
+
+**Standard, Warm and Mod: the tone is right, the levels a little hot.** Model − pedal on the first
+repeat, 100 Hz to 6.3 kHz:
+
+| Mode (Level 12:00, Feedback 12:00) | first repeat re the dry, pedal | model − pedal | per repeat, pedal / model |
+|---|---|---|---|
+| Standard | −10.0 dB, flat | +1.1 dB (+1.7 at 100 Hz, +0.8 at 6.3 kHz) | −7.44 / −7.11 dB |
+| Warm | −10.6 dB falling to −14.1 at 6.3 kHz | +1.9 dB (+2.5 to +1.3) | −7.45 / −7.50 |
+| Mod | −10.6 dB, flat | +1.7 dB (+2.3 to +0.8) | −7.43 / −7.50 |
+
+Standard at Level 9:00: +0.6 dB; at Level 5:00: 0.0 (±0.5 to 2.5 kHz). The Level knob is steep
+around 12:00 (20 dB between 9:00 and 12:00: 1.1 dB is 5° of it) and so is Feedback (0.35 dB per
+repeat is 6°): the hand, mostly. Warm's and Mod's extra 0.6–0.8 dB over Standard's is theirs.
+Time: 176.6 ms at 9:00, 378.6–385.6 at 12:00 (set twice), 593.6 at 3:00.
+
+**The level's effect on the tone is reproduced.** At full level the pedal's first repeat is flat
+(−10.0 dB at 4 kHz); with the input 12 dB down it is 1.8 dB brighter there (−8.2), and at Level
+5:00 the loud repeat loses its top (+4.6 dB at 250 Hz, −2.0 at 4 kHz, −3.2 at 6.3 kHz): the clip
+flattening the picks' attacks. The model follows within 0.8 dB in all three.
+
+**Analog: the loop has a shape the model lacks.** Per pass round the loop (the 2nd repeat against
+the 1st, Feedback 12:00), the pedal loses 11.8 dB at 100 Hz, 10.4 at 160, 9.8 at 250, 9.2 at 400,
+8.7 at 630, 8.0 at 1 kHz, **7.0 at 1.6 kHz**, 8.5 at 2.5 kHz, 11.5 at 4 kHz: a slope of about
+1.2 dB per octave up to a hump at 1.6 kHz, then the low-pass. The model's loop is flat (−7.9 dB)
+up to 1.6 kHz. So the model's repeats keep their bass: +3.1 dB at 100 Hz on the first repeat,
++6.8 on the second, +10.3 on the third (+1.8, +1.8, +1.9 at 1 kHz). At **Feedback 3:00** it is
+plain to hear: the pedal's repeats thin to a midrange that hardly dies (−0.25 dB per repeat at
+1.6 kHz, −4.9 at 100 Hz; the whole take rings on at −0.17 dB per repeat) where the model fades
+evenly (−1.4 dB per repeat). The first repeat's own tone has the same hump (−10.5 dB at 100 Hz,
+−8.3 at 1.6 kHz, −18.8 at 4 kHz; the model +3.1, +0.9, +4.4 over it).
+
+**Tape: its band is inside the loop, and narrower than the model's.** The study had it on the
+output (the loop placement was unmeasured). First repeat, pedal: −14.6 dB at 100 Hz, −9.1 at 250,
+−7.2 at 1 kHz, −10.5 at 4 kHz, −14.8 at 6.3 kHz; the model is +5.7, +4.9, +1.8, +3.8, +4.1 over
+it. Per pass the pedal loses 8.7 dB at 100 Hz, 8.1 at 250, 6.8 at 1 kHz, 7.9 at 2.5 kHz, 10.2 at
+4 kHz, 12.5 at 6.3 kHz; the model 6.7 to 7.6 across: each of the pedal's repeats is narrower than
+the last, the model's are all alike (the third repeat: +9.7 dB at 100 Hz, +9.6 at 4 kHz).
+
+The scorecard (third-octave bands in 50 ms windows over the whole take, rms): Standard 2.0 dB
+(the lead excerpt, held out: 1.3), Warm 1.7, Mod 1.6 — nearly all of it the level above —
+Analog 5.8 (16 at Feedback 3:00), Tape 6.9.
+
+Analog and Tape were refitted the next day (below). Warm's and Mod's 0.6–0.8 dB over Standard's
+is not a finding: Level went to 9:00, to 5:00 and back to 12:00 by hand between Standard's take
+and theirs, and 0.7 dB is 3° of that knob. October's levels (read at Level 5:00, the end stop)
+stand.
+
+## Analog and Tape refitted (2026-11-10)
+
+The user: refit them and see if anything meaningful changes. It does. The October sessions'
+sweeps already held the answer (`tools/capture/dd8/refit.py`): each repeat's response read on the
+deconvolved sweeps at sixth octaves through a 170 ms window — the first repeat re the dry, and
+repeat 2 re 1 and 3 re 2 at Feedback 9:00 and 12:00 (one more pass round the loop; in Analog the
+four passes agree within 0.1 dB, in Tape within 0.5). October read the first repeat through a
+21 ms window, which can't resolve the lows (Tape's 250 Hz came out 2.5 dB high, its 125 Hz 5 dB),
+and the passes at 1, 2 and 4 kHz only.
+
+| re 1 kHz, dB | 63 Hz | 100 | 200 | 400 | 1.6 k | 2.5 k | 4 k | 6.3 k |
+|---|---|---|---|---|---|---|---|---|
+| Analog, first repeat | −1.7 | −1.3 | −1.2 | −1.0 | **+1.0** | −4.6 | −19.4 | −38.5 |
+| Analog, each further pass | **−7.0** | **−4.3** | −2.2 | −1.3 | **+1.1** | −4.2 | −19.0 | |
+| Tape, first repeat | **−14.2** | **−8.4** | −1.9 | −0.3 | +0.3 | −1.7 | −4.7 | −9.5 |
+| Tape, each further pass | −3.7 | −2.6 | −1.9 | −1.7 | −0.8 | −2.9 | **−6.7** | **−14.7** |
+
+- **Analog**: the first repeat's tone is the loop's, once per pass: a resonant low-pass (a hump at
+  1.6 kHz, the lows 1.3 dB under 1 kHz). On the way back into the line there is also a
+  first-order high-pass at 103 Hz, which the first repeat doesn't have. Fitted within 0.14 dB
+  (first repeat) and 0.11 dB (a pass), 60 Hz – 5 kHz. The Feedback map stays as measured at
+  1 kHz; the hump is 1.1 dB over it, so at Feedback 3:00 the mids lose 0.3 dB per repeat while
+  100 Hz loses 5.7.
+- **Tape**: the low cut is on the output only (a second-order high-pass at 136 Hz); the high cut
+  is in the loop (every repeat), and the way back adds a low-pass, a little bass loss and a
+  broad peak at 1.2 kHz, so every repeat is narrower. Within 0.4 dB (first repeat) and 0.2 dB
+  (a pass), 45 Hz – 9 kHz.
+
+In `Dd8Delay.h` a voicing has three chains now: the loop's (every pass), the output's, and the
+feedback path's (new; `BiquadChain.h` got first-order low- and high-pass sections for it).
+Standard, Warm and Mod render exactly as before (the golden test's signatures unchanged).
+
+**On guitar** (the focused session's takes, never used in the fit; model − pedal, 100 Hz – 4 kHz):
+
+| | before | after |
+|---|---|---|
+| Analog, 1st / 2nd / 3rd repeat | +0.9…+4.4 / 0.0…+6.8 / −0.9…+10.3 dB | **+1.6…+1.8 / +1.6…+1.9 / +1.5…+2.0** |
+| Analog, Feedback 3:00, 3rd repeat | −4.5…+10.1 | −0.6…+1.5 |
+| Analog, Feedback 3:00, dB per repeat (pedal −0.17) | −1.43 | −0.61 |
+| Tape, 1st / 2nd / 3rd repeat | +1.8…+5.7 / +1.8…+7.7 / +1.9…+9.7 | **+1.7…+3.1 / +0.8…+2.7 / −0.3…+2.4** |
+| Scorecard, Analog / at Feedback 3:00 / Tape, dB rms | 5.8 / 16.0 / 6.9 | **1.5 / 3.8 / 1.9** |
+
+**Analog's Feedback 3:00, corrected the same day** (the user, on the listening pairs: at 3:00 the
+model's repeats start warmer than the pedal's). In the focused session the Feedback knob stayed
+where it was between Standard's 3:00 take and Analog's; Standard's tail there matches the model
+at −0.67 dB per repeat (October: −0.6), and against that same knob Analog's tail matches at
+−1.1 dB per repeat at 1 kHz, not October's −1.40 (another session, another hand; so close to
+unity 0.3 dB per pass is 7 dB after 24 repeats, and the stabs pile up on a tail that long, so the
+mids were 2.6 dB short from the start). With −1.1 the tail's bands stay within about 2 dB of the
+pedal's over 24 repeats (250 Hz – 3.2 kHz). The map's 3:00 point is −1.10 now. The other modes'
+3:00 points each come from their own October session and carry the same doubt; Standard's is the
+one checked.
+
+**Where the clip sits, corrected the same day** (the user, on the listening pairs: the model's
+pulse starts warmer than the pedal's, and the pairs didn't fix it). Read on the wet alone (the
+take minus the bypass chain's dry) on the marker chirp, which is at the reference level and so
+over every mode's ceiling:
+
+- **The second repeat is louder than Feedback under the first** — Tape −3.9 dB where Feedback is
+  −6.8, Standard −6.5 for −7.5, Analog −6.4 for −7.5, Mod −6.5, Warm −7.3 (500 Hz – 2.6 kHz).
+  With the clip before the line (the model until now) the second repeat is the clipped first
+  one a Feedback lower: −7.1 to −7.6 in every mode. So the line holds more than the clip lets
+  out: **each repeat is clipped as it leaves the line**, and the line has its own hard limit on
+  the way in. That limit, read from those steps: −2.6 dB re the reference in Standard, Tape and
+  Mod (one limit: the converter's, presumably; Warm's clip, −2.46, is about that limit itself),
+  −4.6 dB in Analog. The steps then agree within 0.3 dB rms over seven takes (1.1 before).
+- **Analog's first repeat carries the clip's harmonics**: −56.9 dB at 4–6 kHz and −68.8 at
+  6–9 kHz where the model, its whole low-pass after the clip, had −67.3 and −89.8 (warmer). The
+  clip is inside the filter: the shelf and the resonant section before it, the other low-pass
+  after. Now −62.2 and −77.2: 5 and 8 dB short, from 10 and 21.
+
+- **Analog's line saturates softly** (the user: still off; plotted, `tools/capture/ab_plot.py` →
+  [the pair at Feedback 3:00](2026-11-09-focused/fit/ab-analog-feedback-0300-stabs.png)). At
+  Feedback 3:00 the marker's pulse goes round with the playing for the whole take: the pedal's
+  falls 6.6 dB in peak over 55 repeats, a model with a hard limit kept it 4 dB too loud to the
+  end (2.5 dB at 1–2 kHz). A soft saturation on the way into the line (−3 dB re the reference,
+  exponent 4: every loud pass squeezed a little) follows the pedal's pulse within ~1 dB in peak
+  and 0.5 dB at 1–2 kHz throughout; the take's scorecard 3.9 → 2.0 dB rms. Standard's pulse
+  follows with the hard limit (within ~1 dB); a soft one is worse there.
+
+- **Every pass round the loop takes 17 samples longer than the first repeat** (the user: the
+  model − pedal plot shows differences in Standard too). The repeats alone, each against the one
+  before: the pedal's come at T, 2T + 17, 3T + 34 samples (0.354 ms per pass at 48 kHz; 16.9–17.4
+  in Standard at Time 9:00, 12:00 and 3:00, Warm and Tape) — the feedback path's own latency.
+  The model's came at T, 2T, 3T, so each later repeat ran further ahead and overlapped the dry
+  and the other repeats in another phase: partial by partial the two differed by ±10 dB (the
+  speckle in the plots), in every mode. In Analog the pedal also reads the line early by its
+  filters' delay (the first repeat on time, the loop T + 14). With both in the model
+  (`FEEDBACK_DELAY_MS`, `advance_ms`) its repeats stay within 1–2 samples of the pedal's, and
+  the two waveforms subtract: model − pedal re the pedal, over the listening pairs, Standard
+  −11 → −22 dB, at Feedback 3:00 −0.2 → −16 dB, Warm −13 → −27, Analog −8 → −32, at Feedback
+  3:00 −1 → −14. Tape (−4.5) and Mod (−6) can't subtract: their wow and sweep start at an
+  unknown phase. A steady tone shows this too, as a level that depends on the note: 17 samples
+  is 127° at 1 kHz, so where the pedal's repeats add to the dry the model's partly cancelled.
+
+`Dd8Delay.h` / `DelayProcessor` follow: the line limits on the way in (`line_db`, `line_knee`), the clip and
+the out chain are on each repeat as it is heard, Feedback takes the unclipped signal. This moves
+all five modes whenever the input passes the ceiling (the golden signatures re-recorded); under
+it nothing changes. The scorecard on the guitar takes is unchanged or better (Analog at Feedback
+3:00: 3.8 → 2.9 dB rms). Open: in the stereo session the pedal's first pair is *not* louder than
+Feedback allows (Standard −7.4 dB to the second pair, the model now −6.4; Tape −6.5, the model
+−4.6): the ping-pong may stage its levels differently. And the listening pairs (`ab.py`) set the
+model's Level and Feedback to what the pedal did, so a pair compares the same setting.
+
+What is left in Analog is one flat offset, +1.7 dB on every repeat and band (the hand on the
+Level knob, like Standard's +1.1). The two modes now score like Standard, Warm and Mod (2.0, 1.7,
+1.6). Open in Tape: at full level the pedal's repeats keep ~1 dB more top per pass at 2.5–4 kHz
+than the sweeps (at −12 dB) say, and a full-level chirp fades 6.5–7.2 dB per repeat on the pedal
+against the model's 7.4–7.9: probably its saturation (a knee from −8 dB; the model's clip is
+hard), not its filters. In stereo (`dd8/stereo.py`) Analog's pairs are now within 0.1–0.5 dB of
+the pedal's (−11.7, −19.8, −27.7 against −11.8, −20.2, −28.2).
+
+## The loop session (2026-11-11)
+
+Session [`2026-11-10-loop/`](2026-11-10-loop/) (31 takes, plan `tools/capture/plans/dd-8-loop.json`;
+the adapter, OUTPUT A alone, Level and Time at 12:00 throughout): per mode a ladder of 50 ms
+bursts at 1 kHz and at 300 Hz from −18 to +3 dB re the reference, each with its repeats in
+silence; quiet stabs; Feedback 3:00 on one knob setting in all five modes; one burst at Feedback
+5:00. Read with `tools/capture/dd8/loop.py` (every take against NAM-X, the repeats alone as
+waveforms). Analysed so far: the ladders and the knob laws.
+
+**One clip for all five modes.** Each ladder gives, per input level, the first repeat's loss, the
+second repeat against the first, and their third harmonics. Fitted on Standard alone: a hard
+ceiling 1.2 dB over the reference on the repeat *after* the mode's own tone and gain (its first
+repeat at Level 5:00), and the line's own hard limit 2.0 dB over the reference on the way in.
+Applied unchanged to Warm, Tape and Mod it gives their ladders within 0.15–0.21 dB rms, at both
+frequencies — Tape's repeats are 3.4 dB hotter, so they clip 3.4 dB sooner; Warm's bass lift
+makes 300 Hz clip 1.2 dB sooner than 1 kHz, which the old placement (the tilt after the clip)
+could not do. Analog takes the same hard ceiling (no knee of its own: October's "soft knee" was
+its line), with its line a soft saturation 2.0 dB under the reference (exponent 4.3) and its last
+low-pass after the clip: 0.21 dB rms. This replaces the per-mode ceilings fitted in October and
+the line limits guessed from the marker chirp on 2026-11-10 (−2.6 dB: too low by 4.6 dB; the
+chirp sweeps through the bands and reads a dB off).
+
+| +3 dB burst, 1 kHz | first repeat's loss | second re first | first's H3 |
+|---|---|---|---|
+| Standard, pedal / model | −4.4 / −4.5 dB | −4.1 / −3.3 | −13.0 / −13.0 |
+| Warm | −3.2 / −3.1 | −5.4 / −4.7 | −16.2 / −14.5 |
+| Tape | −7.4 / −7.8 | −0.9 / −0.6 | −10.9 / −11.1 |
+| Mod | −4.6 / −4.6 | −4.3 / −3.4 | −15.0 / −14.7 |
+| Analog | −6.2 / −6.2 | −5.4 / −5.5 | −14.6 / −16.5 |
+
+**One Feedback law.** On one knob setting Standard, Warm and Mod fade alike: −7.4 dB per repeat
+at 12:00, −0.82 at 3:00 (October's −0.6 / −0.82 / −0.84 at "3:00" were three hands). Analog is
+0.4 dB under them at 1 kHz, Tape 0.85 dB over: at 3:00 Tape all but holds (−0.04 to −0.09 dB per
+repeat), and at 5:00 its loop is over unity at its 1.2 kHz peak — on the pedal a band of noise
+round 1.2 kHz grows between the repeats from the eighth second on (the user heard it: "noisy
+and distorted at the end"); Analog's hump does the same at 1.6 kHz. With the maps set so, the
+model's Level and Feedback agree with the pedal's knobs as read within about 3° in every take
+(they were 5° apart from mode to mode). Level 12:00 is 1.4 dB lower than October's reading.
+
+**The Feedback 5:00 bursts**: Standard and Tape repeat a square wave at the ceiling for the whole
+16 s (the line full, the clip on the way out); Analog's repeats stay rounder and lower.
+
+**The rest of the session, with plots** (`dd8/loop.py --plot` → `2026-11-10-loop/fit/loop-TAKE.png`:
+the repeats alone, pedal and model — envelopes, level per third octave and 20 ms, the difference,
+waveforms at four repeats):
+
+- **The loop's latency is 16.5 samples**, not 17 (the bursts' second repeat after the first:
+  16.44 at 1 kHz, 16.57 at 300 Hz). With 16 + the loop low-pass's quarter sample the model's
+  repeats stay on the pedal's through a Feedback 3:00 take ([Standard](2026-11-10-loop/fit/loop-standard-feedback-0300-stabs.png)).
+  The marker chirp had read 17: with 17 the takes at Feedback 12:00 subtract 4–10 dB better
+  (Warm −30 against −20) and those at 3:00 worse (Standard −2.5 against −12.5), with 16 the other
+  way: the true figure is between, and a little longer for the highs than for the lows. Per pass
+  the pedal also loses what a two-sample average loses (−0.3 dB at 4 kHz, −0.9 at 6.3, −1.4 at
+  8, −2.4 at 10), whose delay is half a sample: it may simply read its line half-way between
+  samples. The model keeps 16 and its one-pole (the same loss at any sample rate).
+- **The model read the line between samples by a straight line**, losing treble on every pass
+  whenever the delay wasn't a whole number of samples (half a sample: 0.7 dB at 6 kHz a pass),
+  and a Time change left the read a few samples short of its target for good (the glide's last
+  steps fall under a float's resolution). Now: a steady delay is a whole number of samples, the
+  glide arrives, and a moving read (Mod, Tape, a turning knob) goes through four samples.
+- **Per pass, Standard and Warm are the model's within 0.03 dB up to 2 kHz** (the tail at
+  Feedback 3:00, band by band; 0.1 dB at 4 kHz), and Warm's loop is Standard's: its tilt is on
+  the output, ahead of the clip (its sweep: flat per pass). Analog's tail was 0.08 dB a pass slow
+  below 800 Hz (3 dB after 40 repeats): a −0.08 dB shelf in its feedback chain.
+- **Standard's and Warm's tone refitted through the 170 ms window**: October's 21 ms one had
+  their lows 1 dB high too (Standard's +1.9 dB peak at 60 Hz is +0.3 dB; Warm's lift +1.8 dB,
+  not +2.8). Both now within 0.05 dB of the sweeps, 45 Hz – 10 kHz.
+- **Mod's sweep, from the probe tone under the guitar**: the delay moves ±0.630 ms at 1.514 Hz
+  (the model had ±0.62 at 1.51), a sine within 17 µs rms (a trace of second harmonic), centred
+  one sample under Standard's delay (the bursts' arrivals fit that to 0.02 samples).
+- **Tape's wow is a staircase, not a sine** (October's held tone read again, 28 s: the repeat's
+  phase gives the delay, its slope the pitch; [pedal and model](2026-10-26-tape/fit/wander.png)).
+  Every 0.18586 s the pedal takes a new pitch offset and holds it flat, changing over ~15 ms:
+  152 steps between −3.2 and +2.4 cents, 1.68 cents rms, each independent of the last (lag-1
+  correlation 0.03), the edges on that grid within 2 % of a tick. The delay wanders with it,
+  within ±0.75 ms over the take. October's "wow at 0.53 Hz" and "flutter at 6.7 Hz" were this
+  staircase's spectrum. In NAM-X since 2026-11-11 (`dd8::WANDER_*`): a fixed sequence of draws
+  from 16 equally likely offsets (the measured ones' quantiles), a 6 ms one-pole on the pitch, a
+  fifth of the way back to the centre per tick so the delay stays in the pedal's range; the
+  sine and the flutter are gone. The same tone through the model: 1.61 cents rms (pedal 1.64),
+  the delay within ±0.73 ms (0.30 ms rms; pedal 0.31), the pitch's spectrum the pedal's within
+  ~1 dB up to 20 Hz.
+- **Tape's line is hard**, like Standard's: 2 dB over the reference fits its ladders within
+  0.35 dB and its pulse through the Feedback 3:00 takes within 1 dB; a soft one is worse.
+  Analog's soft line (−2.0 dB, 4.3) holds on both of its tests (the pulse within 1.7 dB over 55
+  repeats at full level, 0.7 dB with the guitar 12 dB down).
+- **Feedback 5:00** ([plot](2026-11-10-loop/fit/feedback-0500.png)): Standard's repeats get
+  squarer for ~30 passes (the loop 0.07 dB over unity, growing into the line's limit): the map's
+  5:00 is +0.07 now (was +0.02, and the model's stayed as they started). Tape's and Analog's
+  match the model's (Tape: peak −26.6 / −26.9 dBFS, the same brightness throughout).
+- **The dry path is the same in every mode** (0.00 dB, 0° against bypass up to 10 kHz, on the
+  first sound of each take).
+
+Waveform against waveform, the repeats alone (the model slid by the fraction of a sample the
+pedal's delay is off a whole one): the 1 kHz ladders −24 dB (Standard) and −23 (Warm), the quiet
+stabs −22 (Analog) and −16 (Warm), Feedback 3:00 −8 to −9 (Standard, Warm). The 300 Hz ladders
+are worse (−8 to −18): the pedal's lows arrive a sample earlier than its mids (a DC-blocking
+high-pass's phase, about 11 Hz), which the model doesn't have. Mod and Tape don't subtract (the
+sweep's phase would have to be placed to a degree; Tape's wander can't be).
+
+Small and left: with Analog at Feedback 3:00 and full level the pedal adds a little broadband
+grit above 4 kHz while a loud stab plays over the ringing repeats (−40 dB re the stab; not at
+−12 dB, not in Standard); Mod's sweep has that trace of second harmonic; changing Mode clears
+the pedal's line (NAM-X keeps the repeats).
+
+## NAM-X's Delay knobs (2026-11-11)
+
+Plain curves over the pedal's range, not its pots (the user; the rule in
+`tools/capture/README.md`):
+
+- **Level** (the card's old Mix; key `delay/mix`): the first repeat re the dry at 1 kHz, in dB,
+  −30 (Off) to +6, the default −12 at the centre, the same in every mode (the pedal's pot runs 20 dB between 9:00 and 12:00, and
+  its modes differ by up to 5 dB at one setting; each mode still clips where the pedal's does).
+- **Feedback**: the gain per round at the loop's loudest frequency, 0–100 %, the same in every
+  mode, so switching modes shows what each does to the repeats: 50 % is 10 repeats to −60 dB,
+  75 % 24, 90 % 65, 100 % holds. Nothing grows: the pedal's stretch over unity (Standard +0.07 dB
+  at 5:00, Tape +0.9, Analog's hump +0.8) is left out on purpose (the user doesn't want
+  self-oscillation). The old knob followed the pot: its 75 % was 92.6 % of gain, a 33 s tail at
+  386 ms.
+- Older presets and sessions are converted on load (preset version 4): e.g. Standard's old
+  Feedback 40 / 55 / 75 % → 38.3 / 56.3 / 92.6 %, its Mix 30 / 50 / 100 % → −22.9 / −10.3 /
+  +4.5 dB; `render_dd8` still takes the pedal's positions and converts the same way (the
+  session's takes give the same numbers through it).
+
+- The card's Low and High Cut (NAM-X's own, inside the loop) are gone (the user: are they needed
+  now?): the modes shape the repeats, and the two one-poles cost treble on every pass even wide
+  open (20 kHz: −0.17 dB at 4 kHz a pass — the model's tail at Feedback 3:00 was that much
+  faster than the pedal's up there).
+
+## Stereo: a first look (2026-11-10)
+
+Sessions [`2026-11-10-stereo/`](2026-11-10-stereo/) (24 takes: INPUT A fed, OUTPUT A on input 2 and
+OUTPUT B on input 1; plan `tools/capture/plans/dd-8-stereo.json`) and
+[`2026-11-10-stereo-input-b/`](2026-11-10-stereo-input-b/) (4 takes: the same cable in INPUT B,
+INPUT A empty). The adapter, the CARRYOVER switch on, Level / Feedback / Time at 12:00 unless
+said; the pedal's stereo output type as it was (not known which). Never measured before. Read
+from the clicks and, better, from the marker chirp, which went through the pedal and whose
+repeats are 30 dB over the clicks' (times below from the marker; levels of its envelope, dBFS).
+
+**Fed through INPUT A, both outputs connected — a ping-pong, in all five modes:**
+
+- **The dry is on both outputs**, at the same level (in bypass too).
+- **The repeats alternate: the 1st, 3rd, 5th… on A, the 2nd, 4th, 6th… on B**, T apart (Standard:
+  A at 377, 1135, 1893 ms after the dry, B at 756, 1514, 2272: T = 378 ms at Time 12:00, the
+  same T on both sides; 173 ms at 9:00, 594 ms at 3:00).
+- **They come in pairs of equal level, and Feedback acts once per pair**: Standard at Feedback
+  12:00 gives A −24.4, B −24.3, A −31.8, B −31.7, A −39.3, B −39.2 (−7.4 dB per pair); at Feedback
+  3:00, −0.67 dB per pair over 12 pairs. So it is one loop 2T long, tapped at T for A and at 2T
+  for B, the Feedback gain around the whole loop — and the repeats last about twice as long as in
+  mono, where the same knob is applied every T (the mono session of the day before: −25.3, −31.3,
+  −6.0 dB per repeat at Feedback 12:00).
+- **A plug in OUTPUT B changes OUTPUT A**: A alone carries every repeat; with B connected it
+  keeps the odd ones. The first repeat's level against the dry is the same (−10.9 dB stereo,
+  −11.8 mono, the Level knob re-set by hand between the sessions).
+- **Every mode does it** (first pair, then the next: Analog −23.8 / −23.7, −31.0 / −30.9; Tape
+  −22.7 / −22.7, −27.8 / −27.7; Warm −26.3 / −26.2, −33.7 / −33.6; Mod −24.4 / −24.3, −31.8 /
+  −31.7).
+- **Mod**: a steady 1 kHz sine wobbles by 8.6 dB and 55° on each side (the dry against the moving
+  repeats), and the two sides are not in step (A against B moves 103° peak to peak); Standard's
+  sine is steady on both (0.1–0.2 dB).
+
+**Fed through INPUT B alone — not a second delay: a wet/dry split.** OUTPUT B carries the dry and
+no repeat at all; OUTPUT A carries no dry (−66 dB) and every repeat, T apart, the Feedback applied
+every T as in mono (0, −7.5, −14.9, −22.5 dB). So the two sides are not independent delays.
+
+For NAM-X: its Delay has two lines with their own times and a cross-feed in the DSP without a
+knob; the DD-8's stereo is that cross-feed — one loop through both sides, the right a whole T
+behind the left, the feedback once round. Two independent lines can't make it (the left would
+repeat every T, not every 2T).
+
+**In NAM-X since 2026-11-10** (the user: mono in with Stereo on should behave like INPUT A with
+both outputs; branch `dsp/delay-dd8`): `DelayProcessor::process_block_stereo_out` is that loop —
+one line read twice: at Time for the left and at R Time for the right (the loop chain and the
+cuts on each read: the same filters on the same signal), the later read being what Feedback
+sends back through the clip. Each knob says when its side repeats (the user: R Time as the
+right's lag behind the left was unintuitive): R Time = twice Time, the default, is the pedal;
+equal times repeat on both sides together. Checked with a burst (Time 378 ms, R Time 756 ms,
+Feedback 45 %): left at
+378, 1134, 1890 ms and right at 756, 1512, 2268 ms, equal in each pair in level and tone, −7.5 dB
+per pair (the pedal: −7.4), Analog darker pair by pair. Within a pair the pedal's two sides have
+the same tone too (0.1–0.7 dB at 5–9 kHz), and Analog and Tape darken per pair (Analog: −14.6 dB
+at 2.5–5 kHz from one pair to the next), Standard and Warm don't: the loop's filters act once per
+round. Stereo in stays a line per channel (the pedal's isn't known).
+
+Against the pedal's own stereo takes (`tools/capture/dd8/stereo.py`: the marker's repeats on each
+side re the dry, NAM-X rendered with R Time = twice the take's delay): the same sides, the same
+pairs, the levels within 0.2–0.8 dB in Standard at Time 9:00, 12:00 and 3:00 and at Feedback
+3:00, in Analog, Mod and Tape, 1.2 dB in Warm — e.g. Standard, pedal A −11.0, B −10.8, A −18.4,
+B −18.3, A −25.8, B −25.7; NAM-X left −10.6, right −10.6, −17.8, −17.8, −25.0, −25.0 (the same
+0.4–0.8 dB of level and Feedback knob as in mono).
+
+Not read yet: each repeat's tone per side (the noise bursts), Mod's sweep per side in detail, the
+guitar takes, Time 9:00 and 3:00 beyond the delay itself. **A lesson for every delay and reverb
+plan: set `marker_to_pedal: false`** — the marker's repeats land on the takes (here they were the
+best signal in the session, but at Feedback 3:00 they ring through the whole take; the mono
+focused session of 2026-11-09 has them too: a model rendered from the same played file gets them
+as well, so the comparison stands, but "each repeat alone in the gap" doesn't).
+
+## Validation: a blind test and the same knobs in every mode (2026-11-11)
+
+In no fit. The fifth blind test (`../mystery/2026-11-11-mystery-5`, `../mystery/README.md`) was this pedal
+in Warm with Level about 1:00, Feedback about 1:30 and Time about 2:00, by eye; the user then recorded
+Standard, Analog, Tape and Mod at the same knobs, untouched (`2026-11-11-samesettings`,
+`plans/dd-8-samesettings.json`, 21 takes: clicks, a 1 kHz staircase, plucks, funk and stabs per mode,
+every take with its Warm twin in the blind session). The delay read 535.4–535.8 ms.
+
+The first repeat of a funk stab re the dry stab, dB, by octave from 125 Hz to 4 kHz (the model rendered
+from the same played file at Level 1:00, Feedback 1:30 and the measured time):
+
+| Mode | Pedal | NAM-X |
+|---|---|---|
+| Standard | −7.5 −7.5 −7.5 −7.5 −7.4 −5.9 | −6.0 −6.1 −6.2 −6.2 −6.0 −4.8 |
+| Warm | −7.6 −7.7 −8.3 −9.0 −9.8 −7.6 | −6.2 −6.4 −6.9 −7.7 −8.3 −5.9 |
+| Analog | −7.4 −7.2 −6.9 −6.1 −5.9 −20.5 | −6.0 −5.9 −5.6 −4.8 −4.1 −19.0 |
+| Tape | −9.0 −5.6 −4.6 −4.3 −4.7 −8.3 | −6.6 −3.9 −3.0 −2.9 −3.4 −6.6 |
+| Mod | −7.4 −7.4 −7.5 −7.5 −7.4 −5.6 | −5.9 −6.0 −6.2 −6.2 −6.0 −4.8 |
+
+- **One offset fits all five modes** (1.4 dB in level, and 0.5 dB more lost per further repeat: 4.6
+  against 4.1), as it must with the knobs untouched: knob positions, not modes. With it out, each mode's
+  tone is within about 0.5 dB of the pedal's; the largest leftover is Tape's 125 Hz, about 1 dB.
+- **Warm's tilt is the model's:** 2.2 dB from 125 Hz to 2 kHz on the pedal, 2.1 in NAM-X.
+- **Timing:** Standard, Warm and Analog repeat on the same sample after every click; Tape and Mod move by
+  up to 0.7 ms, as modelled.
+- **Clicks mislead.** After a one-sample click the pedal's first repeat is about 13 dB under the click
+  in every mode (a guitar's: 7.5) and thinner in the bass; the model gives about 6 for both. Read that
+  way, Warm looked like Standard and Level an hour and a half low. Not pursued: a click is not a guitar.
+
+The Delay stays as it is (the user, 2026-11-11: done).

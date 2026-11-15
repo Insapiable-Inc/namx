@@ -21,14 +21,6 @@ void CompressorProcessor::reset() {
     tone_state[1].reset();
 }
 
-void CompressorProcessor::type_edge(int current_type) {
-    // A new mode starts from rest.
-    if (current_type != last_type) {
-        reset();
-        last_type = current_type;
-    }
-}
-
 void CompressorProcessor::process_channel(float* buf, size_t nframes, int ch) {
     const float fs = static_cast<float>(sample_rate);
     const float tone_knob = std::clamp(tone_pct.load(), 0.0f, 100.0f) / 100.0f;
@@ -36,28 +28,26 @@ void CompressorProcessor::process_channel(float* buf, size_t nframes, int ch) {
         tone_fraction = tone_knob;
         tone.design(cs3::tone_chain(tone_knob), sample_rate);
     }
-    const float knob = cs3::attack_fraction(release_ms.load());
+    const float t_ms =
+        std::clamp(release_ms.load(), cs3::RELEASE_MS.back(), cs3::RELEASE_MS.front());
+    const float knob = cs3::attack_fraction(t_ms);
     const float a_att = 1.0f - std::exp(-1000.0f / (fs * cs3::knob_map(cs3::ATTACK_TAU_MS, knob)));
-    const float a_rel = 1.0f - std::exp(-1000.0f / (fs * cs3::knob_map(cs3::RELEASE_TAU_MS, knob)));
     const float threshold = std::clamp(threshold_db.load() - cs3::REFERENCE_DBFS,
                                        cs3::THRESHOLD_LOW_DB, cs3::THRESHOLD_HIGH_DB);
-    // Levels below are re REFERENCE_DBFS.
-    const float sustain_db = cs3::CEILING_DB - threshold;
+    // Levels below are re REFERENCE_DBFS. The most gain there is rises a little as the release
+    // gets faster.
+    const float sustain_db =
+        cs3::CEILING_DB - threshold + cs3::GAIN_DB_PER_E * std::log(cs3::RELEASE_MS[2] / t_ms);
     const float makeup = makeup_db.load() + cs3::knob_map(cs3::TONE_GAIN_DB, tone_knob);
-    // The refit's release (dBFS): toward a floor below the knee, the threshold.
-    const bool refit = last_type == CS3_REFIT;
-    const float q_rel = std::exp(-1000.0f / (fs * cs3::knob_map_log(cs3::REFIT_RELEASE_MS, knob)));
-    const float floor_dbfs =
-        threshold + cs3::REFERENCE_DBFS -
-        (cs3::REFIT_FLOOR_DB_SLOW + knob * (cs3::REFIT_FLOOR_DB_FAST - cs3::REFIT_FLOOR_DB_SLOW));
+    // The release (dBFS): toward a fixed floor, below the knee at any Sustain.
+    const float q_rel = std::exp(-1000.0f / (fs * t_ms));
+    const float floor_dbfs = cs3::FLOOR_DB + cs3::REFERENCE_DBFS;
     const float floor = std::exp2(floor_dbfs * (1.0f / DB_PER_OCTAVE));
     float& e = env[ch];
     float most_reduction = 0.0f;
     for (size_t i = 0; i < nframes; ++i) {
         const float rectified = std::abs(buf[i]);
-        if (!refit) {
-            e += (rectified > e ? a_att : a_rel) * (rectified - e);
-        } else if (const float u = std::max(rectified, floor); u > e) {
+        if (const float u = std::max(rectified, floor); u > e) {
             e += a_att * (u - e);
         } else {
             const float released = floor_dbfs + q_rel * (DB_PER_OCTAVE * std::log2(e) - floor_dbfs);
@@ -77,12 +67,10 @@ void CompressorProcessor::process_channel(float* buf, size_t nframes, int ch) {
 }
 
 void CompressorProcessor::process_block_mono(float* buf, size_t nframes) {
-    type_edge(type.load());
     process_channel(buf, nframes, 0);
 }
 
 void CompressorProcessor::process_block_dual(float* l, float* r, size_t nframes) {
-    type_edge(type.load());
     process_channel(l, nframes, 0);
     process_channel(r, nframes, 1);
 }
