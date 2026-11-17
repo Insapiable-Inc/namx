@@ -970,8 +970,13 @@ start's level and the slower tank's level to the pedal's levels over time.
 On guitar, the median over each mode's takes of the bands' means, and the level's worst case:
 Modulate 2.00 → 1.74 dB rms (worst level 3.8 → 2.2 dB), Spring 1.61 → 1.57 (5.3 → 1.8), Plate
 1.57 → 1.56 (2.4 → 1.4), Hall 1.20 → 0.98 (4.5 → 2.2), Room 2.26 → 2.05 (2.3 → 1.7). The Reverb's
-CPU: nothing changes from Tone 12:00 up; below it Plate, Hall and Room run one tank more.
+CPU: nothing changes from Tone 12:00 up; below it Plate, Hall and Room run one tank more (one
+core at 48 kHz, offline: Plate 1.6 → 2.1 %, Hall 2.3 → 2.7, Room 1.9 → 2.4).
 `DspGoldenTest`'s five entries for these modes are re-recorded (Tone at 35 % there).
+
+To listen: `rv6/ab.py --was BINARY` writes, per take, the pedal's recording, NAM-X now and NAM-X
+from a build before the fixes, over the guitar's stabs, into the session's `ab/` (git-ignored):
+eighteen takes by default, one or two per fix and a few of Shimmer's.
 
 Still open in the five modes: Tone 9:00 by a block of its own (six takes: it rests on October's
 Hall and `check-a`); the low reverb under E.Level 12:00; Hall's and Room's 500 Hz–1 kHz decay at
