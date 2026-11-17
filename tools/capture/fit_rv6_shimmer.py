@@ -2,7 +2,7 @@
 """Fit the RV-6 Shimmer (src/dsp/Rv6Reverb.h: the SHIMMER block and Shimmer's VOICINGS entry)
 to the Shimmer session by simulation.
 
-    python -I tools/capture/fit_rv6_shimmer.py --render BINARY --audio WAV_DIRECTORY
+    python -I tools/capture/fit_rv6_shimmer.py --render BINARY --audio WAV_DIRECTORY [--focused]
         [--grain-ms 299 ...] [--block-ms 80] [--forward-delay-ms 0 40 ...] [--write] [--evaluate]
         [--report JSON] [--figure SVG]
 
@@ -30,6 +30,16 @@ against the pedal's numbers in the session's rv-6-shimmer.json:
 The chord, the fifth and the pluck count more (TAKE_WEIGHT): what a player plays; a held
 sine samples one point of a tank's irregular response.
 
+--focused adds the focused session of 2026-11-15 (its WAVs under captures/boss/rv-6/, run from
+the repository root): the fit above, on held notes and plucks alone, left the response to a noise
+burst and to the guitar's stabs far off (the tail after a burst half as long below Time 3:00, the
+stabs 7-9 dB quiet). Per take, the wet after the -12 dB burst (FOCUS_BURSTS: every Time and Tone
+position measured) and over the guitar's stabs (FOCUS_STABS) is followed per octave band,
+125 Hz-8 kHz, in 100 ms steps, both outputs' mean energy, where the pedal stands 6 dB over its
+floor: NAM-X's levels against the pedal's (the pedal's wet as rv6/takes.py makes it: slips undone,
+the dry taken out; NAM-X through the same chain). With it Time's RT60 and energy at 9:00 and 3:00
+are free too (bursts at all five positions). check-a and check-b stay out of the fit.
+
 Onsets aren't fitted (10 ms steps), nor is the grain (the spread jumps with it): the
 shifter (--grain-ms, the delay-line one; 0 for the STFT one at --block-ms) and the forward
 octave's delay set them, so each pair gets its own fit. Free: the forward gain and the shifted
@@ -46,6 +56,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
 import math
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -71,19 +82,23 @@ NAMES = ["forward_noon", "forward_5", "share_noon", "share_5", "back_gain", "sha
          "shift_lp", "forward_hp", "forward_lp", "band_hp", "band_lp", "long_gain", "long_high_scale", "rt_noon",
          "rt_7_ratio", "rt_5_ratio", "gain_db", "energy_7", "energy_5", "long_rt_scale", "long_low_scale",
          "high_scale", "mod_scale", "band_q"]
+# With --focused: Time's 9:00 and 3:00 on their own (else they follow PEDAL_RT_LAW and 0.6 of the
+# ends' energy).
+FOCUS_NAMES = ["rt_9_ratio", "rt_3_ratio", "energy_9", "energy_3"]
 SCALES = ["long_high_scale", "long_rt_scale", "long_low_scale", "high_scale", "mod_scale"]
 # Shape values the fit carries as the header has them (or these defaults) but doesn't vary: the
 # LFO rates' spread across the lines was set by ear (one shared rate made a chord's notes take
 # turns: each note's octaves peaked at its own point of the cycle).
 FIXED = {"mod_spread": 0.0}
 LOG = {"forward_noon", "forward_5", "back_gain", "shift_hp", "shift_lp", "forward_hp", "forward_lp", "band_hp",
-       "band_lp", "long_gain", "rt_noon", "rt_7_ratio", "rt_5_ratio", "band_q", *SCALES}
+       "band_lp", "long_gain", "rt_noon", "rt_7_ratio", "rt_5_ratio", "rt_9_ratio", "rt_3_ratio", "band_q", *SCALES}
 BOUNDS = {"forward_noon": (0.02, 10), "forward_5": (0.02, 12), "share_noon": (0.0, 0.45),
           "share_5": (0.0, 0.5), "back_gain": (0.1, 12), "share_loss": (0.0, 1.0), "shift_hp": (20, 500), "shift_lp": (800, 14000),
           "forward_hp": (150, 600), "forward_lp": (1000, 16000), "long_gain": (0.01, 3.0), "long_high_scale": (0.2, 1.5),
           "long_rt_scale": (0.5, 4.0), "long_low_scale": (0.3, 4.0), "high_scale": (0.2, 1.5), "mod_scale": (0.2, 8.0),
           "band_hp": (40, 800), "band_q": (0.4, 3.0), "band_lp": (300, 8000), "rt_noon": (0.8, 40), "rt_7_ratio": (0.05, 1.2),
-          "rt_5_ratio": (0.9, 4.0), "gain_db": (-50, 10), "energy_7": (-12, 12), "energy_5": (-12, 12)}
+          "rt_5_ratio": (0.9, 4.0), "gain_db": (-50, 10), "energy_7": (-12, 12), "energy_5": (-12, 12),
+          "rt_9_ratio": (0.05, 1.2), "rt_3_ratio": (0.9, 4.0), "energy_9": (-12, 12), "energy_3": (-12, 12)}
 
 
 def power_mean(a, b):
@@ -114,11 +129,13 @@ def tables(p):
     nine = r7 * PEDAL_RT_LAW[1] / PEDAL_RT_LAW[0]
     three = rn * (r5 / rn) ** (math.log(PEDAL_RT_LAW[3] / PEDAL_RT_LAW[2]) /
                                math.log(PEDAL_RT_LAW[4] / PEDAL_RT_LAW[2]))
+    if "rt_9_ratio" in p:
+        nine, three = rn * p["rt_9_ratio"], rn * p["rt_3_ratio"]
     e7, e5 = p["energy_7"], p["energy_5"]
     return {"forward": [0.0, 0.4 * fn, fn, fn + 0.6 * (f5 - fn), f5],
             "share": [0.0, 0.4 * sn, sn, sn + 0.6 * (s5 - sn), s5],
             "rt60": [r7, nine, rn, three, r5],
-            "energy": [e7, 0.6 * e7, 0.0, 0.6 * e5, e5]}
+            "energy": [e7, p.get("energy_9", 0.6 * e7), 0.0, p.get("energy_3", 0.6 * e5), e5]}
 
 
 def overrides(p, block_ms, delay_ms, grain_ms=0.0):
@@ -317,17 +334,127 @@ def compare_take(name, m, p, q, residual, table):
     table[name] = rows
 
 
-def to_vector(p):
-    return np.array([math.log(p[k]) if k in LOG else p[k] for k in NAMES])
+# --- The focused session (2026-11-15): bursts and stabs ---
+
+FOCUS_BURSTS = ["noon", "time-0700", "time-0900", "time-0300", "time-0500", "tone-0700", "tone-0300", "tone-0500",
+                "tone-0700-time-0700", "tone-0700-time-0500", "tone-0500-time-0700", "tone-0500-time-0500"]
+FOCUS_STABS = ["noon-guitar", "time-0700", "time-0300", "tone-0700", "tone-0500"]
+FOCUS_CHECKS = ["check-a", "check-b"]  # in no fit
+FOCUS_BANDS = [125, 250, 500, 1000, 2000, 4000, 8000]
+FOCUS_STEP = FS // 10
+FOCUS_WEIGHT = {"burst": 1.0, "stabs": 1.5}
 
 
-def from_vector(v):
-    return {k: (math.exp(x) if k in LOG else float(x)) for k, x in zip(NAMES, v)}
+def focus_modules():
+    """rv6/focused.py and rv6/takes.py (they read the session relative to the repository root)."""
+    folder = str(Path(__file__).resolve().parent / "rv6")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import focused as scorer
+    import takes as session
+    return scorer, session
 
 
-def bounds():
-    lo = [math.log(BOUNDS[k][0]) if k in LOG else BOUNDS[k][0] for k in NAMES]
-    hi = [math.log(BOUNDS[k][1]) if k in LOG else BOUNDS[k][1] for k in NAMES]
+def focus_levels(pair, at, length):
+    """Per octave band, the two outputs' mean power in 100 ms steps from `at`: bands x steps."""
+    scorer, _ = focus_modules()
+    rows = []
+    for centre in FOCUS_BANDS:
+        power = 0.0
+        for x in pair:
+            y = scorer.octave(x[at - FS // 4:at + length], centre)[FS // 4:]
+            n = len(y) // FOCUS_STEP
+            power = power + np.mean(y[:n * FOCUS_STEP].reshape(n, FOCUS_STEP) ** 2, axis=1)
+        rows.append(0.5 * power)
+    return np.array(rows)
+
+
+def focus_targets(names=None):
+    """{key: the pedal's levels, its floor per band and the cells compared} for the session's
+    Shimmer bursts and stabs."""
+    scorer, session = focus_modules()
+    wanted = [(f"{n}-shimmer", "burst") for n in (names or FOCUS_BURSTS)] + \
+             ([] if names else [(f"{n}-shimmer", "stabs") for n in FOCUS_STABS])
+    out = {}
+    for name, kind in wanted:
+        meta, *_ = session.load(name)
+        for part, start, body, tail in scorer.parts_of(meta):
+            if kind == "burst" and part["type"] == "noise-steps":
+                step, gap = int(part["step_seconds"] * FS), int(part.get("gap_seconds", 0) * FS)
+                at = start + part["levels_db"].index(-12) * (step + gap)
+                length = min(gap or tail, 8 * FS)
+            elif kind == "stabs" and part["type"] == "file" and "stabs" in part["path"]:
+                at, length = start, body + min(tail, 6 * FS)
+            else:
+                continue
+            pedal = session.wet(name)
+            levels = focus_levels(pedal, at, length)
+            floors = np.array([np.mean(scorer.octave(pedal[0][at - FS // 2:at - FS // 20], c)[FS // 10:] ** 2)
+                               for c in FOCUS_BANDS])
+            keep = levels > 4 * floors[:, None]
+            if kind == "burst":
+                keep[:, 0] = False  # the burst itself: the dry's leftovers
+            out[f"{name}/{kind}"] = {"name": name, "kind": kind, "at": at, "length": length, "levels": levels,
+                                     "floors": floors, "keep": keep}
+            break
+    return out
+
+
+def focus_model(binary, target, args):
+    """NAM-X's levels for a target's stretch: rendered from the played signal from half a second
+    before it (silence before), its wet through the session's dry path, as rv6/takes.py."""
+    _, session = focus_modules()
+    meta, played, *_ = session.load(target["name"])
+    s = meta["settings"]
+    knobs = [str(SHIMMER_MODE)] + [f"{session.clock_fraction(s[k]):.4f}" for k in ("Time", "Tone", "E.Level")]
+    lo = target["at"] - FS // 2
+    fed = played[lo:target["at"] + target["length"] + FS // 4]
+    out = subprocess.run([str(binary), *knobs, *args], input=fed.astype(np.float32).tobytes(), capture_output=True,
+                         check=True).stdout
+    y = np.frombuffer(out, np.float32).reshape(-1, 2).astype(float)
+    ha, hb, offset = session.dry_filters()
+    pair = [rv_shift(session.through(h, y[:, c] - fed), meta["offset"] - offset) for c, h in ((0, ha), (1, hb))]
+    return focus_levels(pair, target["at"] - lo, target["length"])
+
+
+def rv_shift(x, samples):
+    import scorecard
+    return scorecard.shift(x, samples)
+
+
+def focus_differences(binary, targets, args):
+    """{key: NAM-X's level less the pedal's per band and step, dB (the pedal's floor under NAM-X)}."""
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        models = dict(zip(targets, pool.map(lambda t: focus_model(binary, t, args), targets.values())))
+    return {key: 10 * np.log10((models[key] + t["floors"][:, None]) / t["levels"]) for key, t in targets.items()}
+
+
+def focus_residual(binary, targets, args, details=False):
+    """The focused targets' residual entries: each band of each stretch counts as five numbers."""
+    residual, table = [], {}
+    for key, d in focus_differences(binary, targets, args).items():
+        t = targets[key]
+        kept = []
+        for band in range(len(FOCUS_BANDS)):
+            cells = d[band][t["keep"][band]]
+            if len(cells):
+                residual.extend(FOCUS_WEIGHT[t["kind"]] * cells / 3 / math.sqrt(len(cells) / 5))
+                kept.extend(cells)
+        table[key] = {"rms_db": round(float(np.sqrt(np.mean(np.square(kept)))), 2), "mean_db": round(float(np.mean(kept)), 2)}
+    return (np.array(residual), table) if details else np.array(residual)
+
+
+def to_vector(p, names=NAMES):
+    return np.array([math.log(p[k]) if k in LOG else p[k] for k in names])
+
+
+def from_vector(v, names=NAMES):
+    return {k: (math.exp(x) if k in LOG else float(x)) for k, x in zip(names, v)}
+
+
+def bounds(names=NAMES):
+    lo = [math.log(BOUNDS[k][0]) if k in LOG else BOUNDS[k][0] for k in names]
+    hi = [math.log(BOUNDS[k][1]) if k in LOG else BOUNDS[k][1] for k in names]
     return np.array(lo), np.array(hi)
 
 
@@ -369,7 +496,7 @@ SHAPE_FIELDS = ["back_gain", "shift_hp", "shift_lp", "band_hp", "band_q", "band_
                 "share_loss", "forward_hp", "forward_lp", "long_gain", "grain_ms", *SCALES, *FIXED]
 
 
-def read_shape():
+def read_shape(focus=False):
     text = HEADER.read_text()
     block = text[text.index("// BEGIN FITTED SHIMMER"):text.index("// END FITTED SHIMMER")]
     v = fit_rv6.numbers(block[block.index("SHIMMER{"):])
@@ -385,6 +512,9 @@ def read_shape():
          **{k: shape.get(k, d) for k, d in FIXED.items()},
          "rt_noon": s["rt"][2], "rt_7_ratio": s["rt"][0] / s["rt"][2], "rt_5_ratio": s["rt"][4] / s["rt"][2],
          "gain_db": s["gain"], "energy_7": s["energy"][0], "energy_5": s["energy"][4]}
+    if focus:
+        p.update({"rt_9_ratio": s["rt"][1] / s["rt"][2], "rt_3_ratio": s["rt"][3] / s["rt"][2],
+                  "energy_9": s["energy"][1], "energy_3": s["energy"][3]})
     return p, shape["block_ms"], shape["delay_ms"], shape["grain_ms"]
 
 
@@ -407,23 +537,29 @@ def write_shape(p, block_ms, delay_ms, grain_ms=0.0):
 
 
 DIFF_STEP = 0.03
-JACOBIAN_WORKERS = 4  # whole evaluations at once: one alone leaves most cores waiting on its longest take
+JACOBIAN_WORKERS = int(os.environ.get("FIT_WORKERS", "4"))  # whole evaluations at once: one alone leaves most cores waiting on its longest take
 
 
-def fit(binary, audio, used, pedal, start, block_ms, delay_ms, grain_ms, max_nfev):
-    lo, hi = bounds()
+def fit(binary, audio, used, pedal, start, block_ms, delay_ms, grain_ms, max_nfev, focus=None):
+    names = NAMES + (FOCUS_NAMES if focus else [])
+    lo, hi = bounds(names)
     calls = [0]
     last = {}
     fixed = {k: start.get(k, d) for k, d in FIXED.items()}
 
     def full(v):
-        return {**from_vector(v), **fixed}
+        return {**from_vector(v, names), **fixed}
+
+    def both(v):
+        args = overrides(full(v), block_ms, delay_ms, grain_ms)
+        r = compare(pedal, measure_all(binary, audio, used, args), used)
+        return np.concatenate([r, focus_residual(binary, focus, args)]) if focus else r
 
     def residual(v):
         calls[0] += 1
-        r = compare(pedal, measure_all(binary, audio, used, overrides(full(v), block_ms, delay_ms, grain_ms)),
-                    used)
+        r = both(v)
         last["x"], last["f"] = v.copy(), r
+        print(f"  evaluation {calls[0]}: rms {float(np.sqrt(np.mean(r ** 2))):.3f}", flush=True)
         return r
 
     def jacobian(v):
@@ -435,15 +571,14 @@ def fit(binary, audio, used, pedal, start, block_ms, delay_ms, grain_ms, max_nfe
         def column(i):
             x = v.copy()
             x[i] += h[i]
-            return (compare(pedal, measure_all(binary, audio, used, overrides(full(x), block_ms, delay_ms,
-                                                                              grain_ms)), used) - f0) / h[i]
+            return (both(x) - f0) / h[i]
 
         with ThreadPoolExecutor(max_workers=JACOBIAN_WORKERS) as pool:
             columns = list(pool.map(column, range(len(v))))
         calls[0] += len(v)
         return np.column_stack(columns)
 
-    x0 = np.clip(to_vector(start), lo + 1e-6, hi - 1e-6)
+    x0 = np.clip(to_vector(start, names), lo + 1e-6, hi - 1e-6)
     result = optimize.least_squares(residual, x0, jac=jacobian, bounds=(lo, hi), loss="soft_l1", f_scale=3.0,
                                     max_nfev=max_nfev, verbose=0)
     return full(result.x), float(np.sqrt(np.mean(result.fun ** 2))), calls[0]
@@ -459,12 +594,15 @@ def main():
     parser.add_argument("--max-nfev", type=int, default=40)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--evaluate", action="store_true")
+    parser.add_argument("--focused", action="store_true", help="add the focused session's bursts and stabs")
     parser.add_argument("--report", type=Path, help="write the comparison here (JSON)")
     parser.add_argument("--figure", type=Path, help="draw the best fit against the pedal here (SVG)")
     args = parser.parse_args()
     used = takes()
     pedal = pedal_numbers(args.audio, used)
-    start, header_block, header_delay, header_grain = read_shape()
+    start, header_block, header_delay, header_grain = read_shape(args.focused)
+    focus = focus_targets() if args.focused else None
+    checks = focus_targets(FOCUS_CHECKS) if args.focused else None
     block_ms = args.block_ms or header_block
     results = {}
     for grain_ms in (args.grain_ms or [header_grain]):
@@ -473,7 +611,7 @@ def main():
                 p, calls = start, 0
             else:
                 p, _, calls = fit(args.render, args.audio, used, pedal, start, block_ms, delay_ms, grain_ms,
-                                  args.max_nfev)
+                                  args.max_nfev, focus)
             model = measure_all(args.render, args.audio, used, overrides(p, block_ms, delay_ms, grain_ms))
             r, table = compare(pedal, model, used, True)
             rms = float(np.sqrt(np.mean(r ** 2)))
@@ -483,6 +621,16 @@ def main():
             print(f"grain {grain_ms:g} ms (block {block_ms:g}), forward delay {delay_ms:g} ms: residual rms "
                   f"{rms:.3f} ({calls} evaluations)", flush=True)
             print("  " + ", ".join(f"{k} {v:.4g}" for k, v in p.items()), flush=True)
+            if focus:
+                shimmer_args = overrides(p, block_ms, delay_ms, grain_ms)
+                focus_r, focus_table = focus_residual(args.render, focus, shimmer_args, True)
+                _, check_table = focus_residual(args.render, checks, shimmer_args, True)
+                results[(block_ms, delay_ms, grain_ms)]["focused"] = focus_table
+                results[(block_ms, delay_ms, grain_ms)]["focused_checks"] = check_table
+                print(f"  the focused session's bursts and stabs: residual rms {float(np.sqrt(np.mean(focus_r ** 2))):.3f}; "
+                      "levels per stretch, rms (mean) dB:")
+                for key, row in {**focus_table, **{k + " (check)": v for k, v in check_table.items()}}.items():
+                    print(f"    {key:44s} {row['rms_db']:5.2f} ({row['mean_db']:+.2f})", flush=True)
     best = min(results, key=lambda b: results[b]["residual_rms"])
     if args.figure:
         model = measure_all(args.render, args.audio, used, overrides(results[best]["params"], *best))

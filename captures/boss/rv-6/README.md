@@ -391,7 +391,10 @@ is [`src/dsp/Rv6Reverb.h`](../../../src/dsp/Rv6Reverb.h):
   arrival at 1 kHz → 3.6 kHz: A 90.0 → 102.8 ms, B 99.3 → 108.8 ms (pedal 89.3 → 102.2,
   97.5 → 112.2); A/B coherence 0.40 / 0.47 / 0.46 at 250 Hz / 1 kHz / 4 kHz (pedal 0.34 /
   0.47 / 0.45).
-- **Shimmer** (rebuilt 2026-11-01 on the Shimmer session, refitted the same day after
+- **Shimmer** (its constants refitted 2026-11-17 with the focused session's bursts and stabs among
+  the targets: the numbers in this paragraph are the fit of 2026-11-01, the new ones in
+  [Shimmer refitted](#shimmer-refitted-2026-11-17-bursts-and-stabs-beside-the-held-notes);
+  rebuilt 2026-11-01 on the Shimmer session, refitted the same day after
   listening; the first version shifted the input forward ×2.0 and added a weak feedback,
   Tone a tilt): Tone sets the octave (7:00 none), which enters two ways, as in the pedal —
   **forward**, the note shifted into the tank (×1.02 at noon, ×1.87 at 5:00; band 150 Hz
@@ -658,7 +661,7 @@ Hall and Spring only), its tail at Time 1:30 about 18 % long (2.05 s for 60 dB a
 around 1 kHz). Level was read 40 minutes low; whether that is the model or the knob is open. Dynamic and +Delay could not be told
 from Room: they were never measured. To check when the RV-6 gets its focused session.
 
-## The focused session: recorded and scored 2026-11-15, nothing fitted yet
+## The focused session: recorded and scored 2026-11-15, fitted 2026-11-17
 
 Plan [`rv-6-focused.json`](../../../tools/capture/plans/rv-6-focused.json): 123 takes, 96 min of
 audio (two to two and a half hours at the pedal; takes already recorded are skipped, so it can be
@@ -975,3 +978,72 @@ Hall and `check-a`); the low reverb under E.Level 12:00; Hall's and Room's 500 H
 Time 7:00–9:00; Plate's 250 Hz at short Time; Spring's 250 Hz (12–29 % long) and its 4 kHz octave
 at long Time (22 % short); Modulate's 2–8 kHz at 3:00 and 5:00 (to 18 % short). The held notes
 and Output B beyond its level and likeness are still not looked at.
+
+## Shimmer refitted, 2026-11-17: bursts and stabs beside the held notes
+
+One attempt, as budgeted: the structure of 2026-11-01 as it is, its constants refitted with the
+focused session among the targets ([`fit_rv6_shimmer.py --focused`](../../../tools/capture/fit_rv6_shimmer.py)).
+Added to the held notes, the chords and the pluck of the Shimmer session: the wet after the
+−12 dB burst at twelve settings (every Time and Tone position measured, and Tone's ends at Time's
+ends) and over the guitar's stabs at five, followed per octave band, 125 Hz–8 kHz, in 100 ms
+steps, both outputs, where the pedal stands 6 dB over its floor; Time's 9:00 and 3:00 free (they
+followed October's law). `check-a` and `check-b` stay out. The fit converged (275 evaluations).
+
+**One set of constants serves both.** The Shimmer session's residual, the fit's own measure on
+held notes and plucks, goes from 1.76 to 1.82; on the bursts and stabs the levels' rms difference
+per take goes from 4.2–12.1 dB to 2.4–6.1:
+
+| | was | now | | was | now |
+|---|---:|---:|---|---:|---:|
+| burst, noon | 7.4 | 4.2 | burst, Tone 7:00 | 10.2 | 3.7 |
+| burst, Time 7:00 | 5.2 | 3.1 | burst, Tone 3:00 | 4.5 | 2.8 |
+| burst, Time 9:00 | 5.0 | 2.4 | burst, Tone 5:00 | 4.2 | 2.7 |
+| burst, Time 3:00 | 7.2 | 4.6 | burst, Tone 7:00, Time 7:00 | 12.1 | 5.3 |
+| burst, Time 5:00 | 7.6 | 6.1 | burst, Tone 7:00, Time 5:00 | 5.5 | 4.1 |
+| stabs, noon | 6.4 | 4.7 | burst, Tone 5:00, Time 7:00 | 5.8 | 2.8 |
+| stabs, Time 7:00 | 7.0 | 5.3 | burst, Tone 5:00, Time 5:00 | 6.8 | 5.5 |
+| stabs, Time 3:00 | 6.9 | 4.6 | stabs, Tone 7:00 | 8.5 | 3.0 |
+| stabs, Tone 5:00 | 5.2 | 4.0 | `check-b` burst (no fit) | 5.7 | 2.7 |
+
+The 1 kHz octave after the burst, as in the table above (dB, pedal / was / now):
+
+| | 0.2 s | 0.4 s | 1 s | 2 s | 4 s | 6 s |
+|---|---:|---:|---:|---:|---:|---:|
+| noon | −60.5 / −55.9 / −56.0 | −61.9 / −61.8 / −61.2 | −73.8 / −83.2 / −76.7 | −83.9 / −90.0 / −85.1 | −96.8 / −103.2 / −102.6 | −106.8 / −115.2 / −117.3 |
+| Tone 7:00 (no octave) | −64.3 / −64.2 / −61.0 | −64.6 / −65.4 / −62.1 | −68.5 / −72.5 / −68.8 | −75.0 / −83.8 / −75.5 | −89.0 / −105.1 / −88.5 | −100.8 / −123.1 / −100.4 |
+| Time 5:00 | −76.1 / −60.8 / −61.6 | −71.6 / −65.0 / −66.1 | −74.5 / −86.7 / −79.7 | −84.9 / −91.2 / −82.5 | −92.4 / −94.1 / −96.3 | −102.4 / −102.7 / −105.5 |
+
+By the scorer: the tail after a burst at noon read 54–65 % short in every octave and now reads
+4–17 % short from 250 Hz to 2 kHz (4 kHz 32 %); at Time 9:00 from 24–49 % short to within 13 %;
+with the octave off (Tone 7:00) from 27–49 % short to −19…+13 %. On the guitar's stabs the level
+at E.Level 9:00, 3:00 and 5:00 read 6.7–9.3 dB quiet and reads 2.7–4.1; over the four excerpts at
+noon −1.7 → −1.0 dB, the bands' means 3.2 → 2.7 dB rms.
+
+**What moved** (the SHIMMER block and Shimmer's row of VOICINGS): the plain tank is longer (its
+RT60 at 1 kHz 4.6 / 6.0 / 11.5 / 18.8 / 20.0 s at the five Time positions, from 2.3 / 2.5 / 7.4 /
+11.9 / 16.7) and the wet's gain lower (−0.1 dB, from +4.7; at Time 7:00 and 9:00 5 dB lower
+again); the forward octave is ×1.53 at noon and ×1.96 at 5:00 (from ×1.02, ×1.87), the share
+0.40 / 0.36 with 82 % of it out of the loop; the tanks' input band is wider (a floor at 253 Hz,
+Q 0.48, to 942 Hz, from 357–469 Hz); the second tank is three times as loud (−21.5 dB) and no
+longer the longer one by its setting (RT60 ×0.83 of the first's: it still outlasts the first,
+whose own decay the share shortens). At every knob's end an impulse decays steadily (−340 dB at
+59 s) and a full-scale chord held 30 s stays bounded (the wet's peak 5.1 against the old 8.6).
+
+**What it still misses**, by the takes:
+
+- **Tone 9:00 with a long Time** (`check-a`: Tone 9:00, Time 3:00, E.Level 3:00, in no fit): the
+  pedal's tail is three to four times the model's and its stabs 14 dB louder. Tone 9:00 has no
+  take of its own in Shimmer (the 9:00 block was recorded at 12:00): the model's 9:00 is a guess,
+  0.4 of noon's octave, and the pedal plainly does something else there. This one needs the six
+  takes.
+- **The swell at long Time**: at 3:00 and 5:00 the pedal starts 13–16 dB quieter and peaks at
+  0.4–0.7 s; the model still starts at once (14 dB hot at 0.2 s at Time 5:00). Not in the
+  structure.
+- **Tone 7:00 at Time 7:00**: the plain tank is now 21–55 % long there (it was 18–50 % short);
+  5.3 dB rms on its burst.
+- The late tail at noon (from 4 s on) is 6–10 dB low, the stabs still about 3 dB quiet, and the
+  top octave decays a third fast.
+- After a low chord held 30 s the new tail falls a little faster than the old from 5 s on; the
+  pedal's isn't known there.
+
+The held notes of the focused session (330 Hz at every setting) are still not read.

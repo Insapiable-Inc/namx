@@ -538,9 +538,10 @@ struct Voicing
 //            recirculates as it is: the octaves climb, each ~14 dB under the last, and the
 //            unshifted tail shortens as the share grows (so the loop can't run away).
 // One shifter for both, each behind its own band (fitted: the forward octave's stops near
-// 1 kHz, the climb's goes on to ~4.5 kHz). A second, longer tank takes the same input and
-// isn't shortened by the share: the pedal's tails fall fast for 20–40 dB, then linger. The
-// tanks' input has the 1×'s band. Tone doesn't tilt the wet in this mode (not measured
+// 1 kHz, the climb's goes on to ~4.5 kHz). A second tank, its lines a little longer, takes
+// the same input and isn't shortened by the share: the pedal's tails fall fast for 20–40 dB,
+// then linger. The tanks' input has the 1×'s band. (The constants: refitted 2026-11-17 with
+// the focused session's noise bursts and guitar stabs beside the Shimmer session's notes.) Tone doesn't tilt the wet in this mode (not measured
 // here). The shifter is a delay-line one with ~300 ms grains (GrainShifter): the pedal's
 // octaves ripple at 6.8 Hz, twice the grain rate, and spread into side lines that far
 // apart; grain_ms 0 takes the STFT one (StretchShifter) at block_ms instead.
@@ -770,9 +771,9 @@ constexpr array<Voicing, MODE_COUNT> VOICINGS{{
        {FilterKind::LOW_SHELF, 350.1f, 0.7f, 13.5f},
        {FilterKind::PEAK, 1350.6f, 1.0f, 4.115f},
        {FilterKind::HIGH_SHELF, 9112.1f, 0.7f, -6.258f}}}},
-    {{2.285f, 2.454f, 7.408f, 11.93f, 16.74f},
-     {-1.901f, -1.141f, 0.0f, 4.107f, 6.845f},
-     4.749f,
+    {{4.58f, 5.956f, 11.48f, 18.76f, 20.02f},
+     {-5.504f, -5.268f, 0.0f, 3.746f, 5.107f},
+     -0.1189f,
      {{}}},
 }};
 // END FITTED
@@ -813,26 +814,26 @@ constexpr LowShape LOW{{{{FilterKind::LOW_SHELF, 292.19f, 0.4224f, 23.34f},
 // END FITTED TONE
 
 // BEGIN FITTED SHIMMER (tools/capture/fit_rv6_shimmer.py --write rewrites this block)
-constexpr ShimmerShape SHIMMER{{0.0f, 0.4094f, 1.024f, 1.53f, 1.868f},
-                               {0.0f, 0.1724f, 0.4311f, 0.3862f, 0.3563f},
-                               2.717f,
-                               72.79f,
-                               4538.4f,
-                               357.4f,
-                               0.6152f,
-                               469.1f,
+constexpr ShimmerShape SHIMMER{{0.0f, 0.611f, 1.527f, 1.786f, 1.958f},
+                               {0.0f, 0.1603f, 0.4008f, 0.3778f, 0.3625f},
+                               2.379f,
+                               63.53f,
+                               4859.2f,
+                               252.7f,
+                               0.4802f,
+                               942.0f,
                                80.0f,
                                0.0f,
-                               0.8297f,
+                               0.8167f,
                                150.0f,
-                               1000.1f,
-                               0.02803f,
+                               1121.0f,
+                               0.08394f,
                                299.0f,
-                               1.5f,
-                               1.592f,
-                               0.7808f,
-                               0.4299f,
-                               2.279f,
+                               1.349f,
+                               0.8322f,
+                               0.7655f,
+                               0.4771f,
+                               2.569f,
                                0.6f};
 // END FITTED SHIMMER
 
