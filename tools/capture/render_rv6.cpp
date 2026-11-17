@@ -10,11 +10,16 @@
 // band_q= band_lp= block_ms= forward_delay_ms= share_loss= forward_hp= forward_lp=
 // long_gain=
 // grain_ms= long_high_scale= long_rt_scale= long_low_scale= high_scale= mod_scale= mod_spread=
-// rt60=v,v,v,v,v energy=v,v,v,v,v gain_db=; early=0 leaves the measured early responses
-// (Room, Hall, Plate, Spring) out: the tanks alone; rate=HZ runs the engine (input and
-// output) at another rate; decay.FIELD= (low_scale, high_scale, mid_hz, mid_q, mid_ratio,
-// slow_rt, slow_gain, slow_low_scale, slow_high_scale; slow_at=v,v,v,v,v) another DecayShape;
-// spring.FIELD= (low_cut_hz, high_cut_hz, allpass, transition_hz) another spring.
+// gain_db=; any mode: rt60=v,v,v,v,v energy=v,v,v,v,v early_db=v,v,v,v,v early_from=MS (the
+// mode's Time law: the RT60 at 1 kHz, the wet's energy correction and the measured start's
+// level at the five positions, and where the start's extra decay begins); early=0 leaves the
+// measured early responses (Room, Hall, Plate, Spring) out: the tanks alone; rate=HZ runs the
+// engine (input and output) at another rate; decay.FIELD= (low_scale, high_scale, mid_hz,
+// mid_q, mid_ratio, slow_rt, slow_gain, slow_low_scale, slow_high_scale; slow_at=v,v,v,v,v)
+// another DecayShape; spring.FIELD= (low_cut_hz, high_cut_hz, allpass, transition_hz) another
+// spring; low.gain_db= low.rt60=v,v,v,v,v low.time_db=v,v,v,v,v (this mode's)
+// low.at=v,v,v,v,v low.band=KIND,HZ,Q,DB[,KIND,HZ,Q,DB] (KIND as FilterKind's number) another
+// low reverb for Tone below noon.
 // Build from the repository root:
 //
 //   g++ -std=c++23 -O2 -Isrc/dsp -Iexternal/signalsmith-stretch/include
@@ -60,10 +65,15 @@ int main(int argc, char** argv) {
         return 2;
     }
     ShimmerShape shape = SHIMMER;
-    Voicing voicing = VOICINGS[static_cast<size_t>(Mode::SHIMMER)];
     bool early = true;
     double rate = 48000.0;
     const auto mode = static_cast<Mode>(std::atoi(argv[1]));
+    Voicing voicing = VOICINGS[static_cast<size_t>(mode)];
+    namx::array<float, 5> early_db = EARLY[static_cast<size_t>(mode)].gain_db;
+    float early_from_ms = EARLY[static_cast<size_t>(mode)].decay_from_ms;
+    bool time_law_set = false;
+    LowShape low = LOW;
+    bool low_set = false;
     DecayShape decay = DECAYS[static_cast<size_t>(mode)];
     bool decay_set = false;
     SpringShape spring = SPRING;
@@ -84,8 +94,38 @@ int main(int argc, char** argv) {
             ok = ok && table(v, shape.share);
         } else if (name == "rt60") {
             ok = ok && table(v, voicing.rt60_1k);
+            time_law_set = true;
         } else if (name == "energy") {
             ok = ok && table(v, voicing.energy_db);
+            time_law_set = true;
+        } else if (name == "early_db") {
+            ok = ok && table(v, early_db);
+            time_law_set = true;
+        } else if (name == "early_from") {
+            early_from_ms = v[0];
+            time_law_set = true;
+        } else if (name == "low.gain_db") {
+            low.gain_db[static_cast<size_t>(mode)] = v[0];
+            low_set = true;
+        } else if (name == "low.at") {
+            ok = ok && table(v, low.at);
+            low_set = true;
+        } else if (name == "low.time_db") {
+            ok = ok && table(v, low.time_db[static_cast<size_t>(mode)]);
+            low_set = true;
+        } else if (name == "low.rt60") {
+            ok = ok && table(v, low.rt60[static_cast<size_t>(mode)]);
+            low_set = true;
+        } else if (name == "low.band") {
+            ok = ok && v.size() % 4 == 0 && v.size() / 4 <= low.band.size();
+            if (ok) {
+                low.band = {};
+                for (size_t k = 0; k < v.size() / 4; ++k) {
+                    low.band[k] = {static_cast<namx::FilterKind>(static_cast<int>(v[4 * k])),
+                                   v[4 * k + 1], v[4 * k + 2], v[4 * k + 3]};
+                }
+                low_set = true;
+            }
         } else if (name == "back_gain") {
             shape.back_gain = v[0];
         } else if (name == "shift_hp") {
@@ -178,7 +218,14 @@ int main(int argc, char** argv) {
     }
     Engine engine;
     engine.prepare(rate);
-    engine.set_shimmer_shape(shape, voicing);
+    if (mode == Mode::SHIMMER) {
+        engine.set_shimmer_shape(shape, voicing);
+    } else if (time_law_set) {
+        engine.set_time_law(mode, voicing.rt60_1k, voicing.energy_db, early_db, early_from_ms);
+    }
+    if (low_set) {
+        engine.set_low_shape(low);
+    }
     if (decay_set) {
         engine.set_decay_shape(mode, decay);
     }

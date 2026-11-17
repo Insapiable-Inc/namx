@@ -130,6 +130,11 @@ public:
         return parts == 0;
     }
 
+    // Where Time's extra decay starts on the kernel, in place of the kernel's own (fitting it).
+    void set_decay_from(float ms) noexcept {
+        decay_from = ms / 1000.0f;
+    }
+
     // Time's decay re the kernel's own (noon): `extra` nepers per second faster (< 0:
     // slower), the whole kernel times `gain`.
     void set_time(float extra, float gain) noexcept {
