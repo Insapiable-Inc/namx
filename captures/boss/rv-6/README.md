@@ -1134,3 +1134,6 @@ through the tank: at noon the 8 kHz band peaks 0.2–0.4 s after the pedal's); t
 long Time; the wet 2 dB loud at Tone 5:00 in every band; the low octave (125 Hz) 3–5 dB loud; the
 tail after a burst at Time 7:00 a quarter to a third short now (the price of the guitar's top
 octaves there); Tone 7:00 at Time 7:00 long.
+
+Everything this session tried, in order, with what each thing scored and the dead ends that only
+have a line here, and where to look next: [`HANDOFF.md`](HANDOFF.md).
