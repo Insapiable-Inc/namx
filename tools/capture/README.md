@@ -297,8 +297,12 @@ version 4. The CE-5 followed on 2026-11-10 (see the table: recorded, analysed, t
 
 **Where we stopped, 2026-11-17 (the RV-6's fits):** the focused session's four findings are in
 NAM-X's Reverb, on `captures/reamps` and merged into `pedals/all` (`build-release/namx` is that
-build), two commits so that Shimmer's can be dropped alone; nothing is pushed, nothing is heard.
-Listening files: `captures/boss/rv-6/2026-11-15-focused/ab/` (`rv6/ab.py`: pedal, was, now).
+build), Shimmer's in commits of their own so that they can be dropped alone; nothing is pushed.
+Heard: Shimmer after its first refit only (the user: still brighter and or louder than the pedal;
+corrected since, no verdict yet). Everything tried, with its numbers and its dead ends, is in
+[`captures/boss/rv-6/HANDOFF.md`](../../captures/boss/rv-6/HANDOFF.md), written for the next
+attempt. Listening files: `captures/boss/rv-6/2026-11-15-focused/ab/` (`rv6/ab.py`: pedal, was,
+now).
 Lessons: (1) a scorer's band levels can't tell a filter from an added signal: Tone's "bass lift"
 was a second reverb, found by the two outputs' likeness and by subtracting the Tone-noon twin of a
 take (time-invariant modes repeat to the sample: use it); (2) check a spectral fix on guitar over
