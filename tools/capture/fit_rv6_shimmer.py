@@ -375,7 +375,7 @@ def read_shape():
     v = fit_rv6.numbers(block[block.index("SHIMMER{"):])
     forward, share = v[0:5], v[5:10]
     shape = dict(zip(SHAPE_FIELDS, v[10:]))
-    _, _, _, voicings, _ = fit_rv6.read_block()
+    _, _, _, voicings = fit_rv6.read_block()
     s = voicings[SHIMMER_MODE]
     p = {"forward_noon": forward[2] or 0.02, "forward_5": forward[4] or 0.02, "share_noon": share[2],
          "share_5": share[4],
@@ -391,10 +391,10 @@ def read_shape():
 def write_shape(p, block_ms, delay_ms, grain_ms=0.0):
     t = tables(p)
     f = fit_rv6.f
-    text, begin, end, voicings, tone = fit_rv6.read_block()
+    text, begin, end, voicings = fit_rv6.read_block()
     v = voicings[SHIMMER_MODE]
     v["rt"], v["energy"], v["gain"], v["eq"] = t["rt60"], t["energy"], p["gain_db"], []
-    fit_rv6.write_block(text, begin, end, voicings, tone)
+    fit_rv6.write_block(text, begin, end, voicings)
     text = HEADER.read_text()
     begin, end = text.index("// BEGIN FITTED SHIMMER"), text.index("// END FITTED SHIMMER")
     given = {"block_ms": block_ms, "delay_ms": delay_ms, "grain_ms": grain_ms}
