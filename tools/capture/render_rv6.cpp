@@ -6,10 +6,10 @@
 // MODE 0-5: Modulate, Spring, Plate, Hall, Room, Shimmer. TIME, TONE, LEVEL: 0-1 of the
 // knob's turn (7:00 to 5:00). Input: raw float32 mono at 48 kHz; output: raw float32 stereo,
 // the dry plus outputs A and B as the Reverb plays them (256-frame blocks). Overrides
-// (Shimmer): forward=v,v,v,v,v share=v,v,v,v,v back_gain= shift_hp= shift_lp= band_hp=
-// band_q= band_lp= block_ms= forward_delay_ms= share_loss= forward_hp= forward_lp=
-// long_gain=
-// grain_ms= long_high_scale= long_rt_scale= long_low_scale= high_scale= mod_scale= mod_spread=
+// (Shimmer): forward=v,v,v,v,v share=v,v,v,v,v back_gain= back_at=v,v,v,v,v shift_hp=
+// shift_lp= band_hp= band_q= band_lp= block_ms= forward_delay_ms= share_loss= forward_hp=
+// forward_lp= long_gain= grain_ms= long_high_scale= long_rt_scale= long_low_scale=
+// high_scale= mod_scale= mod_spread=
 // gain_db=; any mode: rt60=v,v,v,v,v energy=v,v,v,v,v early_db=v,v,v,v,v early_from=MS (the
 // mode's Time law: the RT60 at 1 kHz, the wet's energy correction and the measured start's
 // level at the five positions, and where the start's extra decay begins); early=0 leaves the
@@ -128,6 +128,8 @@ int main(int argc, char** argv) {
             }
         } else if (name == "back_gain") {
             shape.back_gain = v[0];
+        } else if (name == "back_at") {
+            ok = ok && table(v, shape.back_at);
         } else if (name == "shift_hp") {
             shape.shift_high_pass_hz = v[0];
         } else if (name == "shift_lp") {

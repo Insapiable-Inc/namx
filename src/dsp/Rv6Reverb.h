@@ -568,6 +568,10 @@ struct ShimmerShape
     float high_scale = 1.0f; // both tanks' RT above 3 kHz, re TANKS' Shimmer ratio
     float mod_scale = 1.0f; // both tanks' modulation depth, re TANKS' Shimmer depth
     float mod_spread = 0.0f; // both tanks' LFO rates spread across the lines (TankShape)
+    // The climb's gain at KNOB_AT (Time), re back_gain: in the pedal Time scales the octaves'
+    // recirculation with the tank's (at 7:00 the top octaves die with the note, at 5:00 they
+    // build and ring), where a tank's loss per pass alone hardly moves this loop.
+    array<float, 5> back_at{1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
 };
 
 // Tone: the filter on the wet, the same in every mode (the focused session: the four
@@ -771,9 +775,9 @@ constexpr array<Voicing, MODE_COUNT> VOICINGS{{
        {FilterKind::LOW_SHELF, 350.1f, 0.7f, 13.5f},
        {FilterKind::PEAK, 1350.6f, 1.0f, 4.115f},
        {FilterKind::HIGH_SHELF, 9112.1f, 0.7f, -6.258f}}}},
-    {{4.58f, 5.956f, 11.48f, 18.76f, 20.02f},
-     {-5.504f, -5.268f, 0.0f, 3.746f, 5.107f},
-     -0.1189f,
+    {{4.514f, 5.874f, 11.73f, 19.7f, 22.37f},
+     {-4.291f, -4.745f, 0.0f, 2.75f, 3.242f},
+     -0.9251f,
      {{}}},
 }};
 // END FITTED
@@ -814,27 +818,28 @@ constexpr LowShape LOW{{{{FilterKind::LOW_SHELF, 292.19f, 0.4224f, 23.34f},
 // END FITTED TONE
 
 // BEGIN FITTED SHIMMER (tools/capture/fit_rv6_shimmer.py --write rewrites this block)
-constexpr ShimmerShape SHIMMER{{0.0f, 0.611f, 1.527f, 1.786f, 1.958f},
-                               {0.0f, 0.1603f, 0.4008f, 0.3778f, 0.3625f},
-                               2.379f,
-                               63.53f,
-                               4859.2f,
-                               252.7f,
-                               0.4802f,
-                               942.0f,
+constexpr ShimmerShape SHIMMER{{0.0f, 0.162f, 1.742f, 2.07f, 2.288f},
+                               {0.0f, 0.00542f, 0.4169f, 0.3851f, 0.3639f},
+                               2.376f,
+                               56.84f,
+                               3200.0f,
+                               226.2f,
+                               0.6172f,
+                               1205.8f,
                                80.0f,
                                0.0f,
-                               0.8167f,
+                               0.8285f,
                                150.0f,
-                               1121.0f,
-                               0.08394f,
+                               1074.5f,
+                               0.08565f,
                                299.0f,
-                               1.349f,
-                               0.8322f,
-                               0.7655f,
-                               0.4771f,
+                               1.46f,
+                               0.7993f,
+                               0.7829f,
+                               0.425f,
                                2.569f,
-                               0.6f};
+                               0.6f,
+                               {0.35f, 0.6f, 1.0f, 1.411f, 1.544f}};
 // END FITTED SHIMMER
 
 // The tails' finer shape, per mode (Room, Hall, Modulate; fit_rv6_decay.py fits it to
@@ -945,6 +950,7 @@ public:
         voicings[static_cast<size_t>(Mode::SHIMMER)] = new_voicing;
         prepare_shimmer();
         configured = false;
+        last_time = -1.0f;
     }
 
     // Another Time law for a mode: its RT60s and energy corrections, and its measured start's
@@ -1039,6 +1045,7 @@ public:
             }
             if (mode == Mode::SHIMMER) {
                 shimmer_long.set_rt60(rt * shimmer.long_rt_scale);
+                shimmer_back_gain = shimmer.back_gain * knob_table(shimmer.back_at, time);
             }
             // A longer tail starts quieter: the wet's energy held (∝ RT60 at a fixed input).
             time_gain = std::sqrt(v.rt60_1k[2] / rt) * db_to_gain(knob_table(v.energy_db, time));
@@ -1102,7 +1109,7 @@ public:
             shimmer_forward_line.push(x);
             const float forward = shimmer_forward_state.process(
                 shimmer_forward_line.at(shimmer_forward_delay), shimmer_forward_band);
-            const float into = shimmer_forward * forward + shimmer_share * shimmer.back_gain * back;
+            const float into = shimmer_forward * forward + shimmer_share * shimmer_back_gain * back;
             shimmer_back =
                 shimmer.grain_ms > 0.0f ? grain_shifter.process(into) : shifter.process(into);
         } else {
@@ -1335,6 +1342,7 @@ private:
     DelayLine shimmer_forward_line;
     size_t shimmer_forward_delay = 0;
     float shimmer_back = 0.0f, shimmer_forward = 0.0f, shimmer_share = 0.0f;
+    float shimmer_back_gain = 0.0f; // back_gain at this Time
     array<BiquadChain<4>, MODE_COUNT> eq{};
     array<BiquadChainState<4>, 2> eq_state{};
     BiquadChain<3> tone{};
