@@ -1039,8 +1039,8 @@ whose own decay the share shortens). At every knob's end an impulse decays stead
 - **Tone 9:00 with a long Time** (`check-a`: Tone 9:00, Time 3:00, E.Level 3:00, in no fit): the
   pedal's tail is three to four times the model's and its stabs 14 dB louder. Tone 9:00 has no
   take of its own in Shimmer (the 9:00 block was recorded at 12:00): the model's 9:00 is a guess,
-  0.4 of noon's octave, and the pedal plainly does something else there. This one needs the six
-  takes.
+  0.4 of noon's octave, and the pedal plainly does something else there. (Set from `check-a`
+  itself after listening, below; the six takes would still give it a take of its own.)
 - **The swell at long Time**: at 3:00 and 5:00 the pedal starts 13–16 dB quieter and peaks at
   0.4–0.7 s; the model still starts at once (14 dB hot at 0.2 s at Time 5:00). Not in the
   structure.
@@ -1052,3 +1052,85 @@ whose own decay the share shortens). At every knob's end an impulse decays stead
   pedal's isn't known there.
 
 The held notes of the focused session (330 Hz at every setting) are still not read.
+
+### After listening, the same day: "brighter and or louder", and a modulation in the pedal's tail
+
+The user, on the listening files of the refit above: Shimmer still sounds very different,
+brighter and or louder than the pedal; and in `time-0700-shimmer` the pedal's tail seems to have
+some modulation. Both are in the takes.
+
+**The comparison was blind where it mattered.** It compared only the steps where the pedal stood
+over its floor, so NAM-X sounding on after the pedal had gone quiet cost nothing. On the Time 7:00
+stabs the wet per octave band over time shows it at once: to 2 kHz the two agree; at 4 kHz the
+model holds for half a second after each stab and then decays 10–15 dB over the pedal; at 8 kHz it
+holds for most of a second, 20–30 dB over, where the pedal's dies with the stab. `focus_residual`
+now takes every step of every band, the pedal's floor under NAM-X: on that take the 8 kHz band
+read 17.0 dB rms and 4 kHz 8.3 (3–5 below), with NAM-X alone over the pedal's floor in 51 steps.
+
+**Time scales the octaves' regeneration, and the model's didn't.** Limiting the climb's top band
+by hand cures Time 7:00 and spoils 3:00 and 5:00, where the pedal has that treble: the pedal's
+top octaves die with the note at short Time and build and ring at long (the Shimmer session said
+so on one held note). A tank's loss per pass hardly moves the octave loop (the lines are short
+against the RT60 at any Time), so the loop's gain gets a table over Time
+(`ShimmerShape::back_at`). A second fit with the corrected comparison and this table free
+(278 evaluations, converged at once: held notes 1.83, bursts and stabs 0.386 from 0.425) put it
+at 0.67 / 0.80 / 1 / 1.41 / 1.54, a middle between the noise bursts, which want the octaves at
+short Time, and the guitar, which doesn't. Three choices were then made for the guitar, by hand
+and against the held notes' residual (1.83 → 1.97):
+
+- the climb at Time 7:00 and 9:00 at 0.35 and 0.60 (scanned on the Time 7:00 stabs: 8 kHz 10.8 →
+  5.1 dB rms, 4 kHz 5.3 → 3.4, NAM-X alone over silence in 17 steps, not 35; the two bursts there
+  0.331 → 0.375);
+- the climb's top at 3.2 kHz, from 5.1 (on the stabs the 8 kHz band 5.4 → 3.3 dB rms at noon and
+  3.7 → 2.2 at Time 3:00; on the bursts it loses about 1 dB rms there);
+- **Tone 9:00 from `check-a`**, which is therefore no longer a check (`check-b` is): the pedal's
+  9:00 has next to no octave — the forward octave 0.09 of noon's and the share 0.01, where the
+  model guessed 0.4 of each. On that take the burst's levels 17.3 → 3.6 dB rms, the tail from
+  53–73 % short to within 22 %, the stabs from 14 dB quiet with 9–14 dB too much at 4–8 kHz to
+  +1.3 dB and within 4.3 dB per band.
+
+**As heard**: the wet's energy per octave band over the stabs and their tail, every step counted,
+model − pedal, dB (125 Hz … 8 kHz, then all bands):
+
+| | 125 | 250 | 500 | 1 k | 2 k | 4 k | 8 k | all |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| noon, before this session | +7.0 | +5.2 | +3.2 | +0.3 | −0.2 | +2.1 | +4.5 | +1.4 |
+| noon, the first refit | +3.6 | +1.4 | +1.6 | +0.3 | +0.7 | +3.0 | +5.1 | +0.8 |
+| Time 7:00, before | +10.3 | +8.4 | +3.7 | +3.3 | +2.9 | +4.0 | +5.2 | +3.6 |
+| Time 7:00, the first refit | +3.3 | +1.0 | −1.0 | −0.6 | −0.3 | +1.8 | +4.1 | −0.5 |
+| Time 3:00, before | +9.8 | +9.0 | +5.6 | +2.8 | 0.0 | +1.7 | +1.7 | +3.1 |
+| Tone 5:00, before | +6.1 | +5.1 | +5.3 | +5.2 | +4.4 | +5.0 | +4.0 | +5.0 |
+| Tone 9:00 (`check-a`), the first refit | −5.7 | −2.0 | −2.2 | −2.2 | +0.5 | +9.1 | +13.8 | −2.0 |
+| **now:** noon | +3.7 | +1.3 | +0.9 | 0.0 | +0.5 | +2.4 | +2.2 | +0.5 |
+| Time 7:00 | +4.8 | +2.3 | −0.3 | +0.2 | +0.5 | +0.3 | −3.0 | +0.2 |
+| Time 3:00 | +5.1 | +3.8 | +3.3 | +1.2 | −0.6 | +2.0 | +1.4 | +1.3 |
+| Tone 7:00 | −0.7 | +2.4 | −0.1 | +1.5 | +0.9 | +1.6 | +0.5 | +0.8 |
+| Tone 5:00 | +2.6 | +0.8 | +2.3 | +2.7 | +1.6 | +1.9 | −1.5 | +2.2 |
+| Tone 9:00 (`check-a`) | +0.9 | +4.3 | +2.7 | +1.9 | −0.3 | +1.3 | +0.3 | +2.4 |
+
+[`rv6/heard.py`](../../../tools/capture/rv6/heard.py) makes this table: it is the measure to use
+from here on, beside the plots — a band's mean over the steps where the pedal sounds says nothing
+of what rings on after them, and a mean of decibels hides a wet that is louder at its top and
+quieter in its tail.
+
+**The modulation is real and not modelled.** The level ripple on the tails is the same in the
+pedal and in the model (2–3 dB rms, no steady rate), and a partial's pitch wanders about as far
+(8 cents rms, the pedal's up to 23 on one stab). What differs is the pattern: over the 4 s after
+the last stab, 35–41 % of the pedal's level movement in the 1–4 kHz band sits on the harmonics of
+its 1.35 Hz LFO (a movement without pattern puts 18 % there): the tail moves in a figure that
+repeats every 0.74 s. NAM-X's, each line at its own rate since 2026-11-01, has 12–18 %. One rate
+for every line gives 18–23 %, and so do one rate with the lines' phases over a quarter of the
+cycle (14–15 %) or all together (15–23 %): the pattern isn't made by how the tank's lines are
+swung. Not pursued further.
+
+**Tried and left**: the forward octave's band wide (3–6 kHz) and the climb's narrow (1.3–2.5 kHz),
+as the Shimmer session's held notes read (the first octave passes 2.6 kHz at full level, the
+climb from there is 30 dB down) — the fit has them the other way round (1.07 and 3.2 kHz). Set by
+hand with nothing else refitted it is worse on bursts and stabs alike (0.376 → 0.42–0.45); a
+whole refit from there was not run.
+
+**What is still off**: the top octave blooms late (each step up waits for half a grain and a pass
+through the tank: at noon the 8 kHz band peaks 0.2–0.4 s after the pedal's); the pedal's swell at
+long Time; the wet 2 dB loud at Tone 5:00 in every band; the low octave (125 Hz) 3–5 dB loud; the
+tail after a burst at Time 7:00 a quarter to a third short now (the price of the guitar's top
+octaves there); Tone 7:00 at Time 7:00 long.
