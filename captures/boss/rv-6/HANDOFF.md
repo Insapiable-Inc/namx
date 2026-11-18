@@ -1,6 +1,32 @@
-# RV-6 Reverb — handoff (2026-11-17)
+# RV-6 Reverb handoff
 
-Shimmer now runs the capture-fitted mono octave paths and measured stereo responses on `dsp/reverb-rv6`. The original guitar release measures 5.3% stereo error over four clock starts, with 5.5% on the pedal. The notes below cover the earlier tank model. [Rack results, listening files and reproduction](SHIMMER-PROTOTYPE.md#rack-implementation)
+## 2026-11-18 — Shimmer in the rack
+
+The user accepted the prototype match and asked for the port. On `dsp/reverb-rv6`,
+`eaa7d7a` records the capture study and `32ca65b` implements it in **Reverb → Shimmer**
+(preset type 8). One 1.345816 Hz clock drives the triangular octave reads and the moving
+delay taps. The paths sum to mono before the measured stereo filters. The rack embeds the
+twelve fitted settings. At 48 kHz the wet path adds 64 samples (1.33 ms) and the dry passes
+immediately. [DSP](../../../src/dsp/Rv6Shimmer.cpp)
+
+On the short-Time guitar release, the old tank left 52.7% of wet energy outside the stereo
+relationship measured on the pedal sweep. The compiled rack measured **5.3%** (median of
+four clock starts, range 3.1–8.2%). The recorded pedal measured **5.5%**. Across 20 guitar
+excerpt/setting pairs, median seven-band spectral error fell from **2.35 to 1.14 dB**.
+[Per-excerpt rack scores](2026-11-15-focused/fit/shimmer-rack.json)
+
+The Release build passed all six test suites and the app self-test. The DSP suite passed
+82 checks, including reset and irregular callbacks at 44.1, 48 and 96 kHz. The local
+comparison WAVs play the pedal first and the rack second at matched playback gain.
+[Short-Time stabs](../../../build-rv6/shimmer-model/rack/time-0700-pedal-rack.wav) ·
+[Noon stabs](../../../build-rv6/shimmer-model/rack/noon-guitar-pedal-rack.wav) ·
+[Build and reproduce the comparisons](SHIMMER-PROTOTYPE.md#rack-implementation)
+
+Two residuals from the accepted prototype are worth revisiting if Shimmer is reopened.
+The separate noon guitar release was 3.7 dB quiet, and the unshifted fundamental of the
+held noon E4 was about 10 dB quiet. [Guitar and held-note measurements](SHIMMER-PROTOTYPE.md#guitar-results)
+
+## 2026-11-17 — Earlier tank model
 
 For Astra: the next attempt at NAM-X's Boss RV-6 model. This is everything the session of
 2026-11-17 tried on the Reverb, in order, with what each thing scored, what was kept, what was
