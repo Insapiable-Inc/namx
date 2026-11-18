@@ -1,16 +1,11 @@
-// An RV-6 mode rendered offline through rv6::Engine, with Shimmer's shape and voicing
-// overridable — for fitting them (fit_rv6_shimmer.py); render_reverb renders the app's path.
+// Render the same RV-6 engine and embedded Shimmer bank as the rack.
 //
 //   render_rv6 MODE TIME TONE LEVEL [NAME=VALUE ...] < mono.f32 > stereo.f32
 //
 // MODE 0-5: Modulate, Spring, Plate, Hall, Room, Shimmer. TIME, TONE, LEVEL: 0-1 of the
 // knob's turn (7:00 to 5:00). Input: raw float32 mono at 48 kHz; output: raw float32 stereo,
-// the dry plus outputs A and B as the Reverb plays them (256-frame blocks). Overrides
-// (Shimmer): forward=v,v,v,v,v share=v,v,v,v,v back_gain= back_at=v,v,v,v,v shift_hp=
-// shift_lp= band_hp= band_q= band_lp= block_ms= forward_delay_ms= share_loss= forward_hp=
-// forward_lp= long_gain= grain_ms= long_high_scale= long_rt_scale= long_low_scale=
-// high_scale= mod_scale= mod_spread=
-// gain_db=; any mode: rt60=v,v,v,v,v energy=v,v,v,v,v early_db=v,v,v,v,v early_from=MS (the
+// the dry plus outputs A and B as the Reverb plays them (256-frame blocks).
+// Tank modes: rt60=v,v,v,v,v energy=v,v,v,v,v early_db=v,v,v,v,v early_from=MS (the
 // mode's Time law: the RT60 at 1 kHz, the wet's energy correction and the measured start's
 // level at the five positions, and where the start's extra decay begins); early=0 leaves the
 // measured early responses (Room, Hall, Plate, Spring) out: the tanks alone; rate=HZ runs the
@@ -22,16 +17,22 @@
 // low reverb for Tone below noon.
 // Build from the repository root:
 //
-//   g++ -std=c++23 -O2 -Isrc/dsp -Iexternal/signalsmith-stretch/include
-//       -Iexternal/signalsmith-linear/include tools/capture/render_rv6.cpp -o render_rv6
+//   cmake --build build-release --target render_rv6
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
 
-#include "Rv6Reverb.h"
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
+#include "ReverbProcessor.h"
 
 namespace
 {
@@ -64,10 +65,13 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "usage: render_rv6 MODE TIME TONE LEVEL [NAME=VALUE ...]\n");
         return 2;
     }
-    ShimmerShape shape = SHIMMER;
     bool early = true;
     double rate = 48000.0;
-    const auto mode = static_cast<Mode>(std::atoi(argv[1]));
+    const int number = std::atoi(argv[1]);
+    if (number < 0 || number >= static_cast<int>(MODE_COUNT)) {
+        return 2;
+    }
+    const auto mode = static_cast<Mode>(number);
     Voicing voicing = VOICINGS[static_cast<size_t>(mode)];
     namx::array<float, 5> early_db = EARLY[static_cast<size_t>(mode)].gain_db;
     float early_from_ms = EARLY[static_cast<size_t>(mode)].decay_from_ms;
@@ -87,12 +91,14 @@ int main(int argc, char** argv) {
         }
         const std::string name = arg.substr(0, eq);
         const std::vector<float> v = values(argv[i] + eq + 1);
+        if (mode == Mode::SHIMMER && name != "rate") {
+            std::fprintf(
+                stderr,
+                "Shimmer is calibrated by rv6/shimmer_prototype.py and rv6/export_shimmer.py\n");
+            return 2;
+        }
         bool ok = !v.empty();
-        if (name == "forward") {
-            ok = ok && table(v, shape.forward);
-        } else if (name == "share") {
-            ok = ok && table(v, shape.share);
-        } else if (name == "rt60") {
+        if (name == "rt60") {
             ok = ok && table(v, voicing.rt60_1k);
             time_law_set = true;
         } else if (name == "energy") {
@@ -126,48 +132,6 @@ int main(int argc, char** argv) {
                 }
                 low_set = true;
             }
-        } else if (name == "back_gain") {
-            shape.back_gain = v[0];
-        } else if (name == "back_at") {
-            ok = ok && table(v, shape.back_at);
-        } else if (name == "shift_hp") {
-            shape.shift_high_pass_hz = v[0];
-        } else if (name == "shift_lp") {
-            shape.shift_low_pass_hz = v[0];
-        } else if (name == "band_hp") {
-            shape.band_high_pass_hz = v[0];
-        } else if (name == "band_q") {
-            shape.band_high_pass_q = v[0];
-        } else if (name == "band_lp") {
-            shape.band_low_pass_hz = v[0];
-        } else if (name == "block_ms") {
-            shape.block_ms = v[0];
-        } else if (name == "forward_delay_ms") {
-            shape.forward_delay_ms = v[0];
-        } else if (name == "share_loss") {
-            shape.share_loss = v[0];
-        } else if (name == "forward_hp") {
-            shape.forward_high_pass_hz = v[0];
-        } else if (name == "forward_lp") {
-            shape.forward_low_pass_hz = v[0];
-        } else if (name == "long_gain") {
-            shape.long_gain = v[0];
-        } else if (name == "grain_ms") {
-            shape.grain_ms = v[0];
-        } else if (name == "long_high_scale") {
-            shape.long_high_scale = v[0];
-        } else if (name == "long_rt_scale") {
-            shape.long_rt_scale = v[0];
-        } else if (name == "long_low_scale") {
-            shape.long_low_scale = v[0];
-        } else if (name == "high_scale") {
-            shape.high_scale = v[0];
-        } else if (name == "mod_scale") {
-            shape.mod_scale = v[0];
-        } else if (name == "mod_spread") {
-            shape.mod_spread = v[0];
-        } else if (name == "gain_db") {
-            voicing.gain_db = v[0];
         } else if (name == "early") {
             early = v[0] != 0.0f;
         } else if (name == "rate") {
@@ -212,17 +176,51 @@ int main(int argc, char** argv) {
             return 2;
         }
     }
+    if (!std::isfinite(rate) || rate <= 0) {
+        return 2;
+    }
+#ifdef _WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
     std::vector<float> input;
     float chunk[4096];
     size_t count = 0;
     while ((count = std::fread(chunk, sizeof(float), 4096, stdin)) > 0) {
         input.insert(input.end(), chunk, chunk + count);
     }
+    const float time = std::strtof(argv[2], nullptr);
+    const float tone = std::strtof(argv[3], nullptr);
+    const float level = std::strtof(argv[4], nullptr);
+    constexpr size_t BLOCK = 256;
+    if (!time_law_set && !low_set && !decay_set && !spring_set && early) {
+        // The normal comparison enters through the rack, including the mono-to-stereo
+        // dispatch, preset type, three panel knobs, dry path and sample-rate bridge.
+        namx::ReverbProcessor rack;
+        rack.set_enabled(true);
+        rack.set_stereo_mode(true);
+        rack.set_type(namx::ReverbProcessor::FIRST_TYPE + number);
+        rack.set_sample_rate(rate);
+        rack.set_room_size_pct(100 * time);
+        rack.set_damping_pct(100 * tone);
+        rack.set_mix_pct(100 * level);
+        std::array<float, BLOCK> right{};
+        std::array<float, 2 * BLOCK> interleaved{};
+        for (size_t start = 0; start < input.size(); start += BLOCK) {
+            const size_t frames = std::min(BLOCK, input.size() - start);
+            float* left = input.data() + start;
+            rack.process(left, right.data(), frames, false);
+            for (size_t i = 0; i < frames; ++i) {
+                interleaved[2 * i] = left[i];
+                interleaved[2 * i + 1] = right[i];
+            }
+            std::fwrite(interleaved.data(), sizeof(float), 2 * frames, stdout);
+        }
+        return 0;
+    }
     Engine engine;
     engine.prepare(rate);
-    if (mode == Mode::SHIMMER) {
-        engine.set_shimmer_shape(shape, voicing);
-    } else if (time_law_set) {
+    if (time_law_set) {
         engine.set_time_law(mode, voicing.rt60_1k, voicing.energy_db, early_db, early_from_ms);
     }
     if (low_set) {
@@ -235,12 +233,8 @@ int main(int argc, char** argv) {
         engine.set_spring_shape(spring);
     }
     engine.set_early_enabled(early);
-    const float time = std::strtof(argv[2], nullptr);
-    const float tone = std::strtof(argv[3], nullptr);
-    const float level = std::strtof(argv[4], nullptr);
     engine.set_controls(mode, time, tone, level);
     engine.reset();
-    constexpr size_t BLOCK = 256;
     std::vector<float> output;
     output.reserve(2 * input.size());
     for (size_t start = 0; start < input.size(); start += BLOCK) {

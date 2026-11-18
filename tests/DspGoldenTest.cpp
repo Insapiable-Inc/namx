@@ -450,6 +450,7 @@ private slots:
     void effects_data();
     void effects();
     void mono_to_stereo_edge();
+    void shimmer_streaming();
     void tuner_detects_pitch();
 
 private:
@@ -606,6 +607,65 @@ void DspGoldenTest::effects() {
                                 .arg(value)
                                 .arg(actual[i], 0, 'g', 9)
                                 .arg(expected->second[i], 0, 'g', 9)));
+    }
+}
+
+// The measured model runs its filters on a 48 kHz clock, including when a host block
+// ends inside a partition. Changing knob cells during a release must be repeatable
+// after reset at the same sample, regardless of the host's callback sizes.
+void DspGoldenTest::shimmer_streaming() {
+    auto fx = make_reverb_rv6(ReverbProcessor::Type::RV6_SHIMMER);
+    fx->set_enabled(true);
+    for (const int rate : {44100, 48000, 96000}) {
+        fx->set_sample_rate(rate);
+        const size_t frames = static_cast<size_t>(rate / 2) + 37;
+        const size_t change = frames / 3;
+        auto render = [&](bool irregular) {
+            std::array<vector<float>, 2> audio{vector<float>(frames), vector<float>(frames)};
+            for (size_t i = 0; i < 2000; ++i) {
+                audio[0][i] = input_left(i);
+            }
+            fx->set_mix_pct(65);
+            fx->set_room_size_pct(35);
+            fx->set_damping_pct(64);
+            fx->process(audio[0].data(), audio[1].data(), 0, false);
+            fx->reset();
+            for (size_t i = 0, block = 0; i < frames; ++block) {
+                if (i == change) {
+                    fx->set_room_size_pct(81);
+                    fx->set_damping_pct(17);
+                }
+                const size_t n =
+                    std::min(irregular ? BLOCK_SIZES[block % std::size(BLOCK_SIZES)] : size_t{256},
+                             (i < change ? change : frames) - i);
+                fx->process(audio[0].data() + i, audio[1].data() + i, n, false);
+                i += n;
+            }
+            return audio;
+        };
+        const auto uniform = render(false);
+        QVERIFY(uniform == render(true));
+        QVERIFY(uniform[0] != uniform[1]);
+        for (const auto& side : uniform) {
+            QVERIFY(
+                std::any_of(side.begin() + static_cast<ptrdiff_t>(change), side.end(), [](float x) {
+                    return std::abs(x) > 0.00001f;
+                }));
+        }
+        fx->set_mix_pct(0);
+        float left = .25f, right = -.125f;
+        fx->process(&left, &right, 0, true);
+        fx->reset();
+        fx->process(&left, &right, 1, true);
+        QCOMPARE(left, .25f);
+        QCOMPARE(right, -.125f);
+        fx->set_type(static_cast<int>(ReverbProcessor::Type::RV6_PLATE));
+        fx->process(&left, &right, 1, true);
+        fx->set_type(static_cast<int>(ReverbProcessor::Type::RV6_SHIMMER));
+        fx->set_mix_pct(100);
+        std::array<float, 4096> l{}, r{}, silence{};
+        fx->process(l.data(), r.data(), l.size(), false);
+        QVERIFY(l == silence && r == silence);
     }
 }
 

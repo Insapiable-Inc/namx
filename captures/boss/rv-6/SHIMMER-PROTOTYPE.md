@@ -1,5 +1,7 @@
 # RV-6 Shimmer on a shared stereo response
 
+The rack now plays this model on `dsp/reverb-rv6`. “Current NAM-X” in the original experiment and figures refers to the previous tank implementation at `e1fe4c9`. [Measurements from the rack](#rack-implementation)
+
 On the short-Time guitar recording that prompted the handoff, the pedal leaves **5.5%** of its wet release outside the stereo relationship measured on its sweep. Current NAM-X leaves **52.7%** against that same pedal sweep. The offline prototype gives **3.1–8.3% over four clock starts**, with a median of **5.3%**. The two recordings have independent, free-running clocks. The percentage measures stereo amplitude and phase within the release. It permits different waveforms inside the measured stereo relationship. [Original routing experiment](SHIMMER-ROUTING.md)
 
 ![Measured and predicted sidebands beside the short-Time guitar release](2026-11-15-focused/fit/shimmer-prototype.png)
@@ -52,9 +54,11 @@ Two further trials addressed that E4. Taking the fine frequency response of the 
 From the repository root, with the local capture WAVs present, the following builds the offline comparison renderer, calibrates the filters and scores the recordings. The prototype runs at 48 kHz. Its output includes the measurement rig's gain and response. The bank and 24-bit listening WAVs live in git-ignored `build-rv6/shimmer-model/`.
 
 ```sh
-mkdir -p build-rv6/shimmer-model
-g++ -std=c++23 -O2 -Isrc/dsp -Iexternal/signalsmith-stretch/include \
-    -Iexternal/signalsmith-linear/include tools/capture/render_rv6.cpp -o build-rv6/shimmer-model/current
+mkdir -p build-rv6/shimmer-model/baseline
+git archive e1fe4c9 src/dsp tools/capture/render_rv6.cpp | tar -x -C build-rv6/shimmer-model/baseline
+g++ -std=c++23 -O2 -Ibuild-rv6/shimmer-model/baseline/src/dsp -Iexternal/signalsmith-stretch/include \
+    -Iexternal/signalsmith-linear/include build-rv6/shimmer-model/baseline/tools/capture/render_rv6.cpp \
+    -o build-rv6/shimmer-model/current
 export OPENBLAS_NUM_THREADS=1
 python3 tools/capture/rv6/shimmer_prototype.py fit
 python3 tools/capture/rv6/shimmer_prototype_check.py --current build-rv6/shimmer-model/current --audio --earlier
@@ -65,3 +69,28 @@ python3 tools/capture/rv6/shimmer_prototype.py render captures/di/stabs.wav \
 ```
 
 The short comparison repeats the last attack and its release in pedal, current NAM-X, prototype order. Each full comparison uses the same dry stereo recording path and a single playback gain across all three versions. [Short release comparison](../../../build-rv6/shimmer-model/listening/short-release-pedal-current-prototype.wav) · [Full short-Time pedal](../../../build-rv6/shimmer-model/listening/time-0700-shimmer-stabs-pedal.wav) · [Full short-Time prototype](../../../build-rv6/shimmer-model/listening/time-0700-shimmer-stabs-prototype.wav) · [Comparison program](../../../tools/capture/rv6/shimmer_prototype_check.py)
+
+## Rack implementation
+
+The Shimmer selection in the Reverb rack (preset type 8) runs the shared clock, the forward and returning octave paths, and the twelve fitted stereo responses. Time and Tone mix the neighbouring measured settings. The filters store 16-bit taps with a separate floating-point scale for each group of 256 taps to retain the quiet decay. The exporter removes the capture rig's measured complex response from each stereo channel. The executable embeds the resulting 13 MiB bank. [DSP](../../../src/dsp/Rv6Shimmer.cpp) · [Bank exporter](../../../tools/capture/rv6/export_shimmer.py)
+
+The DSP runs at the capture rate of 48 kHz. The dry passes immediately and the wet has 64 samples (1.33 ms) of block delay. Other host rates use a windowed-sinc converter on the wet path. With 128-frame callbacks at 48 kHz, Shimmer averaged 71 µs at noon and 221 µs at Time 96%, Tone 58%, where three responses contribute. The respective 99th percentiles were 96 and 278 µs against a 2,667 µs deadline. These are local Release-build timings.
+
+| Guitar measurement | Previous rack | Offline prototype | Compiled rack |
+|---|---:|---:|---:|
+| Short-Time release outside the pedal sweep's stereo relationship | 52.7% | 5.3% | 5.3% |
+| Short-Time stabs, seven-band RMS error | 2.30 dB | 0.91 dB | 0.91 dB |
+| Median seven-band RMS error over 20 excerpt/setting pairs | 2.35 dB | 1.14 dB | 1.14 dB |
+| Held-out `check-b` lead | 3.30 dB | 0.52 dB | 0.52 dB |
+
+The pedal's own short-Time release measured 5.5%. The new release scores are medians over four clock starts. The guitar comparison enters through the same `ReverbProcessor` as the rack and applies the rig's response to its wet signal. The checker also writes two listening files with the pedal first and the rack second, at one gain for each pair. [Scores for every excerpt](2026-11-15-focused/fit/shimmer-rack.json) · [Short-Time release comparison](../../../build-rv6/shimmer-model/rack/time-0700-pedal-rack.wav)
+
+From the repository root, build the app and run the comparison with the local recordings present.
+
+```sh
+cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release --target namx render_rv6
+OPENBLAS_NUM_THREADS=1 python3 tools/capture/rv6/shimmer_rack_check.py
+```
+
+After refitting the offline model, run `OPENBLAS_NUM_THREADS=1 python3 tools/capture/rv6/export_shimmer.py` and rebuild to embed the new bank.

@@ -1,5 +1,7 @@
 # RV-6 Reverb — handoff (2026-11-17)
 
+Shimmer now runs the capture-fitted mono octave paths and measured stereo responses on `dsp/reverb-rv6`. The original guitar release measures 5.3% stereo error over four clock starts, with 5.5% on the pedal. The notes below cover the earlier tank model. [Rack results, listening files and reproduction](SHIMMER-PROTOTYPE.md#rack-implementation)
+
 For Astra: the next attempt at NAM-X's Boss RV-6 model. This is everything the session of
 2026-11-17 tried on the Reverb, in order, with what each thing scored, what was kept, what was
 dropped and why. The study beside this file ([`README.md`](README.md)) has the measurements in

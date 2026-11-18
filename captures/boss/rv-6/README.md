@@ -1146,3 +1146,5 @@ An offline model with a triangular octave read and a shared stereo response redu
 short-Time guitar release error against the pedal's sweep from 52.7% to a median of 5.3%
 over four clock starts. The study includes listening files and independent guitar checks.
 [Shimmer prototype](SHIMMER-PROTOTYPE.md)
+
+The Reverb rack now uses this model for Shimmer on `dsp/reverb-rv6`. The compiled processor also measures 5.3% on the short-Time release and 1.14 dB median spectral error over the 20 guitar comparisons. [Rack measurements and listening files](SHIMMER-PROTOTYPE.md#rack-implementation)

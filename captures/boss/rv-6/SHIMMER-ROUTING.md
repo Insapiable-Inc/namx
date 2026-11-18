@@ -63,13 +63,14 @@ The broadband test uses the first 18 seconds of the sweep and ring-out, the firs
 From the repository root, use the standard offline renderer and optionally build the clock control against private copies of two headers. Recopy the headers before each application of the patch.
 
 ```sh
-mkdir -p build-rv6/clock-control
-g++ -std=c++23 -O2 -Isrc/dsp -Iexternal/signalsmith-stretch/include \
-    -Iexternal/signalsmith-linear/include tools/capture/render_rv6.cpp -o build-rv6/clock-control/current
-cp src/dsp/Rv6Reverb.h src/dsp/GrainShifter.h build-rv6/clock-control/
+mkdir -p build-rv6/clock-control/baseline
+git archive e1fe4c9 src/dsp tools/capture/render_rv6.cpp | tar -x -C build-rv6/clock-control/baseline
+g++ -std=c++23 -O2 -Ibuild-rv6/clock-control/baseline/src/dsp -Iexternal/signalsmith-stretch/include \
+    -Iexternal/signalsmith-linear/include build-rv6/clock-control/baseline/tools/capture/render_rv6.cpp -o build-rv6/clock-control/current
+cp build-rv6/clock-control/baseline/src/dsp/{Rv6Reverb,GrainShifter}.h build-rv6/clock-control/
 git apply -p0 --directory=build-rv6/clock-control tools/capture/rv6/shimmer_clock_control.patch
-g++ -std=c++23 -O2 -Ibuild-rv6/clock-control -Isrc/dsp -Iexternal/signalsmith-stretch/include \
-    -Iexternal/signalsmith-linear/include tools/capture/render_rv6.cpp -o build-rv6/clock-control/locked
+g++ -std=c++23 -O2 -Ibuild-rv6/clock-control -Ibuild-rv6/clock-control/baseline/src/dsp -Iexternal/signalsmith-stretch/include \
+    -Iexternal/signalsmith-linear/include build-rv6/clock-control/baseline/tools/capture/render_rv6.cpp -o build-rv6/clock-control/locked
 OPENBLAS_NUM_THREADS=1 python3 tools/capture/rv6/shimmer_structure.py \
     --render build-rv6/clock-control/current --clock-render build-rv6/clock-control/locked \
     --output build-rv6/clock-control/results.json
