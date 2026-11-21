@@ -111,7 +111,7 @@ def engine():
     start = meta["signal_start"]
     f = np.fft.rfftfreq(len(xg), 1 / RATE)
     for name, knob in KNOB.items():
-        out = np.frombuffer(subprocess.run(["build-rt2/bin/render_rt2_drive", str(knob)], input=xg.tobytes(), capture_output=True, check=True).stdout, np.float32).astype(float)
+        out = np.frombuffer(subprocess.run(["build-rt2/bin/render_rt2_drive", "2", str(knob)], input=xg.tobytes(), capture_output=True, check=True).stdout, np.float32).astype(float)
         ref = new_drive(xg.astype(float), name, 1.22 - 0.13)   # the engine's ROTORS_DB, and its gains after the curve (0.13 dB under the fit's)
         ref = np.fft.irfft(np.fft.rfft(ref) * np.exp(-2j * np.pi * f * 22.5 / RATE), len(ref))   # the oversampler's delay
         row = []
