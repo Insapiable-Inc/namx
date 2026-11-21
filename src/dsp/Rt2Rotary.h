@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "BiquadChain.h"
+#include "Rt2Drive.h"
 #include "Rt2RotaryData.h"
 
 namespace namx::rt2
@@ -19,7 +20,8 @@ namespace namx::rt2
 // (captures/boss/rt-2/README.md). The pedal is digital, a rotating horn and drum heard by two
 // microphones in a room:
 //
-//   input → hard clip (the input's ceiling) → Drive (a level-compensated clipper) →
+//   input → hard clip (the input's ceiling) → Drive (Modes I and II: a level-compensated
+//   clipper; Mode III: Rt2Drive.h) →
 //   crossover (high-pass to the horn, low-pass to the drum) →
 //     horn:  the microphone's own direct path, its delay a V over one turn (the microphone
 //            almost touches the horn's circle), plus the room's reflections, each a moving
@@ -55,21 +57,21 @@ inline constexpr std::array<float, 5> BALANCE_DRUM_DB{5.8f, 4.3f, 0.0f, -9.6f, -
 inline constexpr float REFERENCE_DBFS = -6.0f;
 inline constexpr float INPUT_CEILING_DB = 2.25f;
 
-// Drive: y = L·tanh(G·x)/G (soft notes at L, loud ones saturating towards L/G, a near-square
-// wave), from the first session's bursts re the same mode at Drive 7:00. Per Mode, the gain
-// into the clipper G and the soft-note gain L at the five positions, dB; BIAS shifts the
-// clipper for Mode III's 2nd harmonic. Mode II wasn't measured with Drive up: Mode I's law.
+// Drive in Modes I and II: y = L·tanh(G·x)/G (soft notes at L, loud ones saturating towards
+// L/G, a near-square wave), from the first session's bursts re the same mode at Drive 7:00:
+// the gain into the clipper G and the soft-note gain L at the five positions, dB. Mode II
+// wasn't measured with Drive up: Mode I's law. Mode III's Drive is Mode3Drive (Rt2Drive.h),
+// measured with the rotors parked; Modes I and II haven't been measured that way.
 struct DriveLaw
 {
     std::array<float, 5> into_db; // G
     std::array<float, 5> soft_db; // L
-    float bias;
 };
-inline constexpr std::array<DriveLaw, 3> DRIVE{{
-    {{-60.0f, 9.0f, 16.7f, 24.0f, 26.4f}, {0.0f, -1.1f, -1.6f, 2.8f, 4.5f}, 0.0f},
-    {{-60.0f, 9.0f, 16.7f, 24.0f, 26.4f}, {0.0f, -1.1f, -1.6f, 2.8f, 4.5f}, 0.0f},
-    {{10.0f, 30.3f, 33.3f, 32.9f, 32.4f}, {0.0f, 7.8f, 7.6f, 6.9f, 6.5f}, 0.25f},
+inline constexpr std::array<DriveLaw, 2> DRIVE{{
+    {{-60.0f, 9.0f, 16.7f, 24.0f, 26.4f}, {0.0f, -1.1f, -1.6f, 2.8f, 4.5f}},
+    {{-60.0f, 9.0f, 16.7f, 24.0f, 26.4f}, {0.0f, -1.1f, -1.6f, 2.8f, 4.5f}},
 }};
+inline constexpr int MODE_III = 2; // Settings::mode
 
 // Speed changes (Rise/Fall): a rotor speeding up approaches its target exponentially;
 // slowing down, the drum coasts (its speed decays towards 0) until it meets the slow speed,
@@ -160,6 +162,10 @@ public:
     }
     // Mono input; writes Output A to `a` and, when `b` isn't null, Output B.
     void process(const float* in, float* a, float* b, size_t n, const Settings& s);
+    // The delay a Mode's Drive adds (its oversampling filters), in samples.
+    static constexpr double latency_samples(int mode) {
+        return mode == MODE_III ? Mode3Drive::latency_samples() : 0.0;
+    }
 
 private:
     // A filter at the engine's rate, reversed for dot(), its length a multiple of 8.
@@ -209,7 +215,7 @@ private:
     float curve_at(const float* curve, float turns) const;
     void turn_rotors(const Settings& s, size_t n);
     void prepare_drive(const Settings& s);
-    float drive_sample(float x) const;
+    float drive_sample(float x);
 
     double fs = 48000.0;
     std::array<Mode, 3> modes;
@@ -232,9 +238,10 @@ private:
     BiquadChainState<2> horn_cross_state, drum_cross_state;
     std::array<BiquadChainState<1>, 2> shelf_state;
 
-    // Drive, per block.
-    float drive_into = 0.0f, drive_soft = 1.0f, drive_bias = 0.0f, drive_norm = 1.0f;
+    // Drive, per block (Modes I and II), and Mode III's own.
+    float drive_into = 0.0f, drive_soft = 1.0f, drive_norm = 1.0f;
     bool drive_on = false;
+    Mode3Drive mode3_drive;
 
     // Rotors: angle (turns) and speed (turns per second), per sample of the chunk.
     double horn_angle = 0.0, drum_angle = 0.0;

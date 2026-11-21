@@ -126,6 +126,8 @@ set(GUI_SOURCES
     src/dsp/RotaryProcessor.cpp
     src/dsp/RotaryProcessor.h
     src/dsp/Rt2Rotary.cpp
+    src/dsp/Rt2Drive.h
+    src/dsp/Oversampler4x.h
     src/dsp/Rt2Rotary.h
     src/dsp/FlangerProcessor.cpp
     src/dsp/FlangerProcessor.h
