@@ -54,6 +54,7 @@ QUIET_DBFS = -75.0  # the pedal input's peak, per 0.1 s, counted as silent (nois
 QUIET_HOLD_S = 0.5
 QUIET_WAIT_S = 30.0
 SAME_AB = 0.99  # Outputs A and B this correlated are the same (a plan's "outputs_differ")
+PROBE_REACH_DB = -60.0  # a plan's loop_probe under this at the pedal's output hasn't reached it (probe_reach)
 OCTAVES_HZ = (125, 250, 500, 1000, 2000, 4000, 8000)  # a take's "expect" checks
 REPOSITORY = pathlib.Path(__file__).resolve().parents[2]
 
@@ -310,6 +311,25 @@ def check_expect(expect, recorded, played, latency, start, rate):
     return [f"{text}: {expect.get('hint', 'check the settings')}" for text in failed]
 
 
+def probe_reach(recorded, played, loop_played, latency, body_start, rate):
+    """How much of a plan's loop_probe reached the pedal's output: the strongest it gets, dB
+    re what was played, over the 0.1 s windows where the pedal's own signal is silent (its
+    content can't pass for the probe there). Through an open gate that is the chain's gain,
+    through a closed one some 35 dB less; a cable in the wrong jack leaves 80 dB or more."""
+    n = int(0.1 * rate)
+    window = np.hanning(n)
+    ref = np.abs(np.fft.rfft(loop_played[body_start:body_start + n] * window))
+    bins = np.argsort(ref)[-3:]
+    best = -np.inf
+    for start in range(body_start, len(played) - n, n):
+        at = start + latency
+        if np.max(np.abs(played[start:start + n])) > 0 or at < 0 or at + n > len(recorded):
+            continue
+        got = np.abs(np.fft.rfft(recorded[at:at + n, 0] * window))
+        best = max(best, 20 * np.log10(np.mean(got[bins]) / np.mean(ref[bins]) + 1e-12))
+    return float(best)
+
+
 def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=None,
                outputs_differ=None, expect=None, loop_played=None):
     """Measurements for the sidecar, and the problems worth redoing a take for. Peaks are
@@ -359,6 +379,14 @@ def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=No
                                 f"{outputs_differ}")
     if expect and played is not None and not bypass and pedal_peak >= SILENT_DBFS:
         problems += check_expect(expect, recorded, played, latency, body_start, rate)
+    if loop_played is not None and played is not None:
+        reach = probe_reach(recorded, played, loop_played, latency, body_start, rate)
+        peaks["probe_reach_db"] = round(reach, 1)
+        if reach < PROBE_REACH_DB:
+            problems.insert(0, f"THE PROBE ISN'T AT THE PEDAL'S OUTPUT ({reach:.0f} dB re what was played; "
+                            "about -10 to -45 expected). The cable from the interface's loopback output "
+                            "must be in the pedal's RETURN: not SEND, and not back in the interface. "
+                            "Fix it and redo this take; nothing recorded without the probe is of use")
     if bypass and loop_played is None:
         start = body_start + latency
         quiet = [recorded[start + int(a * rate):start + int(b * rate), 0]
@@ -426,6 +454,8 @@ def record_take(engine, rig, session, name, spec, extra, outputs_differ=None, ex
     save_json(session / f"{name}.json", sidecar)
     b_peak = measured["peaks_dbfs"].get("pedal_b")
     b_text = "" if b_peak is None else f" · B {b_peak:.1f} dBFS"
+    if "probe_reach_db" in measured["peaks_dbfs"]:
+        b_text += f" · the probe at the output {measured['peaks_dbfs']['probe_reach_db']:.0f} dB re played"
     print(f"  pedal peak {measured['peaks_dbfs']['pedal']:.1f} dBFS{b_text} · loopback "
           f"{measured['peaks_dbfs']['loop']:.1f} dBFS · latency {measured['latency_samples']} "
           f"samples ({1000 * measured['latency_samples'] / engine.rate:.2f} ms) · xruns {xruns}")
