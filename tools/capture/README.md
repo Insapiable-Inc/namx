@@ -463,6 +463,11 @@ A session is one pedal on one day: `captures/<maker>/<pedal>/<date>/`.
 - `played/<take>.wav`: exactly what was played on the loopback (mono float32). Git-ignored too.
   With `marker_to_pedal: false` the pedal got the same with everything before `signal_start`
   silenced: zero that part before using the file as the pedal's input.
+  With a plan's `loop_probe` (`{"freq": [...], "level_db": ...}`: a second feed for a pedal with
+  two inputs, the NS-2's INPUT to its detector and RETURN to its gain) the loopback output played
+  the marker and then that steady tone, saved as `played/<take>.loop.wav`, and its cable went to
+  the pedal; `played/<take>.wav` is the pedal's own signal, and channel 2 of the recording is the
+  pedal's output again (the latency is read from the marker in it).
 - `<take>.json`: the take's sidecar: pedal, bypass flag, knob settings, signal spec,
   sample rate, reference level, `marker_start` and `signal_start` (samples, in the
   played file), `latency_samples` and its correlation quality, peaks, xruns, SHA-256 of

@@ -311,14 +311,16 @@ def check_expect(expect, recorded, played, latency, start, rate):
 
 
 def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=None,
-               outputs_differ=None, expect=None):
+               outputs_differ=None, expect=None, loop_played=None):
     """Measurements for the sidecar, and the problems worth redoing a take for. Peaks are
     over the signal and tail, after the marker, which always plays at the reference. A
     bypass take must fall silent once the signal ends: anything there is the pedal's own
     repeats or tail (a DD-8 left on once spoiled a reference take that way). A stereo
     pedal's plan can say its outputs must differ with the effect on (`outputs_differ`: what
     it means when they don't — the RT-2's horn off, a toggle on the wrong side, twice), and a
-    take what it must sound like (`expect`: check_expect)."""
+    take what it must sound like (`expect`: check_expect). With a plan's `loop_probe` the
+    loopback output played `loop_played`, not the pedal's signal, and the pedal channel is
+    never silent."""
     expect_signal = spec["type"] != "silence"
     pedal_peak, loop_peak = dbfs(recorded[body_start:, 0]), dbfs(recorded[body_start:, 1])
     latency, quality = find_latency(recorded[:, 1], marker_start, rate)
@@ -332,7 +334,8 @@ def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=No
     elif quality < 0.5:
         problems.append(f"the marker wasn't found clearly in the loopback ({quality:.2f})")
     elif played is not None:
-        offsets = find_slips(recorded[:, 1], played, latency, rate)
+        offsets = find_slips(recorded[:, 1], played if loop_played is None else loop_played,
+                             latency, rate)
         slips = [i for i, (_, k) in enumerate(offsets) if abs(k) > 2]
         if slips:
             i = slips[0]
@@ -356,7 +359,7 @@ def check_take(recorded, marker_start, body_start, spec, rate, bypass, played=No
                                 f"{outputs_differ}")
     if expect and played is not None and not bypass and pedal_peak >= SILENT_DBFS:
         problems += check_expect(expect, recorded, played, latency, body_start, rate)
-    if bypass:
+    if bypass and loop_played is None:
         start = body_start + latency
         quiet = [recorded[start + int(a * rate):start + int(b * rate), 0]
                  for a, b in signals.silent_windows(spec)]
@@ -379,14 +382,32 @@ def record_take(engine, rig, session, name, spec, extra, outputs_differ=None, ex
         # otherwise carry the marker's own tail into the signal.
         pedal_played = played.copy()
         pedal_played[:body_start] = 0.0
-    recorded, xruns = engine.play_record(played, pedal_played)
+    loop_played = None
+    if extra.get("loop_probe"):
+        # The loopback output as a second feed (cmd_run): the marker, then a steady tone to
+        # the take's end, starting 0.1 s before the signal.
+        probe = extra["loop_probe"]
+        first = body_start - int(0.1 * engine.rate)
+        loop_played = np.zeros_like(played)
+        loop_played[:first] = played[:first]
+        tone = signals.body({"type": "sine", "freq": probe["freq"],
+                             "seconds": (len(played) - first) / engine.rate}, engine.rate)
+        gain = 10 ** ((rig["ref_dbfs"] + probe["level_db"]) / 20)
+        loop_played[first:first + len(tone)] = tone * gain
+    recorded, xruns = engine.play_record(played if loop_played is None else loop_played,
+                                         played if loop_played is not None and pedal_played is None
+                                         else pedal_played)
     measured, problems = check_take(recorded, marker_start, body_start, spec, engine.rate,
-                                    extra.get("bypass", False), played, outputs_differ, expect)
+                                    extra.get("bypass", False), played, outputs_differ, expect,
+                                    loop_played)
     if xruns:
         problems.append(f"{xruns} xrun(s) during the take: redo it, or raise the quantum")
     (session / "played").mkdir(exist_ok=True)
     soundfile.write(session / f"{name}.wav", recorded, engine.rate, subtype="FLOAT")
     soundfile.write(session / "played" / f"{name}.wav", played, engine.rate, subtype="FLOAT")
+    if loop_played is not None:
+        soundfile.write(session / "played" / f"{name}.loop.wav", loop_played, engine.rate,
+                        subtype="FLOAT")
     sidecar = {
         "take": name,
         **extra,
@@ -604,6 +625,8 @@ def cmd_calibrate(args):
 def load_plan(path):
     plan = load_json(path)
     knobs = plan.get("knobs", [])
+    if "loop_probe" in plan and plan["loop_probe"].keys() != {"freq", "level_db"}:
+        sys.exit(f"{path}: loop_probe needs freq (one or a list) and level_db")
     names = set()
     for take in plan["takes"]:
         name = take["name"]
@@ -708,6 +731,14 @@ def cmd_run(args):
           f"· tool {tool_commit()}")
     if not rig["calibration"]:
         print("Warning: this rig isn't calibrated; levels use the default reference.")
+    if plan.get("loop_probe"):
+        # A second feed for a pedal with two inputs (the NS-2: INPUT to its detector, RETURN
+        # to its gain): the loopback output plays the marker and then a steady tone, and goes
+        # to the pedal instead of back to the interface. The latency is then read from the
+        # marker in the pedal's own output: the "loopback" channel records that input too.
+        rig = dict(rig, loop_in=rig["pedal_in"])
+        print("This plan plays a probe on the loopback output: that cable goes to the pedal, "
+              "not back to the interface.")
     engine = Engine(rig)
     check_rate(engine)
     takes = plan["takes"]
@@ -724,7 +755,8 @@ def cmd_run(args):
             if (session / f"{name}.wav").exists():
                 previous = take
                 continue
-            print(f"\n[{index}/{len(takes)}] {name}: {signals.describe(take['signal'])}")
+            what = signals.describe(take["signal"])  # a long sequence's listing would bury the settings
+            print(f"\n[{index}/{len(takes)}] {name}: {what if len(what) <= 240 else what[:237] + '…'}")
             print(f"  {settings_text(take, previous, plan['knobs'])}")
             if take.get("note"):
                 print(f"  {take['note']}")
@@ -749,6 +781,8 @@ def cmd_run(args):
                          "settings": take.get("settings", {}), "note": take.get("note", "")}
                 if not take.get("marker_to_pedal", plan.get("marker_to_pedal", True)):
                     extra["marker_to_pedal"] = False
+                if plan.get("loop_probe"):
+                    extra["loop_probe"] = plan["loop_probe"]
                 problems = record_take(engine, rig, session, name, take["signal"], extra,
                                        take.get("outputs_differ", plan.get("outputs_differ")),
                                        take.get("expect"))
