@@ -14,8 +14,9 @@ model gain, windows scored; 20 ms) in build-ns2/reamp-traces.npz.
   reamp_ab.py [SESSION]   (default captures/boss/ns-2/2026-11-08-reamp)
 
 Run from the repository root, with build-ns2/render_ns2 built (the command in
-tools/capture/render_ns2.cpp's header, -o build-ns2/render_ns2)."""
-import json, pathlib, re, subprocess, sys
+tools/capture/render_ns2.cpp's header, -o build-ns2/render_ns2); NS2_RENDER names another build of it (an older
+model's, to compare)."""
+import json, os, pathlib, re, subprocess, sys
 import numpy as np, scipy.signal, soundfile
 
 SESSION = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "captures/boss/ns-2/2026-11-08-reamp")
@@ -87,7 +88,7 @@ def render(played, meta):
     ref_namx = 10 ** (REF_NAMX_DBFS / 20)
     opens_at = THRESHOLD_DB[s["Threshold"]] + OPEN_DB + REF_NAMX_DBFS
     x = (played * (ref_namx / ref_played)).astype(np.float32)
-    y = subprocess.run(["build-ns2/render_ns2", f"{opens_at}", f"{DECAY_MS[s['Decay']]}"], input=x.tobytes(),
+    y = subprocess.run([os.environ.get("NS2_RENDER", "build-ns2/render_ns2"), f"{opens_at}", f"{DECAY_MS[s['Decay']]}"], input=x.tobytes(),
                        capture_output=True, check=True).stdout
     return np.frombuffer(y, dtype=np.float32).astype(np.float64) * (ref_played / ref_namx)
 
