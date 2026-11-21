@@ -1137,3 +1137,14 @@ octaves there); Tone 7:00 at Time 7:00 long.
 
 Everything this session tried, in order, with what each thing scored and the dead ends that only
 have a line here, and where to look next: [`HANDOFF.md`](HANDOFF.md).
+
+The subsequent stereo measurements locate most of Shimmer's pitch and modulation on a shared
+path feeding a largely fixed stereo response. A clock-locked renderer reproduces the held-note
+cycle and still misses the motion on the guitar release. [Shimmer routing study](SHIMMER-ROUTING.md)
+
+An offline model with a triangular octave read and a shared stereo response reduces the
+short-Time guitar release error against the pedal's sweep from 52.7% to a median of 5.3%
+over four clock starts. The study includes listening files and independent guitar checks.
+[Shimmer prototype](SHIMMER-PROTOTYPE.md)
+
+The Reverb rack now uses this model for Shimmer on `dsp/reverb-rv6`. The compiled processor also measures 5.3% on the short-Time release and 1.14 dB median spectral error over the 20 guitar comparisons. [Rack measurements and listening files](SHIMMER-PROTOTYPE.md#rack-implementation)
