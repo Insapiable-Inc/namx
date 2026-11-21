@@ -287,7 +287,8 @@ static unique_ptr<PhaserProcessor> make_phaser_ph3(int type, bool stereo) {
 }
 
 // The rotary speaker (the RT-2): Mode I slow in stereo (both microphones) and fast in mono
-// (the Doppler at its widest), and Mode III with Drive at 12:00 (the clipper) in stereo.
+// (the Doppler at its widest), and Modes II and III with Drive at 12:00 in stereo (the Drive
+// with its low-pass after the curve, and round it).
 static unique_ptr<RotaryProcessor>
 make_rotary(bool fast, bool stereo, int type = RotaryProcessor::MODE_I, float drive = 0.0f) {
     auto fx = make_unique<RotaryProcessor>();
@@ -528,6 +529,9 @@ void DspGoldenTest::initTestCase() {
     });
     both("rotary-fast", [] {
         return make_rotary(true, false);
+    });
+    both("rotary-m2-drive", [] {
+        return make_rotary(false, true, RotaryProcessor::MODE_II, 50.0f);
     });
     both("rotary-m3-drive", [] {
         return make_rotary(false, true, RotaryProcessor::MODE_III, 50.0f);

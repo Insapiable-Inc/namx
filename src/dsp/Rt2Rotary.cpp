@@ -219,7 +219,7 @@ void Engine::prepare(double rate) {
     horn_line.assign(size, 0.0f);
     drum_line.assign(size, 0.0f);
     mask = size - 1;
-    mode3_drive.prepare(rate);
+    drive.prepare(rate);
     reset();
 }
 
@@ -234,7 +234,7 @@ void Engine::reset() {
     for (auto& h : shelf_state) {
         h.reset();
     }
-    mode3_drive.reset();
+    drive.reset();
     write = 0;
 }
 
@@ -280,32 +280,10 @@ void Engine::turn_rotors(const Settings& s, size_t n) {
     }
 }
 
-void Engine::prepare_drive(const Settings& s) {
-    if (s.mode == MODE_III) {
-        mode3_drive.set_knob(s.drive);
-        return;
-    }
-    const DriveLaw& law = DRIVE[static_cast<size_t>(s.mode)];
-    const float into_db = knob_law(law.into_db, s.drive);
-    drive_soft = std::pow(10.0f, knob_law(law.soft_db, s.drive) / 20.0f);
-    drive_on = into_db > -50.0f;
-    drive_into = std::pow(10.0f, into_db / 20.0f);
-    // Normalized so soft notes come out at `soft`: the slope at 0 is `into`.
-    drive_norm = drive_soft / drive_into;
-}
-
 float Engine::drive_sample(float x) {
     constexpr float REFERENCE = 0.501187f; // REFERENCE_DBFS as a gain
     constexpr float CEILING = 1.29420f; // INPUT_CEILING_DB as a gain
-    float u = std::clamp(x / REFERENCE, -CEILING, CEILING);
-    if (active == MODE_III) {
-        return mode3_drive.process(u) * REFERENCE;
-    }
-    if (!drive_on) {
-        return u * drive_soft * REFERENCE;
-    }
-    u = std::tanh(drive_into * u) * drive_norm;
-    return u * REFERENCE;
+    return drive.process(std::clamp(x / REFERENCE, -CEILING, CEILING)) * REFERENCE;
 }
 
 void Engine::process(const float* in, float* a, float* b, size_t n, const Settings& s) {
@@ -321,12 +299,12 @@ void Engine::process(const float* in, float* a, float* b, size_t n, const Settin
         for (auto& h : shelf_state) {
             h.reset();
         }
-        mode3_drive.reset();
+        drive.reset();
     }
     Mode& m = modes[static_cast<size_t>(active)];
     const size_t outputs = b ? 2 : 1;
     const auto rate_ms = static_cast<float>(fs / 1000.0);
-    prepare_drive(s);
+    drive.set(active, s.drive);
     const size_t static_len = m.static_length;
     for (size_t done = 0; done < n;) {
         const size_t count = std::min(CHUNK, n - done);
