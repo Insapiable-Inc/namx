@@ -10,8 +10,8 @@ namespace namx
 {
 
 // Noise gate: a model of a Boss NS-2 Noise Suppressor in its Reduction mode (Ns2Gate.h).
-// Threshold is where the gate opens (the pedal's span), Release its Decay (the fast level's
-// fall, 25–460 ms; the rest of the closing follows). It opens at once: no attack.
+// Threshold and Release are the pedal's Threshold and Decay over their spans. It opens at
+// once: no attack.
 class NoiseGateProcessor : public EffectBase
 {
 public:
@@ -55,18 +55,10 @@ private:
     atomic<float> release_ms{100.0f};
     atomic<float> gr_peak_db{0.0f};
 
-    // Per-channel state: [0] = mono/L, [1] = R (stereo input).
-    struct ChannelState
-    {
-        float peak = 0.0f; // the input's peak follower, linear
-        float fast_db = ns2::FLOOR_DB;
-        float slow_db = ns2::FLOOR_DB;
-        float switch_db = -ns2::JUMP_DB; // G: 0 open, sinking toward −JUMP_DB closed
-        bool is_open = false;
-    };
-    ChannelState state[2];
+    // Per channel: [0] = mono/L, [1] = R (stereo input).
+    ns2::Control control[2];
     BiquadChain<ns2::TONE_SECTIONS> tone;
-    double tone_rate = 0.0; // what `tone` is designed for (audio thread)
+    double prepared_rate = 0.0; // what `tone` and `control` are prepared for (audio thread)
     BiquadChainState<ns2::TONE_SECTIONS> tone_state[2];
 };
 

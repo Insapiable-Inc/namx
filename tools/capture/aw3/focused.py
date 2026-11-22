@@ -14,16 +14,19 @@ different place).
 Per take and model: the share of the take the tones can be read on; the pedal's filter frequency
 (median, lowest, highest); the model's frequency re the pedal's in octaves (mean, rms); the five
 gains' difference (rms dB); the fit's own error for the pedal's gains (rms dB); the waveform
-residual with the model delayed to the pedal's latency.
+residual with the model delayed to the pedal's latency; and what is heard: the output's level per
+octave band (125 Hz to 4 kHz) in 43 ms windows, model re pedal, over the windows either of them
+fills (within 30 dB of the loudest): the rms difference, then each band's mean. A take that plays
+several excerpts in a row (a sequence) gets a line per excerpt.
 
   aw3/focused.py [SESSION] [--plot]   (default captures/boss/aw-3/2026-11-11-focused)
   --plot: SESSION/fit/track-TAKE.png
 
 Run from the repository root, with build-aw3/render_aw3 built (tools/capture/render_aw3.cpp)."""
-import json, os, pathlib, re, subprocess, sys
+import json, os, pathlib, re, subprocess, sys, warnings
 import numpy as np, scipy.signal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-import scorecard
+import scorecard, signals
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 SESSION = pathlib.Path(ARGS[0] if ARGS else "captures/boss/aw-3/2026-11-11-focused")
@@ -110,6 +113,39 @@ def place(gains_db, table):
     return f, err
 
 
+BANDS = np.array([125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0])
+HOP = 1024
+
+
+def band_levels(x):
+    """x's level per octave band of BANDS, dB, in 43 ms windows every HOP samples."""
+    f, _, z = scipy.signal.stft(x, fs=RATE, nperseg=2 * HOP, noverlap=HOP)
+    power = np.abs(z) ** 2
+    return np.array([10 * np.log10(power[(f >= c / 2 ** 0.5) & (f < c * 2 ** 0.5)].sum(axis=0) + 1e-20) for c in BANDS])
+
+
+def heard(pedal, model):
+    """The model's band levels re the pedal's over the windows either fills: rms dB, each band's mean dB."""
+    p, m = band_levels(pedal), band_levels(model)
+    top = max(p.max(), m.max())
+    p, m = np.maximum(p, top - 40), np.maximum(m, top - 40)
+    counted = np.maximum(p, m) > top - 30  # the tones alone, through the resonance, stay under this
+    d = np.where(counted, m - p, np.nan)
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # a band nothing fills: nan
+        return np.sqrt(np.nanmean(d ** 2)), np.nanmean(d, axis=1)
+
+
+def segments(meta):
+    """A take's excerpts that carry the tones: (label, first sample, end). One, unlabelled, for a
+    plain take; a sequence's parts by their file's name."""
+    signal, start = meta["signal"], meta["signal_start"]
+    if signal["type"] != "sequence":
+        return [("", start, start + int(signal["seconds"] * RATE))] if "probe" in signal else []
+    return [(pathlib.Path(part["path"]).stem, start + int(at * RATE), start + int((at + part["seconds"]) * RATE))
+            for part, at in zip(signal["parts"], signals.part_starts(signal)) if "probe" in part]
+
+
 def render(played, meta, model):
     s = meta["settings"]
     scale = 10 ** ((REF_NAMX_DBFS - meta["ref_dbfs"]) / 20)
@@ -134,20 +170,26 @@ def main():
     meta, played, pedal, _ = scorecard.load(SESSION, "bypass-funk")
     h = scorecard.chain_filter(played, pedal)
     print(f"{'take':24s} {'read':>5s} {'pedal Hz: median  low   high':>29s}  fit │ " + " │ ".join(
-        f"{m}: tones oct mean rms gains  guitar oct mean rms  resid  lag" for m in MODELS))
+        f"{m}: tones oct mean rms gains  guitar oct mean rms  resid  lag  heard rms, per band" for m in MODELS))
     for meta in takes:
         name = meta["take"]
-        if meta["bypass"] or "probe" not in meta["signal"]:
+        if meta["bypass"] or not segments(meta):
             continue
         meta, played, pedal, pre = scorecard.load(SESSION, name)
-        a = meta["signal_start"]
-        b = a + int(meta["signal"]["seconds"] * RATE)
+        parts = segments(meta)
+        a, b = parts[0][1], parts[-1][2]
         dry = scorecard.through(h, played)
         dry_lines = np.abs(lines(dry))
         inside = np.zeros(dry_lines.shape[1], bool)
-        inside[(a + RATE // 5) // STEP:(b - RATE // 5) // STEP] = True
-        own = np.percentile(dry_lines[:, inside], 20, axis=1)[:, None]
-        clear = inside & np.all(np.abs(20 * np.log10(dry_lines / own)) < 0.5, axis=0)
+        clear = inside.copy()
+        within = {}
+        for label, first, end in parts:
+            part = np.zeros_like(inside)
+            part[(first + RATE // 5) // STEP:(end - RATE // 5) // STEP] = True
+            own = np.percentile(dry_lines[:, part], 20, axis=1)[:, None]
+            clear |= part & np.all(np.abs(20 * np.log10(np.maximum(dry_lines, 1e-12) / own)) < 0.5, axis=0)
+            inside |= part
+            within[label] = part
         sharp = meta["settings"]["Mode"] == "Sharp"
         table = static_gains(c, sharp)
         wide = static_gains(c, sharp, BIN_HZ)
@@ -164,22 +206,29 @@ def main():
             return g, np.where(clear, f, place_weighted(wide_g, weights, wide)), err
 
         pg, pf, pe = read(pedal)
-        text = (f"{name:24s} {100 * clear.sum() / inside.sum():4.0f}% {np.median(pf[clear]):16.0f} "
-                f"{pf[clear].min():5.0f} {pf[clear].max():6.0f} {np.sqrt(np.mean(pe[clear] ** 2)):4.1f} │ ")
-        cells, tracks = [], {}
+        tracks = {}
         for model in MODELS:
             raw = scorecard.through(h, render(played, meta, model))
             delay = lag(pedal[a:b], raw[a:b])
             y = np.roll(raw, delay)
             mg, mf, _ = read(y)
-            octaves = np.log2(mf / pf)[clear]
-            playing = np.log2(mf / pf)[loud] if loud.any() else np.array([np.nan])
-            gains = np.sqrt(np.mean((mg - pg)[:, clear] ** 2))
-            resid = scorecard.residual_db(pedal[a:b], y[a:b])
-            cells.append(f"{'':4s}{octaves.mean():+9.2f} {np.sqrt(np.mean(octaves ** 2)):5.2f} {gains:6.1f} "
-                         f"{playing.mean():+6.2f} {np.sqrt(np.mean(playing ** 2)):5.2f} {resid:6.1f} {delay:4d}")
-            tracks[model] = (mf, y)
-        print(text + " │ ".join(cells))
+            tracks[model] = (mf, y, mg, delay)
+        for label, first, end in parts:
+            still, playing_now = clear & within[label], loud & within[label]
+            text = (f"{name + ('/' + label if label else ''):24s} {100 * still.sum() / within[label].sum():4.0f}% "
+                    f"{np.median(pf[still]):16.0f} {pf[still].min():5.0f} {pf[still].max():6.0f} "
+                    f"{np.sqrt(np.mean(pe[still] ** 2)):4.1f} │ ")
+            cells = []
+            for model, (mf, y, mg, delay) in tracks.items():
+                octaves = np.log2(mf / pf)[still]
+                playing = np.log2(mf / pf)[playing_now] if playing_now.any() else np.array([np.nan])
+                gains = np.sqrt(np.mean((mg - pg)[:, still] ** 2))
+                resid = scorecard.residual_db(pedal[first:end], y[first:end])
+                rms, bands = heard(pedal[first:end], y[first:end])
+                cells.append(f"{'':4s}{octaves.mean():+9.2f} {np.sqrt(np.mean(octaves ** 2)):5.2f} {gains:6.1f} "
+                             f"{playing.mean():+6.2f} {np.sqrt(np.mean(playing ** 2)):5.2f} {resid:6.1f} {delay:4d} "
+                             f"{rms:5.1f}  " + " ".join(f"{v:+5.1f}" for v in bands))
+            print(text + " │ ".join(cells))
         if PLOT:
             plot(name, meta, a, b, clear, loud, pedal, pf, tracks)
 
@@ -192,14 +241,14 @@ def plot(name, meta, a, b, clear, loud, pedal, pf, tracks):
     t = (np.arange(len(pf)) * STEP - a)[span] / RATE
     fig, axes = plt.subplots(2, 1, figsize=(16, 8), sharex=True)
     axes[0].plot(t, 20 * np.log10(np.abs(pedal[::STEP][span]) + 1e-6), lw=0.4, color="0.6", label="pedal")
-    for (m, (_, y)), color in zip(tracks.items(), ("tab:blue", "tab:red")):
+    for (m, (_, y, _, _)), color in zip(tracks.items(), ("tab:blue", "tab:red")):
         axes[0].plot(t, 20 * np.log10(np.abs(y[::STEP][span]) + 1e-6), lw=0.4, color=color, alpha=0.5, label=m)
     axes[0].set_ylabel("output, dBFS")
     axes[0].set_ylim(-90, -10)
     axes[0].legend(loc="upper right")
     axes[1].plot(t, np.where(clear, pf, np.nan)[span], color="k", lw=1.4, label="pedal, tones")
     axes[1].plot(t, np.where(loud, pf, np.nan)[span], color="0.5", lw=1.0, label="pedal, guitar")
-    for (m, (mf, _)), color, light in zip(tracks.items(), ("tab:blue", "tab:red"), ("lightskyblue", "salmon")):
+    for (m, (mf, _, _, _)), color, light in zip(tracks.items(), ("tab:blue", "tab:red"), ("lightskyblue", "salmon")):
         axes[1].plot(t, np.where(clear, mf, np.nan)[span], color=color, lw=1.0, label=m + ", tones")
         axes[1].plot(t, np.where(loud, mf, np.nan)[span], color=light, lw=0.8, label=m + ", guitar")
     axes[1].set_yscale("log")
