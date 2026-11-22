@@ -507,6 +507,55 @@ lines up with the pedal 26–28 samples late (the pedal's 0.56 ms).
 - The two hard hits of `dynamics` at 12:00 read 0.5 octave apart for a moment at the
   attack (the reading's 21 ms window on a fast sweep); not examined.
 
+## The check session (`2026-11-21-check`, 13 takes, in no fit)
+
+A look for large differences where nothing was fitted (plan `aw-3-check`): four knob
+settings, each in Up, Down and Sharp; every take plays stabs, funk and dynamics over the
+five tones. `tools/capture/aw3/focused.py` reads it (a line per excerpt), now also with what
+is heard: the output's level per octave band in 43 ms windows, model re pedal. On the
+fitted settings (the 2026-11-11 session, everything at 12:00) that measure reads 3–5 dB rms
+in Up and Down and 7–8 in Sharp: a sharp filter a quarter octave off.
+
+| Manual / Sens / Decay | Filter while playing, octaves rms: Up / Down / Sharp | Between hits (stabs) | Level on funk, dB rms |
+|---|---|---|---|
+| 7:00 / 5:00 / 5:00 | 0.02–0.14 / 0.01–0.11 / 0.10–0.37 | 0.60 / 0.03 / 0.61 | 0.9 / 0.7 / 2.1 |
+| 5:00 / 5:00 / 7:00 | 0.02–0.04 / 0.08–0.28 / 0.10–0.40 | 0.21 / 0.52 / 0.22 | 0.6 / 4.7 / 2.4 |
+| 3:00 / 9:00 / 9:00 | **0.59–0.86 / 0.61–0.74 / 0.64–0.86** | 0.05 / 0.13 / 0.04 | **10.6 / 6.4 / 14.7** |
+| 9:00 / 3:00 / 3:00 | 0.03–0.32 / 0.03–0.14 / 0.10–0.39 | 0.30 / 0.51 / 0.33 | 1.4 / 1.9 / 2.8 |
+
+- **With Sens at 3:00 and 5:00 the model follows the playing** as well as or better than at
+  the fitted settings, in all three modes (the filter is at its end of the range most of
+  the time).
+- **At Sens 9:00 it moves far too little on a guitar.** The pedal's filter jumps to
+  1–1.3 kHz on each hit (Up, from a rest of 340 Hz) and falls back within 0.2 s; the model's
+  reaches 450–600 Hz: 0.6–0.8 octave short while playing in every mode, 12–20 dB short at
+  1–2 kHz on funk. Between hits the two agree. No Sens of the model fits it (the model's
+  Sens is flat from 9:00 to 11:00; at 11:30 the playing is right on average and still
+  0.5–0.65 octave rms, and the rest is wrong): at this Sens the pedal lets a pick's attack
+  through far more than the model's detector does. On noise the model is right there
+  (October's staircases stop near 630 Hz at Sens 9:00, the model's too): the staircases
+  only pin the product of the Sens gain and the detector's limit (`LEVEL_LIMIT`), and a
+  guitar shows the two apart.
+
+  ![Up, Manual 3:00, Sens 9:00](2026-11-21-check/fit/track-up-m0300-s0900-d0900.png)
+
+- **After a hit, with Sens at 3:00 or more, the model comes back too slowly** (0.2–0.6
+  octave between stabs): at Decay 5:00 the pedal is back at rest 1.1 s after it leaves the
+  top, the model is still at 650 Hz a second later. At Sens 12:00 (the 2026-11-11 session)
+  the same returns fit within 0.1.
+
+  ![Up, Manual 7:00, Sens 5:00, Decay 5:00](2026-11-21-check/fit/track-up-m0700-s0500-d0500.png)
+
+- **Down with Sens high rests 0.3 octave low** under the quiet tones (pedal 2.1 kHz, model
+  1.7 kHz at Manual 5:00; 1020 and 800 Hz at Manual 9:00, a Manual position Down's map
+  only interpolates).
+
+The loopback cable was out for the whole session (its channel silent): each take's latency
+was read from the marker's crosstalk there (449–453 or 572–579 samples, the two values the
+2026-11-11 session shows), right within a few samples; no slips could be read, and the
+waveform residual means nothing here. The filter's track and the band levels don't need
+more.
+
 ## Open, and a later NAM-X type
 
 - Resolve the long-Decay pluck timing and dynamic filter-state error before a faithful
