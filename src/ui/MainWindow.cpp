@@ -4094,9 +4094,21 @@ void MainWindow::on_delete_preset() {
         QMessageBox::Yes) {
         return;
     }
-    if (!QFile::moveToTrash(preset_path) && !QFile::remove(preset_path)) {
-        QMessageBox::critical(this, "Delete Preset", "Cannot delete:\n" + preset_path);
-        return;
+    if (!QFile::moveToTrash(preset_path)) {
+        // No usable trash here (some filesystems have none). Deleting for good is not what
+        // was agreed to: it needs its own yes (BUGS.md 08).
+        if (QMessageBox::question(this, "Delete Preset",
+                                  "The preset \"" + name +
+                                      "\" couldn't be moved to the trash.\n"
+                                      "Delete it permanently instead?",
+                                  QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No) != QMessageBox::Yes) {
+            return;
+        }
+        if (!QFile::remove(preset_path)) {
+            QMessageBox::critical(this, "Delete Preset", "Cannot delete:\n" + preset_path);
+            return;
+        }
     }
     library->set_loaded_path(LibraryEntry::Kind::PRESET, {});
     set_current_preset({});
