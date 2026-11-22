@@ -69,7 +69,7 @@ FlangerProcessor::Block FlangerProcessor::block_settings() const {
     b.ultra = last_type == BF3_ULTRA;
     b.target.set(manual, depth, bf3::REFIT_DELAY_MS);
     b.phase_step = static_cast<double>(rate_hz.load()) / sample_rate;
-    b.amount = std::clamp(amount_pct.load() / 100.0f, 0.0f, 1.0f);
+    b.wet_level = std::clamp(wet_pct.load() / 100.0f, 0.0f, 1.0f);
     b.ceiling = bf3::db_to_gain(bf3::REFERENCE_DBFS + bf3::CEILING_DB);
     const float standard_res = bf3::knob_map(bf3::STANDARD_RES, res);
     if (b.ultra) {
@@ -122,10 +122,10 @@ void FlangerProcessor::process_block_mono(float* buf, size_t nframes) {
     lfo_right_stale = true;
     const Block b = block_settings();
     for (size_t i = 0; i < nframes; ++i) {
-        amount += glide_k * (b.amount - amount);
+        wet_level += glide_k * (b.wet_level - wet_level);
         const float pedal =
             process_sample(line_l, second_l, channels[0], buf[i], next_delay_ms(b), b);
-        buf[i] = mix_with_dry(buf[i], pedal, amount);
+        buf[i] = mix_with_dry(buf[i], pedal, wet_level);
     }
 }
 
@@ -140,11 +140,11 @@ void FlangerProcessor::process_block_dual(float* l, float* r, size_t nframes) {
     const Block b = block_settings();
     for (size_t i = 0; i < nframes; ++i) {
         const float delay_ms = next_delay_ms(b);
-        amount += glide_k * (b.amount - amount);
+        wet_level += glide_k * (b.wet_level - wet_level);
         l[i] = mix_with_dry(l[i], process_sample(line_l, second_l, channels[0], l[i], delay_ms, b),
-                            amount);
+                            wet_level);
         r[i] = mix_with_dry(r[i], process_sample(line_r, second_r, channels[1], r[i], delay_ms, b),
-                            amount);
+                            wet_level);
     }
 }
 
@@ -174,11 +174,11 @@ void FlangerProcessor::process_block_stereo_out(float* l, float* r, size_t nfram
         const float right_ms =
             sweep.floor_ms +
             sweep.swing_ms * lfo_right.next(b.phase_step, smoothing_k, sweep.power);
-        amount += glide_k * (b.amount - amount);
-        l[i] =
-            mix_with_dry(x, process_sample(line_l, second_l, channels[0], x, left_ms, b), amount);
-        r[i] =
-            mix_with_dry(x, process_sample(line_r, second_r, channels[1], x, right_ms, b), amount);
+        wet_level += glide_k * (b.wet_level - wet_level);
+        l[i] = mix_with_dry(x, process_sample(line_l, second_l, channels[0], x, left_ms, b),
+                            wet_level);
+        r[i] = mix_with_dry(x, process_sample(line_r, second_r, channels[1], x, right_ms, b),
+                            wet_level);
     }
 }
 

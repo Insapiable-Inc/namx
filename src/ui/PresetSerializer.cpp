@@ -338,7 +338,7 @@ static QJsonObject upgrade_compressor(QJsonObject obj) {
 }
 
 // Until preset version 10 a Flanger or Phaser `mix` was the removed classic effects' (50 % =
-// the full effect; the Boss models had none): dropped, so today's Amount, on that key, loads at
+// the full effect; the Boss models had none): dropped, so today's Wet, on that key, loads at
 // its default, the pedal alone.
 static QJsonObject upgrade_modulation_mix(QJsonObject obj) {
     if (obj["version"].toDouble(1.0) >= 10.0) {

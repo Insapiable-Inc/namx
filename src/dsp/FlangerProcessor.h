@@ -52,10 +52,11 @@ public:
     void set_manual_ms(float ms) {
         manual_ms.store(ms);
     }
-    // Ours (the pedal's balance is fixed): the pedal's output against the input, 100 % the
-    // pedal alone. Not a Mix: the pedal's output holds its own dry.
-    void set_amount_pct(float pct) {
-        amount_pct.store(pct);
+    // Wet, ours (the pedal's balance is fixed): the pedal's output against the input, 100 %
+    // the pedal alone. The pedal's output holds its own dry (at unity within 0.13 dB), so the
+    // knob turns the flanged part down beside a dry that stays: not a Mix.
+    void set_wet_pct(float pct) {
+        wet_pct.store(pct);
     }
 
     void set_type(int new_type) {
@@ -87,7 +88,7 @@ private:
     atomic<float> depth_pct{static_cast<float>(NAMConstants::FLANGER_DEPTH_DEFAULT)};
     atomic<float> feedback_pct{0.0f};
     atomic<float> manual_ms{static_cast<float>(NAMConstants::FLANGER_MANUAL_DEFAULT)};
-    atomic<float> amount_pct{100.0f};
+    atomic<float> wet_pct{100.0f};
     atomic<int> type{BF3_STANDARD};
 
     int last_type = BF3_STANDARD; // audio thread
@@ -96,7 +97,7 @@ private:
     BiquadChain<bf3::TONE_SECTIONS> refit_tone; // the wet's tone, REFIT_TONE_DB included
     float smoothing_k = 0.0f;
     float glide_k = 0.0f; // knob changes glide over ~20 ms
-    float amount = 1.0f; // gliding to the knob
+    float wet_level = 1.0f; // gliding to the knob
     bf3::Lfo lfo;
     bf3::Lfo lfo_right; // stereo out: STEREO_LEAD ahead of `lfo`
     // The right side hasn't run (mono blocks) / its LFO hasn't (anything but stereo out).
@@ -127,7 +128,7 @@ private:
         float wet = 1.0f;
         float res = 0.0f; // the loop's gain per pass (each of ULTRA's two)
         float half_trim = 0.0f; // samples: what ULTRA's d/2 stage reads short of half of d
-        float amount = 1.0f; // the Amount knob, 0–1
+        float wet_level = 1.0f; // the Wet knob, 0–1
         bool ultra = false;
     };
     Block block_settings() const;

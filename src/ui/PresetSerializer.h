@@ -44,7 +44,7 @@ struct Applied
 // Newest schema this build reads and writes.
 // 3 (2026-11-09): the Tremolo's Depth and Wave are plain curves over the TR-2's range; until
 // then they were positions on its knobs (`upgrade` converts).
-// 10 (2026-11-21): the Flanger and the Phaser have an Amount knob (key `mix`, 100 % = the
+// 10 (2026-11-21): the Flanger and the Phaser have a Wet knob (key `mix`, 100 % = the
 // pedal alone); a `mix` an older file carries there is the removed classic effects'
 // (`upgrade` drops it).
 inline constexpr int VERSION = 10;

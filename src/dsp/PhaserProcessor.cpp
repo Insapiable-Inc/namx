@@ -123,7 +123,7 @@ void PhaserProcessor::render(float* l, float* r, size_t nframes, bool stereo_lfo
     sweep.set(v, travel, rate);
     const float k_target = std::clamp(feedback_pct.load() / 100.0f, 0.0f, ph3::LOOP_GAIN_TOP);
     const float s_target = 1.0f - (1.0f - v.s_full) * k_target / v.k_full;
-    const float amount_target = std::clamp(amount_pct.load() / 100.0f, 0.0f, 1.0f);
+    const float wet_target = std::clamp(wet_pct.load() / 100.0f, 0.0f, 1.0f);
     const size_t voice_count = r != nullptr ? 2 : 1;
     const float offset = stereo_lfo ? 0.5f : 0.0f; // Rise / Fall: half a spacing
     for (size_t i = 0; i < nframes;) {
@@ -132,10 +132,10 @@ void PhaserProcessor::render(float* l, float* r, size_t nframes, bool stereo_lfo
         for (size_t j = i; j < i + m; ++j) {
             loop_k += glide_k * (k_target - loop_k);
             out_s += glide_k * (s_target - out_s);
-            amount += glide_k * (amount_target - amount);
-            l[j] = mix_with_dry(l[j], voices[0].process(l[j], v, loop_k, out_s), amount);
+            wet_level += glide_k * (wet_target - wet_level);
+            l[j] = mix_with_dry(l[j], voices[0].process(l[j], v, loop_k, out_s), wet_level);
             if (r != nullptr) {
-                r[j] = mix_with_dry(r[j], voices[1].process(r[j], v, loop_k, out_s), amount);
+                r[j] = mix_with_dry(r[j], voices[1].process(r[j], v, loop_k, out_s), wet_level);
             }
         }
         i += m;
