@@ -100,8 +100,9 @@ public:
 
     // Compact knobs line up in columns: each tile's text column has one width, set by
     // the owner from what every knob needs (its name, its widest value in the font in
-    // use) and never below TEXT_COLUMN_WIDTH.
-    static constexpr int TEXT_COLUMN_WIDTH = 81;
+    // use) and never below TEXT_COLUMN_WIDTH (the longest at 9 pt, "Semitones", and a little
+    // air: six knobs on a row then fit a 1920-wide window with the library open).
+    static constexpr int TEXT_COLUMN_WIDTH = 68;
     bool is_compact() const {
         return form == Form::COMPACT;
     }

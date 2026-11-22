@@ -798,7 +798,7 @@ void MainWindow::describe_controls() {
                  "Depth at 0. Short is bright and metallic (the pedal fully clockwise); long the "
                  "low, jet-like end (fully counter-clockwise). With Depth at 0 it sets a fixed "
                  "tone");
-    new_name |= describe(knob_fl_feedback, "Res",
+    new_name |= describe(knob_fl_feedback, "Feedback",
                          "The BF-3's Res: how much of the flanged sound is fed back, as the gain "
                          "of each pass round the loop. Up = a sharper, ringing, whistling sweep; "
                          "89 % is the pedal's most (it never runs away into oscillation)");
@@ -828,7 +828,7 @@ void MainWindow::describe_controls() {
                          "0 the sweep stands still, a fixed filter tone. In Rise and Fall: how "
                          "deep the notches are, fully up the deepest; turned down they get "
                          "shallower and the sound louder");
-    new_name |= describe(knob_ph_feedback, "Res",
+    new_name |= describe(knob_ph_feedback, "Feedback",
                          "The PH-3's Res: feeds the sound back for sharper peaks and a more vocal "
                          "sweep. The value is how much comes back on each pass; the pedal fully "
                          "clockwise is 66 to 74 %, by mode");
@@ -877,7 +877,7 @@ void MainWindow::describe_controls() {
                          "every repeat (about ten until they are gone), 75 % gives about 24, "
                          "100 % never fades. The same in every mode, so switching modes shows "
                          "what each does to the repeats");
-    new_name |= describe(knob_del_time, sw_delay_stereo->isChecked() ? "L/Mono Time" : "Time",
+    new_name |= describe(knob_del_time, sw_delay_stereo->isChecked() ? "L Time" : "Time",
                          "The DD-8's Time: the gap between repeats. With Stereo on, when the "
                          "left side repeats (R Time is when the right does): with R Time at "
                          "twice this, the repeats bounce left, right, left… and last about "
@@ -926,7 +926,7 @@ void MainWindow::describe_controls() {
 void MainWindow::update_inactive_controls() {
     describe_controls();
     const bool mono_delay = !sw_delay_stereo->isChecked();
-    const QString why_mono = "with Stereo off the delay is one line, at L/Mono Time";
+    const QString why_mono = "with Stereo off the delay is one line, at Time";
     set_inactive(knob_del_right_time, knob_del_right_time, mono_delay, why_mono);
     KnobWidget* right_note = sync_of(knob_del_right_time).note_knob;
     set_inactive(right_note, right_note, mono_delay, why_mono);
@@ -1581,7 +1581,8 @@ void MainWindow::setup_ui() {
                       });
         knob_ch_ce5_high->set_log_taper(true);
         knob_ch_ce5_high->set_value_formatter(hz_label(-(CHORUS_HIGH_CUT_MAX - 1.0)));
-        add_detail_row(col, {knob_ch_ce5_low, knob_ch_ce5_high});
+        append_to_row(col, knob_ch_ce5_low);
+        append_to_row(col, knob_ch_ce5_high);
         Theme::tag_card(col, "chorus");
 
         fx_cols[&engine->get_chorus()] = col;
@@ -1730,7 +1731,7 @@ void MainWindow::setup_ui() {
     {
         using namespace NAMConstants;
         knob_del_time =
-            new KnobWidget("L/Mono Time", DELAY_TIME_MIN, DELAY_TIME_MAX, DELAY_TIME_DEFAULT, "ms");
+            new KnobWidget("L Time", DELAY_TIME_MIN, DELAY_TIME_MAX, DELAY_TIME_DEFAULT, "ms");
         knob_del_feedback = new KnobWidget("Feedback", DELAY_FEEDBACK_MIN, DELAY_FEEDBACK_MAX,
                                            DELAY_FEEDBACK_DEFAULT, "%");
         knob_del_mix =
@@ -1748,8 +1749,8 @@ void MainWindow::setup_ui() {
                                              DELAY_RIGHT_TIME_DEFAULT, "ms");
         knob_del_right_time->set_scroll_step(1.0);
         knob_del_right_time->setToolTip(
-            "Stereo on: when the right side repeats, as L/Mono Time is when the left does. Twice "
-            "L/Mono Time is the DD-8's own ping-pong (left, right, left… evenly); equal to it, "
+            "Stereo on: when the right side repeats, as L Time is when the left does. Twice "
+            "L Time is the DD-8's own ping-pong (left, right, left… evenly); equal to it, "
             "both sides repeat together");
         knob_del_type =
             late_knob("delay", "type",
@@ -1772,7 +1773,7 @@ void MainWindow::setup_ui() {
             "Delay", sw_delay_enable,
             {knob_del_mix, knob_del_time, knob_del_right_time, knob_del_feedback, knob_del_type},
             &sw_delay_stereo);
-        add_tempo_sync(col, knob_del_time, "L/Mono Time", true, 8 /* 1/8. */, DELAY_TIME_MIN,
+        add_tempo_sync(col, knob_del_time, "L Time", true, 8 /* 1/8. */, DELAY_TIME_MIN,
                        DELAY_TIME_MAX, [this](double v) {
                            engine->get_delay().set_time(static_cast<float>(v));
                        });
