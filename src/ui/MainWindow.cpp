@@ -3708,11 +3708,19 @@ void MainWindow::update_status() {
         set_notice("nonFinite",
                    QString("Invalid audio (NaN/inf) scrubbed %1 time(s): effects were reset")
                        .arg(non_finite_total),
-                   "A sample that wasn't a number reached the output. It came from the "
-                   "input, the amp model or an effect; it was replaced with silence and "
-                   "every effect's state cleared so it couldn't stick in echoes and "
-                   "reverb tails.");
+                   "A sample that wasn't a number came from the input, the amp model or an "
+                   "effect. It was replaced with silence; where it came from inside the "
+                   "chain, every effect's state was cleared so it couldn't stick in echoes "
+                   "and reverb tails, and the amp model was loaded afresh.");
     }
+    // A model whose own state went non-finite stays silent whatever comes in, and nothing
+    // on the audio thread can clear it: build it again from its file (BUGS.md 04). Once per
+    // episode: a model that is non-finite from the start would be reloaded for ever.
+    const bool suspect = engine->take_model_suspect();
+    if (suspect && !model_was_suspect) {
+        engine->reload_model();
+    }
+    model_was_suspect = suspect;
 
     const double model_rate = engine->get_nam().get_resampled_model_rate();
     const double device_rate = engine->sample_rate();

@@ -452,8 +452,8 @@ private:
         QString key, text, tip;
     };
     vector<Notice> notices;
-    int non_finite_total =
-        0; // blocks scrubbed since launch (status-bar notice) // in posting order
+    int non_finite_total = 0; // blocks scrubbed since launch (status-bar notice)
+    bool model_was_suspect = false; // the last status poll saw a non-number from the chain
     QMenu* midi_menu = nullptr;
     QTimer* midi_blink = nullptr;
 };
