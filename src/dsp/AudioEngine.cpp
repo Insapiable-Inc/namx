@@ -350,6 +350,7 @@ void AudioEngine::process_block(const float* in, float* out_l, float* out_r, siz
     for (auto* fx : chain) {
         fx->consume_pending_reset();
         stereo = fx->process(work_buf_l.data(), work_buf_r.data(), n, stereo);
+        fx->watch_output(work_buf_l.data(), work_buf_r.data(), n); // the cards' clip LEDs
     }
 
     (void)stereo; // consumed by downstream effects; output always written to both channels

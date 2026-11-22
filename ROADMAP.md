@@ -1490,7 +1490,7 @@ carries the final name.
   ports feeding L and R from the start would let two guitars (or a stereo source) run
   independently through the unlinked Gate/Compressor and the per-side amp.
 
-- **Clip LEDs per effect** — *built 2026-11-22 on branch `ui/clip-led` to try (the user: a skeuomorphic, round, blooming red LED next to the effect's name): lit only while the effect's own clip stage engages, on the Wah, Flanger, Chorus, Delay and Rotary cards; `ClipLed`. The note as written:* (user, 2026-10-31): a small LED in each card's title row that
+- **Clip LEDs per effect** — *built 2026-11-22 on branch `ui/clip-led` to try (the user: a skeuomorphic, round, blooming red LED next to the effect's name): on every card, lit when the effect's output goes over full scale or, on the Wah, Flanger, Chorus, Delay and Rotary, when its own clip stage engages; `ClipLed`. The note as written:* (user, 2026-10-31): a small LED in each card's title row that
   lights when that effect clips, so a by-design clip is visible. Asked after the pedal
   models: the BF-3 flanger and CS-3 compressor clip in some settings because the real
   pedals do (BF-3's output clip, CS-3's ceiling; also DD-8's wet clip, the AW-3's output

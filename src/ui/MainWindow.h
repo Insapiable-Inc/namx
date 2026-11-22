@@ -281,8 +281,7 @@ private:
 
     // Effect strip state
     std::unordered_map<EffectBase*, QWidget*> fx_cols;
-    // The clip lamps of the cards whose effect has a clip stage (add_clip_leds), fed by the
-    // meter timer.
+    // Every card's clip lamp (add_clip_leds), fed by the meter timer.
     std::vector<std::pair<EffectBase*, ClipLed*>> clip_leds;
     void add_clip_leds();
     std::unordered_map<EffectBase*, ToggleSwitch*> fx_toggles; // each effect's on/off switch

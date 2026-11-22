@@ -116,6 +116,28 @@ public:
         return clip_ratio.exchange(1.0f, std::memory_order_relaxed);
     }
 
+    // Audio thread, after process(): notes the output's peak when it is over full scale
+    // (1.0). Nothing clips there yet, but whatever follows may, and the output meter turns
+    // red if it stays that hot: the card's clip LED shows where the level got out of hand.
+    void watch_output(const float* l, const float* r, size_t n) {
+        if (!enabled.load(std::memory_order_relaxed)) {
+            return;
+        }
+        float peak = 0.0f;
+        for (size_t i = 0; i < n; ++i) {
+            peak = std::max(peak, std::max(std::abs(l[i]), std::abs(r[i])));
+        }
+        if (peak > 1.0f && peak > output_peak.load(std::memory_order_relaxed)) {
+            output_peak.store(peak, std::memory_order_relaxed);
+        }
+    }
+
+    // The output's worst peak over full scale since the last take, as a ratio (1: it stayed
+    // under). GUI thread.
+    float take_output_over() {
+        return output_peak.exchange(1.0f, std::memory_order_relaxed);
+    }
+
 protected:
     // Audio thread, at the effect's clip stage: notes how far `x` is over `ceiling` (both
     // linear). process() publishes the block's worst.
@@ -133,6 +155,7 @@ protected:
 private:
     mutable float clip_worst = 1.0f; // audio thread: the block's worst ratio over the ceiling
     atomic<float> clip_ratio{1.0f}; // the worst since the GUI last took it
+    atomic<float> output_peak{1.0f}; // the output's worst peak over full scale, likewise
 
     bool dispatch(float* l, float* r, size_t n, bool input_is_stereo) {
         if (input_is_stereo) {

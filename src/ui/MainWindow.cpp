@@ -92,7 +92,7 @@ static vector<string> to_std_strings(const QStringList& list) {
 // what they hold needs more at a larger system font.
 static constexpr int GRIP_COLUMN_WIDTH = 22; // "≡" drag handle
 static constexpr int NAME_COLUMN_WIDTH = 120; // the card names
-static constexpr int NAME_LED_GAP = 4; // between a card's name and its clip lamp
+static constexpr int NAME_LED_GAP = 2; // between a card's clip lamp and its name
 static constexpr int ENABLE_SLOT_WIDTH = 74; // toggle + "On"/"Off" caption
 static constexpr int STEREO_SLOT_WIDTH = 96; // toggle + "Stereo" (or another caption)
 static constexpr int SYNC_SLOT_WIDTH = 112; // toggle + "Sync" (or another caption)
@@ -423,7 +423,7 @@ QFrame* MainWindow::make_row_card(const QString& title) {
     lay->addWidget(grip, 0, Qt::AlignVCenter);
     card_grips[card] = grip;
 
-    // The name column: the name, and after it the clip lamp of a card that has one.
+    // The name column: the card's clip lamp (add_clip_leds), then the name.
     auto* name_slot = new QWidget;
     name_slot->setObjectName("fxNameSlot");
     name_slot->setFixedWidth(NAME_COLUMN_WIDTH);
@@ -441,12 +441,9 @@ QFrame* MainWindow::make_row_card(const QString& title) {
 
 void MainWindow::add_clip_leds() {
     for (const auto& [fx, card] : fx_cols) {
-        if (!fx->can_clip()) {
-            continue;
-        }
-        auto* led = new ClipLed;
+        auto* led = new ClipLed(fx->can_clip());
         auto* slot = static_cast<QHBoxLayout*>(card->findChild<QWidget*>("fxNameSlot")->layout());
-        slot->insertWidget(1, led, 0, Qt::AlignVCenter); // right after the name
+        slot->insertWidget(0, led, 0, Qt::AlignVCenter); // before the name: one column of lamps
         clip_leds.emplace_back(fx, led);
     }
 }
@@ -517,7 +514,7 @@ void MainWindow::fit_to_font() {
     int stereo_width = STEREO_SLOT_WIDTH;
     int sync_width = SYNC_SLOT_WIDTH;
     for (QWidget* card : cards) {
-        const int lamp = card->findChild<ClipLed*>() ? NAME_LED_GAP + ClipLed::SIZE : 0;
+        const int lamp = card->findChild<ClipLed*>() ? ClipLed::SIZE + NAME_LED_GAP : 0;
         name_width =
             std::max(name_width, card->findChild<QLabel*>("fxName")->sizeHint().width() + lamp);
         // The caption switches between On and Off: room for the longer one.
@@ -3667,7 +3664,7 @@ void MainWindow::update_meters() {
     gr_gate->set_reduction(engine->get_gate().take_gain_reduction_db());
     gr_comp->set_reduction(engine->get_comp().take_gain_reduction_db());
     for (const auto& [fx, led] : clip_leds) {
-        led->feed(fx->take_clip_ratio());
+        led->feed(fx->take_clip_ratio(), fx->take_output_over());
     }
     tempo_bar->poll();
 }
