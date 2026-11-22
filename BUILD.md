@@ -500,16 +500,16 @@ Plate, Hall and Room reverbs as the RV-6's, every other effect as the model's fi
 | Overdrive | Level, Drive, Tone — a Tube Screamer circuit model (the op-amp + diode clipper as a wave digital filter, oversampled) | — |
 | Amplifier | On/Off, ‹ › through the library, Input, Level (see Parameters); the row shows the model and its metadata | — |
 | Noise Gate | Threshold (where it opens, −74 … −32 dB), Decay — the Boss NS-2: it opens at once and turns the sound down gradually rather than muting it | — |
-| Compressor | Sustain, Attack, Level, Tone, Type (CS-3 / CS-3 (refit), a release refit to compare) — the Boss CS-3; a fixed ceiling, so Sustain is shown as the input level that reaches it | — |
-| Wah | Mix, Sens, Manual (where the filter rests — map an expression pedal; **Reverse** swaps heel and toe), Decay, Type (Up / Down / Sharp) — the Boss AW-3 Dynamic Wah | — |
-| Flanger | Rate (Sync; turns like the pedal's, 0.06–10 Hz), Depth, Res, Manual, Type (Standard / Ultra / Standard (refit)) — the Boss BF-3 | — |
-| Phaser | Rate (Sync; all the way down is Stop), Depth, Res (up to 90 % = fully clockwise), Type (4 / 8 / 10 / 12 Stage, Rise, Fall, Step) — the Boss PH-3 | — |
-| Equalizer | the GE-7's 100, 200, 400 and 800 Hz sliders (−15 … +15, the pedal's printed scale) | 1.6k, 3.2k, 6.4k and Level; Low Cut, High Cut |
-| Chorus | E.Level, Rate (Sync; turns like the pedal's, 0.25–5.9 Hz), Depth; **Stereo** = the pedal's two outputs (chorus left, dry right) — the Boss CE-5 | Low, High (the pedal's filter knobs) |
-| Rotary | Mix, Balance (drum ↔ horn), Width (Stereo), **Fast** switch — a Leslie-style rotary speaker | — |
-| Tremolo | Depth, Rate (Sync), Wave (triangle → square) — the Boss TR-2; **Stereo** = auto-pan | — |
-| Delay | E.Level, L/Mono Time, R Time (the right repeat's own time, Stereo only — dimmed otherwise; Sync covers both), F.Back, Type (Standard / Analog / Tape / Warm / Mod) — the Boss DD-8 | Low/High Cut (inside the loop: each repeat darker) |
-| Reverb | Level, Type (Modulate / Spring / Plate / Hall / Room / Shimmer), Time, Tone — the Boss RV-6 | — |
+| Compressor | Level, Sustain, Attack, Tone (0 % is neutral) — the Boss CS-3; a fixed ceiling, so Sustain is shown as the input level that reaches it | — |
+| Wah | Mix, Sens, Manual (where the filter rests, shown in Hz — map an expression pedal; **Reverse** swaps heel and toe), Decay (shown in ms), Type (Up / Down / Sharp) — the Boss AW-3 Dynamic Wah | — |
+| Flanger | Rate (Sync; turns like the pedal's, 0.06–10 Hz), Depth, Res, Manual, Type (Standard / Ultra) — the Boss BF-3 | — |
+| Phaser | Rate (Sync; all the way down is Stop), Depth, Res (how much comes back on each pass, up to 75 %), Type (4 / 8 / 10 / 12 Stage, Rise, Fall, Step) — the Boss PH-3 | — |
+| Equalizer | the GE-7's first four bands, in dB (−15 … +15) | each band's frequency (an octave either way); the other three bands and Level; Low Cut, High Cut |
+| Chorus | Level (the chorus beside the dry, in dB), Rate (Sync; turns like the pedal's, 0.25–5.9 Hz), Depth; **Stereo** = the pedal on each side, the right side's sweep half a cycle behind — the Boss CE-5 | Low Cut, High Cut (the pedal's filter knobs, in Hz) |
+| Rotary | Level (dB), Slow and Fast (the horn's speed, in Hz; Slow all the way down stops the rotors), Drive, Mode (I / II / III); **Stereo** = the pedal's two outputs; **Fast** switch — the Boss RT-2 Rotary Ensemble | Balance (drum ↔ horn), Rise/Fall (how quickly the rotors change speed) |
+| Tremolo | Rate (Sync), Depth, Wave (triangle → square) — the Boss TR-2; **Stereo** = auto-pan | — |
+| Delay | Level (the first repeat beside the dry, in dB), L/Mono Time, R Time (the right repeat's own time, Stereo only — dimmed otherwise; Sync covers both), Feedback, Type (Standard / Analog / Tape / Warm / Mod) — the Boss DD-8 | — |
+| Reverb | Level (dB), Time (shown in seconds; in % for Shimmer), Tone (0 % is neutral), Type (Modulate / Spring / Plate / Hall / Room / Shimmer) — the Boss RV-6 | — |
 | Cabinet | On/Off, ‹ › through the library, Level; the row shows the IR and its metadata | — |
 | Volume Pedal | Volume, Mid (level at half travel), **Reverse** (pedal heel ↔ toe) | — |
 | Output | Gain, **Limit** (look-ahead limiter at −0.3 dBFS) | — |
