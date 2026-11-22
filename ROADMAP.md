@@ -73,6 +73,56 @@ Decisions:
 
 ---
 
+## Next release: where it stands (2026-11-22)
+
+The next version ships the Boss pedal models (`pedals/all`, about 510 commits ahead of
+`main`, which is still v0.0.2). The version number is not decided (0.1.0 was proposed).
+
+**In `pedals/all` and approved by ear:** Equalizer (GE-7), Tremolo (TR-2), Delay (DD-8, every
+mode), Chorus (CE-5), Flanger (BF-3), Phaser (PH-3), Wah (AW-3, with the low-Sens onset path
+of 2026-11-21), Noise Gate (NS-2, the control-circuit model of 2026-11-21), Rotary (RT-2,
+with its Drive), Reverb (RV-6). **Not heard yet:** the Compressor (CS-3).
+
+**Done 2026-11-21/22:**
+
+- [x] The rack's knobs: no clock-angle readouts, one order on every card (Level, Mix or Wet
+      first; Type or Mode last), Wet on the Flanger and Phaser, Feedback for Res, the
+      Chorus on one row, the Equalizer's bands named by their frequency. Preset version 10.
+- [x] `BUGS.md` 04, 08, 09 (the three P1s): a non-number at the input no longer leaves the
+      amp silent, a failed move to the trash asks before deleting, saving under a name
+      typed without its suffix asks before replacing.
+- [x] The Phaser's Rate: a log dial with Stop, up to the pedal's 21.5 Hz.
+- [x] The checkout's path and the audio interface's serial number taken out of the tree
+      (14 files from the 2026-10-30 research sessions).
+
+**Left before the tag:**
+
+- [ ] **A CI build.** `pedals/all`'s history must not be pushed as it is: older commits still
+      hold the path and the serial. A one-commit snapshot of its tree on top of the public
+      `main` is ready locally (`ci/pedals-all-snapshot`). Push that
+      (`git push github ci/pedals-all-snapshot`), then run the Linux, Windows and Release
+      workflows on it by hand (a manual Release run builds the AppImage and the Windows zip
+      without publishing).
+- [ ] **How it reaches `main`:** one squashed commit like the snapshot, or `pedals/all` with
+      its history rewritten first. Not decided.
+- [ ] **The starter presets:** the eight in `resources/presets/` were made for the effects
+      removed on 2026-11-03 (preset version 2). They load; nobody has listened to them on
+      the Boss models. Listen, and probably remake.
+- [ ] **Windows:** a run on real hardware (WASAPI and ASIO) once CI gives a zip.
+- [ ] **Paperwork:** the version in `CMakeLists.txt` and the AppStream file,
+      `docs/release-notes/`, new README screenshots (the rack has changed), the README's
+      effect list.
+- [ ] A line that NAM-X is not affiliated with Boss / Roland (README, About), next to the
+      one about Neural Amp Modeler: the app names their pedals throughout.
+- [ ] The Compressor heard.
+- [ ] `BUGS.md` 01–03, 05–07, 10–12 (functional, not data loss): decide which go in.
+- [ ] The CPU numbers in `BUILD.md` (High CPU usage) re-run with the new effects.
+
+**After the release** (asked about, set aside): the knobs that still hold a pedal knob's
+travel (Wah, Rotary, Reverb) as plain curves in real units; the Equalizer's layout (the
+user: too many rows); a Level on the Tremolo; a foot-wah switch for a MIDI expression
+pedal. Tried and dropped: a clip LED per effect (branch `ui/clip-led`, 2026-11-22).
+
 ## Phase 0 — Repo hygiene
 
 Cheap, do first so everything after lands cleanly.
