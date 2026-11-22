@@ -302,12 +302,22 @@ bool KnobWidget::set_label(const QString& new_label) {
         return false;
     }
     const bool is_new = !other_labels.contains(new_label);
-    if (!other_labels.contains(label)) {
+    if (!label_is_live && !other_labels.contains(label)) {
         other_labels << label;
     }
+    label_is_live = false;
     label = new_label;
     name_label->setText(new_label);
     return is_new;
+}
+
+void KnobWidget::set_live_label(const QString& text) {
+    if (!label_is_live && !other_labels.contains(label)) {
+        other_labels << label;
+    }
+    label_is_live = true;
+    label = text;
+    name_label->setText(text);
 }
 
 QString KnobWidget::text_for(double v) const {

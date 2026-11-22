@@ -697,12 +697,6 @@ static QString gain_db(double gain) {
     return gain <= 1e-6 ? QString("Off") : QString("%1 dB").arg(20.0 * std::log10(gain), 0, 'f', 1);
 }
 
-// A frequency: "262 Hz", "2.53 kHz".
-static QString frequency_text(double hz) {
-    return hz < 1000.0 ? QString("%1 Hz").arg(std::lround(hz))
-                       : QString("%1 kHz").arg(hz / 1000.0, 0, 'f', 2);
-}
-
 static void set_inactive(QWidget* w, QWidget* tip, bool inactive, const QString& why) {
     if (!tip->property("activeToolTip").isValid()) {
         tip->setProperty("activeToolTip", tip->toolTip());
@@ -779,8 +773,9 @@ void MainWindow::describe_controls() {
                         "the turn). Playing opens it from here. Map an expression pedal here to "
                         "move the rest point");
     knob_wah_pos->set_value_formatter([down](double pct) {
-        return frequency_text(
-            aw3::rest_hz(down ? aw3::Mode::DOWN : aw3::Mode::UP, static_cast<float>(pct / 100.0)));
+        return format_hz(
+            aw3::rest_hz(down ? aw3::Mode::DOWN : aw3::Mode::UP, static_cast<float>(pct / 100.0)),
+            0.0);
     });
     new_name |= describe(knob_wah_mix, "Mix",
                          "Blends your dry signal back in; 100 % is the pedal alone (the real "
@@ -1305,21 +1300,22 @@ void MainWindow::setup_ui() {
     // EQ: the Boss GE-7 (Ge7Eq.h), then the Low and High Cut
     {
         using namespace NAMConstants;
-        // The bands' names: their frequencies as measured on the pedal (its panel says 100,
-        // 200, 400, 800, 1.6k, 3.2k, 6.4k); the last is a shelf.
-        static const std::array<const char*, ge7::BAND_COUNT> BANDS{
-            "91", "196", "370", "729", "1.5k", "3.3k", "6.4k",
-        };
+        // A band's gain knob is named by where the band sits now, following its frequency
+        // knob (the pedal's own frequencies by default: 91, 196, 370, 729 Hz, 1.5, 3.3 and
+        // 6.4 kHz, where its panel says 100 … 6.4k); the last is a shelf. For MIDI it is
+        // "Band 1" … "Band 7".
         QList<KnobWidget*> gains, freqs;
         for (size_t i = 0; i < ge7::BAND_COUNT; ++i) {
             const bool shelf = i == ge7::SHELF;
             KnobWidget* gain =
                 late_knob("eq", QString("gain%1").arg(i + 1),
-                          new KnobWidget(BANDS[i], ge7::SLIDER_MIN, ge7::SLIDER_MAX, 0.0, "dB"),
+                          new KnobWidget(QString("Band %1").arg(i + 1), ge7::SLIDER_MIN,
+                                         ge7::SLIDER_MAX, 0.0, "dB"),
                           [this, i](double v) {
                               engine->get_eq().set_slider(i, v);
                           });
             gain->set_scroll_step(0.1);
+            gain->setProperty("fixedName", QString("Band %1").arg(i + 1));
             gain->setToolTip(
                 shelf ? QString("The top band of a Boss GE-7 Equalizer, measured from the real "
                                 "pedal: a shelf, in dB — what everything far above its frequency "
@@ -1329,20 +1325,28 @@ void MainWindow::setup_ui() {
                                 "at 0. As on the pedal, the bands narrow as they're pushed and "
                                 "neighbours add up"));
             gains.push_back(gain);
-            KnobWidget* freq = late_knob("eq", QString("freq%1").arg(i + 1),
-                                         new KnobWidget(QString("%1 Freq").arg(BANDS[i]),
-                                                        ge7::BAND_HZ[i] / ge7::FREQUENCY_SPAN,
-                                                        ge7::BAND_HZ[i] * ge7::FREQUENCY_SPAN,
-                                                        ge7::BAND_HZ[i], "Hz"),
-                                         [this, i](double v) {
-                                             engine->get_eq().set_frequency(i, v);
-                                         });
+            KnobWidget* freq = late_knob(
+                "eq", QString("freq%1").arg(i + 1),
+                new KnobWidget(QString("Freq %1").arg(i + 1), ge7::BAND_HZ[i] / ge7::FREQUENCY_SPAN,
+                               ge7::BAND_HZ[i] * ge7::FREQUENCY_SPAN, ge7::BAND_HZ[i], "Hz"),
+                [this, i](double v) {
+                    engine->get_eq().set_frequency(i, v);
+                });
             freq->set_log_taper(true);
             freq->set_value_formatter(hz_label());
             freq->setToolTip(QString("Where the band above sits: the pedal's own frequency by "
-                                     "default, an octave either way%1")
+                                     "default, an octave either way%1. The band's knob takes its "
+                                     "name from here")
                                  .arg(shelf ? " (the shelf reaches half its dB here)" : ""));
             freqs.push_back(freq);
+            // The gain knob's name: the band's frequency, live. Its two ends first, for the
+            // column's width.
+            gain->set_label(format_hz(ge7::BAND_HZ[i] / ge7::FREQUENCY_SPAN, 0.0));
+            gain->set_label(format_hz(ge7::BAND_HZ[i] * ge7::FREQUENCY_SPAN, 0.0));
+            gain->set_live_label(format_hz(freq->value(), 0.0));
+            connect(freq, &KnobWidget::value_changed, gain, [gain](double hz) {
+                gain->set_live_label(format_hz(hz, 0.0));
+            });
         }
         KnobWidget* level = late_knob(
             "eq", "level", new KnobWidget("Level", ge7::SLIDER_MIN, ge7::SLIDER_MAX, 0.0, "dB"),
@@ -2836,9 +2840,12 @@ void MainWindow::knob_param(const QString& group, const QString& key, KnobWidget
     apply(knob->value());
     params.push_back({group, key, knob, nullptr, knob->get_default_value(), false, scope});
     const QString card = target_label_for(knob, group, key);
+    // A knob whose name moves (an Equalizer band's) goes by the name it was made with.
+    const QString name = knob->property("fixedName").isValid()
+                             ? knob->property("fixedName").toString()
+                             : knob->get_label();
     midi_mapper->add_knob("param:" + (group.isEmpty() ? key : group + "/" + key), card,
-                          key == "syncNote" ? knob->get_label() + " (note)" : knob->get_label(),
-                          knob);
+                          key == "syncNote" ? name + " (note)" : name, knob);
 }
 
 void MainWindow::toggle_param(const QString& group, const QString& key, ToggleSwitch* sw,
