@@ -1,7 +1,7 @@
 {
   "restored_at_utc": "2026-10-30T21:32:37.851938+00:00",
   "reference": "captures/boss/bf-3/2026-10-30-standard-locked/interface-before.json",
-  "card": "alsa_card.usb-Focusrite_Scarlett_8i6_USB_F8FXD3B190BDA0-00",
+  "card": "alsa_card.usb-Focusrite_Scarlett_8i6_USB_SERIAL-00",
   "profile": "output:analog-surround-21+input:multichannel-input",
   "changed_controls": [
     {

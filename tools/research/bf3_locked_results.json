@@ -1,5 +1,5 @@
 {
-  "session": "/home/silvercobraa/Git/namx/captures/boss/bf-3/2026-10-30-standard-locked",
+  "session": "<repo>/captures/boss/bf-3/2026-10-30-standard-locked",
   "frozen_parameter_artifact_sha256": "211d6a6dcf0128bfbc61fce04f408cd9459f796b165c7ebcd00112897a7f1c92",
   "integrity": {
     "bypass-before-24": {
@@ -934,7 +934,7 @@
   },
   "supplementary_actual_res_0900": {
     "role": "Unplanned supplementary check only; actual Res 9:00 identified by user, correction preserved alongside original files.",
-    "archive": "/home/silvercobraa/Git/namx/captures/boss/bf-3/2026-10-30-standard-locked/discarded/std-res-0300-24-actual-res-0900",
+    "archive": "<repo>/captures/boss/bf-3/2026-10-30-standard-locked/discarded/std-res-0300-24-actual-res-0900",
     "actual_res": "9:00",
     "r": 0.146,
     "integrity_original_metadata": {

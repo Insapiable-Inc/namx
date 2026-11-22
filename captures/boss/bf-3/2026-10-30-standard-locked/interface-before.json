@@ -1,6 +1,6 @@
 {
   "at": "2026-10-30T13:21:41.946567",
-  "card": "alsa_card.usb-Focusrite_Scarlett_8i6_USB_F8FXD3B190BDA0-00",
+  "card": "alsa_card.usb-Focusrite_Scarlett_8i6_USB_SERIAL-00",
   "profile": "output:analog-surround-21+input:multichannel-input",
   "controls": {
     "5": "numid=5,iface=MIXER,name='Clock Source Clock Source'\n  ; type=ENUMERATED,access=rw------,values=1,items=2\n  ; Item #0 'Internal'\n  ; Item #1 'S/PDIF'\n  : values=0\n",

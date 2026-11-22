@@ -20,7 +20,7 @@
   "pipewire_nodes": [
     {
       "kind": "sinks",
-      "name": "alsa_output.usb-Focusrite_Scarlett_8i6_USB_F8FXD3B190BDA0-00.pro-output-0",
+      "name": "alsa_output.usb-Focusrite_Scarlett_8i6_USB_SERIAL-00.pro-output-0",
       "mute": false,
       "volume": {
         "aux0": {
@@ -58,7 +58,7 @@
     },
     {
       "kind": "sources",
-      "name": "alsa_output.usb-Focusrite_Scarlett_8i6_USB_F8FXD3B190BDA0-00.pro-output-0.monitor",
+      "name": "alsa_output.usb-Focusrite_Scarlett_8i6_USB_SERIAL-00.pro-output-0.monitor",
       "mute": false,
       "volume": {
         "aux0": {
@@ -96,7 +96,7 @@
     },
     {
       "kind": "sources",
-      "name": "alsa_input.usb-Focusrite_Scarlett_8i6_USB_F8FXD3B190BDA0-00.pro-input-0",
+      "name": "alsa_input.usb-Focusrite_Scarlett_8i6_USB_SERIAL-00.pro-input-0",
       "mute": false,
       "volume": {
         "aux0": {

@@ -17,12 +17,12 @@
 
 <h2>2. Workspace and branch layout — important</h2>
 <table><tr><th>Location</th><th>State at handoff</th></tr>
-<tr><td><code>/home/silvercobraa/Git/namx</code></td><td>User's primary checkout, still <code>main</code> at <code>979167b</code>. All original/new recorded and played WAVs are here. Research deliverables are mirrored here for the user.</td></tr>
+<tr><td><code><repo></code></td><td>User's primary checkout, still <code>main</code> at <code>979167b</code>. All original/new recorded and played WAVs are here. Research deliverables are mirrored here for the user.</td></tr>
 <tr><td><code>/tmp/namx-pedals-research</code></td><td>Existing auxiliary Git worktree on <code>pedals/all</code>. Used to check research changes into the correct branch without switching the user's main checkout. It is not the sole location of any delivered research artifact.</td></tr>
 <tr><td><code>tools/research/</code> in the primary checkout</td><td>Human reports, numerical results, figures, scripts and local derived cache. Files appear untracked on <code>main</code>, but the selected deliverables are committed on <code>pedals/all</code>.</td></tr>
 <tr><td><code>captures/boss/</code> in the primary checkout</td><td>Local raw audio. WAVs are intentionally omitted from Git. Sidecars/protocols/results are on the research branch; some older sidecars are absent from the main filesystem and are loaded via <code>git show</code> by recent scripts.</td></tr></table>
 <p>Start the next session with read-only checks:</p>
-<pre>cd /home/silvercobraa/Git/namx
+<pre>cd <repo>
 git status --short
 git branch --show-current
 git worktree list
@@ -89,7 +89,7 @@ not interpolate(d), to realize d samples relative to the current input.</pre>
 
 <h2>7. Interface state: restored, not capture-ready</h2>
 <p>At the user's request the Scarlett 8i6 was restored and verified at <strong>2026-10-30 21:32:37 UTC</strong>. The <a href="interface_restored_2026-10-30.json">restoration record</a> compares it with <a href="../../captures/boss/bf-3/2026-10-30-standard-locked/interface-before.json">the saved pre-capture state</a>.</p>
-<pre>Card: alsa_card.usb-Focusrite_Scarlett_8i6_USB_F8FXD3B190BDA0-00
+<pre>Card: alsa_card.usb-Focusrite_Scarlett_8i6_USB_SERIAL-00
 Restored profile: output:analog-surround-21+input:multichannel-input
 Input 2 pad, ALSA numid 19: off
 Analogue output 3, numid 26: 11 (Mix C)
@@ -100,7 +100,7 @@ All saved ALSA controls were verified against interface-before.json.</pre>
 
 <h2>8. Reproduction and data access</h2>
 <p>Recent scripts accept an optional repository argument and write outputs beside their source file. Prefer running the primary copies so new artifacts stay in the repository. Their metadata helper can read missing old JSON from a frozen Git commit; WAVs must still exist locally. The full NS-2 pipeline was repeated from the branch worktree against primary raw data: all ten numerical/curve/plot artifacts were byte-identical. See <a href="ns2_control_reproduction.json">the version and reproduction record</a> (Python 3.14.8, NumPy 2.5.4, SciPy 1.18.1, Numba .68.0).</p>
-<pre>cd /home/silvercobraa/Git/namx
+<pre>cd <repo>
 export OPENBLAS_NUM_THREADS=1
 export MPLCONFIGDIR=tools/research/.mpl-cache
 
