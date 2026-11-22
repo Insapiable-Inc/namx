@@ -123,6 +123,7 @@ void PhaserProcessor::render(float* l, float* r, size_t nframes, bool stereo_lfo
     sweep.set(v, travel, rate);
     const float k_target = std::clamp(feedback_pct.load() / 100.0f, 0.0f, ph3::LOOP_GAIN_TOP);
     const float s_target = 1.0f - (1.0f - v.s_full) * k_target / v.k_full;
+    const float mix_target = std::clamp(mix_pct.load() / 100.0f, 0.0f, 1.0f);
     const size_t voice_count = r != nullptr ? 2 : 1;
     const float offset = stereo_lfo ? 0.5f : 0.0f; // Rise / Fall: half a spacing
     for (size_t i = 0; i < nframes;) {
@@ -131,9 +132,10 @@ void PhaserProcessor::render(float* l, float* r, size_t nframes, bool stereo_lfo
         for (size_t j = i; j < i + m; ++j) {
             loop_k += glide_k * (k_target - loop_k);
             out_s += glide_k * (s_target - out_s);
-            l[j] = voices[0].process(l[j], v, loop_k, out_s);
+            mix += glide_k * (mix_target - mix);
+            l[j] = mix_with_dry(l[j], voices[0].process(l[j], v, loop_k, out_s), mix);
             if (r != nullptr) {
-                r[j] = voices[1].process(r[j], v, loop_k, out_s);
+                r[j] = mix_with_dry(r[j], voices[1].process(r[j], v, loop_k, out_s), mix);
             }
         }
         i += m;

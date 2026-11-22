@@ -784,7 +784,7 @@ void MainWindow::describe_controls() {
     });
     new_name |= describe(knob_wah_mix, "Mix",
                          "Blends your dry signal back in; 100 % is the pedal alone (the real "
-                         "pedal has no mix)");
+                         "pedal has no mix)"); // the Flanger's and the Phaser's say the same
     new_name |=
         describe(knob_wah_aw3_decay, "Decay",
                  "The AW-3's Decay: how slowly the filter returns to rest after you play, as "
@@ -810,6 +810,11 @@ void MainWindow::describe_controls() {
                          "The BF-3's Rate: how fast the sweep goes up and down, from one sweep "
                          "in 18 s to ten a second; the knob turns like the pedal's. Sync locks it "
                          "to the tempo");
+
+    const QString mix_tip = "Blends your dry signal back in; 100 % is the pedal alone (the real "
+                            "pedal has no mix)";
+    new_name |= describe(knob_fl_mix, "Mix", mix_tip);
+    new_name |= describe(knob_ph_mix, "Mix", mix_tip);
 
     // Phaser (PH-3)
     new_name |= describe(knob_ph_rate, "Rate",
@@ -1402,6 +1407,11 @@ void MainWindow::setup_ui() {
         });
         knob_fl_depth->set_scroll_step(1.0);
         knob_fl_feedback->set_scroll_step(1.0);
+        knob_fl_mix = late_knob("flanger", "mix", new KnobWidget("Mix", 0.0, 100.0, 100.0, "%"),
+                                [this](double v) {
+                                    engine->get_flanger().set_mix_pct(static_cast<float>(v));
+                                });
+        knob_fl_mix->set_scroll_step(1.0);
 
         knob_fl_type = late_knob(
             "flanger", "type",
@@ -1425,9 +1435,9 @@ void MainWindow::setup_ui() {
             "two modes (Ultra: four evenly spaced copies, a stronger comb; it is the less "
             "exact of the two). Stereo is the pedal's two outputs: the same flanger on each "
             "side, the right side's sweep an eighth of a cycle ahead");
-        QWidget* col =
-            make_effect_row("Flanger", sw_flanger_enable,
-                            {knob_fl_rate, knob_fl_depth, knob_fl_feedback}, &sw_flanger_stereo);
+        QWidget* col = make_effect_row("Flanger", sw_flanger_enable,
+                                       {knob_fl_mix, knob_fl_rate, knob_fl_depth, knob_fl_feedback},
+                                       &sw_flanger_stereo);
         add_tempo_sync(col, knob_fl_rate, "Rate", false, 1 /* 2 bars */, FLANGER_RATE_MIN,
                        FLANGER_RATE_MAX, [this](double v) {
                            engine->get_flanger().set_rate_hz(static_cast<float>(v));
@@ -1470,9 +1480,14 @@ void MainWindow::setup_ui() {
         knob_ph_depth->set_scroll_step(1.0);
         knob_ph_feedback->set_scroll_step(1.0);
 
-        QWidget* col =
-            make_effect_row("Phaser", sw_phaser_enable,
-                            {knob_ph_rate, knob_ph_depth, knob_ph_feedback}, &sw_phaser_stereo);
+        knob_ph_mix = late_knob("phaser", "mix", new KnobWidget("Mix", 0.0, 100.0, 100.0, "%"),
+                                [this](double v) {
+                                    engine->get_phaser().set_mix_pct(static_cast<float>(v));
+                                });
+        knob_ph_mix->set_scroll_step(1.0);
+        QWidget* col = make_effect_row("Phaser", sw_phaser_enable,
+                                       {knob_ph_mix, knob_ph_rate, knob_ph_depth, knob_ph_feedback},
+                                       &sw_phaser_stereo);
         add_tempo_sync(col, knob_ph_rate, "Rate", false, 4 /* 1/2 */, PHASER_RATE_MIN,
                        PHASER_RATE_MAX, [this](double v) {
                            engine->get_phaser().set_rate_hz(static_cast<float>(v));
@@ -3298,6 +3313,12 @@ void MainWindow::restore_session_state() {
         for (auto it = tremolo.begin(); it != tremolo.end(); ++it) {
             s.setValue("tremolo/" + it.key(), it.value().toDouble());
         }
+    }
+    // and before version 10 a Flanger or Phaser Mix was the removed classic effects' (50 % =
+    // the full effect): the new Mix starts at the pedal alone.
+    if (s.value("version", 2).toInt() < 10) {
+        s.remove("flanger/mix");
+        s.remove("phaser/mix");
     }
     s.setValue("version", PresetSerializer::VERSION);
     // Session keys are preset keys: an old session's Delay R Time goes through the

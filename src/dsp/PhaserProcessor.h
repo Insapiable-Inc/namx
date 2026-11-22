@@ -16,7 +16,8 @@ namespace namx
 // are and how loud, along the pedal's path), Feedback the loop's gain per pass in % (the pedal's
 // Res fully clockwise is 66–74 %, by mode), Rate in Hz down to Stop (the sweep frozen where it
 // is). Stereo runs the right channel's LFO half a
-// cycle behind (the pedal itself is mono).
+// cycle behind (the pedal itself is mono). Mix is ours (the pedal's balance is fixed): the
+// pedal's output against the input, 100 % the pedal alone.
 class PhaserProcessor : public EffectBase
 {
 public:
@@ -50,6 +51,9 @@ public:
     void set_feedback_pct(float pct) {
         feedback_pct.store(pct);
     }
+    void set_mix_pct(float pct) {
+        mix_pct.store(pct);
+    }
     void set_type(int new_type) {
         type.store(std::clamp(new_type, FIRST_TYPE, LAST_TYPE));
     }
@@ -77,6 +81,7 @@ private:
     atomic<float> rate_hz{0.4f};
     atomic<float> depth_pct{48.0f};
     atomic<float> feedback_pct{0.0f};
+    atomic<float> mix_pct{100.0f};
     atomic<int> type{PH3_4_STAGE};
 
     double lfo_phase{0.0}; // a float's steps near 1 would cost a slow sweep some of its rate
@@ -97,6 +102,7 @@ private:
     float loop_k = 0.0f; // the loop's gain and the output's scale, gliding to Res
     float out_s = 1.0f;
     float glide_k = 0.0f; // ~20 ms
+    float mix = 1.0f; // gliding to the knob
     float ladder_position = 0.0f; // Rise / Fall, in spacings (0–LADDER)
     float step_left = 0.0f; // Step: samples to the next sample-and-hold
     // Sections move at control points CONTROL samples apart, gliding in between.
