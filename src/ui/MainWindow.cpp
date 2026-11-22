@@ -3999,6 +3999,15 @@ static QString ask_preset_save_path(QWidget* parent, const QString& title, const
         parent, title, start, "NAM Preset (*.nampreset);;JSON (*.json);;All Files (*)");
     if (!path.isEmpty() && QFileInfo(path).suffix().isEmpty()) {
         path += ".nampreset"; // portal dialogs don't append the filter's suffix
+        // The dialog asked about the name as typed, not this one: an existing preset by the
+        // full name would be replaced unasked (BUGS.md 09).
+        if (QFile::exists(path) && QMessageBox::question(parent, title,
+                                                         "\"" + QFileInfo(path).fileName() +
+                                                             "\" already exists.\nReplace it?",
+                                                         QMessageBox::Yes | QMessageBox::No,
+                                                         QMessageBox::No) != QMessageBox::Yes) {
+            return {};
+        }
     }
     return path;
 }
