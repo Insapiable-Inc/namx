@@ -85,6 +85,7 @@ set(GUI_SOURCES
     src/midi/MidiMapper.cpp
     src/midi/MidiMapper.h
     src/ui/LedPaint.h
+    src/ui/ClipLed.h
     src/ui/VUMeter.cpp
     src/ui/VUMeter.h
     src/ui/GainReductionMeter.cpp

@@ -283,7 +283,11 @@ void Engine::turn_rotors(const Settings& s, size_t n) {
 float Engine::drive_sample(float x) {
     constexpr float REFERENCE = 0.501187f; // REFERENCE_DBFS as a gain
     constexpr float CEILING = 1.29420f; // INPUT_CEILING_DB as a gain
-    return drive.process(std::clamp(x / REFERENCE, -CEILING, CEILING)) * REFERENCE;
+    const float in = x / REFERENCE;
+    if (std::abs(in) > CEILING) {
+        clip_worst = std::max(clip_worst, std::abs(in) / CEILING);
+    }
+    return drive.process(std::clamp(in, -CEILING, CEILING)) * REFERENCE;
 }
 
 void Engine::process(const float* in, float* a, float* b, size_t n, const Settings& s) {

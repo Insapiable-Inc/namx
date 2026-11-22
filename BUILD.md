@@ -514,6 +514,8 @@ Plate, Hall and Room reverbs as the RV-6's, every other effect as the model's fi
 | Volume Pedal | Volume, Mid (level at half travel), **Reverse** (pedal heel ↔ toe) | — |
 | Output | Gain, **Limit** (look-ahead limiter at −0.3 dBFS) | — |
 
+**Clip lamps.** The Wah, Flanger, Chorus, Delay and Rotary cards have a small red LED after their name. It lights while that pedal model's own ceiling is reached — the real pedals clip there too — holds for a second, and its tooltip says by how many dB. Turn down what feeds the effect, or its own level. A card without a lamp has no clip of its own.
+
 Times, rates and frequencies use logarithmic knobs. Transpose uses a filter-bank pitch
 shifter: while it's active it adds about 20 ms of latency in the bass (low E string) and
 about 4 ms higher up, where the pick attack is.

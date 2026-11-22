@@ -132,6 +132,14 @@ class Engine
 public:
     static constexpr size_t CHUNK = 64;
 
+    // The most the input went over its ceiling since the last take, as a ratio (1: it stayed
+    // under): the processor's clip LED. Audio thread.
+    float take_clip() {
+        const float worst = clip_worst;
+        clip_worst = 1.0f;
+        return worst;
+    }
+
     // Allocates and resamples the measured filters to the rate: not on the audio thread.
     void prepare(double rate);
     void reset();
@@ -199,6 +207,7 @@ private:
     float curve_at(const float* curve, float turns) const;
     void turn_rotors(const Settings& s, size_t n);
     float drive_sample(float x);
+    float clip_worst = 1.0f;
 
     double fs = 48000.0;
     std::array<Mode, 3> modes;

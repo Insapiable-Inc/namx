@@ -42,6 +42,10 @@ void DynamicWahProcessor::render(float* l, float* r, size_t nframes) {
     if (r != nullptr) {
         engine.process(r, nframes, settings, mix, channels[1]);
     }
+    for (aw3::Channel& c : channels) { // the output's ceiling, for the clip LED
+        note_clip(c.over);
+        c.over = 1.0f;
+    }
 }
 
 void DynamicWahProcessor::process_block_mono(float* buf, size_t nframes) {

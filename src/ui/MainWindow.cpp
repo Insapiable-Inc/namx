@@ -53,6 +53,7 @@
 
 #include "AppImageIntegration.h"
 #include "AudioStatusBar.h"
+#include "ClipLed.h"
 #include "Common.h"
 #include "Constants.h"
 #include "EffectShortcuts.h"
@@ -91,6 +92,7 @@ static vector<string> to_std_strings(const QStringList& list) {
 // what they hold needs more at a larger system font.
 static constexpr int GRIP_COLUMN_WIDTH = 22; // "≡" drag handle
 static constexpr int NAME_COLUMN_WIDTH = 120; // the card names
+static constexpr int NAME_LED_GAP = 4; // between a card's name and its clip lamp
 static constexpr int ENABLE_SLOT_WIDTH = 74; // toggle + "On"/"Off" caption
 static constexpr int STEREO_SLOT_WIDTH = 96; // toggle + "Stereo" (or another caption)
 static constexpr int SYNC_SLOT_WIDTH = 112; // toggle + "Sync" (or another caption)
@@ -421,12 +423,32 @@ QFrame* MainWindow::make_row_card(const QString& title) {
     lay->addWidget(grip, 0, Qt::AlignVCenter);
     card_grips[card] = grip;
 
+    // The name column: the name, and after it the clip lamp of a card that has one.
+    auto* name_slot = new QWidget;
+    name_slot->setObjectName("fxNameSlot");
+    name_slot->setFixedWidth(NAME_COLUMN_WIDTH);
+    auto* name_lay = new QHBoxLayout(name_slot);
+    name_lay->setContentsMargins(0, 0, 0, 0);
+    name_lay->setSpacing(NAME_LED_GAP);
     auto* name = new QLabel(title);
     name->setObjectName("fxName");
-    name->setFixedWidth(NAME_COLUMN_WIDTH);
-    lay->addWidget(name, 0, Qt::AlignVCenter);
+    name_lay->addWidget(name, 0, Qt::AlignVCenter);
+    name_lay->addStretch();
+    lay->addWidget(name_slot, 0, Qt::AlignVCenter);
 
     return card;
+}
+
+void MainWindow::add_clip_leds() {
+    for (const auto& [fx, card] : fx_cols) {
+        if (!fx->can_clip()) {
+            continue;
+        }
+        auto* led = new ClipLed;
+        auto* slot = static_cast<QHBoxLayout*>(card->findChild<QWidget*>("fxNameSlot")->layout());
+        slot->insertWidget(1, led, 0, Qt::AlignVCenter); // right after the name
+        clip_leds.emplace_back(fx, led);
+    }
 }
 
 // A row card's height: its main row and border, plus its detail rows while shown.
@@ -495,7 +517,9 @@ void MainWindow::fit_to_font() {
     int stereo_width = STEREO_SLOT_WIDTH;
     int sync_width = SYNC_SLOT_WIDTH;
     for (QWidget* card : cards) {
-        name_width = std::max(name_width, card->findChild<QLabel*>("fxName")->sizeHint().width());
+        const int lamp = card->findChild<ClipLed*>() ? NAME_LED_GAP + ClipLed::SIZE : 0;
+        name_width =
+            std::max(name_width, card->findChild<QLabel*>("fxName")->sizeHint().width() + lamp);
         // The caption switches between On and Off: room for the longer one.
         auto* caption = slot(card, 2)->findChild<QLabel*>("toggleCaption");
         caption->setMinimumWidth(std::max(caption->fontMetrics().horizontalAdvance(ENABLE_ON),
@@ -511,7 +535,7 @@ void MainWindow::fit_to_font() {
     const int indent = 10 + GRIP_COLUMN_WIDTH + name_width + enable_width + stereo_width +
                        sync_width + 5 * spacing;
     for (QWidget* card : cards) {
-        card->findChild<QLabel*>("fxName")->setFixedWidth(name_width);
+        card->findChild<QWidget*>("fxNameSlot")->setFixedWidth(name_width);
         slot(card, 2)->setFixedWidth(enable_width);
         if (sync_slot(card)->isHidden()) {
             const int across = stereo_width + spacing + sync_width;
@@ -682,8 +706,6 @@ static ToggleSwitch* make_reverse_switch(QWidget* card, const QString& knob_name
     return sw;
 }
 
-// Dimmed, still adjustable, with the reason added to the tooltip: `w` is what fades,
-// `tip` carries the tooltip (a caption switch fades as a whole, its switch has the tip).
 // Readouts for knobs that hold a pedal knob's travel (0–100 %): what the knob does, in its
 // own unit, never the pedal's clock position.
 // A tone knob about its neutral centre: "-40 %", "0 %", "+40 %".
@@ -697,6 +719,8 @@ static QString gain_db(double gain) {
     return gain <= 1e-6 ? QString("Off") : QString("%1 dB").arg(20.0 * std::log10(gain), 0, 'f', 1);
 }
 
+// Dimmed, still adjustable, with the reason added to the tooltip: `w` is what fades,
+// `tip` carries the tooltip (a caption switch fades as a whole, its switch has the tip).
 static void set_inactive(QWidget* w, QWidget* tip, bool inactive, const QString& why) {
     if (!tip->property("activeToolTip").isValid()) {
         tip->setProperty("activeToolTip", tip->toolTip());
@@ -1962,6 +1986,7 @@ void MainWindow::setup_ui() {
     strip->setAcceptDrops(true);
     strip->installEventFilter(this);
 
+    add_clip_leds();
     rebuild_effect_strip();
     midi_menu = midi_top_menu;
 
@@ -3641,6 +3666,9 @@ void MainWindow::update_meters() {
     meter_out->set_peaks(engine->take_output_peak(0), engine->take_output_peak(1));
     gr_gate->set_reduction(engine->get_gate().take_gain_reduction_db());
     gr_comp->set_reduction(engine->get_comp().take_gain_reduction_db());
+    for (const auto& [fx, led] : clip_leds) {
+        led->feed(fx->take_clip_ratio());
+    }
     tempo_bar->poll();
 }
 

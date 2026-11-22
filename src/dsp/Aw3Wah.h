@@ -222,6 +222,7 @@ struct Channel
     int count = 0;
     float fast = 0.0f;
     float envelope = 0.0f;
+    float over = 1.0f; // the most the output went over its ceiling, as a ratio (the clip LED)
     // The onset path: its high-pass, its 1 ms sum, the level smoothed once and twice.
     float onset_hp_state = 0.0f;
     float onset_sum_squares = 0.0f;
@@ -291,6 +292,10 @@ public:
             const float wet = s.mode == Mode::SHARP ? sharp(x, c) : resonator(x, c);
             for (int j = 0; j < 5; ++j) {
                 c.coef[j] += c.step[j];
+            }
+            if (wet > CEILING_POSITIVE || wet < -CEILING_NEGATIVE) {
+                c.over =
+                    std::max(c.over, wet > 0.0f ? wet / CEILING_POSITIVE : -wet / CEILING_NEGATIVE);
             }
             const float clipped = std::clamp(wet, -CEILING_NEGATIVE, CEILING_POSITIVE) * ref;
             buf[i] = mix * clipped + (1.0f - mix) * dry;

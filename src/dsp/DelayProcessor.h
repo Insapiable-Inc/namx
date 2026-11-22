@@ -47,6 +47,9 @@ public:
     bool supports_stereo_out() const override {
         return true;
     }
+    bool can_clip() const override {
+        return true;
+    }
     void reset() override;
     void sync_right_channel() override;
 
@@ -133,7 +136,7 @@ private:
     float modulation(const Block& b); // advances the LFOs
     Tap tap(Line& l, float read_delay, const Block& b) const;
     float heard(Line& l, float r, const Block& b) const; // a repeat: clip, out chain, Level
-    static float into_line(float x, const Block& b); // the line's limit
+    float into_line(float x, const Block& b) const; // the line's limit
     void type_edge(int current_type);
 
     atomic<float> time_ms{250.0f};

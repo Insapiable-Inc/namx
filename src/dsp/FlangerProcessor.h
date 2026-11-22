@@ -36,6 +36,9 @@ public:
     bool supports_stereo_out() const override {
         return true;
     }
+    bool can_clip() const override {
+        return true;
+    }
     void reset() override;
     void sync_right_channel() override;
 

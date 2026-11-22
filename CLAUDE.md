@@ -132,6 +132,8 @@ All effects inherit `EffectBase` (`src/dsp/EffectBase.h` — the header comment 
 
 - `sync_right_channel` — called by `process` on the first stereo-input block after mono ones (only the left state advanced): copy the left state to the right where cheap, clear it where not (review item 19; effects that override `process` wholesale — EQ, NAM — run the edge themselves).
 
+- `watch_clip(x, ceiling)` — at an effect's own clip stage (audio thread): `process` publishes the block's worst for the card's clip lamp (`can_clip()`, `take_clip_ratio()`; `ClipLed`).
+
 `set_sample_rate` is non-virtual; effects hook `on_sample_rate_changed`.
 
 ### Thread-safety patterns
@@ -194,6 +196,7 @@ All effects inherit `EffectBase` (`src/dsp/EffectBase.h` — the header comment 
 | `MidiMapper` | `src/midi/MidiMapper.h/cpp` | Mappings (CC/note/program × absolute/relative/toggle/momentary, range) → registry knobs/toggles (registered automatically by `knob_param`/`toggle_param`) and actions; Learn; `.nammidi` files; clock → tempo. Tested by `tests/MidiMapperTest` |
 | `MidiMappingsDialog` | `src/ui/MidiMappingsDialog.h/cpp` | MIDI → Mappings… window (devices, table, per-row learn, load/save/defaults) |
 | `VUMeter` | `src/ui/VUMeter.h/cpp` | Vertical LED bar-graph peak meter (glowing segments, green/yellow/red zones, peak-hold LED; drawn with `LedPaint.h`, shared with `TunerDisplay`); one or two columns (the Output meter is stereo, L/R from `take_output_peak(channel)`; the Input is mono — one port); `set_peak(linear)` / `set_peaks(l, r)` on a 66 dB scale, time-based ballistics, repaints only on movement (fed at ~60 fps, paused while minimized) |
+| `ClipLed` | `src/ui/ClipLed.h` | A card's clip lamp (2026-11-22, branch `ui/clip-led`, the user's idea): a small round red LED right after the effect's name, lit while the effect's **own** clip stage engages — a pedal model's ceiling, not a signal over full scale, which clips nothing by itself — held a second, then fading; dark it reads as an unlit LED. Only cards whose effect says `can_clip()` carry one (Wah, Flanger, Chorus, Delay, Rotary). The effect notes its clip stage with `EffectBase::watch_clip(x, ceiling)` (or `note_clip(ratio)` for a model that keeps its own), `process()` publishes the block's worst and `MainWindow::update_meters` feeds `take_clip_ratio()` to the lamp; the tooltip keeps the last episode's worst in dB. Painted from `Theme::led_red()` |
 | `GainReductionMeter` | `src/ui/GainReductionMeter.h/cpp` | Compressor/Gate reduction readout in the rows' stereo slot; fed from `take_gain_reduction_db()` |
 | `Log.h` | `src/dsp/` | `nam.audio` logging category — use `qCWarning(lc_audio, …)`, never `std::cerr` (invisible on Windows) |
 | `KnobWidget` | `src/ui/KnobWidget.h/cpp` | `QDial` wrapper: float range, scroll step, label; `set_snap` makes it discrete, and with ≤ 32 positions it draws position dots (`Theme::detent`) instead of the sweep arc |

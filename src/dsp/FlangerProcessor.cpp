@@ -110,7 +110,9 @@ float FlangerProcessor::process_sample(DelayLine& line, DelayLine& second, Chann
         // Two flangers in series: at d/2, then at d.
         x = stage(second, ch.second_tone, x, 0.5f * d - b.half_trim, b);
     }
-    return std::clamp(stage(line, ch.out_tone, x, d, b), -b.ceiling, b.ceiling);
+    const float y = stage(line, ch.out_tone, x, d, b);
+    watch_clip(y, b.ceiling);
+    return std::clamp(y, -b.ceiling, b.ceiling);
 }
 
 void FlangerProcessor::process_block_mono(float* buf, size_t nframes) {

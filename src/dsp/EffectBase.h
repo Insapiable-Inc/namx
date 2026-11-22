@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 
 #include "Common.h"
@@ -93,7 +94,47 @@ public:
         if (!enabled.load()) {
             return input_is_stereo;
         }
+        const bool stereo_out = dispatch(l, r, n, input_is_stereo);
+        if (clip_worst > 1.0f) { // this block went over the effect's own ceiling
+            if (clip_worst > clip_ratio.load(std::memory_order_relaxed)) {
+                clip_ratio.store(clip_worst, std::memory_order_relaxed);
+            }
+            clip_worst = 1.0f;
+        }
+        return stereo_out;
+    }
 
+    // Whether the effect has a clip stage of its own (a pedal model's ceiling): its card
+    // then carries a clip LED.
+    virtual bool can_clip() const {
+        return false;
+    }
+
+    // How far over its own ceiling the signal went since the last take, as a ratio (1: it
+    // stayed under). GUI thread, for the card's clip LED.
+    float take_clip_ratio() {
+        return clip_ratio.exchange(1.0f, std::memory_order_relaxed);
+    }
+
+protected:
+    // Audio thread, at the effect's clip stage: notes how far `x` is over `ceiling` (both
+    // linear). process() publishes the block's worst.
+    void watch_clip(float x, float ceiling) const {
+        const float size = std::abs(x);
+        if (size > ceiling) {
+            clip_worst = std::max(clip_worst, size / ceiling);
+        }
+    }
+    // The same for a model that keeps the ratio itself.
+    void note_clip(float ratio) const {
+        clip_worst = std::max(clip_worst, ratio);
+    }
+
+private:
+    mutable float clip_worst = 1.0f; // audio thread: the block's worst ratio over the ceiling
+    atomic<float> clip_ratio{1.0f}; // the worst since the GUI last took it
+
+    bool dispatch(float* l, float* r, size_t n, bool input_is_stereo) {
         if (input_is_stereo) {
             // Stereo in → apply the mono effect to each channel independently,
             // ignoring the stereo toggle. After mono blocks the right channel's

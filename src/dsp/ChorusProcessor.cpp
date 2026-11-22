@@ -57,13 +57,14 @@ ChorusProcessor::Block ChorusProcessor::block_settings() {
 float ChorusProcessor::read_wet(const DelayLine& line, ce5::ToneState& state, float phase,
                                 const Block& b) {
     const float delayed = line.interpolate(b.sweep.delay_ms(phase) * b.fs / 1000.0f);
-    const float wet =
-        std::clamp(state.before_clip(b.level * delayed, tone), -b.wet_ceiling, b.wet_ceiling);
-    return state.after_clip(wet, tone);
+    const float before = state.before_clip(b.level * delayed, tone);
+    watch_clip(before, b.wet_ceiling);
+    return state.after_clip(std::clamp(before, -b.wet_ceiling, b.wet_ceiling), tone);
 }
 
 ChorusProcessor::Output ChorusProcessor::process_sample(DelayLine& line, ce5::ToneState& state,
                                                         float x, float phase, const Block& b) {
+    watch_clip(x, b.input_ceiling);
     const float in = std::clamp(x, -b.input_ceiling, b.input_ceiling);
     line.push(in);
     return {b.dry_gain * in, read_wet(line, state, phase, b)};

@@ -161,14 +161,16 @@ float DelayProcessor::wander(const Block& b) {
     return wander_offset;
 }
 
-float DelayProcessor::into_line(float x, const Block& b) {
+float DelayProcessor::into_line(float x, const Block& b) const {
     // The line's own limit (hard, or Analog's soft saturation).
+    watch_clip(x, b.line_limit);
     return dd8::clip(x, b.line_limit, b.voicing->line_knee);
 }
 
 float DelayProcessor::heard(Line& l, float r, const Block& b) const {
     // A repeat on its way out: the mode's tone and gain, the clip, then Level.
     const float shaped = b.repeat * l.out_chain.process(r, b.k->out);
+    watch_clip(shaped, b.ceiling);
     return b.level * l.post_chain.process(dd8::clip(shaped, b.ceiling, 0.0f), b.k->post);
 }
 

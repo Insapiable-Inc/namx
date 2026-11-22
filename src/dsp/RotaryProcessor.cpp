@@ -31,11 +31,13 @@ rt2::Settings RotaryProcessor::settings() const {
 void RotaryProcessor::process_block_mono(float* buf, size_t nframes) {
     // audio thread: the pedal's mono output is Output A
     engine.process(buf, buf, nullptr, nframes, settings());
+    note_clip(engine.take_clip());
 }
 
 void RotaryProcessor::process_block_stereo_out(float* l, float* r, size_t nframes) {
     // audio thread: one speaker, two microphones
     engine.process(l, l, r, nframes, settings());
+    note_clip(engine.take_clip());
 }
 
 void RotaryProcessor::process_block_dual(float* l, float* r, size_t nframes) {
@@ -49,6 +51,7 @@ void RotaryProcessor::process_block_dual(float* l, float* r, size_t nframes) {
         }
         engine.process(sum.data(), l + done, r + done, count, s);
     }
+    note_clip(engine.take_clip());
 }
 
 } // namespace namx
