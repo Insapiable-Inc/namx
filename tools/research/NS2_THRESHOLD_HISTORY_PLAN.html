@@ -38,7 +38,7 @@ Decay minimum: 24.6 ms; maximum: 460.3 ms</pre>
 <tr><td>2 · threshold-0300-decay-0700-locator-1000</td><td>ON, Reduction, Threshold 3:00, Decay minimum</td><td>Same signal; locates partial opening, checks within-step gain movement, includes a clearly open reference and closing step.</td></tr></table>
 <p>Both use a 1 kHz sine with four-second plateaus at [−100, −62, −60, −58, −56, −54, −52, −50, −48, −46, −44, −12, −100] dB relative to the existing guitar-peak reference, plus a two-second tail. The −100 dB portions are quiet conditioning tones below the rig's practical floor, not literal digital silence. Minimum Decay allows the initial low segment to reset the fitted states quickly. The 2 dB spacing brackets both the old observed transition and the higher fitted-model transition.</p>
 <p>This is adaptive localization, not a held-out model test. Analysis will compare 0.1–0.3, 1.0–1.5 and 3.0–3.8 second coherent-gain windows, with neighboring spectral bins and the tail used to identify noise-limited estimates. If reduced and fully open gain are not bracketed, re-center before recording the longer history test. The recorder explicitly prompts for true bypass because that failed in the original dynamics session.</p>
-<pre>cd /home/silvercobraa/Git/namx
+<pre>cd <repo>
 python tools/capture/capture.py run \
   captures/boss/ns-2/2026-10-30-threshold-locator \
   tools/capture/plans/ns-2-threshold-locator.json</pre>

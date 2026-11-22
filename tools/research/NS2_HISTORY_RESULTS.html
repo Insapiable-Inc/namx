@@ -73,7 +73,7 @@ gain_dB[n] = F(q[n], L[n], Threshold), bounded above by the measured open gain.<
 <p>A future capture would be justified only by a specific unresolved, audibly relevant ambiguity that these recordings cannot test—for example a new model predicting fundamentally different behavior after a changed reset duration. That is not a request to record more now. The hardware capture task for this NS-2 question is finished; remaining work is offline identification and listening.</p>
 
 <h2>7. Reproduction and artifacts</h2>
-<pre>cd /home/silvercobraa/Git/namx
+<pre>cd <repo>
 OPENBLAS_NUM_THREADS=1 MPLCONFIGDIR=tools/research/.mpl-cache \
   python tools/research/analyze_ns2_history.py</pre>
 <p>The script verifies frozen model/source/stimulus hashes, checks the closing bypass, reproduces all prerecording predictions, measures trajectories and prompt controls, and runs separately labeled local exponential diagnostics. Outputs: <a href="ns2_history_results.json">JSON</a>, <a href="ns2_history_analysis.log">log</a>, <a href="ns2_history_curves.npz">1 ms curve archive with valid mask</a>, <a href="ns2_history_validation.png">history comparison</a>, <a href="ns2_history_opening.png">opening comparison</a>. Raw audio remains local. Production C++ is unchanged.</p>

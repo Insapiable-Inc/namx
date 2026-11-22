@@ -63,7 +63,7 @@ Attack maximum: τattack = 1.58 ms, τrelease = 16.4 ms</pre>
 <tr><td>Effective τ follows destination level</td><td>500 ms</td><td>207 ms</td></tr>
 <tr><td>Effective τ follows starting level</td><td>355 ms</td><td>290 ms</td></tr></table>
 <p>The hypotheses deliberately predict different orderings. Full frozen predictions and source-result hashes are saved in the new session's <code>analysis-protocol.json</code>. Compare entire normalized recovery shapes and t63/t90, not just whichever single timing number happens to agree. Agreement with one explanation would favor it behaviorally; disagreement with both points toward jump-size/history or within-release state dependence. Neither outcome identifies the original circuit.</p>
-<pre>cd /home/silvercobraa/Git/namx
+<pre>cd <repo>
 python tools/capture/capture.py run \
   captures/boss/cs-3/2026-10-30-detector-crossed \
   tools/capture/plans/cs-3-detector-crossed.json</pre>

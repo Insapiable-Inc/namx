@@ -143,7 +143,7 @@ What it took, 2026-10-26:
   card's input). Restore the profile, the routing and the pad:
 
   ```
-  pactl set-card-profile alsa_card.usb-Focusrite_Scarlett_8i6_USB_F8FXD3B190BDA0-00 \
+  pactl set-card-profile alsa_card.usb-Focusrite_Scarlett_8i6_USB_SERIAL-00 \
       output:analog-surround-21+input:multichannel-input
   amixer -c USB cset numid=26 11; amixer -c USB cset numid=27 12
   amixer -c USB sset "Line In 2 Pad" nocap
