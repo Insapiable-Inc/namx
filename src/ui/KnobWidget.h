@@ -97,11 +97,16 @@ public:
     // name is new to it: the owner refits the text column (text_width_needed counts every
     // name the knob has had).
     bool set_label(const QString& new_label);
+    // A name that follows something else as it moves (an Equalizer band is named by its
+    // frequency): shown, not remembered. Give set_label the longest such names once, so the
+    // text column is measured for them.
+    void set_live_label(const QString& text);
 
     // Compact knobs line up in columns: each tile's text column has one width, set by
     // the owner from what every knob needs (its name, its widest value in the font in
-    // use) and never below TEXT_COLUMN_WIDTH.
-    static constexpr int TEXT_COLUMN_WIDTH = 81;
+    // use) and never below TEXT_COLUMN_WIDTH (the longest at 9 pt, "Semitones", and a little
+    // air: six knobs on a row then fit a 1920-wide window with the library open).
+    static constexpr int TEXT_COLUMN_WIDTH = 68;
     bool is_compact() const {
         return form == Form::COMPACT;
     }
@@ -156,6 +161,7 @@ private:
     QString unit;
     QString label;
     QStringList other_labels; // names set_label gave it, measured by text_width_needed
+    bool label_is_live = false; // the name in use came from set_live_label
     bool int_display{false};
     double scroll_step{0.0};
     double snap{0.0};

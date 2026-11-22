@@ -144,6 +144,24 @@ inline float hourly(const float (&ys)[KNOB_POINTS], float fraction) {
     return ys[i] + (x - static_cast<float>(i)) * (ys[i + 1] - ys[i]);
 }
 
+// Where the filter rests for a Manual position (0 = 7:00, 1 = 5:00), Hz: Up and Sharp on the
+// hourly table, Down between its three measured rests in log frequency.
+inline float rest_hz(Mode mode, float manual) {
+    const float m = std::clamp(manual, 0.0f, 1.0f);
+    if (mode != Mode::DOWN) {
+        return hourly(UP_MANUAL_HZ, m);
+    }
+    const float lo = m < 0.5f ? DOWN_MANUAL_HZ[0] : DOWN_MANUAL_HZ[1];
+    const float hi = m < 0.5f ? DOWN_MANUAL_HZ[1] : DOWN_MANUAL_HZ[2];
+    const float t = m < 0.5f ? 2.0f * m : 2.0f * m - 1.0f;
+    return lo * std::pow(hi / lo, t);
+}
+
+// The return's time constant for a Decay position (0 = 7:00, 1 = 5:00), seconds.
+inline float decay_seconds(float decay_knob) {
+    return table(DECAY_KNOB, DECAY_S, std::clamp(decay_knob, 0.0f, 1.0f));
+}
+
 // What one block needs from the knobs (computed once per block).
 struct Settings
 {
@@ -160,16 +178,11 @@ struct Settings
 
     void set(Mode new_mode, float manual, float sens, float decay_knob) {
         mode = new_mode;
-        const float m = std::clamp(manual, 0.0f, 1.0f);
+        const float rest = rest_hz(mode, manual);
         if (mode == Mode::DOWN) {
-            const float lo = m < 0.5f ? DOWN_MANUAL_HZ[0] : DOWN_MANUAL_HZ[1];
-            const float hi = m < 0.5f ? DOWN_MANUAL_HZ[1] : DOWN_MANUAL_HZ[2];
-            const float t = m < 0.5f ? 2.0f * m : 2.0f * m - 1.0f;
-            const float rest = lo * std::pow(hi / lo, t);
             manual_offset = std::pow(rest - DOWN_FLOOR_HZ, 1.0f / POWER);
         } else {
-            manual_offset =
-                std::pow(std::max(hourly(UP_MANUAL_HZ, m) - FLOOR_HZ, 0.0f), 1.0f / POWER);
+            manual_offset = std::pow(std::max(rest - FLOOR_HZ, 0.0f), 1.0f / POWER);
         }
         sens_gain = hourly(SENS_GAIN, sens);
         const float top = std::pow(TOP_HZ - FLOOR_HZ, 1.0f / POWER);
@@ -184,8 +197,7 @@ struct Settings
         onset_release = 1.0f - std::exp(-0.001f / ONSET_RELEASE_S);
         attack = 1.0f - std::exp(-0.001f / ATTACK_S);
         fast_release = 1.0f - std::exp(-0.001f / FAST_RELEASE_S);
-        decay = 1.0f -
-                std::exp(-0.001f / table(DECAY_KNOB, DECAY_S, std::clamp(decay_knob, 0.0f, 1.0f)));
+        decay = 1.0f - std::exp(-0.001f / decay_seconds(decay_knob));
     }
 
     // envelope: the level the followers give; onset: what the onset path adds, control units.
