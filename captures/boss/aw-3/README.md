@@ -507,9 +507,10 @@ lines up with the pedal 26–28 samples late (the pedal's 0.56 ms).
 - The two hard hits of `dynamics` at 12:00 read 0.5 octave apart for a moment at the
   attack (the reading's 21 ms window on a fast sweep); not examined.
 
-## The check session (`2026-11-21-check`, 13 takes, in no fit)
+## The check session (`2026-11-21-check`, 13 takes) and the onset path
 
-A look for large differences where nothing was fitted (plan `aw-3-check`): four knob
+A look for large differences where nothing was fitted (plan `aw-3-check`; the table is the
+model as it was, the session in no fit): four knob
 settings, each in Up, Down and Sharp; every take plays stabs, funk and dynamics over the
 five tones. `tools/capture/aw3/focused.py` reads it (a line per excerpt), now also with what
 is heard: the output's level per octave band in 43 ms windows, model re pedal. On the
@@ -549,6 +550,31 @@ in Up and Down and 7–8 in Sharp: a sharp filter a quarter octave off.
 - **Down with Sens high rests 0.3 octave low** under the quiet tones (pedal 2.1 kHz, model
   1.7 kHz at Manual 5:00; 1020 and 800 Hz at Manual 9:00, a Manual position Down's map
   only interpolates).
+
+**The fix: an onset path at low Sens** (`tools/capture/aw3/fit_onset.py`; `ONSET_*` in
+`Aw3Wah.h`). Read closely, the Sens 9:00 take shows the pedal's filter thrown to about the
+same place on every pick, soft or hard (that Sens position's ceiling, the one October's
+staircase stops at), and falling back within 0.2 s under a chord that holds its level. So
+beside the followers: the input through a one-pole high-pass at 175 Hz (the bass counts
+here), its RMS per ms smoothed over 25 ms, less that smoothed again over 86 ms (what has
+just risen), times a gain, added to the control, the sum stopping at the ceiling. Fitted on
+the Up take at Sens 9:00 with October's staircase and the jumps session's take at that Sens
+(both unchanged by it: the staircase within 0.07 octave, the jumps 0.10); three starts, two
+agree. At Sens 12:00 the pedal has no such path (fitted there on the 2026-11-11 takes it
+comes out at 7 % of this one and improves nothing), so the model has it only below 12:00:
+measured at 9:00, fading out through 10:00 and 11:00 and shrinking with Sens's gain towards
+7:00 (neither measured). Every take at Sens 12:00 or more renders as before.
+
+| Sens 9:00 (Manual 3:00, Decay 9:00), filter while playing, octaves rms | was | with the onset path |
+|---|---:|---:|
+| Up: stabs / funk / dynamics (the fit) | 0.71 / 0.86 / 0.59 | 0.28 / 0.28 / 0.24 |
+| Sharp (in no fit) | 0.74 / 0.86 / 0.64 | 0.23 / 0.29 / 0.29 |
+| Down (in no fit) | 0.62 / 0.74 / 0.61 | 0.24 / 0.26 / 0.32 |
+| Level per octave band on funk, dB rms: Up / Down / Sharp | 10.6 / 6.4 / 14.7 | 6.4 / 5.2 / 8.8 |
+
+Left as found: the slow return after a hit with Sens high, Down's rest under quiet signal,
+and at Sens 9:00 the filter between quick hits (funk: 0.5 octave rms, the model lower).
+Listening files (pedal / before / after, the three Sens 9:00 takes): `2026-11-21-check/ab/`.
 
 The loopback cable was out for the whole session (its channel silent): each take's latency
 was read from the marker's crosstalk there (449–453 or 572–579 samples, the two values the
