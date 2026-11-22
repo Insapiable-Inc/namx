@@ -360,8 +360,8 @@ private:
     KnobWidget* knob_ph_rate = nullptr;
     KnobWidget* knob_ph_depth = nullptr;
     KnobWidget* knob_ph_feedback = nullptr;
-    KnobWidget* knob_ph_mix = nullptr;
-    KnobWidget* knob_fl_mix = nullptr;
+    KnobWidget* knob_ph_amount = nullptr;
+    KnobWidget* knob_fl_amount = nullptr;
     KnobWidget* knob_ph_type = nullptr;
 
     ToggleSwitch* sw_chorus_enable = nullptr;
