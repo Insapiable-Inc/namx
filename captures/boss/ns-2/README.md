@@ -410,11 +410,11 @@ positions, fitted empirically.
 
 ## For NAM-X
 
-**Since 2026-11-21** (branch `dsp/gate-ns2-focused`): the circuit model above, per sample
+**Since 2026-11-21**: the circuit model above, per sample
 (`ns2::Control` in `src/dsp/Ns2Gate.h`; 0.14 % of a core at 48 kHz). The knobs keep their scales
 (Threshold in dBFS, Release in ms, both placing the pedal's positions as before), so presets are
 unchanged; the numbers on them are the first model's and only roughly what the new one does at
-them. Waiting to be heard: listening files, the pedal, NAM-X before and after, in
+them. The user approved it by ear (2026-11-21). Listening files, the pedal, NAM-X before and after, in
 `2026-11-21-focused-plain/ab/` (`tools/capture/ns2/focused_ab.py`).
 
 **Before** (the model the user approved by ear, 2026-11-03): the Gate's **NS-2** type
