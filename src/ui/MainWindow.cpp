@@ -331,9 +331,19 @@ MainWindow::MainWindow(QWidget* parent)
     connect(preset_state_timer, &QTimer::timeout, this, &MainWindow::update_preset_state);
 
     // Knob tapers (Phase 9): times, rates and frequencies on log dials.
-    for (KnobWidget* k : {knob_gate_release, knob_comp_release, knob_ph_rate, knob_tr_rate,
-                          knob_del_time, knob_del_right_time}) {
+    for (KnobWidget* k :
+         {knob_gate_release, knob_comp_release, knob_tr_rate, knob_del_time, knob_del_right_time}) {
         k->set_log_taper(true);
+    }
+    // The Phaser's Rate reaches 0 (Stop), where a log can't: Stop at the bottom, the pedal's
+    // slowest sweep 3 % up, then a log dial to its fastest. (It was listed above, where a
+    // knob that starts at 0 silently stays linear: every slow rate in the first tenth of the
+    // turn.)
+    {
+        using namespace NAMConstants;
+        const KnobWidget::TaperPoint curve[] = {
+            {0.0, PHASER_RATE_MIN}, {0.03, PHASER_RATE_SLOWEST}, {1.0, PHASER_RATE_MAX}};
+        knob_ph_rate->set_taper(curve);
     }
 
     restore_session_state();
@@ -3708,11 +3718,19 @@ void MainWindow::update_status() {
         set_notice("nonFinite",
                    QString("Invalid audio (NaN/inf) scrubbed %1 time(s): effects were reset")
                        .arg(non_finite_total),
-                   "A sample that wasn't a number reached the output. It came from the "
-                   "input, the amp model or an effect; it was replaced with silence and "
-                   "every effect's state cleared so it couldn't stick in echoes and "
-                   "reverb tails.");
+                   "A sample that wasn't a number came from the input, the amp model or an "
+                   "effect. It was replaced with silence; where it came from inside the "
+                   "chain, every effect's state was cleared so it couldn't stick in echoes "
+                   "and reverb tails, and the amp model was loaded afresh.");
     }
+    // A model whose own state went non-finite stays silent whatever comes in, and nothing
+    // on the audio thread can clear it: build it again from its file (BUGS.md 04). Once per
+    // episode: a model that is non-finite from the start would be reloaded for ever.
+    const bool suspect = engine->take_model_suspect();
+    if (suspect && !model_was_suspect) {
+        engine->reload_model();
+    }
+    model_was_suspect = suspect;
 
     const double model_rate = engine->get_nam().get_resampled_model_rate();
     const double device_rate = engine->sample_rate();
@@ -3999,6 +4017,15 @@ static QString ask_preset_save_path(QWidget* parent, const QString& title, const
         parent, title, start, "NAM Preset (*.nampreset);;JSON (*.json);;All Files (*)");
     if (!path.isEmpty() && QFileInfo(path).suffix().isEmpty()) {
         path += ".nampreset"; // portal dialogs don't append the filter's suffix
+        // The dialog asked about the name as typed, not this one: an existing preset by the
+        // full name would be replaced unasked (BUGS.md 09).
+        if (QFile::exists(path) && QMessageBox::question(parent, title,
+                                                         "\"" + QFileInfo(path).fileName() +
+                                                             "\" already exists.\nReplace it?",
+                                                         QMessageBox::Yes | QMessageBox::No,
+                                                         QMessageBox::No) != QMessageBox::Yes) {
+            return {};
+        }
     }
     return path;
 }
@@ -4094,9 +4121,21 @@ void MainWindow::on_delete_preset() {
         QMessageBox::Yes) {
         return;
     }
-    if (!QFile::moveToTrash(preset_path) && !QFile::remove(preset_path)) {
-        QMessageBox::critical(this, "Delete Preset", "Cannot delete:\n" + preset_path);
-        return;
+    if (!QFile::moveToTrash(preset_path)) {
+        // No usable trash here (some filesystems have none). Deleting for good is not what
+        // was agreed to: it needs its own yes (BUGS.md 08).
+        if (QMessageBox::question(this, "Delete Preset",
+                                  "The preset \"" + name +
+                                      "\" couldn't be moved to the trash.\n"
+                                      "Delete it permanently instead?",
+                                  QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No) != QMessageBox::Yes) {
+            return;
+        }
+        if (!QFile::remove(preset_path)) {
+            QMessageBox::critical(this, "Delete Preset", "Cannot delete:\n" + preset_path);
+            return;
+        }
     }
     library->set_loaded_path(LibraryEntry::Kind::PRESET, {});
     set_current_preset({});

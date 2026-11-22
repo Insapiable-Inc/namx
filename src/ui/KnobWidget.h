@@ -122,8 +122,10 @@ public:
     // A measured curve, e.g. a pedal's own knob: the value at points along the travel
     // (0 = fully counter-clockwise, 1 = fully clockwise), log-interpolated between them as
     // set_log_taper is between the ends. The first point is (0, min), the last (1, max), travel
-    // and value rising, the values positive. Values stored in presets don't change. With a
-    // curve the wheel steps 1 % of the travel; an empty one makes the dial linear again.
+    // and value rising, the values positive — but the first may be 0 (a rate knob's Stop): the
+    // dial then runs straight from 0 to the second point. Values stored in presets don't
+    // change. With a curve the wheel steps 1 % of the travel; an empty one makes the dial
+    // linear again.
     struct TaperPoint
     {
         double travel;

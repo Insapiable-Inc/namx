@@ -78,10 +78,11 @@ constexpr double FLANGER_FEEDBACK_MAX = 89.0;
 constexpr double FLANGER_FEEDBACK_DEFAULT = 0.0;
 
 // Phaser
-// Up to 10 Hz for fast Phase 90 / Uni-Vibe "chop" settings (~7–8 Hz).
-// 0 = stopped: the sweep freezes where it is (the PH-3's 7:00).
+// The PH-3's range: 0 = stopped (the sweep freezes where it is: the pedal's knob fully
+// down), then 0.047 Hz to 21.5 Hz (captures/boss/ph-3/README.md → Rate).
 constexpr double PHASER_RATE_MIN = 0.0;
-constexpr double PHASER_RATE_MAX = 10.0;
+constexpr double PHASER_RATE_SLOWEST = 0.047; // the pedal's slowest sweep
+constexpr double PHASER_RATE_MAX = 21.5;
 constexpr double PHASER_RATE_DEFAULT = 0.4;
 
 constexpr double PHASER_DEPTH_MIN = 0.0;
