@@ -426,7 +426,11 @@ double KnobWidget::dial_to_value(int d) const {
     }
     const TaperPoint& a = taper[upper - 1];
     const TaperPoint& b = taper[upper];
-    return a.value * std::pow(b.value / a.value, (t - a.travel) / (b.travel - a.travel));
+    const double along = (t - a.travel) / (b.travel - a.travel);
+    if (a.value <= 0.0) { // up from zero (a rate's Stop): a straight line, a log can't start there
+        return b.value * along;
+    }
+    return a.value * std::pow(b.value / a.value, along);
 }
 
 int KnobWidget::value_to_dial(double v) const {
@@ -441,8 +445,9 @@ int KnobWidget::value_to_dial(double v) const {
         }
         const TaperPoint& a = taper[upper - 1];
         const TaperPoint& b = taper[upper];
-        norm =
-            a.travel + (b.travel - a.travel) * std::log(v / a.value) / std::log(b.value / a.value);
+        const double along =
+            a.value <= 0.0 ? v / b.value : std::log(v / a.value) / std::log(b.value / a.value);
+        norm = a.travel + (b.travel - a.travel) * along;
     }
     norm = qBound(0.0, norm, 1.0);
     return static_cast<int>(norm * STEPS + 0.5);
@@ -462,9 +467,10 @@ void KnobWidget::set_taper(std::span<const TaperPoint> points) {
     [[maybe_unused]] const auto same = [](double a, double b) {
         return std::abs(a - b) <= 1e-6 * std::abs(b);
     };
-    Q_ASSERT(points.empty() || (points.size() >= 2 && points.front().travel == 0.0 &&
-                                same(points.front().value, min) && points.back().travel == 1.0 &&
-                                same(points.back().value, max) && min > 0.0));
+    Q_ASSERT(points.empty() ||
+             (points.size() >= 2 && points.front().travel == 0.0 &&
+              (min == 0.0 ? points.front().value == 0.0 : same(points.front().value, min)) &&
+              points.back().travel == 1.0 && same(points.back().value, max) && min >= 0.0));
     const double v = value();
     taper.assign(points.begin(), points.end());
     const bool blocked = dial->blockSignals(true);

@@ -331,9 +331,19 @@ MainWindow::MainWindow(QWidget* parent)
     connect(preset_state_timer, &QTimer::timeout, this, &MainWindow::update_preset_state);
 
     // Knob tapers (Phase 9): times, rates and frequencies on log dials.
-    for (KnobWidget* k : {knob_gate_release, knob_comp_release, knob_ph_rate, knob_tr_rate,
-                          knob_del_time, knob_del_right_time}) {
+    for (KnobWidget* k :
+         {knob_gate_release, knob_comp_release, knob_tr_rate, knob_del_time, knob_del_right_time}) {
         k->set_log_taper(true);
+    }
+    // The Phaser's Rate reaches 0 (Stop), where a log can't: Stop at the bottom, the pedal's
+    // slowest sweep 3 % up, then a log dial to its fastest. (It was listed above, where a
+    // knob that starts at 0 silently stays linear: every slow rate in the first tenth of the
+    // turn.)
+    {
+        using namespace NAMConstants;
+        const KnobWidget::TaperPoint curve[] = {
+            {0.0, PHASER_RATE_MIN}, {0.03, PHASER_RATE_SLOWEST}, {1.0, PHASER_RATE_MAX}};
+        knob_ph_rate->set_taper(curve);
     }
 
     restore_session_state();
