@@ -585,7 +585,7 @@ static void toggle_details(QWidget* card, QWidget* container, QToolButton* more,
     s.setValue("ui/expandedCards", expanded);
 }
 
-void MainWindow::add_detail_row(QWidget* card, const QList<QWidget*>& widgets, DetailRow shown) {
+void MainWindow::add_detail_row(QWidget* card, const QList<QWidget*>& widgets) {
     // All detail rows of a card live in one container behind one ▾ toggle;
     // a second call adds a second row.
     QWidget* container = card->findChild<QWidget*>("cardDetail", Qt::FindDirectChildrenOnly);
@@ -613,12 +613,6 @@ void MainWindow::add_detail_row(QWidget* card, const QList<QWidget*>& widgets, D
     }
     lay->addStretch();
     container->layout()->addWidget(row);
-    if (shown == DetailRow::SHOWN) {
-        // Part of the card: always in view, no ▾.
-        container->show();
-        fit_card_height(card);
-        return;
-    }
 
     QToolButton* more = card->findChild<QToolButton*>("cardMore");
     if (!first) {
@@ -1374,21 +1368,17 @@ void MainWindow::setup_ui() {
             });
         level->set_scroll_step(0.1);
         level->setToolTip("The Equalizer's output level, in dB");
-        // Level and the bands in order, wrapping onto a second row that is always shown (the
-        // user, 2026-11-25: every band in view, none behind the ▾), then the cuts.
+        // Level, the Low Cut and the low bands on the main row; the rest of the bands, in order,
+        // and the High Cut behind the ▾ (the user, 2026-11-25).
+        KnobWidget* low_cut =
+            make_eq_cut_knob("lowCut", "Low Cut", LOW_CUT_MIN, LOW_CUT_MAX, LOW_CUT_DEFAULT,
+                             EQProcessor::Cut::LOW, LOW_CUT_MIN + 0.5);
+        KnobWidget* high_cut =
+            make_eq_cut_knob("highCut", "High Cut", HIGH_CUT_MIN, HIGH_CUT_MAX, HIGH_CUT_DEFAULT,
+                             EQProcessor::Cut::HIGH, -(HIGH_CUT_MAX - 1.0));
         QWidget* col = make_effect_row("Equalizer", sw_eq_enable,
-                                       {level, gains[0], gains[1], gains[2], gains[3], gains[4]});
-        add_detail_row(
-            col,
-            {
-                gains[5],
-                gains[6],
-                make_eq_cut_knob("lowCut", "Low Cut", LOW_CUT_MIN, LOW_CUT_MAX, LOW_CUT_DEFAULT,
-                                 EQProcessor::Cut::LOW, LOW_CUT_MIN + 0.5),
-                make_eq_cut_knob("highCut", "High Cut", HIGH_CUT_MIN, HIGH_CUT_MAX,
-                                 HIGH_CUT_DEFAULT, EQProcessor::Cut::HIGH, -(HIGH_CUT_MAX - 1.0)),
-            },
-            DetailRow::SHOWN);
+                                       {level, low_cut, gains[0], gains[1], gains[2]});
+        add_detail_row(col, {gains[3], gains[4], gains[5], gains[6], high_cut});
         sw_eq_enable->setChecked(true);
         Theme::tag_card(col, "eq");
         fx_cols[&engine->get_eq()] = col;

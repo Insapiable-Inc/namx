@@ -173,15 +173,8 @@ private:
 
     // Second row of advanced controls under a card's main row, behind a
     // ▾ toggle at the row's right end. Starts at the knob column; expanded
-    // state persists per card (QSettings ui/expandedCards). SHOWN: a row that is
-    // part of the card, always in view, no ▾ (a card's rows are all one kind).
-    enum class DetailRow
-    {
-        BEHIND_TOGGLE,
-        SHOWN
-    };
-    void add_detail_row(QWidget* card, const QList<QWidget*>& widgets,
-                        DetailRow shown = DetailRow::BEHIND_TOGGLE);
+    // state persists per card (QSettings ui/expandedCards).
+    void add_detail_row(QWidget* card, const QList<QWidget*>& widgets);
     void set_tuner_reference(int hz);
     void set_tuner_show_hz(bool on);
     void set_transpose_continuous(bool on);
