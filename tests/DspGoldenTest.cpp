@@ -50,6 +50,7 @@
 #include "PhaserProcessor.h"
 #include "ReverbProcessor.h"
 #include "RotaryProcessor.h"
+#include "Rt2Drive.h"
 #include "TransposeProcessor.h"
 #include "TremoloProcessor.h"
 #include "TunerProcessor.h"
@@ -453,6 +454,7 @@ private slots:
     void mono_to_stereo_edge();
     void shimmer_streaming();
     void tuner_detects_pitch();
+    void rotary_drive_leaves_clean_quietly();
 
 private:
     using Case = std::function<Signature()>;
@@ -710,6 +712,28 @@ void DspGoldenTest::tuner_detects_pitch() {
         }
         QVERIFY2(std::abs(cents()) <= 1.0,
                  qPrintable(QString("%1 Hz at %2: read %3").arg(c.hz).arg(c.rate).arg(pitch)));
+    }
+}
+
+// Modes I and II take the Rotary's Drive out of the path at 7:00. Turning the knob up from
+// there must not burst: the clean path once shared the Drive's oversampler, and the clean
+// signal held in it came out of the Drive's +30 dB at 0.1 (a peak of 10 on a 0.5 tone).
+void DspGoldenTest::rotary_drive_leaves_clean_quietly() {
+    for (const int mode : {0, 1}) {
+        rt2::Drive drive;
+        drive.prepare(SAMPLE_RATE);
+        float peak = 0.0f;
+        size_t frame = 0;
+        for (int block = 0; block < 40; ++block) {
+            drive.set(mode, block < 20 ? 0.0f : 0.1f);
+            for (int i = 0; i < 256; ++i) {
+                const double t = static_cast<double>(frame++) / SAMPLE_RATE;
+                const float x =
+                    static_cast<float>(0.5 * std::sin(2.0 * std::numbers::pi * 110.0 * t));
+                peak = std::max(peak, std::abs(drive.process(x)));
+            }
+        }
+        QVERIFY2(peak < 0.55f, qPrintable(QString("mode %1: peak %2").arg(mode).arg(peak)));
     }
 }
 

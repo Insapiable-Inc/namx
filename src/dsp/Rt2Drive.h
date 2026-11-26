@@ -69,6 +69,7 @@ public:
 
     void reset() {
         oversampler.reset();
+        passthrough.reset();
         low = 0.0;
         bias = REST;
         shaped_before = 0.0;
@@ -90,13 +91,16 @@ public:
     float process(float x) {
         // audio thread
         std::array<float, 4> s{};
-        if (clean) {
-            // Out of the path: only the oversampler's delay, so the latency holds.
-            oversampler.up(x, s);
-            const float y = oversampler.down(s);
-            after_in = after_out = y;
-            dc_in = dc_out = 0.0f;
-            return y;
+        float passed = 0.0f;
+        if (!third) {
+            // Modes I and II: the clean path, out of the Drive but through its own
+            // oversampling filters so the latency holds. It runs at every position, and the
+            // Drive below runs at 7:00 too (at that position's gains): neither path's filters
+            // ever hold the other's signal, so the knob can leave or reach 7:00 without a
+            // burst (they once shared one oversampler, and the clean signal held in it came
+            // out of the Drive's +30 dB after the curve).
+            passthrough.up(x, s);
+            passed = passthrough.down(s);
         }
         oversampler.up(x * gain_in, s);
         if (third) {
@@ -120,7 +124,7 @@ public:
         const float out = y - dc_in + dc_pole * dc_out;
         dc_in = y;
         dc_out = out;
-        return out;
+        return clean ? passed : out;
     }
 
 private:
@@ -195,6 +199,7 @@ private:
     }
 
     Oversampler4x oversampler;
+    Oversampler4x passthrough; // Modes I and II's clean path
     double low_alpha = 1.0, leak = 0.0, pull = 0.0;
     float after_b = 0.5f, after_a = 0.0f, dc_pole = 0.0f;
     bool third = true, clean = false;
