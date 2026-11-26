@@ -1,41 +1,55 @@
 module namx.dsp.gate;
 
-import namx.dsp.core : Routing, decibelsPerDoubling, referenceDbfs;
+import namx.dsp.core : Routing, referenceDbfs;
 import namx.dsp.effect : Channels, Id, Knob, StereoOutput, Taper;
 import namx.dsp.filters : BiquadChain, BiquadChainState, FilterKind, FilterSection;
-import namx.dsp.math : exp, exp2, log2;
-import std.algorithm : max, min;
-import std.math : abs, isFinite;
+import namx.dsp.math : exp, log, log10, pi, pow, tan;
+import std.algorithm : clamp, max, min;
+import std.math : isFinite, sqrt;
 
-/// The Noise Gate: a model of a Boss NS-2 Noise Suppressor in its Reduction mode, fitted to
-/// captures of a real one (2026-10-27; captures/boss/ns-2/README.md, Ns2Gate.h). Not a hard
-/// gate: a switch that opens at once, and a slow expander under it.
+/// The Noise Gate: a model of a Boss NS-2 Noise Suppressor in its Reduction mode — its control
+/// circuit, fitted to the gain read directly (2026-11-21: the signal into INPUT, a steady probe
+/// into RETURN, so the output is the probe times the gain at every instant;
+/// captures/boss/ns-2/README.md → The gain read directly, tools/capture/ns2/; Ns2Gate.h). Not
+/// a hard gate: from closed to open the gain follows the input's level, linearly in amplitude,
+/// over about 7 dB, and a louder input holds it open for a while after.
 ///
-///     L      the input's level (a peak envelope; dB re referenceDbfs)
-///     E      fast level: rises with L at once, falls toward it exponentially in dB (Decay)
-///     V      slow level: the same, falling slowRatio times slower
-///     switch opens once E > T + openDb, closes once E < T + openDb − hysteresisDb
-///     G      0 dB while open; closed, it sinks toward −jumpDb (Decay × closeRatio)
-///     gain   = openGainDb + G − slope · max(0, T − V)
+/// In volts above the pedal's 4.5 V reference:
 ///
-/// So a note opens it fully at once; as the note dies the switch holds while E falls (Decay),
-/// then the gain slides down — first jumpDb, then deeper as V sinks under the threshold.
+///     u   the input → two high-passes → the Threshold amplifier (its gain; its bandwidth
+///         falls as the gain rises)
+///     w   |u|, clamped (the amplifier's swing), smoothed over 0.1 ms: the rectifier's output
+///     v   the hold capacitor: charged at once through a diode from w less a diode's drop,
+///         discharged through the Decay pot back into the rectifier's output (so only while
+///         v > w: a signal that carries on slows the closing)
+///     g   the gain: v / span, from the floor to 1 (the VCA is linear in its control voltage,
+///         which the pedal clamps at fully open)
+///
+/// A loud note charges v well past the span: the gain holds at 1 until v has fallen back to it
+/// (the longer, the slower Decay is), then falls with v. A quiet one settles where the diode's
+/// current into the capacitor balances the pot's out of it: the gain creeps for a while after
+/// each change of level, as the pedal's does.
 struct GateParameters
 {
     bool enabled = false;
-    /// Where it opens: the pedal's Threshold span.
+    /// The pedal's Threshold, on the first model's scale: where that model opened, dBFS.
     @Knob("Threshold", opensLowDbfs, opensHighDbfs, "dBFS") float thresholdDb = -70;
-    /// The pedal's Decay: the fast level's fall.
+    /// The pedal's Decay, on the first model's scale: ms.
     @Knob("Release", decayMs[0], decayMs[$ - 1], "ms", Taper.logarithmic) float releaseMs = 100;
 }
 
-// The fit.
-private enum jumpDb = 7.56f;
+/// The knobs keep the scales the first model gave them (2026-10-27), which place the pedal's
+/// positions — Threshold as a level in dB re referenceDbfs (plus openDb: where that model's
+/// switch opened), Decay in ms — at 7:00, 9:00, 12:00, 3:00, 5:00.
 private enum openDb = 1.29f;
-private enum hysteresisDb = 10.47f;
-private enum closeRatio = 4.42f; // the switch's fall, re Decay
-private enum slope = 0.889f;
-private enum slowRatio = 7.94f; // the slow level's fall, re Decay
+private static immutable float[5] thresholdDb = [-69.40f, -69.02f, -66.72f, -49.40f, -27.33f];
+private static immutable float[5] decayMs = [24.6f, 63.5f, 93.0f, 145.1f, 460.3f];
+
+/// The Threshold knob's span, dBFS.
+private enum opensLowDbfs = thresholdDb[0] + openDb + referenceDbfs;
+private enum opensHighDbfs = thresholdDb[$ - 1] + openDb + referenceDbfs;
+
+/// Open, the pedal is 0.6 dB over its bypass at 1 kHz.
 private enum openGainDb = 0.6f;
 
 /// The open path's top end, re its 1 kHz gain: flat to 3 kHz, −1.3 dB at 8 kHz, −2.4 at
@@ -45,18 +59,52 @@ private static immutable FilterSection[1] tone = [
     FilterSection(FilterKind.lowShelf, 8168.4f, 0.623f, 3.69f),
 ];
 
-/// Threshold and Decay at 7:00, 9:00, 12:00, 3:00, 5:00: T (dB re referenceDbfs) and the
-/// fast level's fall (ms). Threshold does little below 12:00.
-private static immutable float[5] thresholdDb = [-69.40f, -69.02f, -66.72f, -49.40f, -27.33f];
-private static immutable float[5] decayMs = [24.6f, 63.5f, 93.0f, 145.1f, 460.3f];
+/// The control circuit's parts and fit (tools/capture/ns2/circuit.py). Kept in a static
+/// immutable struct, not enums: the arithmetic on them must happen at run time, in double, as
+/// the C++ does it.
+private struct Circuit
+{
+    double capacitor; /// C19, farads
+    double highPassHz; /// twice: the amplifier's two input networks
+    double rectifierHz; /// 100 kΩ · 1 nF across the rectifier
+    /// The Threshold amplifier at 12:00, 3:00, 5:00: the log of its gain (volts at the
+    /// rectifier per guitar's peak) and of its bandwidth (Hz).
+    double[3] logGain;
+    double[3] logBandwidth;
+    /// The Decay pot with its series resistor at decayMs's five positions, log ohms (5.2 k,
+    /// 21 k, 38 k, 136 k, 178 k). 7:00, 12:00 and 5:00 from the session; 3:00 from the reamp of
+    /// 2026-11-08; 9:00 placed between its neighbours as the first model's Decay was.
+    double[5] logOhms;
+    double ceiling; /// the most the rectifier gives, volts
+    /// The diode into the capacitor: i = saturation · (exp(V / thermal) − 1); the drop ahead
+    /// of it (the same diode at the 85 µA its load draws); the most its driver gives, amperes.
+    double thermal;
+    double saturation;
+    double drop;
+    double mostCurrent;
+    double span; /// the capacitor's voltage at fully open
+    double floor; /// closed: −38.4 dB
+    /// The pedal's own noise at the amplifier's input, re the guitar's peak (−106 dB): at a
+    /// low Threshold it keeps the gate a few dB off its floor.
+    double noise;
+}
 
-/// The Threshold knob is where the gate opens, in dBFS: the pedal's span.
-private enum opensLowDbfs = thresholdDb[0] + openDb + referenceDbfs;
-private enum opensHighDbfs = thresholdDb[$ - 1] + openDb + referenceDbfs;
-
-/// The input's level: a peak follower whose 50 ms fall keeps a low E's ripple to ~2 dB.
-private enum peakReleaseMs = 50.0f;
-private enum floorDb = -140.0f;
+private static immutable Circuit circuit = {
+    capacitor: 4.7e-6,
+    highPassHz: 81.4,
+    rectifierHz: 1592.0,
+    logGain: [8.4987, 6.6297, 4.3704],
+    logBandwidth: [6.8088, 8.5378, 9.9814],
+    logOhms: [8.5622, 9.9776, 10.5471, 11.8200, 12.0888],
+    ceiling: 2.6488,
+    thermal: 0.0985,
+    saturation: 3.0150e-07,
+    drop: 0.5558,
+    mostCurrent: 0.02,
+    span: 0.8355,
+    floor: 0.012,
+    noise: 4.924e-06,
+};
 
 /// The deepest attenuation the meter shows.
 enum maximumReductionDb = 60.0f;
@@ -69,33 +117,52 @@ struct NoiseGate
 
     mixin Channels;
 
+    /// One channel's circuit: the two high-passes, the amplifier's low-pass, the rectifier's
+    /// smoothed level and the hold capacitor's voltage; then the open path's tone.
     private struct Channel
     {
-        float peak = 0; // the input's peak follower, linear
-        float fastDb = floorDb;
-        float slowDb = floorDb;
-        float switchDb = -jumpDb; // G: 0 open, sinking toward −jumpDb closed
-        bool open = false;
+        double firstIn = 0;
+        double firstOut = 0;
+        double secondIn = 0;
+        double secondOut = 0;
+        double lowPassed = 0;
+        double level = 0;
+        double held = 0;
         BiquadChainState!1 tone;
     }
 
     /// One block's settings, from the knobs.
     private struct Block
     {
-        float threshold; // T, re referenceDbfs
-        float fastFall; // the fast level's, the slow level's and the switch's steps
-        float slowFall;
-        float closing;
-        float peakFall; // the peak follower's per-sample factor
+        double gain; /// the Threshold amplifier's
+        double lowKeep; /// its bandwidth, as a one-pole's per-sample keep
+        double discharge; /// the capacitor's per-sample loss per volt over the rectifier's
     }
 
-    private float sampleRate = 0;
+    private double sampleRate = 48_000;
+    private double step = 1.0 / 48_000; // one sample, seconds
+    private double highB = 1; // the high-passes' bilinear one-pole
+    private double highA = 0;
+    private double smoothing = 1; // the rectifier's per-sample step
+    private double chargeKeep = 1; // the diode's closed form over a sample
+    private double ramp = 0; // the most its driver charges the capacitor in a sample, volts
+    private float reference = 1; // the guitar's peak, linear
+    private float openGain = 1;
     private BiquadChain!1 toneChain;
     private float reduction = 0;
 
     void prepare(double rate) @safe nothrow @nogc
     in (isFinite(rate) && rate > 0) {
-        sampleRate = cast(float) rate;
+        sampleRate = rate;
+        step = 1.0 / rate;
+        const k = tan(pi * circuit.highPassHz / rate);
+        highB = 1.0 / (1.0 + k);
+        highA = (1.0 - k) / (1.0 + k);
+        smoothing = 1.0 - exp(-2.0 * pi * circuit.rectifierHz / rate);
+        chargeKeep = exp(-step * circuit.saturation / (circuit.capacitor * circuit.thermal));
+        ramp = circuit.mostCurrent * step / circuit.capacitor;
+        reference = pow(10.0f, referenceDbfs / 20.0f);
+        openGain = pow(10.0f, openGainDb / 20.0f);
         toneChain.design(tone[], rate);
         reset();
     }
@@ -107,72 +174,97 @@ struct NoiseGate
         return result;
     }
 
+    /// Between the measured positions the amplifier's gain and bandwidth (12:00, 3:00, 5:00)
+    /// and the pot's resistance are log-linear in the knob's value; under 12:00 Threshold goes
+    /// on along the 12:00 to 3:00 line.
     private Block configure(in GateParameters parameters) const @safe nothrow @nogc {
-        const decay = parameters.releaseMs;
-        return Block(parameters.thresholdDb - referenceDbfs - openDb, falling(decay),
-                     falling(decay * slowRatio), falling(decay * closeRatio),
-                     exp(-1.0f / (sampleRate * peakReleaseMs * 0.001f)));
+        const float position = clamp(parameters.thresholdDb, opensLowDbfs, opensHighDbfs)
+            - referenceDbfs - openDb;
+        const double threshold = position;
+        size_t i = threshold < thresholdDb[3] ? 0 : 1;
+        const float width = thresholdDb[i + 3] - thresholdDb[i + 2];
+        const double along = (threshold - thresholdDb[i + 2]) / width;
+        Block block;
+        const gains = circuit.logGain;
+        const bandwidths = circuit.logBandwidth;
+        block.gain = exp(gains[i] + along * (gains[i + 1] - gains[i]));
+        const double bandwidth = exp(bandwidths[i] + along * (bandwidths[i + 1] - bandwidths[i]));
+        block.lowKeep = exp(-2.0 * pi * min(bandwidth, 0.45 * sampleRate) / sampleRate);
+
+        const float ms = clamp(parameters.releaseMs, decayMs[0], decayMs[$ - 1]);
+        i = 0;
+        while (i + 2 < decayMs.length && ms > decayMs[i + 1]) {
+            ++i;
+        }
+        // In float, as the C++'s std::log(float) is.
+        const float across = log(ms / decayMs[i]) / log(decayMs[i + 1] / decayMs[i]);
+        const double fraction = across;
+        const ohms = circuit.logOhms;
+        const double resistance = exp(ohms[i] + fraction * (ohms[i + 1] - ohms[i]));
+        block.discharge = step / (resistance * circuit.capacitor);
+        return block;
     }
 
     private void run(ref Channel channel, float[] samples, ref const Block block)
         @safe nothrow @nogc {
-        const opensAt = block.threshold + openDb;
-        const closesAt = opensAt - hysteresisDb;
-        float deepestDb = 0;
+        float least = 1;
         foreach (ref sample; samples) {
-            channel.peak = max(abs(sample), channel.peak * block.peakFall);
-            const level = channel.peak > 1e-7f
-                              ? decibelsPerDoubling * log2(channel.peak) - referenceDbfs
-                              : floorDb;
-            channel.fastDb = follow(channel.fastDb, level, block.fastFall);
-            channel.slowDb = follow(channel.slowDb, level, block.slowFall);
-            if (channel.fastDb > opensAt) {
-                channel.open = true;
-            } else if (channel.fastDb < closesAt) {
-                channel.open = false;
-            }
-            channel.switchDb = channel.open
-                                   ? 0.0f
-                                   : channel.switchDb + (-jumpDb - channel.switchDb) * block.closing;
-            const reductionDb =
-                channel.switchDb - slope * max(0.0f, block.threshold - channel.slowDb);
-            deepestDb = min(deepestDb, reductionDb);
-            const gain =
-                exp2((openGainDb + max(reductionDb, floorDb)) * (1.0f / decibelsPerDoubling));
-            sample = channel.tone.process(sample * gain, toneChain);
+            const float gain = control(channel, sample / reference, block);
+            least = min(least, gain);
+            sample = channel.tone.process(sample * (gain * openGain), toneChain);
         }
-        reduction = max(reduction, min(-deepestDb, maximumReductionDb));
+        reduction = max(reduction, min(-20.0f * log10(least), maximumReductionDb));
     }
 
-    /// The per-sample step of a fall with time constant `ms` (in float, as the C++).
-    private float falling(float ms) const @safe pure nothrow @nogc {
-        return 1.0f - exp(-1.0f / (sampleRate * ms * 0.001f));
-    }
-
-    /// Rises with the level at once, falls toward it by `fall` per sample.
-    private static float follow(float current, float level, float fall) @safe pure nothrow
-        @nogc {
-        return level > current ? level : current + (level - current) * fall;
+    /// One sample through the control circuit: x is the input, 1.0 = the guitar's peak.
+    /// Returns the gain, the floor … 1.
+    private float control(ref Channel channel, float x, ref const Block block)
+        const @safe pure nothrow @nogc {
+        const double first = highB * (x - channel.firstIn) + highA * channel.firstOut;
+        channel.firstIn = x;
+        channel.firstOut = first;
+        const double second = highB * (first - channel.secondIn) + highA * channel.secondOut;
+        channel.secondIn = first;
+        channel.secondOut = second;
+        channel.lowPassed = second + block.lowKeep * (channel.lowPassed - second);
+        const double u = block.gain * channel.lowPassed;
+        const double noise = block.gain * circuit.noise;
+        channel.level += smoothing * (min(sqrt(u * u + noise * noise), circuit.ceiling)
+                                      - channel.level);
+        // The diode into the capacitor, solved over the sample (dv/dt = Is/C · (exp((p − v) /
+        // thermal) − 1) has a closed form), its driver's current limited.
+        const double from = channel.level - circuit.drop;
+        if (from > channel.held) {
+            const double gap = exp((channel.held - from) / circuit.thermal);
+            const double z = 1.0 - (1.0 - gap) * chargeKeep;
+            channel.held = min(from + circuit.thermal * log(z), channel.held + ramp);
+        }
+        if (channel.held > channel.level) {
+            channel.held -= (channel.held - channel.level) * block.discharge;
+        }
+        return cast(float) clamp(channel.held / circuit.span, circuit.floor, 1.0);
     }
 }
 
 @safe unittest {
-    // A loud note opens it at once (at most the open gain and the tone's top end move it);
-    // silence after it sinks into the reduction; split blocks change nothing.
+    // Split blocks change nothing; a loud note held opens it fully (after the first samples'
+    // charge); silence after it closes it to the floor.
     NoiseGate whole, split;
     whole.prepare(48_000);
     split.prepare(48_000);
     GateParameters parameters = {enabled: true, thresholdDb: -40};
-    float[960] a = 0, ar = 0, b = 0, br = 0;
-    a[0 .. 480] = 0.5f;
-    b[0 .. 480] = 0.5f;
+    float[960] a = 0.5f, ar = 0, b = 0.5f, br = 0;
     whole.process(a[], ar[], Routing.mono, parameters);
     split.process(b[0 .. 333], br[0 .. 333], Routing.mono, parameters);
     split.process(b[333 .. $], br[333 .. $], Routing.mono, parameters);
     assert(a == b && ar == br && a == ar);
-    assert(whole.takeReductionDb() == 0 && whole.takeReductionDb() == 0);
+    whole.takeReductionDb();
+
+    float[960] loud = 0.5f, loudRight = 0;
+    whole.process(loud[], loudRight[], Routing.mono, parameters);
+    assert(whole.takeReductionDb() == 0);
 
     float[48_000] quiet = 1e-4f, quietRight = 0;
     whole.process(quiet[], quietRight[], Routing.mono, parameters);
-    assert(whole.takeReductionDb() > jumpDb);
+    assert(whole.takeReductionDb() > 30);
 }

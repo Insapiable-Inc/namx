@@ -107,11 +107,23 @@ delay each write their own `process` now (a stereo output of their own). That le
 `mixin Channels`' per-sample form (`next` / `tick`) and its `widen` hook without a user:
 remove them, or give those three a shared shape again (a new §3 item).
 
+**2026-11-26:** `pedals/all` merged in again (no conflicts: the D branch touches nothing
+outside `d/`). Two things in the harness followed from it, decided while the user slept:
+the Noise Gate was ported (the NS-2's control circuit, signed off in the C++ on 2026-11-21:
+bit for bit, both builds), and the Reverb joined `behind` — the C++ RV-6 was refitted on
+2026-11-17 and signed off on 2026-11-22, and its Shimmer now reads its data from a Qt
+resource, so the reference can't build it (PORTING.txt, "Behind the C++"). The parity run
+is 42 cases, every one exact: the count below is **84** and nothing is inexact, so the md5
+is the empty list's. The Flanger's and the Drive's C++ changes (a Wet knob at its 100 %
+default; the oversampler moved into Oversampler4x.h) left their cases exact.
+
 Checking that a refactor moved nothing: `NAMX_D_BUILD=$PWD/build-d bash d/tests/test-dsp.sh
-> build-d/dsp.log 2>&1`, then `grep -cE " 0 \(tolerance 0\)" build-d/dsp.log` must stay 96
-(48 exact cases × 2 builds; 124 before 2026-11-14) and `grep -E "tolerance" build-d/dsp.log | awk '$2 != 0 {print
-$1, $2}' | sort | uniq | md5sum` must stay `1d8e23319d421c195edc1106b5b3d6eb` (the 17
-RV-6 cases' errors, unmoved). Never edit files while a background test-all compiles them.
+> build-d/dsp.log 2>&1`, then `grep -cE " 0 \(tolerance 0\)" build-d/dsp.log` must stay 84
+(42 exact cases × 2 builds; 96 from 2026-11-14, 124 before) and `grep -E "tolerance"
+build-d/dsp.log | awk '$2 != 0 {print $1, $2}' | sort | uniq | md5sum` must stay
+`d41d8cd98f00b204e9800998ecf8427e` (nothing inexact; with the RV-6's 17 cases in the run, as
+until 2026-11-26, it was `1d8e23319d421c195edc1106b5b3d6eb`). Never edit files while a
+background test-all compiles them.
 
 Ground rules for the cleanup:
 - Parity must stay green in both builds (`bash d/tests/test-all.sh`). Helper extraction

@@ -1,6 +1,6 @@
 NAM-X D DSP port
 Branch: port/d-core-dsp, on pedals/all (the rack of Boss pedal models; merged again
-2026-11-14 — see "Behind the C++" for what the D hasn't followed yet)
+2026-11-26 — see "Behind the C++" for what the D hasn't followed yet)
 
 Build (Linux, installed DMD/Phobos, LDC and C++ toolchain; vendored dependencies)
   cmake -S d -B build-d -DCMAKE_BUILD_TYPE=Release
@@ -162,20 +162,34 @@ NAM core as the parity references. The C++ application/UI is unchanged and isn't
 is no D GUI yet.
 
 Behind the C++
-The five effects the user has signed off in the C++ (frozen there: the Equalizer, the
-Tremolo, the Delay, the Chorus and the Flanger) were brought up to it on 2026-11-14 and
-match it bit for bit. Four others changed in the C++ after their D port and are still being
-worked on there, so the D keeps the older model until each is settled:
+The effects the user has signed off in the C++ (frozen there) match it bit for bit: the
+Equalizer, the Tremolo, the Delay, the Chorus and the Flanger since 2026-11-14, the Noise
+Gate since 2026-11-26 (the NS-2's control circuit, the C++'s of 2026-11-21). Five others
+changed in the C++ after their D port, so the D keeps the older model until each is ported:
   compressor.d   the first CS-3 (the C++: the refit — a detector relaxing in dB toward a
                  fixed floor, Release as its time scale, no Type)
   phaser.d       October's PH-3 (the C++: the Stage modes refitted, Depth and Feedback as
-                 plain curves, Depth's mix in Rise/Fall)
-  wah.d          October's AW-3 (the C++: the detector and control law refitted)
-  rotary.d       NAM-X's own Leslie model (the C++: the RT-2, Rt2Rotary.*)
-Their parity cases can't pass (and the compressor's and the rotary's no longer compile
-against the C++): d/tests/parity/run.sh leaves them out (`behind`). Their own unit tests
-still run. Porting one: bring the module up to the C++, update its two parity files, take
-it off `behind`.
+                 plain curves, Depth's mix in Rise/Fall, a Wet knob, Rate up to 21.5 Hz)
+  wah.d          October's AW-3 (the C++: the detector and control law refitted, then an
+                 onset path below Sens 12:00)
+  rotary.d       NAM-X's own Leslie model (the C++: the RT-2, Rt2Rotary.*, with its Drive,
+                 Rt2Drive.h)
+  reverb.d       the RV-6 with its measured starts, before the 2026-11-17 fit (the C++: the
+                 Level law, Tone's filter sections and the low reverb below noon, Hall's tank
+                 after its swell, the Shimmer rebuilt — Rv6Shimmer.cpp, its data a Qt
+                 resource). Signed off in the C++ on 2026-11-22: the next to port. Out of the
+                 parity run since 2026-11-26 (the merge of that day): its reference no longer
+                 builds without Qt, and its 17 cases were the only inexact ones anyway
+                 (startsTolerance). Bringing it back needs the Shimmer's data without
+                 QResource on the C++ side of the harness (read the .bin directly, as the D
+                 would), besides the port.
+Their parity cases can't pass (and the compressor's, the rotary's and the reverb's no longer
+build against the C++): d/tests/parity/run.sh leaves them out (`behind`). Their own unit
+tests still run. Porting one: bring the module up to the C++, update its two parity files,
+take it off `behind`.
+The C++'s Flanger gained a Wet knob on 2026-11-21 (the pedal's output against the input,
+100 % the pedal alone, the default): the D's flanger is the pedal alone, which is that
+default, so its parity holds; the knob itself isn't ported. Likewise the Phaser's Wet.
 The pedal-position conversions the C++ keeps for old presets (tr2::depth_from_pedal,
 ce5::level_db_from_pedal, dd8::feedback_pct_from_pedal, ge7::printed_mark_db …) aren't
 ported: the D has no presets yet.
