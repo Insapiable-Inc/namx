@@ -25,7 +25,10 @@ sidecars are in git). Per mode, from the pedal's sweep at noon (A and B):
 Prints each mode's envelope error against the pedal at the five Time positions, with and
 without the kernel. --write rewrites src/dsp/Rv6EarlyData.h (then run clang-format on it).
 After a refit of the tanks (fit_rv6.py) run it again: Time's decay start and gains are fitted
-with the tank as it is (the responses themselves don't change).
+with the tank as it is (the responses themselves don't change). Since 2026-11-17 the gains at
+7:00 and 9:00 (Hall's at 3:00 and 5:00 too) are rv6/time.py's, fitted on the focused session's
+bursts with the tanks' tables: --write here puts the follow-up's back, so run rv6/time.py --write
+after it.
 """
 import argparse
 import subprocess
@@ -195,7 +198,7 @@ def main():
     args = parser.parse_args()
     first = rv.Session(STUDY / "2026-10-31", args.audio)
     second = rv.Session(STUDY / "2026-10-31-followup", args.followup_audio)
-    _, _, _, voicings, _ = fit_rv6.read_block()
+    _, _, _, voicings = fit_rv6.read_block()
     results = measure(args.render, first, second, voicings)
     for mode, r in results.items():
         print(f"{mode:5s} kernel {r['offset'] / FS * 1000:.0f}-{WINDOW_S[mode] * 1000:.0f} ms, Time's decay from "

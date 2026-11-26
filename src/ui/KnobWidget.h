@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -97,11 +98,16 @@ public:
     // name is new to it: the owner refits the text column (text_width_needed counts every
     // name the knob has had).
     bool set_label(const QString& new_label);
+    // A name that follows something else as it moves (an Equalizer band is named by its
+    // frequency): shown, not remembered. Give set_label the longest such names once, so the
+    // text column is measured for them.
+    void set_live_label(const QString& text);
 
     // Compact knobs line up in columns: each tile's text column has one width, set by
     // the owner from what every knob needs (its name, its widest value in the font in
-    // use) and never below TEXT_COLUMN_WIDTH.
-    static constexpr int TEXT_COLUMN_WIDTH = 81;
+    // use) and never below TEXT_COLUMN_WIDTH (the longest at 9 pt, "Semitones", and a little
+    // air: six knobs on a row then fit a 1920-wide window with the library open).
+    static constexpr int TEXT_COLUMN_WIDTH = 68;
     bool is_compact() const {
         return form == Form::COMPACT;
     }
@@ -117,8 +123,10 @@ public:
     // A measured curve, e.g. a pedal's own knob: the value at points along the travel
     // (0 = fully counter-clockwise, 1 = fully clockwise), log-interpolated between them as
     // set_log_taper is between the ends. The first point is (0, min), the last (1, max), travel
-    // and value rising, the values positive. Values stored in presets don't change. With a
-    // curve the wheel steps 1 % of the travel; an empty one makes the dial linear again.
+    // and value rising, the values positive — but the first may be 0 (a rate knob's Stop): the
+    // dial then runs straight from 0 to the second point. Values stored in presets don't
+    // change. With a curve the wheel steps 1 % of the travel; an empty one makes the dial
+    // linear again.
     struct TaperPoint
     {
         double travel;
@@ -132,9 +140,22 @@ public:
         scroll_step = step;
     }
 
+    // The value a typed readout stands for (Set Value…): "800 Hz", "1.5 kHz", "2 s", "-3",
+    // "Off", "30 L", "Plate". Read the way the knob shows its value — the unit as shown, and
+    // a bare number takes the unit the knob shows now ("1.5" on a knob at "3.2 kHz" is
+    // 1.5 kHz). A number past the knob's range gives the nearest end. nullopt when the text
+    // names nothing the knob can show (a wrong unit, a word it never shows, no number).
+    std::optional<double> value_for_text(const QString& typed) const;
+    // The readouts a stepped knob shows, one per position, in order (empty for a continuous
+    // knob or one with too many positions to list): Set Value… offers these as a list.
+    QStringList position_texts() const;
+
 public slots:
     void set_value(double v);
     void reset_to_default();
+    // Opens Set Value… (the right-click menu's first entry): type the value, or pick it from
+    // the list on a stepped knob.
+    void edit_value();
 
 signals:
     void value_changed(double new_value);
@@ -156,6 +177,7 @@ private:
     QString unit;
     QString label;
     QStringList other_labels; // names set_label gave it, measured by text_width_needed
+    bool label_is_live = false; // the name in use came from set_live_label
     bool int_display{false};
     double scroll_step{0.0};
     double snap{0.0};
@@ -166,7 +188,12 @@ private:
     static constexpr int MAX_DRAWN_POSITIONS = 32;
     static constexpr int STEPS = 100000; // fine enough that log-taper round trips stay exact at 0.1
 
+    static constexpr int MAX_LISTED_POSITIONS = 64; // Set Value… lists a stepped knob's positions
+
     double dial_to_value(int d) const;
+    // Where the dial reads `typed` best among the readouts it shows (value_for_text, for a
+    // knob with a formatter).
+    std::optional<double> value_for_formatted_text(const QString& typed) const;
     int value_to_dial(double v) const;
     QString text_for(double v) const;
     void update_label();

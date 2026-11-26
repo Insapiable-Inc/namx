@@ -7541,7 +7541,7 @@ inline constexpr std::array<EarlyKernel, 6> EARLY{
                  3.432696e-07f,
                  48000.0f,
                  110.0f,
-                 {-3.948f, -3.574f, 0.0f, 0.9586f, 1.12f}},
+                 {-2.49f, -1.977f, 0.0f, 0.9586f, 1.12f}},
      EarlyKernel{HALL_EARLY_A.data(),
                  HALL_EARLY_B.data(),
                  20806,
@@ -7551,7 +7551,7 @@ inline constexpr std::array<EarlyKernel, 6> EARLY{
                  2.565432e-07f,
                  48000.0f,
                  200.0f,
-                 {-9.422f, -8.339f, 0.0f, 1.637f, 2.268f}},
+                 {-5.972f, -5.222f, 0.0f, -0.4684f, -0.08345f}},
      EarlyKernel{ROOM_EARLY_A.data(),
                  ROOM_EARLY_B.data(),
                  14487,
@@ -7561,7 +7561,7 @@ inline constexpr std::array<EarlyKernel, 6> EARLY{
                  4.334748e-07f,
                  48000.0f,
                  10.0f,
-                 {4.221f, 3.688f, 0.0f, -0.7141f, -0.8007f}},
+                 {1.076f, 0.4564f, 0.0f, -0.7141f, -0.8007f}},
      EarlyKernel{}}};
 
 // END GENERATED EARLY

@@ -160,7 +160,7 @@ Any mono WAV file: PCM 16/24/32-bit or float 32/64-bit, 1 kHz to 768 kHz (it is 
 1. Cabinet: loads an impulse response
 
 The Boss models were measured from real pedals (the studies are in `captures/`); their knobs
-carry the pedals' names and, where it helps, the pedals' clock positions.
+carry the pedals' names and show what they do in plain units (Hz, ms, dB, %).
 
 The Output section also has an optional limiter (the **Limit** switch) that keeps the output below clipping.
 

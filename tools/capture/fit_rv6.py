@@ -16,13 +16,14 @@ Per mode, against the pedal:
              high-pass, two low-passes, peak);
   gain_db    the wet's energy at Level and Time noon, re the dry.
 
-and the Tone filter, one for every mode, from Hall's sweeps at four Tone positions. Shimmer
+(The Tone filter was fitted here too, on Hall's sweeps, until 2026-11-17: it is
+rv6/tone.py's now, on the focused session, in a block of its own.) Shimmer
 is left as it is: its impulse responses carry the octaves' tails into every band, so
 fit_rv6_shimmer.py fits it (its VOICINGS entry and the SHIMMER block) on the Shimmer
 session's held notes.
 Without --write it prints the comparison; with it the block is rewritten (then run
 clang-format on the header). --build CMD rebuilds BINARY between --rounds. --modes fits only
-those modes and leaves the others and the Tone filter as they are. Where a mode starts with
+those modes and leaves the others as they are. Where a mode starts with
 the pedal's measured early response (Rv6EarlyData.h: Room, Hall, Plate, Spring) its EQ shapes
 only the tail, and the first 2 s are mostly that exact start: with --audio (the first
 session's WAVs) the colour is fitted on the 2 s after the measured start instead, the pedal's
@@ -123,10 +124,7 @@ def read_block():
                          "gain": float(gain.rstrip("f")),
                          "eq": sections})
         i = j
-    tone_text = block[block.index("ToneShape TONE{"):]
-    t = numbers(tone_text)
-    tone = {"freq": t[0:6], "low": t[6:11], "peak": t[11:16], "high": t[16:21]}
-    return text, begin, end, voicings, tone
+    return text, begin, end, voicings
 
 
 def f(v):
@@ -135,7 +133,7 @@ def f(v):
     return (text if ("." in text or "e" in text) else text + ".0") + "f"
 
 
-def write_block(text, begin, end, voicings, tone):
+def write_block(text, begin, end, voicings):
     lines = ["// BEGIN FITTED (tools/capture/fit_rv6.py --write rewrites this block)",
              "constexpr array<Voicing, MODE_COUNT> VOICINGS{{"]
     for v in voicings:
@@ -143,10 +141,6 @@ def write_block(text, begin, end, voicings, tone):
         lines.append(f"    {{{{{', '.join(map(f, v['rt']))}}}, {{{', '.join(map(f, v['energy']))}}}, "
                      f"{f(v['gain'])}, {{{{{eq}}}}}}},")
     lines.append("}};")
-    lines.append("")
-    lines.append(f"constexpr ToneShape TONE{{{', '.join(map(f, tone['freq']))}, "
-                 f"{{{', '.join(map(f, tone['low']))}}}, {{{', '.join(map(f, tone['peak']))}}}, "
-                 f"{{{', '.join(map(f, tone['high']))}}}}};")
     HEADER.write_text(text[:begin] + "\n".join(lines) + "\n" + text[end:])
 
 
@@ -277,42 +271,9 @@ def fit_eq(sections, correction_db):
     return unpack(fit.x), float(np.sqrt(np.mean(error ** 2)))
 
 
-def fit_tone(tone, centres, curves):
-    keep = (centres >= 100) & (centres <= 12000)
-    freqs = centres[keep]
-    order = ["7:00", "9:00", "3:00", "5:00"]
-
-    def unpack(p):
-        freq = [math.exp(p[0]), math.exp(p[1]), math.exp(p[2]), math.exp(p[3]), math.exp(p[4]), math.exp(p[5])]
-        gains = {pos: p[6 + 3 * i:9 + 3 * i] for i, pos in enumerate(order)}
-        return freq, gains
-
-    def residual(p):
-        freq, gains = unpack(p)
-        out = []
-        for pos in order:
-            g = gains[pos]
-            model = (biquad_db("LOW_SHELF", freq[0], freq[1], g[0], freqs)
-                     + biquad_db("PEAK", freq[2], freq[3], g[1], freqs)
-                     + biquad_db("HIGH_SHELF", freq[4], freq[5], g[2], freqs))
-            out.append(model - curves[pos][keep])
-        return np.concatenate(out)
-
-    index = {pos: TIME.index(pos) for pos in order}
-    p0 = [math.log(v) for v in tone["freq"]] + [tone[k][index[pos]] for pos in order for k in ("low", "peak", "high")]
-    lo = [math.log(60), math.log(0.3), math.log(1500), math.log(0.5), math.log(1000), math.log(0.3)] + [-24] * 12
-    hi = [math.log(1500), math.log(2.0), math.log(8000), math.log(6.0), math.log(10000), math.log(2.0)] + [24] * 12
-    fit = optimize.least_squares(residual, np.clip(p0, lo, hi), bounds=(lo, hi))
-    freq, gains = unpack(fit.x)
-    new = {"freq": freq}
-    for k, key in enumerate(("low", "peak", "high")):
-        new[key] = [float(gains[p][k]) if p in gains else 0.0 for p in TIME]
-    return new, float(np.sqrt(np.mean(fit.fun ** 2)))
-
-
 def round_once(binary, write, only=None, tails=None, keep_rt=False):
-    goal, centres, curves = targets()
-    text, begin, end, voicings, tone = read_block()
+    goal, _, _ = targets()
+    text, begin, end, voicings = read_block()
     ends = early_ends() if tails else {}
     report = {}
     usable = None
@@ -361,11 +322,8 @@ def round_once(binary, write, only=None, tails=None, keep_rt=False):
         else:
             v["gain"] = v["gain"] + g["gain"] - noon["energy"] - shift
         report[mode]["eq_fit_rms_db"] = eq_rms
-    if not only:
-        tone, tone_rms = fit_tone(tone, centres, curves)
-        report["tone_fit_rms_db"] = tone_rms
     if write:
-        write_block(text, begin, end, voicings, tone)
+        write_block(text, begin, end, voicings)
     return report
 
 
@@ -396,8 +354,6 @@ def main():
             print(f"  {'':9s} spectrum ({q['spectrum_span']}) model/pedal " + " ".join(
                 f"{fc}:{a:+.0f}/{b:+.0f}" + ("" if ok else "~") for fc, a, b, ok in
                 zip(THIRDS, q["spectrum_model"], q["spectrum_pedal"], q["usable"])))
-        if "tone_fit_rms_db" in report:
-            print(f"  Tone fit {report['tone_fit_rms_db']:.2f} dB rms")
         if args.build and r + 1 < args.rounds:
             subprocess.run(args.build, shell=True, check=True)
 

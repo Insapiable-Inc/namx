@@ -337,6 +337,23 @@ static QJsonObject upgrade_compressor(QJsonObject obj) {
     return obj;
 }
 
+// Until preset version 10 a Flanger or Phaser `mix` was the removed classic effects' (50 % =
+// the full effect; the Boss models had none): dropped, so today's Wet, on that key, loads at
+// its default, the pedal alone.
+static QJsonObject upgrade_modulation_mix(QJsonObject obj) {
+    if (obj["version"].toDouble(1.0) >= 10.0) {
+        return obj;
+    }
+    for (const char* group : {"flanger", "phaser"}) {
+        if (obj[group].toObject().contains("mix")) {
+            QJsonObject effect = obj[group].toObject();
+            effect.remove("mix");
+            obj[group] = effect;
+        }
+    }
+    return obj;
+}
+
 QJsonObject upgrade(QJsonObject obj) {
     upgrade_reverb_type(obj);
     obj = upgrade_eq(std::move(obj));
@@ -346,6 +363,7 @@ QJsonObject upgrade(QJsonObject obj) {
     obj = upgrade_flanger(std::move(obj));
     obj = upgrade_phaser(std::move(obj));
     obj = upgrade_compressor(std::move(obj));
+    obj = upgrade_modulation_mix(std::move(obj));
     QJsonObject delay = obj["delay"].toObject();
     if (!delay.contains("rightRatio")) {
         return obj;

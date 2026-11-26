@@ -10,6 +10,8 @@ Reduction unless a take says otherwise:
 | [`2026-10-30-threshold-locator/`](2026-10-30-threshold-locator/) | true bypass and 2 dB steps at Threshold 3:00; partial-opening trajectories above the coherent noise estimate |
 | [`2026-10-30-history/`](2026-10-30-history/) | matched quiet/loud history at −56/−54/−44 dB, both Decay extremes, and a closing true-bypass check |
 | [`2026-11-08-reamp/`](2026-11-08-reamp/) | the guitar DI dataset through the pedal (22 takes): every segment at Threshold and Decay 12:00, then Threshold 5:00 and 3:00 with Decay 7:00, 12:00, 3:00 — NAM-X's model against it below |
+| [`2026-11-21-focused/`](2026-11-21-focused/) | **the gain read directly** (13 takes): the test signal into INPUT, a steady three-tone probe into RETURN, so the output is the probe times the gate's gain at every instant. Threshold 12:00, 3:00, 5:00 and Decay 7:00, 12:00, 5:00; per setting a take of tones placed round its threshold and a take of guitar — the circuit model below is fitted to it |
+| [`2026-11-21-focused-plain/`](2026-11-21-focused-plain/) | the same 13 takes recorded the plain way, INPUT to OUTPUT (the session's first run: the probe's cable was not in RETURN, so no probe is in these recordings, whatever their sidecars' `loop_probe` says). The pedal's real output at those settings: what the model is heard against |
 
 Same rig and playback level as the other pedals ([`tools/capture/README.md`](../../../tools/capture/README.md)).
 Plans: `tools/capture/plans/ns-2.json` (36 takes), `ns-2-dynamics.json` (25). Analysis:
@@ -44,7 +46,91 @@ No additional captures are requested.
 
 ![NS-2: staircases per Threshold, the model against the pedal](2026-10-27/fit/ns-2.svg)
 
+## The gain read directly (2026-11-21)
+
+The schematic ([the PDF](https://schematicsonline.com/wp-content/uploads/2022/11/Boss-NS-2-Noise-Supressor.pdf))
+shows the detector listening to INPUT only, and the gain element (a VCA) sitting between RETURN and
+OUTPUT; a plug in RETURN disconnects INPUT from the output. So the test signal went into INPUT and a
+steady probe (1877, 2341 and 3163 Hz together, 12 dB under the guitar's peak, from the interface's
+loopback output) into RETURN: the output is the probe times the gate's gain, however quiet the input
+(`tools/capture/plans/ns-2-focused.json`, written by `tools/capture/ns2/make_focused_plan.py`; the
+capture tool's `loop_probe`). `tools/capture/ns2/focused.py` reads the gain from each take (2 ms
+resolution). Checked against the plain run: that gain times the guitar gives the pedal's real output
+within 0.4–1.0 dB in 20 ms windows (0.7 dB where the gate is partly closed, Threshold 5:00), two
+recordings with the knobs set twice.
+
+What it shows (levels re the guitar's peak, gains re fully open):
+
+- **Not a switch.** Open, the pedal is +0.39 dB over its bypass at the probe's tones; closed, −38 dB
+  (−34 at Threshold 12:00, where its own noise holds it up). In between the gain follows the input's
+  level, **linearly in amplitude**: at Threshold 3:00 a 660 Hz tone starts to open it at about −58.5 dB and
+  has it fully open at −51.4, 7 dB on. Every 2 dB step moves the gain at once, then it creeps on for
+  some hundred ms.
+- **It opens at once**: half open within 0.5 ms of a pick.
+- **The detector has a band.** Lows need more level (82 Hz: 4–6 dB more than 220–660 Hz) and so do
+  highs, more so the lower Threshold is set (at 12:00 a 2 kHz tone needs 6 dB more and 6 kHz
+  about 17 dB more; at 5:00 hardly any).
+- **A loud note holds it open**: after a tone 20 dB over the threshold stops, the gain stays at
+  fully open for 24 ms at Decay 7:00, 170 ms at 12:00, 870 ms at 5:00, and the same after a tone at
+  the guitar's peak (the detector is at its ceiling by then). Then it falls, more slowly the
+  further it has closed (Decay 12:00: the first 10 dB in about 130 ms; 1.3 s after the hold it is
+  still easing through −35 dB).
+- **A signal that carries on slows the closing.** After the loud tone, a tone 2–5 dB under the
+  threshold keeps the gate fully open (2.5 s and counting at Decay 12:00); 12 dB under, it is at
+  −11 dB after 2 s and still falling. Coming up from silence the same levels open it far less: where the gain rests
+  depends on where it came from, for seconds.
+
+### The control circuit as a model
+
+`tools/capture/ns2/circuit.py`, in volts above the pedal's 4.5 V reference:
+
+```
+u   INPUT → two high-passes (81 Hz) → the Threshold amplifier: gain A, a one-pole low-pass that falls
+    as A rises (0.9 kHz at 12:00, 5.1 kHz at 3:00, 22 kHz at 5:00)
+w   |u|, clamped at 2.65 V, smoothed over 0.1 ms: the rectifier's output
+v   the hold capacitor (4.7 µF): charged through a diode from w less a diode's drop (at once: an
+    op-amp drives it), discharged through the Decay pot back into the rectifier's output, so only
+    while v > w
+g   v / 0.84 V, from 0.012 (−38.4 dB) to 1: the VCA is linear in its control voltage (its datasheet),
+    which the pedal clamps at fully open
+```
+
+Threshold is A; Decay is the pot (with its 4.7 kΩ series resistor: 5.2 kΩ at 7:00, 38 kΩ at 12:00,
+178 kΩ at 5:00, fitted). Fifteen constants, fitted to the six takes of tones (the gain every ms):
+
+| | circuit model | NAM-X's law before |
+|---|---|---|
+| the six takes of tones (fitted) | 1.5 dB rms | 6.2 |
+| the six takes of guitar (in no fit) | **0.8** (0.4–1.3) | 4.6 (3.1–6.2) |
+
+(the gain's error in dB, eased under −34 dB.) NAM-X's C++ gives the fitted model's gain within
+0.003 dB (`circuit.py engine`). On recordings of the pedal's real output:
+
+- **the plain run** (the same settings, another recording; `ns2/focused_ab.py`, gain in 20 ms
+  windows): 0.5–1.4 dB rms against 0.4–2.8 before; the worst 5 % of windows 2.4 dB against 6.2
+  (Threshold 3:00, Decay 7:00) and 3.1 against 6.5 (Threshold 5:00). One take is 0.1 dB worse
+  (Threshold and Decay 12:00, the gate open nearly throughout).
+- **the reamp of 2026-11-08** (18 playing takes, `ns2/reamp_ab.py`), the windows under the
+  threshold, worst 5 %: stabs at Threshold 12:00 2.4 dB (was 9.8), stabs and funk at Decay 7:00
+  1.1 and 2.8 (17.5 and 13.0), notes at Threshold 5:00 3.0 (4.8); no take worse. Decay 3:00, which
+  the session did not visit, is placed from this reamp's two takes there (136 kΩ).
+
+What the model misses:
+
+- **The release's last stretch.** The pedal's fall slows as it closes; the model's is one
+  exponential, so it reaches the floor about 0.3 s early at Decay 12:00 and is up to 7 dB under the
+  pedal on the way, between −31 and −38 dB.
+- **The hold with a signal carrying on** is too short: on hiss or a slow note's tail just under the
+  threshold the model starts to close 0.1–0.4 s before the pedal.
+- Tried for both, nothing gained (the fits drive each to no effect): a diode's drop in three places
+  of the discharge path, a soft ceiling in the rectifier, a discharge that conducts less as it
+  empties. The circuit has something the reading of the schematic here does not.
+- Threshold 7:00 and 9:00 and Decay 9:00 were not visited: they continue the measured positions'
+  lines.
+
 ## The reamp against NAM-X (2026-11-08)
+
+NAM-X's model here is the first one (the switch and the slow expander of [The model](#the-model)), as it was until 2026-11-21.
 
 The guitar DI dataset through the pedal and through NAM-X's own processor
 (`tools/capture/render_ns2.cpp` runs `NoiseGateProcessor` as the app does;
@@ -239,7 +325,8 @@ between notes at Threshold 12:00 and 5:00.
 
 ## The model
 
-A grey-box fit to all 39 gain envelopes (1 ms, a lock-in at the test tone; staircases, jumps,
+The first model, NAM-X's until 2026-11-21 ([the circuit model](#the-control-circuit-as-a-model)
+replaced it). A grey-box fit to all 39 gain envelopes (1 ms, a lock-in at the test tone; staircases, jumps,
 plucks, phrases), each take weighing alike per second, levels in dB re the guitar's peak:
 
 ```
@@ -323,8 +410,16 @@ positions, fitted empirically.
 
 ## For NAM-X
 
-The Gate's **NS-2** type (`src/dsp/Ns2Gate.h`, branch `dsp/gate-ns2`; since 2026-11-03 the
-only noise gate in NAM-X): the model above on a peak follower of the input (instant rise, 50 ms
+**Since 2026-11-21**: the circuit model above, per sample
+(`ns2::Control` in `src/dsp/Ns2Gate.h`; 0.14 % of a core at 48 kHz). The knobs keep their scales
+(Threshold in dBFS, Release in ms, both placing the pedal's positions as before), so presets are
+unchanged; the numbers on them are the first model's and only roughly what the new one does at
+them. The user approved it by ear (2026-11-21). Listening files, the pedal, NAM-X before and after, in
+`2026-11-21-focused-plain/ab/` (`tools/capture/ns2/focused_ab.py`).
+
+**Before** (the model the user approved by ear, 2026-11-03): the Gate's **NS-2** type
+(`src/dsp/Ns2Gate.h`, branch `dsp/gate-ns2`; since 2026-11-03 the
+only noise gate in NAM-X): the first model on a peak follower of the input (instant rise, 50 ms
 fall: a low E's ripple ~2 dB). Threshold is where it opens, in dBFS (the pedal's −74.1 to
 −32.0, the knob's span), Release is Decay (the fast level's τ, 25–460 ms, the knob's span), no
 Attack (it opens at once). Rendering the pedal's own

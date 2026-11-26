@@ -12,7 +12,7 @@
 // treble moves the filter more than the bass), is measured as RMS over 1 ms, limited, and
 // followed twice side by side — a fast follower (a ninth of the control) and Decay's. The
 // level opens a control that sets the
-// filter's frequency:
+// filter's frequency (at low Sens an onset path joins it: ONSET_GAIN):
 //   Up, Sharp: f = min(top, floor + (manual_offset + Sens·env)^power)  — Manual sets the
 //              rest, the level pulls it up to a common 2.25 kHz top;
 //   Down:      f = floor + max(0, manual_offset − Sens·env)^power      — Manual parks it
@@ -78,6 +78,23 @@ constexpr int KNOB_POINTS = 11;
 constexpr float SENS_GAIN[KNOB_POINTS] = {0.0f,    35.17f,   196.34f,  202.07f,  211.01f, 580.70f,
                                           698.24f, 1187.09f, 2177.19f, 3338.28f, 4039.24f};
 
+// The onset path, at low Sens only (the check session, 2026-11-21: tools/capture/aw3/
+// fit_onset.py). At Sens 9:00 every pick throws the pedal's filter to about the same place,
+// that Sens position's ceiling, and it falls back within 0.2 s under a chord that holds its
+// level; the followers above, right between hits and on noise, moved it 0.6-0.8 octave too
+// little while a guitar played. The input through a one-pole high-pass (the bass counts
+// here), its RMS over 1 ms smoothed, less that smoothed again: what has just risen. It adds
+// to the control, the sum stopping at the ceiling.
+constexpr float ONSET_HP_HZ = 174.5f;
+constexpr float ONSET_ATTACK_S = 0.02533f;
+constexpr float ONSET_RELEASE_S = 0.0859f;
+// Sens 7:00 … 5:00 in hour steps → the onset path's gain (control units per unit of level).
+// Measured at 9:00. None at 12:00 (measured: fitted there it comes out at 7 % of 9:00's and
+// improves nothing), so none above. Not measured: 8:00 (SENS_GAIN's share of 9:00), 10:00 and
+// 11:00 (fading out).
+constexpr float ONSET_GAIN[KNOB_POINTS] = {0.0f, 17.59f, 98.2f, 65.47f, 32.73f, 0.0f,
+                                           0.0f, 0.0f,   0.0f,  0.0f,   0.0f};
+
 // Control: Up/Sharp.
 constexpr float FLOOR_HZ = 191.338f;
 constexpr float POWER = 3.05072f;
@@ -127,6 +144,24 @@ inline float hourly(const float (&ys)[KNOB_POINTS], float fraction) {
     return ys[i] + (x - static_cast<float>(i)) * (ys[i + 1] - ys[i]);
 }
 
+// Where the filter rests for a Manual position (0 = 7:00, 1 = 5:00), Hz: Up and Sharp on the
+// hourly table, Down between its three measured rests in log frequency.
+inline float rest_hz(Mode mode, float manual) {
+    const float m = std::clamp(manual, 0.0f, 1.0f);
+    if (mode != Mode::DOWN) {
+        return hourly(UP_MANUAL_HZ, m);
+    }
+    const float lo = m < 0.5f ? DOWN_MANUAL_HZ[0] : DOWN_MANUAL_HZ[1];
+    const float hi = m < 0.5f ? DOWN_MANUAL_HZ[1] : DOWN_MANUAL_HZ[2];
+    const float t = m < 0.5f ? 2.0f * m : 2.0f * m - 1.0f;
+    return lo * std::pow(hi / lo, t);
+}
+
+// The return's time constant for a Decay position (0 = 7:00, 1 = 5:00), seconds.
+inline float decay_seconds(float decay_knob) {
+    return table(DECAY_KNOB, DECAY_S, std::clamp(decay_knob, 0.0f, 1.0f));
+}
+
 // What one block needs from the knobs (computed once per block).
 struct Settings
 {
@@ -134,22 +169,20 @@ struct Settings
     float manual_offset = 0.0f; // control units
     float sens_gain = 0.0f;
     float level_cap = LEVEL_LIMIT; // the most level the followers see
+    float onset_gain = 0.0f; // 0: no onset path at this Sens
+    float onset_attack = 0.0f; // steps per 1 ms tick
+    float onset_release = 0.0f;
     float attack = 0.0f; // follower steps per 1 ms tick
     float fast_release = 0.0f;
     float decay = 0.0f;
 
     void set(Mode new_mode, float manual, float sens, float decay_knob) {
         mode = new_mode;
-        const float m = std::clamp(manual, 0.0f, 1.0f);
+        const float rest = rest_hz(mode, manual);
         if (mode == Mode::DOWN) {
-            const float lo = m < 0.5f ? DOWN_MANUAL_HZ[0] : DOWN_MANUAL_HZ[1];
-            const float hi = m < 0.5f ? DOWN_MANUAL_HZ[1] : DOWN_MANUAL_HZ[2];
-            const float t = m < 0.5f ? 2.0f * m : 2.0f * m - 1.0f;
-            const float rest = lo * std::pow(hi / lo, t);
             manual_offset = std::pow(rest - DOWN_FLOOR_HZ, 1.0f / POWER);
         } else {
-            manual_offset =
-                std::pow(std::max(hourly(UP_MANUAL_HZ, m) - FLOOR_HZ, 0.0f), 1.0f / POWER);
+            manual_offset = std::pow(std::max(rest - FLOOR_HZ, 0.0f), 1.0f / POWER);
         }
         sens_gain = hourly(SENS_GAIN, sens);
         const float top = std::pow(TOP_HZ - FLOOR_HZ, 1.0f / POWER);
@@ -159,18 +192,24 @@ struct Settings
             level_cap = std::min(LEVEL_LIMIT,
                                  std::max(travel + (CONTROL_CAP - 1.0f) * top, 0.0f) / sens_gain);
         }
+        onset_gain = hourly(ONSET_GAIN, sens);
+        onset_attack = 1.0f - std::exp(-0.001f / ONSET_ATTACK_S);
+        onset_release = 1.0f - std::exp(-0.001f / ONSET_RELEASE_S);
         attack = 1.0f - std::exp(-0.001f / ATTACK_S);
         fast_release = 1.0f - std::exp(-0.001f / FAST_RELEASE_S);
-        decay = 1.0f -
-                std::exp(-0.001f / table(DECAY_KNOB, DECAY_S, std::clamp(decay_knob, 0.0f, 1.0f)));
+        decay = 1.0f - std::exp(-0.001f / decay_seconds(decay_knob));
     }
 
-    float frequency(float envelope) const {
-        if (mode == Mode::DOWN) {
-            return DOWN_FLOOR_HZ +
-                   std::pow(std::max(0.0f, manual_offset - sens_gain * envelope), POWER);
+    // envelope: the level the followers give; onset: what the onset path adds, control units.
+    float frequency(float envelope, float onset = 0.0f) const {
+        float control = sens_gain * envelope;
+        if (onset > 0.0f) {
+            control = std::min(control + onset, sens_gain * level_cap);
         }
-        return std::min(TOP_HZ, FLOOR_HZ + std::pow(manual_offset + sens_gain * envelope, POWER));
+        if (mode == Mode::DOWN) {
+            return DOWN_FLOOR_HZ + std::pow(std::max(0.0f, manual_offset - control), POWER);
+        }
+        return std::min(TOP_HZ, FLOOR_HZ + std::pow(manual_offset + control, POWER));
     }
 };
 
@@ -183,6 +222,11 @@ struct Channel
     int count = 0;
     float fast = 0.0f;
     float envelope = 0.0f;
+    // The onset path: its high-pass, its 1 ms sum, the level smoothed once and twice.
+    float onset_hp_state = 0.0f;
+    float onset_sum_squares = 0.0f;
+    float onset_level = 0.0f;
+    float onset_slow = 0.0f;
     bool primed = false;
     // Filter coefficients (current, per-sample step): g, k, BP weight, LP weight, HP weight.
     float coef[5]{};
@@ -210,6 +254,8 @@ public:
             const float g = std::tan(std::numbers::pi_v<float> * DETECTOR_HP_HZ[i] / fs);
             hp_coef[i] = g / (1.0f + g);
         }
+        const float g = std::tan(std::numbers::pi_v<float> * ONSET_HP_HZ / fs);
+        onset_hp_coef = g / (1.0f + g);
     }
 
     void process(float* buf, size_t nframes, const Settings& s, float mix, Channel& c) const {
@@ -232,6 +278,12 @@ public:
                 h -= lp;
             }
             c.sum_squares += h * h;
+            if (s.onset_gain > 0.0f) {
+                const float v = (x - c.onset_hp_state) * onset_hp_coef;
+                const float lp = v + c.onset_hp_state;
+                c.onset_hp_state = lp + v;
+                c.onset_sum_squares += (x - lp) * (x - lp);
+            }
             if (++c.count == samples_per_tick) {
                 tick(s, c);
             }
@@ -249,6 +301,7 @@ private:
     float fs = 48000.0f;
     int samples_per_tick = 48;
     float hp_coef[2]{};
+    float onset_hp_coef = 0.0f;
 
     void tick(const Settings& s, Channel& c) const {
         const float level =
@@ -257,8 +310,17 @@ private:
         c.count = 0;
         c.fast += (level - c.fast) * (level > c.fast ? s.attack : s.fast_release);
         c.envelope += (level - c.envelope) * (level > c.envelope ? s.attack : s.decay);
+        float onset = 0.0f;
+        if (s.onset_gain > 0.0f) {
+            const float quick =
+                std::sqrt(c.onset_sum_squares / static_cast<float>(samples_per_tick));
+            c.onset_level += (quick - c.onset_level) * s.onset_attack;
+            c.onset_slow += (c.onset_level - c.onset_slow) * s.onset_release;
+            onset = s.onset_gain * std::max(c.onset_level - c.onset_slow, 0.0f);
+        }
+        c.onset_sum_squares = 0.0f;
         float target[5];
-        targets(s, s.frequency(c.control()), target);
+        targets(s, s.frequency(c.control(), onset), target);
         const float per_sample = 1.0f / static_cast<float>(samples_per_tick);
         for (int j = 0; j < 5; ++j) {
             c.step[j] = (target[j] - c.coef[j]) * per_sample;

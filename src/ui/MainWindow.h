@@ -163,7 +163,7 @@ private:
                         ToggleSwitch* shared_sync = nullptr);
     SyncedParam& sync_of(KnobWidget* free_knob);
     void push_synced(KnobWidget* free_knob);
-    // Dims the controls the current mode ignores (Delay R Time with Stereo off; the Wah's
+    // Dims the controls the current mode ignores (Delay Right Time with Stereo off; the Wah's
     // Sensitivity in Manual, Position and Reverse in Auto). They stay adjustable.
     void update_inactive_controls();
     // Names and tooltips that follow the effects' Types (a Boss type takes the pedal's
@@ -360,6 +360,8 @@ private:
     KnobWidget* knob_ph_rate = nullptr;
     KnobWidget* knob_ph_depth = nullptr;
     KnobWidget* knob_ph_feedback = nullptr;
+    KnobWidget* knob_ph_wet = nullptr;
+    KnobWidget* knob_fl_wet = nullptr;
     KnobWidget* knob_ph_type = nullptr;
 
     ToggleSwitch* sw_chorus_enable = nullptr;
@@ -450,8 +452,8 @@ private:
         QString key, text, tip;
     };
     vector<Notice> notices;
-    int non_finite_total =
-        0; // blocks scrubbed since launch (status-bar notice) // in posting order
+    int non_finite_total = 0; // blocks scrubbed since launch (status-bar notice)
+    bool model_was_suspect = false; // the last status poll saw a non-number from the chain
     QMenu* midi_menu = nullptr;
     QTimer* midi_blink = nullptr;
 };

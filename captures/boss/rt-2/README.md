@@ -10,6 +10,8 @@ pedal switch Type 1):
 | [`2026-11-07-followup/`](2026-11-07-followup/) | 34 (`plans/rt-2-followup.json`) | each rotor alone per Mode — **ran at Drive 5:00 from its second take** (see *The follow-up's Drive*), superseded; the mono output; stop ↔ 10 Hz |
 | [`2026-11-07-isolated/`](2026-11-07-isolated/) | 10 (`plans/rt-2-isolated.json`) | **each rotor alone per Mode, clean** (Balance 5:00 = the horn, 7:00 = the drum, 12:00 both; 45–60 s of white noise at Slow 9:00), every take checked as it landed: the model's data |
 | [`2026-11-07-reamp3/`](2026-11-07-reamp3/) | 19 (`plans/rt-2-reamp.json`) | the guitar DI dataset through the pedal (`tools/capture/reamp.py`): the A/B against the model (*Reamps*; two earlier runs went wrong) |
+| [`2026-11-21-focused/`](2026-11-21-focused/) | 15 (`plans/rt-2-focused.json`) | **Mode III's Drive with the rotors parked** (Slow 7:00): a quiet sweep, 110 and 441 Hz ladders, a noise ladder and ten seconds of funk per take; the drum alone, the horn alone and both at Drive 7:00 and 9:00, both at 12:00, 3:00, 5:00, a lead at 12:00 kept out of every fit (*Mode III's Drive*). Output B's input ran 6 dB hotter than Output A's (the bypass take gives the ratio). A first run on 2026-11-18 recorded silence with the effect on: Level at 7:00 mutes |
+| [`2026-11-21-focused-m12/`](2026-11-21-focused-m12/) | 29 (`plans/rt-2-focused-m12.json`) | **Modes I and II's Drive with the rotors parked**: the same takes, a block per mode after one bypass take (*Modes I and II's Drive*). Both inputs padded: Outputs A and B at the same level |
 
 The controls: two concentric knobs — Level (inner) and Drive/Balance (outer: a toggle on top
 picks which stored value the ring sets; both act all the time), Fast (inner) and Slow (outer)
@@ -29,7 +31,7 @@ its results in [`2026-11-07-isolated/fit/`](2026-11-07-isolated/fit/); the follo
 ## The model
 
 ```
-x  → hard clip at +2.25 dB re the guitar's peak → Drive (L·tanh(G·x + b)/…, per Mode)
+x  → hard clip at +2.25 dB re the guitar's peak → Drive (a curve with a moving bias; a mode sets its gains and filters)
    → crossover: high-pass (4th-order Butterworth, 470–530 Hz) to the horn, low-pass (2.5–2.9 kHz) to the drum
    → horn:  the microphone's direct path      d(θh) = a V over each turn (a table)
             ~28 reflections off the room     d(θh) = T − S·cos 2π(θh − φ)
@@ -143,8 +145,10 @@ their level, loud ones saturate into a near-square wave.
 | soft notes | −1.1 dB | −1.6 | +2.8 | +4.5 |
 
 Mode III is hotter: already ~Mode I's 9:00 at 7:00, saturating from 9:00 (+30–33 dB into the
-clipper) with a 2nd harmonic (−14 to −30 dB) Mode I lacks at loud levels (NAM-X: a bias of
-0.25). Mode II was measured at 7:00 only (NAM-X uses Mode I's law).
+clipper) with a 2nd harmonic (−14 to −30 dB) Mode I lacks at loud levels. Mode II was measured
+at 7:00 only. **The Drive was measured again with the rotors parked and is a different model
+since 2026-11-21: *Mode III's Drive*, *Modes I and II's Drive*.** This section is the first
+session's reading, kept as the record; nothing in NAM-X uses it any more.
 
 **The clipper's harmonics** (the steps' harmonics with the rotors' own response divided out,
 from the same session's noise takes): saturated, the pedal puts out nearly a square wave — the
@@ -154,8 +158,144 @@ from the same session's noise takes): saturated, the pedal puts out nearly a squ
 something no static clipper does: a strong 2nd harmonic (−11 to −18 dB) and the fundamental held
 back 1–4 dB, gone a step later. A refit of the clipper's gain and level (tanh, or v/(1+|v|^p)^(1/p))
 scores 40–50 % better on the steps but trades the soft notes' level against the harmonics; not
-adopted. That is the model's Mode III on guitar: 7–17 dB short at 3–5 kHz (*Reamps*), though
-within 1.5 dB on noise.
+adopted. That was the model's Mode III on guitar: 7–17 dB short at 3–5 kHz (*Reamps*), though
+within 1.5 dB on noise. (The parked-rotor session explains both: the curve has a dead zone
+whose place depends on the level played.)
+
+## Mode III's Drive (2026-11-21)
+
+**Method.** With Slow at 7:00 the rotors stand still, and a parked rotor is a fixed filter:
+recording = H · Drive(played). H comes from each take's quiet sweep (deconvolved; its harmonic
+products cut), and a recording divided by it is the Drive's own output — the drum-alone take
+under ~1.1 kHz, the horn-alone one above (`tools/capture/rt2/parked.py`). Two checks that
+this holds: the both-rotor takes are those two responses mixed at Balance 12:00's known gains
+(horn −6.3 dB, drum −5.8 re each alone) through the same Drive output to −27 dB (Drive 9:00) and
+−38 dB (7:00), so **one Drive sits ahead of the crossover and both rotors**; and a take played
+twice repeats to 0.01 dB in every harmonic.
+
+**What it is** (`src/dsp/Rt2Drive.h`; fitted by `drive3_curve.py`, `drive3_fit.py`):
+
+```
+gain in (the knob) → one-pole low-pass, 5 kHz → y = F(x − c) → that low-pass's inverse → gain out (the knob)
+F, odd: 8.93·v² up to −23.3 dB (a square-law dead zone), then the slope falling linearly to
+        zero at −7.9 dB, flat after: a ceiling at −12.2 dB (levels re the guitar's peak, at Drive 7:00)
+c, the bias: dc/dt = (C_FAR − c)/0.43 s + 63/s · G(x − c), G odd: the excursion past ±(−24.1 dB)
+```
+
+- **One curve.** Every settled step of the 441 Hz ladders at Drive 7:00 and 9:00 lies on the
+  same two parabolas, each step at its own bias, within 1.3 % of its level (a 40-point free
+  curve did no better: 1.6 %).
+- **The bias moves.** At rest it sits at −23.7 dB, just where the signal starts to pull: a quiet
+  note rides the curve's side and comes out nearly clean (a second harmonic, the level held
+  back up to 2 dB by −36 dB, 4 dB by −24). A louder one pulls the dead zone under itself —
+  crossover distortion, then the ceiling: from −18 dB in 40 ms, from −12 dB in 10 ms, at the
+  guitar's peak in 5 ms — and it drifts back out over a few hundred ms once the playing stops.
+  That is the "something no static clipper does" of the first session.
+- **The knob only moves the gains.** Into the curve 0, +18.6, +27.7, +32.0, +33.3 dB at 7:00,
+  9:00, 12:00, 3:00, 5:00; after it 0, −11.5, −14.9, −15.4, −15.5 dB. Already at 7:00 anything
+  over −12 dB re the guitar's peak meets the ceiling.
+- **The filter round the curve**: a −36 dB sine is turned down 2.0 dB at 500 Hz re a far
+  quieter signal, 0.9 dB at 4 kHz, 0.2 dB at 8 kHz, and without the filter the model's guitar is
+  2.5–7 dB short at 6–10 kHz. At 5 kHz it is within 1 dB there (4 kHz: 1.5 dB over at 3–6 kHz; 6 kHz:
+  2 dB short at 10 kHz).
+- The pedal's Drive is oversampled (aliases of a square wave's harmonics 20–40 dB under their
+  neighbours, more near 22 kHz): NAM-X runs it at 4×.
+
+**Against the pedal, at its outputs** (`drive3_check.py`: each Drive through the parked rotors'
+measured responses; the guitar, third octaves, model − pedal):
+
+| | 100 Hz – 2.5 kHz | 3.15–5 kHz | 6.3–8 kHz | 10 kHz | waveform residual |
+|---|---|---|---|---|---|
+| the Drive until now, 7:00 | 0 to −1.9 dB | −5 to −8 | −13 to −18 | −19 | −13 to −14 dB |
+| the Drive until now, 12:00–5:00 | −1 to −2.8 | −2.5 to −6.5 | −6.5 to −13 | −13 to −16 | −9 to −13 |
+| the Drive until now, the lead at 12:00 | −1 to −4.2 | −5.5 to −9.3 | −11 to −17 | −20 | −11 |
+| **now**, every position | −0.2 to +0.8 | +0.2 to +0.7 | −0.4 to +0.6 | −1.0 to −1.2 | −15 to −23 |
+| **now**, the lead at 12:00 (in no fit) | 0 to +0.6 | +0.2 to +1.1 | −0.5 | −1.7 | −15 |
+
+12:00, 3:00 and 5:00 gave only their two gains each to the fit; the curve and the bias come from
+7:00 and 9:00. On the noise ladder (in no fit) the pedal's gain re its quietest step is −0.7,
+−1.6, −3.1, −5.1, −3.9 dB at −24, −18, −12, −6, 0 dB; the model's −0.5, −1.4, −3.7, −4.8, −3.3.
+The C++ against the fitted model: −50 dB at Drive 7:00, −34 to −39 dB above (their oversampling
+filters differ); about 0.4 % of a core.
+
+**The rotors' level.** Their filters were fitted on −12 dB white noise through the pedal at
+Drive 7:00, which this Drive turns down 1.22 dB: they hold that gain, and the engine gives it
+back (`ROTORS_DB`).
+
+**Not modelled.** Driven hard for long, the bias goes on past the centre, to about −0.08 of the
+signal's size over ~200 ms (an even harmonic at −25 dB under a near-square wave). Over 10 kHz the
+model is 1–4 dB short.
+
+## Modes I and II's Drive (2026-11-21)
+
+`2026-11-21-focused-m12`: Mode III's session again, a block of takes per mode
+(`tools/capture/rt2/drive12.py`, `RT2_MODE=1` or `2`).
+
+**At 7:00 the Drive is out of the path.** Both ladders come out clean to the guitar's peak
+(harmonics under −70 dB; Mode III distorts at 7:00). So the both-rotor 7:00 take's quiet sweep is
+the parked rotors' exact response, and any other take divided by it is the Drive's whole output:
+the rotors one at a time aren't needed (they agree: Balance 12:00 is the horn at −6.4 dB and the
+drum at −5.7 re each alone, to −28 dB, as in Mode III).
+
+**With Drive on it is Mode III's stage.** The ladders show the same signs: a quiet tone carries a
+2nd harmonic and loses level (5 dB by −24 dB at 9:00); louder, the harmonics turn odd and the
+level comes back, then the ceiling squares it. With Mode III's curve and bias untouched and only
+two gains per position free, the fit is 8–10 % off each 25 ms's level; with the curve and the
+bias free too, 8.40 % becomes 8.34 %. **The pedal has one Drive stage, and a mode sets its
+gains** (dB, at 9:00, 12:00, 3:00, 5:00):
+
+| | into the curve | after it |
+|---|---|---|
+| Mode I | −1.5, +8.4, +13.1, +14.5 | +0.3, −7.6, −10.1, −10.7 |
+| Mode II | −1.9, +8.3, +13.0, +14.5 | +0.5, −7.6, −10.2, −10.8 |
+| Mode III | +18.6, +27.7, +32.0, +33.3 | −11.5, −14.9, −15.4, −15.5 |
+
+Modes I and II are one law (NAM-X uses their mean); Mode III puts 19–20 dB more into the curve
+at every position, and its 7:00 (0 dB) is about their 9:00.
+
+**A low-pass after the curve.** A quiet sweep with Drive on, over the 7:00 one, is the same at
+all four positions: −0.4 dB at 2 kHz, −1.0 at 3.15, −2.4 at 5, −5.1 at 8, −7.0 at 10, −8.9 at 12
+re 1 kHz — a bilinear one-pole at 5.52 kHz (at 48 kHz) within 0.03 dB (Mode II: 5.50 kHz, 0.1 dB).
+It follows the curve: ahead of it the model's guitar is 2–4 dB over at 5–8 kHz (the curve's
+products unfiltered), after it within 0.4 dB. Mode III's low-pass *ahead* of the curve is another
+filter, which these modes don't have (their quiet response is this one pole, once); whatever
+follows Mode III's curve is in its rotors' filters, fitted through its Drive, so Mode III stays
+as it was.
+
+**Against the pedal, at its outputs** (`drive12.py check`: the Drive through the parked rotors'
+response; the guitar, third octaves, model − pedal, both outputs):
+
+| | 200 Hz – 2.5 kHz | 3.15–5 kHz | 6.3–8 kHz | 10 kHz | level |
+|---|---|---|---|---|---|
+| the clipper until now, 9:00 | −0.6 to +1.9 dB | −2.3 to −3.9 | −5.4 to −6.1 | −2 to −6 | +1.4 dB |
+| the clipper until now, 12:00 | −0.5 to −2.2 | −2.7 to −3.6 | −5.6 to −9.2 | −10 | −0.7 |
+| the clipper until now, the lead at 12:00 | −0.1 to −2.3 | −5.4 to −9.4 | −14 to −19 | −14 | −0.9 |
+| the clipper until now, 3:00 and 5:00 | 0 to +1.2 | +0.6 to +2.3 | +0.9 to +3.5 | 0 to +3.5 | +0.6 to +0.9 |
+| **now**, Mode I, every position and the lead | −0.3 to +0.3 | −0.4 to +0.2 | −0.7 to 0 | −0.9 to −2.7 | ±0.1 |
+| **now**, Mode II, every position and the lead | −0.3 to +0.2 | −0.6 to +0.1 | −0.6 to +0.5 | −0.7 to +1.0 | −0.1 |
+
+At 100 Hz the model is 0.1–1.1 dB under. Mode I's parked horn has little over 10 kHz (the
+recording's own hiss by 12.5 kHz); Mode II's has more, and the model is within 2.3 dB there. On the
+noise ladder (in no fit) the model's gain is within 1 dB of the pedal's on most steps, 1.7 dB too
+low at worst (−12 dB at 9:00, −24 dB at 12:00). The lead is in no fit, and the positions gave
+only their two gains each.
+
+**Rotors turning, another day** (the reamps of 2026-11-07, Mode I at Drive 3:00, in no fit;
+`drive12.py turning`): level +0.2 to +0.4 dB (the clipper: +0.8 to +1.1), tone within ±1.3 dB
+from 80 Hz to 5 kHz (the clipper: −1.3 to −6.7 at 3.15–5 kHz), −1.6 to −3.4 at 8 kHz (−9.6 to
+−10.5).
+
+**In NAM-X** (`rt2::Drive`, every mode): the C++ against the fitted model −38 to −49 dB with
+Drive on, −67 dB at 7:00. The Drive's delay (22.5 samples, its oversampling) is now there in
+every mode and at 7:00 too, so the latency doesn't move with the knob. **Between 7:00 and 9:00
+nothing was measured**: the gain into the curve comes up from −60 dB, linear in dB, the gain
+after it holding a quiet signal at 0 dB, and the low-pass fades in.
+
+**Seen, not modelled.** With the drum alone (Balance 7:00) and Drive at 7:00, a 110 Hz tone at
+the guitar's peak clips (a 3rd harmonic at −13 dB, the level 1.9 dB down) in both modes; with
+both rotors it doesn't: a ceiling after the Balance, nothing of the Drive's. And a measuring
+note: the takes' measured latencies jitter by a sample, so a take's Drive output can sit one
+sample off the played signal (`drive12.py` delays them one, for a causal low-pass).
 
 ## The follow-up's Drive
 
@@ -191,20 +331,27 @@ Against reamp3 (model − pedal, third octaves, both outputs):
 - **Mode II**: level within 0.1 dB, tone within ±2 dB from 80 Hz to 5 kHz (the first model:
   6–11 dB short from 800 Hz).
 - **Mode III**: level +1.3 dB, tone within ±3.1 dB up to 1.25 kHz, then 7–17 dB short at 3–5
-  kHz — its Drive (*Drive*).
+  kHz — its Drive (*Drive*). **With the Drive of 2026-11-21** (*Mode III's Drive*): level +0.7
+  to +1.5 dB, within ±0.8 dB from 2 to 5 kHz, ±2 at 6–8 kHz (was 7–18 short), −2 to −4 at 10 kHz
+  on chords (−10 on the chugs); the +2 to +2.6 dB at 200–315 Hz is the drum at Fast, below.
 - **Stereo**: the model's A↔B correlation 0.65–0.92 where the pedal's is 0.49–0.91: a little
   narrower.
 - Over 6 kHz the guitar takes are within 3–20 dB of the pedal's own hiss (some 90 dB under the
   music): no tone to compare; on noise (the first session) the model is within ±1 dB to 10 kHz.
 
 WAV pairs (pedal, model) for listening: `2026-11-07-reamp3/ab/` (git-ignored; `reamp_ab.py` makes
-them).
+them). For Mode III's Drive, pedal / before / after (`drive3_check.py listen`): the two Mode III
+takes there (rotors turning, Drive 7:00) and `2026-11-21-focused/ab/` (rotors parked, every
+Drive position and the lead). For Modes I and II's (`drive12.py listen`, `turning`):
+`2026-11-21-focused-m12/ab/` (parked, both modes, every Drive position and the lead) and
+`m1-slow-drive-0300-*` in the reamp's folder (rotors turning, Drive 3:00).
 
 ## Next
 
-- The by-ear A/B (`2026-11-07-reamp3/ab/`).
-- Drive: the clipper's harmonics and its low-level behaviour (*Drive*); Mode II's law; a
-  stopped-rotor Drive block, the toggle used toggle-first.
+- The by-ear A/B (`2026-11-07-reamp3/ab/`, `2026-11-21-focused/ab/`, `2026-11-21-focused-m12/ab/`):
+  the new Drive hasn't been heard in any mode.
+- Drive between 7:00 and 9:00 in Modes I and II (how it comes in from clean): one take at 8:00.
+- Mode III's bias driven hard for long, and the top octave (*Mode III's Drive*).
 - The drum's low-mids at Fast.
 - The horn: least squares leaves ~5 dB of its error to a per-angle model; its low-end leak
   (an 8th-order crossover, or the filters held at the crossover).
@@ -222,6 +369,9 @@ session's drum-alone takes: the pedal had been without its horn since, and nothi
 
 - **Drive in Mode III is too strong in the model on the drum:** at Drive 10:00 the pedal compresses
   loud noise by 1.3 / 3.2 / 4.8 / 3.8 dB at −18 / −12 / −6 / 0 dB; the model by about 3 / 7 / 11 / 17,
-  and matches only with Drive nearly off (7:30–8:00, which is how it was read). Open.
+  and matches only with Drive nearly off (7:30–8:00, which is how it was read). Closed 2026-11-21:
+  those four numbers are the pedal's at Drive **7:00** (1.6 / 3.1 / 5.1 / 3.9 on the parked session's
+  noise ladder; at 9:00 it is far more), so the ring's 10:00 most likely wasn't stored; and the new
+  Drive gives 1.4 / 3.7 / 4.8 / 3.3 there.
 - The drum's pattern repeats once a turn, as the study has it (the speed rings were first reported the
   other way round: the inner knob is Fast).

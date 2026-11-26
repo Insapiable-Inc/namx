@@ -50,6 +50,7 @@
 #include "PhaserProcessor.h"
 #include "ReverbProcessor.h"
 #include "RotaryProcessor.h"
+#include "Rt2Drive.h"
 #include "TransposeProcessor.h"
 #include "TremoloProcessor.h"
 #include "TunerProcessor.h"
@@ -287,7 +288,8 @@ static unique_ptr<PhaserProcessor> make_phaser_ph3(int type, bool stereo) {
 }
 
 // The rotary speaker (the RT-2): Mode I slow in stereo (both microphones) and fast in mono
-// (the Doppler at its widest), and Mode III with Drive at 12:00 (the clipper) in stereo.
+// (the Doppler at its widest), and Modes II and III with Drive at 12:00 in stereo (the Drive
+// with its low-pass after the curve, and round it).
 static unique_ptr<RotaryProcessor>
 make_rotary(bool fast, bool stereo, int type = RotaryProcessor::MODE_I, float drive = 0.0f) {
     auto fx = make_unique<RotaryProcessor>();
@@ -450,7 +452,9 @@ private slots:
     void effects_data();
     void effects();
     void mono_to_stereo_edge();
+    void shimmer_streaming();
     void tuner_detects_pitch();
+    void rotary_drive_leaves_clean_quietly();
 
 private:
     using Case = std::function<Signature()>;
@@ -527,6 +531,9 @@ void DspGoldenTest::initTestCase() {
     });
     both("rotary-fast", [] {
         return make_rotary(true, false);
+    });
+    both("rotary-m2-drive", [] {
+        return make_rotary(false, true, RotaryProcessor::MODE_II, 50.0f);
     });
     both("rotary-m3-drive", [] {
         return make_rotary(false, true, RotaryProcessor::MODE_III, 50.0f);
@@ -609,27 +616,125 @@ void DspGoldenTest::effects() {
     }
 }
 
-// The tuner's output is a passthrough; what matters is its pitch readout. Its
-// detector runs on a worker thread, so wait (bounded) for a steady A2.
-void DspGoldenTest::tuner_detects_pitch() {
-    TunerProcessor tuner;
-    tuner.set_sample_rate(SAMPLE_RATE);
-    tuner.set_enabled(true);
-    vector<float> block(256);
-    size_t frame = 0;
-    float pitch = 0.0f;
-    for (int attempt = 0; attempt < 200 && std::abs(pitch - 110.0f) > 0.2f; ++attempt) {
-        for (int b = 0; b < 20; ++b) {
-            for (float& sample : block) {
-                const double t = static_cast<double>(frame++) / SAMPLE_RATE;
-                sample = static_cast<float>(0.3 * std::sin(2.0 * std::numbers::pi * 110.0 * t));
+// The measured model runs its filters on a 48 kHz clock, including when a host block
+// ends inside a partition. Changing knob cells during a release must be repeatable
+// after reset at the same sample, regardless of the host's callback sizes.
+void DspGoldenTest::shimmer_streaming() {
+    auto fx = make_reverb_rv6(ReverbProcessor::Type::RV6_SHIMMER);
+    fx->set_enabled(true);
+    for (const int rate : {44100, 48000, 96000}) {
+        fx->set_sample_rate(rate);
+        const size_t frames = static_cast<size_t>(rate / 2) + 37;
+        const size_t change = frames / 3;
+        auto render = [&](bool irregular) {
+            std::array<vector<float>, 2> audio{vector<float>(frames), vector<float>(frames)};
+            for (size_t i = 0; i < 2000; ++i) {
+                audio[0][i] = input_left(i);
             }
-            tuner.process(block.data(), block.data(), block.size(), false);
+            fx->set_mix_pct(65);
+            fx->set_room_size_pct(35);
+            fx->set_damping_pct(64);
+            fx->process(audio[0].data(), audio[1].data(), 0, false);
+            fx->reset();
+            for (size_t i = 0, block = 0; i < frames; ++block) {
+                if (i == change) {
+                    fx->set_room_size_pct(81);
+                    fx->set_damping_pct(17);
+                }
+                const size_t n =
+                    std::min(irregular ? BLOCK_SIZES[block % std::size(BLOCK_SIZES)] : size_t{256},
+                             (i < change ? change : frames) - i);
+                fx->process(audio[0].data() + i, audio[1].data() + i, n, false);
+                i += n;
+            }
+            return audio;
+        };
+        const auto uniform = render(false);
+        QVERIFY(uniform == render(true));
+        QVERIFY(uniform[0] != uniform[1]);
+        for (const auto& side : uniform) {
+            QVERIFY(
+                std::any_of(side.begin() + static_cast<ptrdiff_t>(change), side.end(), [](float x) {
+                    return std::abs(x) > 0.00001f;
+                }));
         }
-        QTest::qWait(10);
-        pitch = tuner.get_last_pitch();
+        fx->set_mix_pct(0);
+        float left = .25f, right = -.125f;
+        fx->process(&left, &right, 0, true);
+        fx->reset();
+        fx->process(&left, &right, 1, true);
+        QCOMPARE(left, .25f);
+        QCOMPARE(right, -.125f);
+        fx->set_type(static_cast<int>(ReverbProcessor::Type::RV6_PLATE));
+        fx->process(&left, &right, 1, true);
+        fx->set_type(static_cast<int>(ReverbProcessor::Type::RV6_SHIMMER));
+        fx->set_mix_pct(100);
+        std::array<float, 4096> l{}, r{}, silence{};
+        fx->process(l.data(), r.data(), l.size(), false);
+        QVERIFY(l == silence && r == silence);
     }
-    QVERIFY2(std::abs(pitch - 110.0f) <= 0.2f, qPrintable(QString::number(pitch)));
+}
+
+// The tuner's output is a passthrough; what matters is its pitch readout. Its
+// detector runs on a worker thread, so wait (bounded) for a steady reading. A
+// 5-string bass's low B and E (below the old 50 Hz floor) and a guitar's A, each
+// with harmonics over the fundamental like a string, at 48 and 96 kHz.
+void DspGoldenTest::tuner_detects_pitch() {
+    struct Case
+    {
+        double rate;
+        double hz;
+    };
+    for (const Case c : {Case{SAMPLE_RATE, 30.868}, Case{SAMPLE_RATE, 41.203},
+                         Case{SAMPLE_RATE, 110.0}, Case{96000.0, 30.868}, Case{96000.0, 110.0}}) {
+        TunerProcessor tuner;
+        tuner.set_sample_rate(c.rate);
+        tuner.set_enabled(true);
+        vector<float> block(256);
+        size_t frame = 0;
+        float pitch = 0.0f;
+        const auto cents = [&] {
+            return pitch > 0.0f ? 1200.0 * std::log2(pitch / c.hz) : 1e9;
+        };
+        for (int attempt = 0; attempt < 200 && std::abs(cents()) > 1.0; ++attempt) {
+            for (int b = 0; b < 20; ++b) {
+                for (float& sample : block) {
+                    const double phase =
+                        2.0 * std::numbers::pi * c.hz * static_cast<double>(frame++) / c.rate;
+                    sample =
+                        static_cast<float>(0.15 * std::sin(phase) + 0.12 * std::sin(2 * phase) +
+                                           0.08 * std::sin(3 * phase));
+                }
+                tuner.process(block.data(), block.data(), block.size(), false);
+            }
+            QTest::qWait(10);
+            pitch = tuner.get_last_pitch();
+        }
+        QVERIFY2(std::abs(cents()) <= 1.0,
+                 qPrintable(QString("%1 Hz at %2: read %3").arg(c.hz).arg(c.rate).arg(pitch)));
+    }
+}
+
+// Modes I and II take the Rotary's Drive out of the path at 7:00. Turning the knob up from
+// there must not burst: the clean path once shared the Drive's oversampler, and the clean
+// signal held in it came out of the Drive's +30 dB at 0.1 (a peak of 10 on a 0.5 tone).
+void DspGoldenTest::rotary_drive_leaves_clean_quietly() {
+    for (const int mode : {0, 1}) {
+        rt2::Drive drive;
+        drive.prepare(SAMPLE_RATE);
+        float peak = 0.0f;
+        size_t frame = 0;
+        for (int block = 0; block < 40; ++block) {
+            drive.set(mode, block < 20 ? 0.0f : 0.1f);
+            for (int i = 0; i < 256; ++i) {
+                const double t = static_cast<double>(frame++) / SAMPLE_RATE;
+                const float x =
+                    static_cast<float>(0.5 * std::sin(2.0 * std::numbers::pi * 110.0 * t));
+                peak = std::max(peak, std::abs(drive.process(x)));
+            }
+        }
+        QVERIFY2(peak < 0.55f, qPrintable(QString("mode %1: peak %2").arg(mode).arg(peak)));
+    }
 }
 
 // Review item 19: after mono blocks (only the left channel's state advanced), the

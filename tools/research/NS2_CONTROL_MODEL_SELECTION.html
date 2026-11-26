@@ -74,7 +74,7 @@ Capped variant only: τ↑ ← min(τ↑, τmax).</pre>
 <p>Retain the previous provisional acceptance criteria: near-threshold trajectory RMS below .5 dB, late-window bias below .25 dB, history-gap error below .5 dB, prompt opening preserved, and no material regression on trusted note tails. These are engineering gates, not psychoacoustic thresholds. The tested candidates fail them, so sample-rate portability, single-precision optimization, CPU tuning and production implementation are not justified yet.</p>
 
 <h2>7. Reproduction and saved artifacts</h2>
-<pre>cd /home/silvercobraa/Git/namx
+<pre>cd <repo>
 export OPENBLAS_NUM_THREADS=1
 export MPLCONFIGDIR=tools/research/.mpl-cache
 python tools/research/fit_ns2_control_candidates.py --starts 2

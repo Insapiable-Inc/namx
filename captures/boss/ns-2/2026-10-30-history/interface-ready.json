@@ -1,6 +1,6 @@
 {
   "verified_at_utc": "2026-10-30T19:06:51.113996+00:00",
-  "card": "alsa_card.usb-Focusrite_Scarlett_8i6_USB_F8FXD3B190BDA0-00",
+  "card": "alsa_card.usb-Focusrite_Scarlett_8i6_USB_SERIAL-00",
   "profile": "pro-audio",
   "rate": 48000,
   "blocksize": 128,
@@ -56,7 +56,7 @@
   },
   "pipewire_nodes": [
     {
-      "name": "alsa_output.usb-Focusrite_Scarlett_8i6_USB_F8FXD3B190BDA0-00.pro-output-0",
+      "name": "alsa_output.usb-Focusrite_Scarlett_8i6_USB_SERIAL-00.pro-output-0",
       "mute": false,
       "volume": {
         "aux0": {
@@ -94,7 +94,7 @@
       "kind": "sinks"
     },
     {
-      "name": "alsa_output.usb-Focusrite_Scarlett_8i6_USB_F8FXD3B190BDA0-00.pro-output-0.monitor",
+      "name": "alsa_output.usb-Focusrite_Scarlett_8i6_USB_SERIAL-00.pro-output-0.monitor",
       "mute": false,
       "volume": {
         "aux0": {
@@ -132,7 +132,7 @@
       "kind": "sources"
     },
     {
-      "name": "alsa_input.usb-Focusrite_Scarlett_8i6_USB_F8FXD3B190BDA0-00.pro-input-0",
+      "name": "alsa_input.usb-Focusrite_Scarlett_8i6_USB_SERIAL-00.pro-input-0",
       "mute": false,
       "volume": {
         "aux0": {

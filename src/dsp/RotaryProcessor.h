@@ -59,6 +59,11 @@ public:
     void set_level_pct(float pct) {
         level_pct.store(pct);
     }
+    // The Drive runs oversampled: its filters' delay.
+    double latency_ms() const override {
+        const double rate = rate_for_any_thread.load(std::memory_order_relaxed);
+        return enabled.load() && rate > 0.0 ? rt2::Engine::latency_samples() / rate * 1000.0 : 0.0;
+    }
 
 protected:
     void on_sample_rate_changed(double sr) override;

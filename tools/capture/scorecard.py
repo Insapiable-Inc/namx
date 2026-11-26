@@ -72,7 +72,10 @@ def load(session, name):
     lat = meta["latency_samples"]
     n = min(len(played), len(recorded) - lat) - 16
     pedal = recorded[lat:lat + n, 0].copy()
-    meta["slips"] = slips(recorded[lat:lat + n + 16, 1], played[:n + 16], meta["signal_start"])
+    loop = recorded[lat:lat + n + 16, 1]
+    # A loopback that never arrived (its cable out: 2026-11-21, the AW-3's check session) has no
+    # slips to show; read anyway, its noise gives a few samples either way at random.
+    meta["slips"] = slips(loop, played[:n + 16], meta["signal_start"]) if np.abs(loop).max() > 1e-3 else []
     for i, step in meta["slips"]:
         pedal[i:] = recorded[lat + i + step:lat + n + step, 0]
     return meta, played[:n], pedal, recorded[:meta["marker_start"], 0]
