@@ -1189,17 +1189,19 @@ void MainWindow::setup_ui() {
         knob_comp_release->set_scroll_step(10.0);
         knob_comp_makeup->set_scroll_step(0.5);
 
-        QWidget* col = make_effect_row("Compressor", sw_comp_enable,
-                                       {knob_comp_makeup, knob_comp_thresh, knob_comp_release});
-        gr_comp = new GainReductionMeter(20.0f, Theme::accent("comp"));
-        place_across_switch_columns(col, gr_comp);
         knob_comp_cs3_tone =
             late_knob("compressor", "cs3Tone", new KnobWidget("Tone", 0.0, 100.0, 50.0, "%"),
                       [this](double v) {
                           engine->get_comp().set_tone_pct(static_cast<float>(v));
                       });
         knob_comp_cs3_tone->set_scroll_step(1.0);
-        append_to_row(col, knob_comp_cs3_tone);
+
+        // Level, Tone, Attack (= Release), Sustain (= Threshold): the user, 2026-11-26
+        QWidget* col = make_effect_row(
+            "Compressor", sw_comp_enable,
+            {knob_comp_makeup, knob_comp_cs3_tone, knob_comp_release, knob_comp_thresh});
+        gr_comp = new GainReductionMeter(20.0f, Theme::accent("comp"));
+        place_across_switch_columns(col, gr_comp);
         Theme::tag_card(col, "comp");
 
         fx_cols[&engine->get_comp()] = col;
@@ -1256,10 +1258,11 @@ void MainWindow::setup_ui() {
             "high and playing pulls it down to ~400 Hz · Sharp: Up with a taller, narrower peak");
         connect(knob_wah_type, &KnobWidget::value_changed, this,
                 &MainWindow::update_inactive_controls); // Down's knobs read differently
-        QWidget* col = make_effect_row("Wah", sw_wah_enable, {knob_wah_mix, knob_wah_sens, pos});
+        // Mix, Decay, Manual, Sensitivity, Type: the user, 2026-11-26
+        QWidget* col =
+            make_effect_row("Wah", sw_wah_enable,
+                            {knob_wah_mix, knob_wah_aw3_decay, pos, knob_wah_sens, knob_wah_type});
         sw_wah_reverse = make_reverse_switch(col, "Manual");
-        append_to_row(col, knob_wah_aw3_decay);
-        append_to_row(col, knob_wah_type);
         Theme::tag_card(col, "wah");
 
         fx_cols[&engine->get_wah()] = col;
