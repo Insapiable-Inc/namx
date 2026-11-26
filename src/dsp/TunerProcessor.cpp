@@ -89,38 +89,55 @@ void TunerProcessor::process_block_dual(float* l, float* r, size_t nframes) {
 }
 
 float TunerProcessor::detect_pitch() {
+    // The lowest pitch read is LOWEST_HZ: a 5-string bass's low B is 30.87 Hz
+    // (drop A 27.5). The window spans at least one period of it, and the
+    // snapshot is decimated to ~44.1/48 kHz first at higher rates, so the
+    // work (and BUF_SIZE) doesn't grow with the sample rate.
+    constexpr float LOWEST_HZ = 25.0f;
+    constexpr float HIGHEST_HZ = 1400.0f;
+
+    const float current_fs = fs.load();
+    const size_t decimation =
+        std::max<size_t>(1, static_cast<size_t>(current_fs / 44100.0f + 0.01f));
+    const float detect_fs = current_fs / static_cast<float>(decimation);
+    const size_t min_lag = std::max<size_t>(2, static_cast<size_t>(detect_fs / HIGHEST_HZ));
+    const size_t max_lag = static_cast<size_t>(detect_fs / LOWEST_HZ);
+    const size_t win_len = std::max<size_t>(1024, max_lag);
+    const size_t needed = win_len + max_lag + 2; // decimated samples
+    if (max_lag <= min_lag || needed * decimation > BUF_SIZE) {
+        return 0.0f;
+    }
+
     {
         std::lock_guard<std::mutex> lock(buf_mutex);
         if (!buffer_ready) {
             return 0.0f;
         }
-
-        for (size_t i = 0; i < BUF_SIZE; ++i) {
-            snap_buf[i] = ring_buf[(write_pos + i) % BUF_SIZE];
+        // The most recent needed × decimation samples, each group of
+        // `decimation` averaged (a boxcar: plenty of anti-aliasing for a tuner).
+        size_t pos = (write_pos + BUF_SIZE - needed * decimation) % BUF_SIZE;
+        for (size_t i = 0; i < needed; ++i) {
+            float sum = 0.0f;
+            for (size_t k = 0; k < decimation; ++k) {
+                sum += ring_buf[pos];
+                pos = (pos + 1) % BUF_SIZE;
+            }
+            snap_buf[i] = sum / static_cast<float>(decimation);
         }
     }
 
     double rms_sum = 0.0;
-    for (const float sample : snap_buf) {
-        rms_sum += sample * sample;
+    for (size_t i = 0; i < needed; ++i) {
+        rms_sum += snap_buf[i] * snap_buf[i];
     }
-    if (std::sqrt(rms_sum / static_cast<double>(BUF_SIZE)) < 5e-4) {
-        return 0.0f;
-    }
-
-    const float current_fs = fs.load();
-    const size_t win_len = std::min<size_t>(BUF_SIZE, 1024);
-    const size_t min_lag =
-        std::max<size_t>(2, static_cast<size_t>(current_fs / 1400.0f)); // ~1400 Hz ceiling
-    const size_t max_lag =
-        std::min(static_cast<size_t>(current_fs / 50.0f), BUF_SIZE - win_len - 1); // ~50 Hz floor
-    if (max_lag <= min_lag) {
+    if (std::sqrt(rms_sum / static_cast<double>(needed)) < 5e-4) {
         return 0.0f;
     }
 
     // NSDF (McLeod Pitch Method): n(τ) = 2·r(τ) / (m0 + m(τ)) over a fixed
-    // 1024-sample window, evaluated for every lag from 1 so the first
-    // positive lobe (around τ = 0) can be skipped explicitly below.
+    // window, evaluated for every lag from 1 so the first positive lobe
+    // (around τ = 0) can be skipped explicitly below. m(τ) is kept as a
+    // running sum (one sample leaves the window, one enters).
     double r0 = 0.0;
     for (size_t i = 0; i < win_len; ++i) {
         r0 += snap_buf[i] * snap_buf[i];
@@ -128,13 +145,16 @@ float TunerProcessor::detect_pitch() {
 
     nsdf.assign(max_lag + 2, 0.0f);
     nsdf[0] = 1.0f;
+    double mk = r0;
     for (size_t lag = 1; lag <= max_lag + 1; ++lag) {
-        double r = 0.0, mk = 0.0;
+        const double leaving = snap_buf[lag - 1];
+        const double entering = snap_buf[lag - 1 + win_len];
+        mk += entering * entering - leaving * leaving;
+        double r = 0.0;
         for (size_t i = 0; i < win_len; ++i) {
             r += snap_buf[i] * snap_buf[i + lag];
-            mk += snap_buf[i + lag] * snap_buf[i + lag];
         }
-        const double denom = r0 + mk;
+        const double denom = r0 + std::max(0.0, mk);
         nsdf[lag] = (denom > 1e-12) ? static_cast<float>(2.0 * r / denom) : 0.0f;
     }
 
@@ -211,11 +231,11 @@ float TunerProcessor::detect_pitch() {
         const float denom = 2.0f * (2.0f * y1 - y0 - y2);
         if (std::abs(denom) > 1e-6f) {
             const float delta = std::max(-1.0f, std::min(1.0f, (y2 - y0) / denom));
-            return current_fs / (static_cast<float>(pick_lag) + delta);
+            return detect_fs / (static_cast<float>(pick_lag) + delta);
         }
     }
 
-    return current_fs / static_cast<float>(pick_lag);
+    return detect_fs / static_cast<float>(pick_lag);
 }
 
 int TunerProcessor::freq_to_midi(float freq, float ref_hz) {

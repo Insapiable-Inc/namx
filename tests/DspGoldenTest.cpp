@@ -674,26 +674,43 @@ void DspGoldenTest::shimmer_streaming() {
 }
 
 // The tuner's output is a passthrough; what matters is its pitch readout. Its
-// detector runs on a worker thread, so wait (bounded) for a steady A2.
+// detector runs on a worker thread, so wait (bounded) for a steady reading. A
+// 5-string bass's low B and E (below the old 50 Hz floor) and a guitar's A, each
+// with harmonics over the fundamental like a string, at 48 and 96 kHz.
 void DspGoldenTest::tuner_detects_pitch() {
-    TunerProcessor tuner;
-    tuner.set_sample_rate(SAMPLE_RATE);
-    tuner.set_enabled(true);
-    vector<float> block(256);
-    size_t frame = 0;
-    float pitch = 0.0f;
-    for (int attempt = 0; attempt < 200 && std::abs(pitch - 110.0f) > 0.2f; ++attempt) {
-        for (int b = 0; b < 20; ++b) {
-            for (float& sample : block) {
-                const double t = static_cast<double>(frame++) / SAMPLE_RATE;
-                sample = static_cast<float>(0.3 * std::sin(2.0 * std::numbers::pi * 110.0 * t));
+    struct Case
+    {
+        double rate;
+        double hz;
+    };
+    for (const Case c : {Case{SAMPLE_RATE, 30.868}, Case{SAMPLE_RATE, 41.203},
+                         Case{SAMPLE_RATE, 110.0}, Case{96000.0, 30.868}, Case{96000.0, 110.0}}) {
+        TunerProcessor tuner;
+        tuner.set_sample_rate(c.rate);
+        tuner.set_enabled(true);
+        vector<float> block(256);
+        size_t frame = 0;
+        float pitch = 0.0f;
+        const auto cents = [&] {
+            return pitch > 0.0f ? 1200.0 * std::log2(pitch / c.hz) : 1e9;
+        };
+        for (int attempt = 0; attempt < 200 && std::abs(cents()) > 1.0; ++attempt) {
+            for (int b = 0; b < 20; ++b) {
+                for (float& sample : block) {
+                    const double phase =
+                        2.0 * std::numbers::pi * c.hz * static_cast<double>(frame++) / c.rate;
+                    sample =
+                        static_cast<float>(0.15 * std::sin(phase) + 0.12 * std::sin(2 * phase) +
+                                           0.08 * std::sin(3 * phase));
+                }
+                tuner.process(block.data(), block.data(), block.size(), false);
             }
-            tuner.process(block.data(), block.data(), block.size(), false);
+            QTest::qWait(10);
+            pitch = tuner.get_last_pitch();
         }
-        QTest::qWait(10);
-        pitch = tuner.get_last_pitch();
+        QVERIFY2(std::abs(cents()) <= 1.0,
+                 qPrintable(QString("%1 Hz at %2: read %3").arg(c.hz).arg(c.rate).arg(pitch)));
     }
-    QVERIFY2(std::abs(pitch - 110.0f) <= 0.2f, qPrintable(QString::number(pitch)));
 }
 
 // Review item 19: after mono blocks (only the left channel's state advanced), the
