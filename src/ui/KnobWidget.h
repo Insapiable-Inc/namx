@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -139,9 +140,22 @@ public:
         scroll_step = step;
     }
 
+    // The value a typed readout stands for (Set Value…): "800 Hz", "1.5 kHz", "2 s", "-3",
+    // "Off", "30 L", "Plate". Read the way the knob shows its value — the unit as shown, and
+    // a bare number takes the unit the knob shows now ("1.5" on a knob at "3.2 kHz" is
+    // 1.5 kHz). A number past the knob's range gives the nearest end. nullopt when the text
+    // names nothing the knob can show (a wrong unit, a word it never shows, no number).
+    std::optional<double> value_for_text(const QString& typed) const;
+    // The readouts a stepped knob shows, one per position, in order (empty for a continuous
+    // knob or one with too many positions to list): Set Value… offers these as a list.
+    QStringList position_texts() const;
+
 public slots:
     void set_value(double v);
     void reset_to_default();
+    // Opens Set Value… (the right-click menu's first entry): type the value, or pick it from
+    // the list on a stepped knob.
+    void edit_value();
 
 signals:
     void value_changed(double new_value);
@@ -174,7 +188,12 @@ private:
     static constexpr int MAX_DRAWN_POSITIONS = 32;
     static constexpr int STEPS = 100000; // fine enough that log-taper round trips stay exact at 0.1
 
+    static constexpr int MAX_LISTED_POSITIONS = 64; // Set Value… lists a stepped knob's positions
+
     double dial_to_value(int d) const;
+    // Where the dial reads `typed` best among the readouts it shows (value_for_text, for a
+    // knob with a formatter).
+    std::optional<double> value_for_formatted_text(const QString& typed) const;
     int value_to_dial(double v) const;
     QString text_for(double v) const;
     void update_label();

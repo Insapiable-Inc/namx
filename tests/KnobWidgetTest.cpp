@@ -1,0 +1,135 @@
+// Headless test of Set Value…'s reading (KnobWidget::value_for_text): a typed readout back to
+// the knob's value — plain knobs (the number in the knob's unit, another scale of it, a wrong
+// unit, past the range), formatted ones (Hz / kHz with "Off" at an end, a pan's sides, a
+// readout falling as the value rises, a bare number in the unit shown) and a stepped knob's
+// positions. Fixed inputs only.
+
+#include "KnobWidget.h"
+
+#include <cmath>
+#include <cstdio>
+#include <optional>
+
+#include <QApplication>
+
+namespace namx
+{
+
+static int failures = 0;
+
+static void check(bool ok, const char* what) {
+    std::printf("  %s %s\n", ok ? "ok  " : "FAIL", what);
+    if (!ok) {
+        ++failures;
+    }
+}
+
+static bool near(std::optional<double> v, double expected, double tolerance) {
+    return v && std::abs(*v - expected) <= tolerance;
+}
+
+// The rack's frequency readout (MainWindow's format_hz): "Off" at or below off_at.
+static QString hz(double v, double off_at) {
+    if (v <= off_at) {
+        return QString("Off");
+    }
+    return v < 1000.0 ? QString("%1 Hz").arg(qRound(v))
+                      : QString("%1 kHz").arg(v / 1000.0, 0, 'f', v < 10000.0 ? 1 : 0);
+}
+
+int run(int argc, char** argv) {
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+    QApplication app(argc, argv);
+
+    std::printf("plain knob, dB\n");
+    {
+        KnobWidget k("Level", -20.0, 20.0, 0.0, "dB");
+        check(near(k.value_for_text("3"), 3.0, 1e-9), "a bare number");
+        check(near(k.value_for_text("-6 dB"), -6.0, 1e-9), "with its unit");
+        check(near(k.value_for_text("−6dB"), -6.0, 1e-9), "typographic minus, no space");
+        check(near(k.value_for_text("2,5"), 2.5, 1e-9), "decimal comma");
+        check(near(k.value_for_text("50"), 20.0, 1e-9), "past the range: the end");
+        check(!k.value_for_text("3 Hz"), "a wrong unit is refused");
+        check(!k.value_for_text("loud"), "no number is refused");
+        check(!k.value_for_text("  "), "empty is refused");
+    }
+
+    std::printf("plain knob, ms\n");
+    {
+        KnobWidget k("Time", 1.0, 2000.0, 250.0, "ms");
+        check(near(k.value_for_text("1.2 s"), 1200.0, 1e-9), "seconds on a knob in ms");
+        check(near(k.value_for_text("300"), 300.0, 1e-9), "a bare number is ms");
+    }
+
+    std::printf("formatted knob, Hz / kHz / Off\n");
+    {
+        KnobWidget k("Low Cut", 20.0, 20000.0, 20.0, "Hz");
+        k.set_log_taper(true);
+        k.set_value_formatter([](double v) {
+            return hz(v, 20.5);
+        });
+        const auto shows = [&](const QString& typed, const QString& expected) {
+            const std::optional<double> v = k.value_for_text(typed);
+            return v && hz(*v, 20.5) == expected;
+        };
+        check(shows("800 Hz", "800 Hz"), "800 Hz");
+        check(near(k.value_for_text("800 Hz"), 800.0, 0.5), "800 Hz is within its rounding");
+        check(shows("1.5 kHz", "1.5 kHz"), "1.5 kHz");
+        check(shows("1500 hz", "1.5 kHz"), "1500 Hz reads as 1.5 kHz");
+        check(shows("off", "Off"), "Off, any case");
+        check(near(k.value_for_text("Off"), 20.0, 1e-6), "Off is the end of the range");
+        check(shows("50 kHz", "20 kHz"), "past the range: the end");
+        k.set_value(3200.0);
+        check(shows("1.5", "1.5 kHz"), "a bare number at a kHz readout is kHz");
+        k.set_value(229.0);
+        check(shows("5000", "5.0 kHz"), "a bare number at an Hz readout is Hz");
+        check(!k.value_for_text("5 ms"), "a wrong unit is refused");
+    }
+
+    std::printf("formatted knob, a pan's sides\n");
+    {
+        KnobWidget k("Pan", -100.0, 100.0, 0.0, "%");
+        k.set_value_formatter([](double v) {
+            const int p = static_cast<int>(std::lround(v));
+            return p == 0 ? QString("Center")
+                          : QString("%1 %2").arg(std::abs(p)).arg(p < 0 ? "L" : "R");
+        });
+        check(near(k.value_for_text("30 L"), -30.0, 0.5), "30 L");
+        check(near(k.value_for_text("30 r"), 30.0, 0.5), "30 R");
+        check(near(k.value_for_text("center"), 0.0, 0.5), "Center");
+    }
+
+    std::printf("formatted knob, readout falling as the value rises\n");
+    {
+        KnobWidget k("Decay", 0.0, 100.0, 50.0, "%");
+        k.set_value_formatter([](double v) {
+            return QString("%1 ms").arg(1000.0 - 9.0 * v, 0, 'f', 0);
+        });
+        check(near(k.value_for_text("550 ms"), 50.0, 0.06), "550 ms");
+        check(near(k.value_for_text("0.1 s"), 100.0, 0.06), "seconds, the far end");
+    }
+
+    std::printf("stepped knob\n");
+    {
+        KnobWidget k("Type", 0.0, 2.0, 0.0);
+        k.set_snap(1.0);
+        k.set_value_formatter([](double v) {
+            const char* names[] = {"Up", "Down", "Sharp"};
+            return QString(names[std::lround(v)]);
+        });
+        check(k.position_texts() == QStringList({"Up", "Down", "Sharp"}), "its positions listed");
+        check(near(k.value_for_text("sharp"), 2.0, 1e-9), "a position by name");
+        check(!k.value_for_text("Wide"), "an unknown name is refused");
+        KnobWidget plain("Gain", -60.0, 12.0, 0.0, "dB");
+        check(plain.position_texts().isEmpty(), "a continuous knob lists none");
+    }
+
+    std::printf(failures == 0 ? "\nAll passed\n" : "\n%d FAILED\n", failures);
+    return failures == 0 ? 0 : 1;
+}
+
+} // namespace namx
+
+int main(int argc, char** argv) {
+    return namx::run(argc, argv);
+}
