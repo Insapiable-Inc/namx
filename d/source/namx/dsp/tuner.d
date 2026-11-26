@@ -37,7 +37,8 @@ struct Tuner
 
     private float[snapshotSamples] ring = 0;
     private float[snapshotSamples] snapshot = 0;
-    private float[snapshotSamples] nsdf = 0;
+    private float[scratchSamples] decimated = 0;
+    private float[scratchSamples] nsdf = 0;
     private size_t position = 0;
     private shared Mailbox mailbox = Mailbox.empty;
     private shared float lastPitch = 0;
@@ -101,18 +102,30 @@ struct Tuner
         scope (exit) {
             atomicStore(mailbox, Mailbox.empty);
         }
-        atomicStore(lastPitch, detect(snapshot[], snapshotRate, nsdf[]));
+        atomicStore(lastPitch, detect(snapshot[], snapshotRate, decimated[], nsdf[]));
         return true;
     }
 }
 
-/// The snapshot, and the window the lags are compared over.
-private enum snapshotSamples = 4096;
-private enum windowSamples = 1024;
-
-/// The notes looked for.
-private enum lowestHz = 50.0f;
+/// The notes looked for: from a 5-string bass's low B (30.87 Hz; drop A, 27.5, included) up.
+/// Until 2026-11-26 the floor was 50 Hz, and the bass's B and E showed no note (the C++'s
+/// TunerProcessor had the same and was fixed the same day).
+private enum lowestHz = 25.0f;
 private enum highestHz = 1400.0f; /// ditto
+
+/// Above about 44.1/48 kHz the snapshot is averaged down to it first (in groups of
+/// `decimation` samples: plenty of anti-aliasing for a tuner), so the work doesn't grow with
+/// the rate.
+private enum detectionRateHz = 44_100.0f;
+
+/// The window the lags are compared over: at least one period of the lowest note.
+private enum shortestWindow = 1024;
+
+/// The snapshot: the window plus the longest lag at any rate the engine takes (at 384 kHz,
+/// decimated by 8, 30 736 samples). The scratch: the same after decimation, at its largest
+/// just under 88.2 kHz, where there is none yet (about 7 020).
+private enum snapshotSamples = 32_768;
+private enum scratchSamples = 8192;
 
 /// Under this RMS the snapshot is silence.
 private enum silenceRms = 5e-4;
@@ -123,24 +136,42 @@ private enum minimumCorrelation = 0.4f;
 private enum keyPeakRatio = 0.8f; /// ditto
 private enum maximumLobes = 64;
 
-/// The pitch of `samples` (snapshotSamples long) at `sampleRate`, in Hz; 0 if none. `nsdf` is
-/// scratch of the same length.
-float detect(const(float)[] samples, float sampleRate, float[] nsdf) @safe nothrow @nogc
-in (samples.length == snapshotSamples && nsdf.length >= snapshotSamples) {
+/// The pitch of `samples` (snapshotSamples long, oldest first) at `sampleRate`, in Hz; 0 if
+/// none. `decimated` and `nsdf` are scratch, scratchSamples long.
+float detect(const(float)[] samples, float sampleRate, float[] decimated, float[] nsdf)
+    @safe nothrow @nogc
+in (samples.length == snapshotSamples && decimated.length >= scratchSamples
+    && nsdf.length >= scratchSamples) {
+    const decimation = max(size_t(1), cast(size_t)(sampleRate / detectionRateHz + 0.01f));
+    const rate = sampleRate / decimation;
+    const shortestLag = max(size_t(2), cast(size_t)(rate / highestHz));
+    const longestLag = cast(size_t)(rate / lowestHz);
+    const window = max(size_t(shortestWindow), longestLag);
+    const needed = window + longestLag + 2;
+    if (longestLag <= shortestLag || needed * decimation > samples.length
+        || needed > decimated.length) {
+        return 0;
+    }
+
+    // The most recent `needed` groups, each averaged.
+    const start = samples.length - needed * decimation;
+    foreach (i; 0 .. needed) {
+        float sum = 0;
+        foreach (k; 0 .. decimation) {
+            sum += samples[start + i * decimation + k];
+        }
+        decimated[i] = sum / decimation;
+    }
+    const recent = decimated[0 .. needed];
+
     double energy = 0;
-    foreach (sample; samples) {
+    foreach (sample; recent) {
         energy += sample * sample;
     }
-    if (sqrt(energy / samples.length) < silenceRms) {
+    if (sqrt(energy / recent.length) < silenceRms) {
         return 0;
     }
-    const shortestLag = max(size_t(2), cast(size_t)(sampleRate / highestHz));
-    const longestLag =
-        min(cast(size_t)(sampleRate / lowestHz), samples.length - windowSamples - 1);
-    if (longestLag <= shortestLag) {
-        return 0;
-    }
-    normalizedDifference(samples, nsdf[0 .. longestLag + 2]);
+    normalizedDifference(recent, window, nsdf[0 .. longestLag + 2]);
     const lag = keyLag(nsdf, shortestLag, longestLag);
     if (lag == 0) {
         return 0;
@@ -150,25 +181,30 @@ in (samples.length == snapshotSamples && nsdf.length >= snapshotSamples) {
     const after = nsdf[lag + 1];
     const curvature = 2 * (2 * nsdf[lag] - before - after);
     const offset = abs(curvature) > 1e-6f ? clamp((after - before) / curvature, -1.0f, 1.0f) : 0;
-    return sampleRate / (cast(float) lag + offset);
+    return rate / (cast(float) lag + offset);
 }
 
-/// McLeod's normalized square difference of the window against itself at each lag of `nsdf`
-/// (1 at lag 0, near 1 at the period).
-private void normalizedDifference(const(float)[] samples, float[] nsdf) @safe nothrow @nogc {
+/// McLeod's normalized square difference of the first `window` samples against themselves at
+/// each lag of `nsdf` (1 at lag 0, near 1 at the period). The lagged window's energy is a
+/// running sum: one sample leaves it, one enters.
+private void normalizedDifference(const(float)[] samples, size_t window, float[] nsdf)
+    @safe nothrow @nogc
+in (samples.length >= window + nsdf.length - 1) {
     double windowEnergy = 0;
-    foreach (sample; samples[0 .. windowSamples]) {
+    foreach (sample; samples[0 .. window]) {
         windowEnergy += sample * sample;
     }
     nsdf[0] = 1;
+    double laggedEnergy = windowEnergy;
     foreach (lag; 1 .. nsdf.length) {
+        const double leaving = samples[lag - 1];
+        const double entering = samples[lag - 1 + window];
+        laggedEnergy += entering * entering - leaving * leaving;
         double correlation = 0;
-        double laggedEnergy = 0;
-        foreach (i; 0 .. windowSamples) {
+        foreach (i; 0 .. window) {
             correlation += samples[i] * samples[i + lag];
-            laggedEnergy += samples[i + lag] * samples[i + lag];
         }
-        const energy = windowEnergy + laggedEnergy;
+        const energy = windowEnergy + max(0.0, laggedEnergy);
         nsdf[lag] = energy > 1e-12 ? cast(float)(2 * correlation / energy) : 0;
     }
 }
@@ -221,13 +257,24 @@ private size_t keyLag(const(float)[] nsdf, size_t shortestLag, size_t longestLag
 }
 
 @safe unittest {
-    import std.math : PI, sin;
-    float[snapshotSamples] samples;
-    float[snapshotSamples] scratch;
-    foreach (i, ref x; samples) {
-        x = cast(float) sin(2 * PI * 110 * i / 48_000);
+    // A 5-string bass's low B and E (under the old 50 Hz floor) and a guitar's A, each with
+    // harmonics over the fundamental like a string, at 48 and 96 kHz: within a cent. Silence:
+    // none.
+    import std.math : PI, log2, sin;
+    static float[snapshotSamples] samples;
+    static float[scratchSamples] decimated;
+    static float[scratchSamples] scratch;
+    static immutable float[2][5] cases = [
+        [48_000, 30.868], [48_000, 41.203], [48_000, 110], [96_000, 30.868], [96_000, 110],
+    ];
+    foreach (c; cases) {
+        foreach (i, ref x; samples) {
+            const phase = 2 * PI * c[1] * i / c[0];
+            x = cast(float)(0.15 * sin(phase) + 0.12 * sin(2 * phase) + 0.08 * sin(3 * phase));
+        }
+        const found = detect(samples[], c[0], decimated[], scratch[]);
+        assert(found > 0 && abs(1200 * log2(found / c[1])) < 1);
     }
-    assert(abs(detect(samples[], 48_000, scratch[]) - 110) < 0.1);
     samples[] = 0;
-    assert(detect(samples[], 48_000, scratch[]) == 0);
+    assert(detect(samples[], 48_000, decimated[], scratch[]) == 0);
 }

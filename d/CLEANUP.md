@@ -115,7 +115,9 @@ bit for bit, both builds), and the Reverb joined `behind` — the C++ RV-6 was r
 resource, so the reference can't build it (PORTING.txt, "Behind the C++"). The parity run
 is 42 cases, every one exact: the count below is **84** and nothing is inexact, so the md5
 is the empty list's. The Flanger's and the Drive's C++ changes (a Wet knob at its 100 %
-default; the oversampler moved into Oversampler4x.h) left their cases exact.
+default; the oversampler moved into Oversampler4x.h) left their cases exact. The Tuner's fix of
+the same day came across too (`tuner.d`: down to 25 Hz for a 5-string bass's low B, the window
+at least a period, decimated above ~44.1 kHz; the ring sized for 384 kHz).
 
 Checking that a refactor moved nothing: `NAMX_D_BUILD=$PWD/build-d bash d/tests/test-dsp.sh
 > build-d/dsp.log 2>&1`, then `grep -cE " 0 \(tolerance 0\)" build-d/dsp.log` must stay 84
