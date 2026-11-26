@@ -117,11 +117,42 @@ with its Drive), Reverb (RV-6). **Not heard yet:** the Compressor (CS-3).
 - [ ] The Compressor heard.
 - [ ] `BUGS.md` 01–03, 05–07, 10–12 (functional, not data loss): decide which go in.
 - [ ] The CPU numbers in `BUILD.md` (High CPU usage) re-run with the new effects.
+- [ ] **Set Value… on every knob** (user, 2026-11-26, high priority): a "Set Value…" entry in
+      the knob's right-click menu (today: Reset to Default, then MIDI Learn) to type an
+      exact value. To settle when it's built:
+  - **The unit typed is the unit shown.** 33 knobs have a readout formatter, and some
+        store something other than what they show (the Wah's Manual is stored 0–100 % and
+        shown in Hz, its Decay in ms; tempo-synced knobs show note values; "Off" at a cut's
+        end). Each needs the inverse of its readout, or the field takes the stored value —
+        the first is what the user will expect.
+  - **Discrete knobs** (Type, Mode, a synced note value): a list to pick from instead of a
+        number field — or no entry.
+  - **Out of range:** clamped to the knob's ends, not rejected.
+  - **The field:** a small inline editor over the knob or a dialog; the desktop's own spin
+        box (`NumberField`) with the unit suffix, Enter applies, Escape cancels. It goes
+        through `KnobWidget::set_value`, so presets, the session and MIDI stay in step.
 
 **After the release** (asked about, set aside): the knobs that still hold a pedal knob's
-travel (Wah, Rotary, Reverb) as plain curves in real units; the Equalizer's layout (the
-user: too many rows); a Level on the Tremolo; a foot-wah switch for a MIDI expression
-pedal. Tried and dropped: a clip LED per effect (branch `ui/clip-led`, 2026-11-22).
+travel (Wah, Rotary, Reverb) as plain curves in real units; a Level on the Tremolo; a foot-wah switch for a MIDI expression
+pedal; a new kind of control for the Equalizer's bands (vertical sliders?, user
+2026-11-25: the card is two knob rows for now, the Freq knobs commented out). Tried and
+dropped: a clip LED per effect (branch `ui/clip-led`, 2026-11-22).
+
+**Backlog — translation, Spanish first** (user, 2026-11-26): the app in other languages,
+Spanish the first. Where it stands: every user-facing string is a plain English literal
+(no `tr()` anywhere in `src/ui/`), so this is a pass over the whole UI before any
+translating. The usual Qt route: wrap the strings in `tr()`, extract with `lupdate` into
+`.ts` files, translate (Qt Linguist), ship `.qm` files in `resources/`, load a
+`QTranslator` in `main.cpp` (the system's language by default, a choice in Settings).
+To keep in mind:
+- Data never translated: preset/settings keys, effect IDs, `.nammidi` target IDs (MIDI
+  maps by key already, not by the shown name).
+- The pedals' own names stay (GE-7, DD-8, "Sens" in a tooltip quoting the panel); units
+  and their formatting (`1.5 kHz` vs `1,5 kHz`) follow the locale or not — decide.
+- Longer words: Spanish runs ~20–30 % longer, and the knob column width is measured from
+  the real text (`fit_to_font`), so six knobs per row has to be checked again.
+- The tooltips are long and many; the manual (`BUILD.md`) and the AppStream file too, if
+  they are in scope.
 
 ## Phase 0 — Repo hygiene
 
