@@ -1310,16 +1310,15 @@ void MainWindow::setup_ui() {
     // EQ: the Boss GE-7 (Ge7Eq.h), then the Low and High Cut
     {
         using namespace NAMConstants;
-        // A band's gain knob is named by where the band sits now, following its frequency
-        // knob (the pedal's own frequencies by default: 91, 196, 370, 729 Hz, 1.5, 3.3 and
-        // 6.4 kHz, where its panel says 100 … 6.4k); the last is a shelf. For MIDI it is
-        // "Band 1" … "Band 7".
-        QList<KnobWidget*> gains, freqs;
+        // A band's gain knob is named by where the band sits: the pedal's own frequencies (91,
+        // 196, 370, 729 Hz, 1.5, 3.3 and 6.4 kHz, where its panel says 100 … 6.4k); the last is
+        // a shelf. For MIDI it is "Band 1" … "Band 7".
+        QList<KnobWidget*> gains;
         for (size_t i = 0; i < ge7::BAND_COUNT; ++i) {
             const bool shelf = i == ge7::SHELF;
             KnobWidget* gain =
                 late_knob("eq", QString("gain%1").arg(i + 1),
-                          new KnobWidget(QString("Band %1").arg(i + 1), ge7::SLIDER_MIN,
+                          new KnobWidget(format_hz(ge7::BAND_HZ[i], 0.0), ge7::SLIDER_MIN,
                                          ge7::SLIDER_MAX, 0.0, "dB"),
                           [this, i](double v) {
                               engine->get_eq().set_slider(i, v);
@@ -1335,28 +1334,32 @@ void MainWindow::setup_ui() {
                                 "at 0. As on the pedal, the bands narrow as they're pushed and "
                                 "neighbours add up"));
             gains.push_back(gain);
-            KnobWidget* freq = late_knob(
-                "eq", QString("freq%1").arg(i + 1),
-                new KnobWidget(QString("Freq %1").arg(i + 1), ge7::BAND_HZ[i] / ge7::FREQUENCY_SPAN,
-                               ge7::BAND_HZ[i] * ge7::FREQUENCY_SPAN, ge7::BAND_HZ[i], "Hz"),
-                [this, i](double v) {
-                    engine->get_eq().set_frequency(i, v);
-                });
-            freq->set_log_taper(true);
-            freq->set_value_formatter(hz_label());
-            freq->setToolTip(QString("Where the band above sits: the pedal's own frequency by "
-                                     "default, an octave either way%1. The band's knob takes its "
-                                     "name from here")
-                                 .arg(shelf ? " (the shelf reaches half its dB here)" : ""));
-            freqs.push_back(freq);
-            // The gain knob's name: the band's frequency, live. Its two ends first, for the
-            // column's width.
-            gain->set_label(format_hz(ge7::BAND_HZ[i] / ge7::FREQUENCY_SPAN, 0.0));
-            gain->set_label(format_hz(ge7::BAND_HZ[i] * ge7::FREQUENCY_SPAN, 0.0));
-            gain->set_live_label(format_hz(freq->value(), 0.0));
-            connect(freq, &KnobWidget::value_changed, gain, [gain](double hz) {
-                gain->set_live_label(format_hz(hz, 0.0));
-            });
+            // GUIDELINE EXCEPTION (commented-out code, user's call 2026-11-25): the bands'
+            // frequency knobs (Freq 1–7, keys eq/freq1 … eq/freq7, an octave either way) are
+            // off — too much control for a graphic EQ with no curve to show where the bands
+            // are. The DSP keeps Ge7Eq::set_frequency; an old preset's eq/freq keys are
+            // ignored. To restore, uncomment and put the knobs back in the layout below.
+            // KnobWidget* freq = late_knob(
+            //     "eq", QString("freq%1").arg(i + 1),
+            //     new KnobWidget(QString("Freq %1").arg(i + 1),
+            //                    ge7::BAND_HZ[i] / ge7::FREQUENCY_SPAN,
+            //                    ge7::BAND_HZ[i] * ge7::FREQUENCY_SPAN, ge7::BAND_HZ[i], "Hz"),
+            //     [this, i](double v) {
+            //         engine->get_eq().set_frequency(i, v);
+            //     });
+            // freq->set_log_taper(true);
+            // freq->set_value_formatter(hz_label());
+            // freq->setToolTip(QString("Where the band above sits: the pedal's own frequency "
+            //                          "by default, an octave either way%1. The band's knob "
+            //                          "takes its name from here")
+            //                      .arg(shelf ? " (the shelf reaches half its dB here)" : ""));
+            // freqs.push_back(freq);
+            // gain->set_label(format_hz(ge7::BAND_HZ[i] / ge7::FREQUENCY_SPAN, 0.0));
+            // gain->set_label(format_hz(ge7::BAND_HZ[i] * ge7::FREQUENCY_SPAN, 0.0));
+            // gain->set_live_label(format_hz(freq->value(), 0.0));
+            // connect(freq, &KnobWidget::value_changed, gain, [gain](double hz) {
+            //     gain->set_live_label(format_hz(hz, 0.0));
+            // });
         }
         KnobWidget* level = late_knob(
             "eq", "level", new KnobWidget("Level", ge7::SLIDER_MIN, ge7::SLIDER_MAX, 0.0, "dB"),
@@ -1365,20 +1368,17 @@ void MainWindow::setup_ui() {
             });
         level->set_scroll_step(0.1);
         level->setToolTip("The Equalizer's output level, in dB");
-        // Each band's frequency sits under its gain.
-        QWidget* col =
-            make_effect_row("Equalizer", sw_eq_enable, {gains[0], gains[1], gains[2], gains[3]});
-        add_detail_row(col, {freqs[0], freqs[1], freqs[2], freqs[3]});
-        add_detail_row(col, {gains[4], gains[5], gains[6], level});
-        add_detail_row(col, {freqs[4], freqs[5], freqs[6]});
-        add_detail_row(
-            col,
-            {
-                make_eq_cut_knob("lowCut", "Low Cut", LOW_CUT_MIN, LOW_CUT_MAX, LOW_CUT_DEFAULT,
-                                 EQProcessor::Cut::LOW, LOW_CUT_MIN + 0.5),
-                make_eq_cut_knob("highCut", "High Cut", HIGH_CUT_MIN, HIGH_CUT_MAX,
-                                 HIGH_CUT_DEFAULT, EQProcessor::Cut::HIGH, -(HIGH_CUT_MAX - 1.0)),
-            });
+        // Level, the Low Cut and the low bands on the main row; the rest of the bands, in order,
+        // and the High Cut behind the ▾ (the user, 2026-11-25).
+        KnobWidget* low_cut =
+            make_eq_cut_knob("lowCut", "Low Cut", LOW_CUT_MIN, LOW_CUT_MAX, LOW_CUT_DEFAULT,
+                             EQProcessor::Cut::LOW, LOW_CUT_MIN + 0.5);
+        KnobWidget* high_cut =
+            make_eq_cut_knob("highCut", "High Cut", HIGH_CUT_MIN, HIGH_CUT_MAX, HIGH_CUT_DEFAULT,
+                             EQProcessor::Cut::HIGH, -(HIGH_CUT_MAX - 1.0));
+        QWidget* col = make_effect_row("Equalizer", sw_eq_enable,
+                                       {level, low_cut, gains[0], gains[1], gains[2]});
+        add_detail_row(col, {gains[3], gains[4], gains[5], gains[6], high_cut});
         sw_eq_enable->setChecked(true);
         Theme::tag_card(col, "eq");
         fx_cols[&engine->get_eq()] = col;
