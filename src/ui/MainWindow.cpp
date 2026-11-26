@@ -1393,10 +1393,11 @@ void MainWindow::setup_ui() {
         knob_vol_pos =
             new KnobWidget("Volume", VOLUME_POS_MIN, VOLUME_POS_MAX, VOLUME_POS_DEFAULT, "%");
         knob_vol_mid =
-            new KnobWidget("Mid", VOLUME_MID_MIN, VOLUME_MID_MAX, VOLUME_MID_DEFAULT, "dB");
+            new KnobWidget("Halfway", VOLUME_MID_MIN, VOLUME_MID_MAX, VOLUME_MID_DEFAULT, "dB");
         knob_vol_pos->set_scroll_step(1.0);
         knob_vol_mid->set_scroll_step(1.0);
-        knob_vol_mid->setToolTip("Level at half travel: lower = swells stay quiet longer");
+        knob_vol_mid->setToolTip(
+            "The volume with the pedal halfway down: lower = swells stay quiet longer");
         knob_vol_pos->setToolTip("The pedal's position: 0 % silent, 100 % full volume. Map an "
                                  "expression pedal here for swells");
         QWidget* col =

@@ -511,7 +511,7 @@ Plate, Hall and Room reverbs as the RV-6's, every other effect as the model's fi
 | Delay | Level (the first repeat beside the dry, in dB), Time (Left Time with Stereo on), Right Time (the right repeat's own time, Stereo only — dimmed otherwise; Sync covers both), Feedback, Type (Standard / Analog / Tape / Warm / Mod) — the Boss DD-8 | — |
 | Reverb | Level (dB), Time (shown in seconds; in % for Shimmer), Tone (0 % is neutral), Type (Modulate / Spring / Plate / Hall / Room / Shimmer) — the Boss RV-6 | — |
 | Cabinet | On/Off, ‹ › through the library, Level; the row shows the IR and its metadata | — |
-| Volume Pedal | Volume, Mid (level at half travel), **Reverse** (pedal heel ↔ toe) | — |
+| Volume Pedal | Volume, Halfway (the volume with the pedal halfway down), **Reverse** (pedal heel ↔ toe) | — |
 | Output | Gain, **Limit** (look-ahead limiter at −0.3 dBFS) | — |
 
 Times, rates and frequencies use logarithmic knobs. Transpose uses a filter-bank pitch
