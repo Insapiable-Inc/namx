@@ -23,16 +23,17 @@ import std.math : abs, isFinite;
 struct CompressorParameters
 {
     bool enabled = false;
-    /// Sustain, as the input level that reaches the ceiling: the pedal's span.
-    @Knob("Threshold", thresholdLowDb + referenceDbfs, thresholdHighDb + referenceDbfs, "dBFS")
-    float thresholdDb = thresholdHighDb + referenceDbfs;
-    /// Attack, as the gain's recovery: the pedal's span.
-    @Knob("Release", recoveryMs[$ - 1], recoveryMs[0], "ms", Taper.logarithmic)
-    float releaseMs = 100;
+    // The knobs in the card's order (the user, 2026-11-26): Level, Tone, Attack, Sustain.
     /// Level.
     @Knob("Level", 0, 24, "dB") float makeupDb = 0;
     /// 0–100 % = 7:00–5:00.
     @Knob("Tone", 0, 100, "%") float tonePercent = 50;
+    /// Attack, as the gain's recovery: the pedal's span.
+    @Knob("Release", recoveryMs[$ - 1], recoveryMs[0], "ms", Taper.logarithmic)
+    float releaseMs = 100;
+    /// Sustain, as the input level that reaches the ceiling: the pedal's span.
+    @Knob("Threshold", thresholdLowDb + referenceDbfs, thresholdHighDb + referenceDbfs, "dBFS")
+    float thresholdDb = thresholdHighDb + referenceDbfs;
 }
 
 /// The output's ceiling at full Level (a sine's peak, re referenceDbfs) and the slope above

@@ -35,13 +35,14 @@ struct WahParameters
 {
     bool enabled = false;
     WahMode mode = WahMode.up;
-    @Knob("Sens", 0, 100, "%") float sensitivityPercent = 70;
-    /// Where the filter rests.
-    @Knob("Manual", 0, 100, "%") float manualPercent = 50;
-    /// 0–100 % = 7:00–5:00.
-    @Knob("Decay", 0, 100, "%") float decayPercent = 50;
+    // The knobs in the card's order (the user, 2026-11-26): Mix, Decay, Manual, Sens, then the mode.
     /// Below 100 blends the dry signal in.
     @Knob("Mix", 0, 100, "%") float mixPercent = 100;
+    /// 0–100 % = 7:00–5:00.
+    @Knob("Decay", 0, 100, "%") float decayPercent = 50;
+    /// Where the filter rests.
+    @Knob("Manual", 0, 100, "%") float manualPercent = 50;
+    @Knob("Sens", 0, 100, "%") float sensitivityPercent = 70;
 }
 
 /// The AW-3 modes NAM-X models. The values are the presets' (dynamicWah/type, append only; 0 was
