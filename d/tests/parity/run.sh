@@ -21,7 +21,7 @@ rm -f "$out"/*.bin # a kept directory's references from an earlier, wider run ar
 # The effects whose C++ has moved on since their D port (PORTING.txt, "Behind the C++"): their
 # cases are left out until the D catches up — name their files in PARITY_CPP and PARITY_TESTS
 # to run them anyway.
-behind=(compressor phaser rotary wah)
+behind=(compressor phaser reverb rotary wah)
 is_behind() {
     local stem
     stem=$(basename "$1")
@@ -63,7 +63,9 @@ fi
 
 # The C++ effects under test (no Qt, backends or NAM core), at -O2 without the app's -march:
 # the reference for the arithmetic, not the speed.
-cpp_sources=(src/dsp/{Chorus,Compressor,Delay,Drive,DynamicWah,EQ,Flanger,NoiseGate,Phaser,Reverb,Rotary,Tremolo,Volume}Processor.cpp
+# The Reverb isn't among them while it is behind: the C++ RV-6's Shimmer (Rv6Shimmer.cpp) reads
+# its measured data from a Qt resource, and this build has no Qt.
+cpp_sources=(src/dsp/{Chorus,Compressor,Delay,Drive,DynamicWah,EQ,Flanger,NoiseGate,Phaser,Rotary,Tremolo,Volume}Processor.cpp
     src/dsp/Rt2Rotary.cpp)
 
 c++ -std=c++23 -O2 -DNAM_SAMPLE_FLOAT -Isrc/dsp -Id/tests/parity \
