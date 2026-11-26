@@ -163,7 +163,7 @@ private:
                         ToggleSwitch* shared_sync = nullptr);
     SyncedParam& sync_of(KnobWidget* free_knob);
     void push_synced(KnobWidget* free_knob);
-    // Dims the controls the current mode ignores (Delay R Time with Stereo off; the Wah's
+    // Dims the controls the current mode ignores (Delay Right Time with Stereo off; the Wah's
     // Sensitivity in Manual, Position and Reverse in Auto). They stay adjustable.
     void update_inactive_controls();
     // Names and tooltips that follow the effects' Types (a Boss type takes the pedal's

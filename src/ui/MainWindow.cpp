@@ -765,14 +765,15 @@ void MainWindow::describe_controls() {
 
     // Wah (AW-3 Up / Down / Sharp)
     const bool down = std::lround(knob_wah_type->value()) == DynamicWahProcessor::AW3_DOWN;
-    new_name |=
-        describe(knob_wah_sens, "Sens",
-                 down ? "The AW-3's Sens: how far your picking pulls the filter down. At 0 % it "
-                        "doesn't move; past the middle even light picking pulls it all the way "
-                        "(to about 400 Hz). Low settings stop it partway"
-                      : "The AW-3's Sens: how far your picking opens the filter. At 0 % it "
-                        "doesn't move; past the middle even light picking opens it all the way "
-                        "(to about 2.2 kHz). Low settings stop it partway");
+    new_name |= describe(
+        knob_wah_sens, "Sensitivity",
+        down ? "The AW-3's Sens (sensitivity): how far your picking pulls the filter down. At 0 % "
+               "it "
+               "doesn't move; past the middle even light picking pulls it all the way "
+               "(to about 400 Hz). Low settings stop it partway"
+             : "The AW-3's Sens (sensitivity): how far your picking opens the filter. At 0 % it "
+               "doesn't move; past the middle even light picking opens it all the way "
+               "(to about 2.2 kHz). Low settings stop it partway");
     new_name |=
         describe(knob_wah_pos, "Manual",
                  down ? "The AW-3's Manual: where the filter rests while you're not playing, "
@@ -882,12 +883,13 @@ void MainWindow::describe_controls() {
                          "every repeat (about ten until they are gone), 75 % gives about 24, "
                          "100 % never fades. The same in every mode, so switching modes shows "
                          "what each does to the repeats");
-    new_name |= describe(knob_del_time, sw_delay_stereo->isChecked() ? "L Time" : "Time",
-                         "The DD-8's Time: the gap between repeats. With Stereo on, when the "
-                         "left side repeats (R Time is when the right does): with R Time at "
-                         "twice this, the repeats bounce left, right, left… and last about "
-                         "twice as long, as on the pedal with both outputs connected. Sync "
-                         "locks it to the tempo as a note value");
+    new_name |=
+        describe(knob_del_time, sw_delay_stereo->isChecked() ? "Left Time" : "Time",
+                 "The DD-8's Time: the gap between repeats. With Stereo on, when the "
+                 "left side repeats (Right Time is when the right does): with Right Time at "
+                 "twice this, the repeats bounce left, right, left… and last about "
+                 "twice as long, as on the pedal with both outputs connected. Sync "
+                 "locks it to the tempo as a note value");
 
     // Reverb (RV-6): Mix, Decay and Damping are the pedal's E.Level, Time and Tone.
     {
@@ -1203,10 +1205,11 @@ void MainWindow::setup_ui() {
         fx_cols[&engine->get_comp()] = col;
     }
 
-    // Wah: the Boss AW-3 (Aw3Wah.h), shown with the pedal's names
+    // Wah: the Boss AW-3 (Aw3Wah.h), with the pedal's names spelled out (Sens → Sensitivity)
     {
         using namespace NAMConstants;
-        knob_wah_sens = new KnobWidget("Sens", WAH_SENS_MIN, WAH_SENS_MAX, WAH_SENS_DEFAULT, "%");
+        knob_wah_sens =
+            new KnobWidget("Sensitivity", WAH_SENS_MIN, WAH_SENS_MAX, WAH_SENS_DEFAULT, "%");
         knob_wah_mix = new KnobWidget("Mix", WAH_MIX_MIN, WAH_MIX_MAX, WAH_MIX_DEFAULT, "%");
         knob_wah_sens->set_scroll_step(1.0);
         knob_wah_mix->set_scroll_step(1.0);
@@ -1390,10 +1393,11 @@ void MainWindow::setup_ui() {
         knob_vol_pos =
             new KnobWidget("Volume", VOLUME_POS_MIN, VOLUME_POS_MAX, VOLUME_POS_DEFAULT, "%");
         knob_vol_mid =
-            new KnobWidget("Mid", VOLUME_MID_MIN, VOLUME_MID_MAX, VOLUME_MID_DEFAULT, "dB");
+            new KnobWidget("Halfway", VOLUME_MID_MIN, VOLUME_MID_MAX, VOLUME_MID_DEFAULT, "dB");
         knob_vol_pos->set_scroll_step(1.0);
         knob_vol_mid->set_scroll_step(1.0);
-        knob_vol_mid->setToolTip("Level at half travel: lower = swells stay quiet longer");
+        knob_vol_mid->setToolTip(
+            "The volume with the pedal halfway down: lower = swells stay quiet longer");
         knob_vol_pos->setToolTip("The pedal's position: 0 % silent, 100 % full volume. Map an "
                                  "expression pedal here for swells");
         QWidget* col =
@@ -1745,7 +1749,7 @@ void MainWindow::setup_ui() {
     {
         using namespace NAMConstants;
         knob_del_time =
-            new KnobWidget("L Time", DELAY_TIME_MIN, DELAY_TIME_MAX, DELAY_TIME_DEFAULT, "ms");
+            new KnobWidget("Left Time", DELAY_TIME_MIN, DELAY_TIME_MAX, DELAY_TIME_DEFAULT, "ms");
         knob_del_feedback = new KnobWidget("Feedback", DELAY_FEEDBACK_MIN, DELAY_FEEDBACK_MAX,
                                            DELAY_FEEDBACK_DEFAULT, "%");
         knob_del_mix =
@@ -1757,14 +1761,14 @@ void MainWindow::setup_ui() {
         knob_del_feedback->set_scroll_step(1.0);
         knob_del_mix->set_scroll_step(1.0);
 
-        // R Time: when the right repeats (Stereo on); synced by the row's Sync switch too;
+        // Right Time: when the right repeats (Stereo on); synced by the row's Sync switch too;
         // beside Time.
-        knob_del_right_time = new KnobWidget("R Time", DELAY_TIME_MIN, DELAY_TIME_MAX,
+        knob_del_right_time = new KnobWidget("Right Time", DELAY_TIME_MIN, DELAY_TIME_MAX,
                                              DELAY_RIGHT_TIME_DEFAULT, "ms");
         knob_del_right_time->set_scroll_step(1.0);
         knob_del_right_time->setToolTip(
-            "Stereo on: when the right side repeats, as L Time is when the left does. Twice "
-            "L Time is the DD-8's own ping-pong (left, right, left… evenly); equal to it, "
+            "Stereo on: when the right side repeats, as Left Time is when the left does. Twice "
+            "Left Time is the DD-8's own ping-pong (left, right, left… evenly); equal to it, "
             "both sides repeat together");
         knob_del_type =
             late_knob("delay", "type",
@@ -1787,12 +1791,13 @@ void MainWindow::setup_ui() {
             "Delay", sw_delay_enable,
             {knob_del_mix, knob_del_time, knob_del_right_time, knob_del_feedback, knob_del_type},
             &sw_delay_stereo);
-        add_tempo_sync(col, knob_del_time, "L Time", true, 8 /* 1/8. */, DELAY_TIME_MIN,
+        add_tempo_sync(col, knob_del_time, "Left Time", true, 8 /* 1/8. */, DELAY_TIME_MIN,
                        DELAY_TIME_MAX, [this](double v) {
                            engine->get_delay().set_time(static_cast<float>(v));
                        });
         add_tempo_sync(
-            col, knob_del_right_time, "R Time", true, 7 /* 1/4 */, DELAY_TIME_MIN, DELAY_TIME_MAX,
+            col, knob_del_right_time, "Right Time", true, 7 /* 1/4 */, DELAY_TIME_MIN,
+            DELAY_TIME_MAX,
             [this](double v) {
                 engine->get_delay().set_right_time(static_cast<float>(v));
             },
@@ -3146,7 +3151,7 @@ void MainWindow::add_tempo_sync(QWidget* card, KnobWidget* free_knob, const QStr
 
     // Sync switch in the main row's Sync column, right of Stereo — also for a knob that
     // sits in a ▾ detail row (Reverb Pre-delay). A second synced knob on the row (Delay
-    // R Time) follows the switch already there.
+    // Right Time) follows the switch already there.
     ToggleSwitch* sw = shared_sync;
     if (sw) {
         connect(sw, &ToggleSwitch::toggled, this, [free_knob, note](bool on) {
@@ -3341,7 +3346,7 @@ void MainWindow::restore_session_state() {
         s.remove("phaser/mix");
     }
     s.setValue("version", PresetSerializer::VERSION);
-    // Session keys are preset keys: an old session's Delay R Time goes through the
+    // Session keys are preset keys: an old session's Delay Right Time goes through the
     // same upgrade as an old preset's.
     if (s.contains("delay/rightRatio")) {
         QJsonObject delay;
