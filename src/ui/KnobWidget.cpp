@@ -3,11 +3,16 @@
 #include <algorithm>
 #include <cmath>
 
+#include <QComboBox>
 #include <QContextMenuEvent>
 #include <QDial>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QEvent>
 #include <QFontMetrics>
+#include <QFormLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPaintEvent>
@@ -15,6 +20,7 @@
 #include <QPainterPath>
 #include <QPalette>
 #include <QRadialGradient>
+#include <QRegularExpression>
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <QtMath>
@@ -378,12 +384,326 @@ void KnobWidget::set_menu_hook(std::function<void(KnobWidget*, QMenu*)> hook) {
 
 void KnobWidget::contextMenuEvent(QContextMenuEvent* event) {
     QMenu menu(this);
+    QAction* set_action = menu.addAction("Set Value…");
     QAction* reset_action = menu.addAction("Reset to Default");
     if (menu_hook()) {
         menu_hook()(this, &menu);
     }
-    if (menu.exec(event->globalPos()) == reset_action) {
+    const QAction* chosen = menu.exec(event->globalPos());
+    if (chosen == set_action) {
+        edit_value(); // after the menu has closed
+    } else if (chosen == reset_action) {
         reset_to_default();
+    }
+}
+
+namespace
+{
+
+// A readout taken apart (Set Value…): its number, its unit — reduced to a base unit, with
+// the factor the written one is of it (kHz is 1000 Hz, s is 1000 ms) — and its other words
+// ("off", the "l" of a pan's "30 L"), lower case and sorted.
+struct Reading
+{
+    std::optional<double> number;
+    QString unit; // the base unit: "hz", "ms", "db", "%", "st", … or empty
+    double scale = 1.0;
+    QStringList words;
+
+    // The number in the base unit (800 for "0.8 kHz").
+    double in_base() const {
+        return *number * scale;
+    }
+};
+
+struct UnitName
+{
+    const char* written;
+    const char* base;
+    double scale;
+};
+constexpr UnitName UNIT_NAMES[] = {
+    {"khz", "hz", 1000.0}, {"hz", "hz", 1.0},     {"ms", "ms", 1.0},
+    {"s", "ms", 1000.0},   {"sec", "ms", 1000.0}, {"db", "db", 1.0},
+    {"%", "%", 1.0},       {"st", "st", 1.0},     {"bpm", "bpm", 1.0},
+};
+
+// Lenient on purpose: any case, a comma for the decimal point, the typographic minus, a
+// unit with or without a space ("1.5kHz").
+Reading read_readout(const QString& text) {
+    QString t = text.trimmed().toLower();
+    t.replace(QChar(0x2212), QChar('-'));
+    t.replace(QChar(','), QChar('.'));
+    Reading r;
+    static const QRegularExpression number_pattern(R"([-+]?(\d+\.?\d*|\.\d+))");
+    const QRegularExpressionMatch m = number_pattern.match(t);
+    if (m.hasMatch()) {
+        bool ok = false;
+        const double n = m.captured(0).toDouble(&ok);
+        if (ok) {
+            r.number = n;
+        }
+        t = t.left(m.capturedStart()) + " " + t.mid(m.capturedEnd());
+    }
+    t.replace(QChar('%'), QString(" % "));
+    for (const QString& token : t.split(QChar(' '), Qt::SkipEmptyParts)) {
+        bool is_unit = false;
+        for (const UnitName& u : UNIT_NAMES) {
+            if (token == QLatin1String(u.written)) {
+                if (r.unit.isEmpty()) {
+                    r.unit = QLatin1String(u.base);
+                    r.scale = u.scale;
+                }
+                is_unit = true;
+                break;
+            }
+        }
+        if (!is_unit) {
+            r.words << token;
+        }
+    }
+    r.words.sort();
+    return r;
+}
+
+} // namespace
+
+QStringList KnobWidget::position_texts() const {
+    if (snap <= 0.0) {
+        return {};
+    }
+    const long count = std::lround((max - min) / snap) + 1;
+    if (count < 2 || count > MAX_LISTED_POSITIONS) {
+        return {};
+    }
+    QStringList texts;
+    for (long i = 0; i < count; ++i) {
+        texts << text_for(min + static_cast<double>(i) * snap);
+    }
+    return texts;
+}
+
+std::optional<double> KnobWidget::value_for_text(const QString& typed) const {
+    const QString wanted = typed.trimmed();
+    if (wanted.isEmpty()) {
+        return std::nullopt;
+    }
+    // A stepped knob's position, word for word ("Plate", "1/8.").
+    const QStringList positions = position_texts();
+    for (int i = 0; i < positions.size(); ++i) {
+        if (positions[i].compare(wanted, Qt::CaseInsensitive) == 0) {
+            return min + static_cast<double>(i) * snap;
+        }
+    }
+    if (formatter) {
+        return value_for_formatted_text(wanted);
+    }
+    // The plain readout, "<number> <unit>": the number is the value, in the knob's unit.
+    const Reading typed_reading = read_readout(wanted);
+    const Reading own = read_readout("1 " + unit);
+    if (!typed_reading.number ||
+        (!typed_reading.words.isEmpty() && typed_reading.words != own.words)) {
+        return std::nullopt;
+    }
+    double v = *typed_reading.number;
+    if (!typed_reading.unit.isEmpty()) {
+        if (typed_reading.unit != own.unit) {
+            return std::nullopt; // "3 Hz" on a knob in dB
+        }
+        v = typed_reading.in_base() / own.scale;
+    }
+    return qBound(min, v, max);
+}
+
+std::optional<double> KnobWidget::value_for_formatted_text(const QString& typed) const {
+    // The readouts along the dial's travel. The formatter is the only map from value to text,
+    // so the typed text is found by reading the dial: sampled, then refined between the two
+    // samples around it.
+    constexpr int SAMPLES = 2000;
+    const auto dial_at = [](int i) {
+        return static_cast<int>(static_cast<long long>(i) * STEPS / SAMPLES);
+    };
+    QStringList texts;
+    for (int i = 0; i <= SAMPLES; ++i) {
+        texts << text_for(dial_to_value(dial_at(i)));
+    }
+
+    // Word for word ("Off", "Stop", "Center"): where the run of that readout meets an end of
+    // the range, that end; else its middle.
+    std::vector<int> hits;
+    for (int i = 0; i <= SAMPLES; ++i) {
+        if (texts[i].compare(typed, Qt::CaseInsensitive) == 0) {
+            hits.push_back(i);
+        }
+    }
+    if (!hits.empty()) {
+        const int pick = hits.front() == 0        ? 0
+                         : hits.back() == SAMPLES ? SAMPLES
+                                                  : hits[hits.size() / 2];
+        return dial_to_value(dial_at(pick));
+    }
+
+    Reading wanted = read_readout(typed);
+    if (!wanted.number) {
+        return std::nullopt;
+    }
+    if (wanted.unit.isEmpty()) {
+        // A bare number is in the unit shown now — or, at a readout without one ("Off"), the
+        // nearest readout that has it.
+        const int now =
+            static_cast<int>(std::lround(static_cast<double>(dial->value()) / STEPS * SAMPLES));
+        const auto nearest_with_number = [&]() -> std::optional<Reading> {
+            for (int step = 0; step <= SAMPLES; ++step) {
+                for (const int i : {now - step, now + step}) {
+                    if (i >= 0 && i <= SAMPLES) {
+                        const Reading shown = read_readout(texts[i]);
+                        if (shown.number) {
+                            return shown;
+                        }
+                    }
+                }
+            }
+            return std::nullopt;
+        };
+        if (const std::optional<Reading> shown = nearest_with_number()) {
+            wanted.unit = shown->unit;
+            wanted.scale = shown->scale;
+        }
+    }
+    const double target = wanted.in_base();
+    // The readout at a dial position as a number in the base unit, when it is the same kind
+    // of readout as the typed one (same unit, same words: "30 L" is not "30 R").
+    const auto number_at = [&](int d) -> std::optional<double> {
+        const Reading r = read_readout(text_for(dial_to_value(d)));
+        if (!r.number || r.unit != wanted.unit || r.words != wanted.words) {
+            return std::nullopt;
+        }
+        return r.in_base();
+    };
+
+    int best = -1;
+    double best_error = 0.0;
+    for (int i = 0; i <= SAMPLES; ++i) {
+        const Reading r = read_readout(texts[i]);
+        if (!r.number || r.unit != wanted.unit || r.words != wanted.words) {
+            continue;
+        }
+        const double error = std::abs(r.in_base() - target);
+        if (best < 0 || error < best_error) {
+            best = i;
+            best_error = error;
+        }
+    }
+    if (best < 0) {
+        return std::nullopt;
+    }
+
+    // Between the best sample and a neighbour on the other side of the target: the positions
+    // that show the typed readout, and the middle of them (the readouts are rounded).
+    for (const int other : {best - 1, best + 1}) {
+        if (other < 0 || other > SAMPLES) {
+            continue;
+        }
+        int lo = dial_at(std::min(best, other));
+        int hi = dial_at(std::max(best, other));
+        const std::optional<double> at_lo = number_at(lo);
+        const std::optional<double> at_hi = number_at(hi);
+        if (!at_lo || !at_hi || *at_lo == *at_hi || (*at_lo - target) * (*at_hi - target) > 0.0) {
+            continue;
+        }
+        const double direction = *at_hi > *at_lo ? 1.0 : -1.0;
+        // The first position in [lo, hi] where `reached` holds (it holds at hi).
+        const auto first = [&](auto reached) {
+            int a = lo;
+            int b = hi;
+            while (a < b) {
+                const int mid = a + (b - a) / 2;
+                const std::optional<double> n = number_at(mid);
+                if (n && reached(*n)) {
+                    b = mid;
+                } else {
+                    a = mid + 1;
+                }
+            }
+            return a;
+        };
+        const int from = first([&](double n) {
+            return direction * (n - target) >= 0.0;
+        });
+        const std::optional<double> at_hi_after = number_at(hi);
+        const int past = direction * (*at_hi_after - target) > 0.0 ? first([&](double n) {
+            return direction * (n - target) > 0.0;
+        })
+                                                                   : hi + 1;
+        if (past > from) {
+            return dial_to_value((from + past - 1) / 2); // the middle of the positions showing it
+        }
+        // Between two readouts: the closer of the two positions around it.
+        const std::optional<double> before = number_at(std::max(lo, from - 1));
+        if (before && std::abs(*before - target) < std::abs(*number_at(from) - target)) {
+            return dial_to_value(std::max(lo, from - 1));
+        }
+        return dial_to_value(from);
+    }
+    return dial_to_value(dial_at(best)); // past an end of the range: that end
+}
+
+void KnobWidget::edit_value() {
+    QDialog dialog(this);
+    dialog.setWindowTitle("Set Value");
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* form_layout = new QFormLayout;
+    layout->addLayout(form_layout);
+
+    const QStringList positions = position_texts();
+    QComboBox* list = nullptr;
+    QLineEdit* field = nullptr;
+    if (!positions.isEmpty()) {
+        // A stepped knob: pick a position.
+        list = new QComboBox;
+        list->addItems(positions);
+        list->setCurrentIndex(static_cast<int>(std::lround((value() - min) / snap)));
+        form_layout->addRow(label + ":", list);
+    } else {
+        // Typed the way the knob shows it; the current readout to start from.
+        field = new QLineEdit(text_for(value()));
+        field->selectAll();
+        form_layout->addRow(label + ":", field);
+        auto* range = new QLabel(QString("From %1 to %2").arg(text_for(min), text_for(max)));
+        // Colours by stylesheet: the app's sheet sets dialog labels' colour over a palette.
+        range->setStyleSheet(QString("color: %1;").arg(Theme::dim_text().name()));
+        layout->addWidget(range);
+    }
+    auto* error = new QLabel;
+    error->setStyleSheet(QString("color: %1;").arg(Theme::status_bad().name()));
+    error->setWordWrap(true);
+    error->hide();
+    layout->addWidget(error);
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    layout->addWidget(buttons);
+    std::optional<double> chosen;
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
+        if (list) {
+            chosen = min + static_cast<double>(list->currentIndex()) * snap;
+            dialog.accept();
+            return;
+        }
+        chosen = value_for_text(field->text());
+        if (!chosen) {
+            // Stays open: say what it reads, with an example in its own terms.
+            error->setText(QString("“%1” is not a value %2 can show — for example %3")
+                               .arg(field->text().trimmed(), label, text_for(value())));
+            error->show();
+            field->setFocus();
+            field->selectAll();
+            return;
+        }
+        dialog.accept();
+    });
+    if (dialog.exec() == QDialog::Accepted && chosen) {
+        set_value(*chosen);
     }
 }
 

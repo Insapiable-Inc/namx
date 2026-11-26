@@ -117,20 +117,21 @@ with its Drive), Reverb (RV-6). **Not heard yet:** the Compressor (CS-3).
 - [ ] The Compressor heard.
 - [ ] `BUGS.md` 01–03, 05–07, 10–12 (functional, not data loss): decide which go in.
 - [ ] The CPU numbers in `BUILD.md` (High CPU usage) re-run with the new effects.
-- [ ] **Set Value… on every knob** (user, 2026-11-26, high priority): a "Set Value…" entry in
-      the knob's right-click menu (today: Reset to Default, then MIDI Learn) to type an
-      exact value. To settle when it's built:
-  - **The unit typed is the unit shown.** 33 knobs have a readout formatter, and some
-        store something other than what they show (the Wah's Manual is stored 0–100 % and
-        shown in Hz, its Decay in ms; tempo-synced knobs show note values; "Off" at a cut's
-        end). Each needs the inverse of its readout, or the field takes the stored value —
-        the first is what the user will expect.
-  - **Discrete knobs** (Type, Mode, a synced note value): a list to pick from instead of a
-        number field — or no entry.
-  - **Out of range:** clamped to the knob's ends, not rejected.
-  - **The field:** a small inline editor over the knob or a dialog; the desktop's own spin
-        box (`NumberField`) with the unit suffix, Enter applies, Escape cancels. It goes
-        through `KnobWidget::set_value`, so presets, the session and MIDI stay in step.
+- [x] **Set Value… on every knob** (user, 2026-11-26, high priority; done 2026-11-26 on
+      `ui/set-value`, merged into `pedals/all`): the knob's right-click menu starts with Set
+      Value… (then Reset to Default, MIDI Learn). Decided while the user slept:
+  - **The unit typed is the unit shown** — no inverse per formatter: the dial's readouts are
+        sampled and the typed one found between two of them, the middle of the positions that
+        show it (`KnobWidget::value_for_text`). Checked on every knob of the rack, 11 values
+        each: what a knob shows, typed back, shows the same (836 checks).
+  - A bare number takes the unit shown now ("1.5" at "3.2 kHz" is 1.5 kHz); kHz ↔ Hz and
+        s ↔ ms convert; a decimal comma and the typographic minus are read; words match
+        ("Off", "Stop", "Center", "30 L").
+  - **Stepped knobs** with up to 64 positions (Type, Mode, note values, Semitones): a list.
+  - **Out of range:** the nearest end, silently. A text it can't read keeps the dialog open
+        with a red line and an example.
+  - A dialog (the knob's name, the field, "From … to …", OK / Cancel), not an inline editor.
+        `tests/KnobWidgetTest` covers the reading.
 
 **After the release** (asked about, set aside): the knobs that still hold a pedal knob's
 travel (Wah, Rotary, Reverb) as plain curves in real units; a Level on the Tremolo; a foot-wah switch for a MIDI expression

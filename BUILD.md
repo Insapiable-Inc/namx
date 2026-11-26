@@ -325,6 +325,8 @@ jack_connect NAM-X:output_R  system:playback_2
 | Click + drag down | Decrease value |
 | Scroll wheel | One step per notch: the knob's own step size, or 1 % of its range |
 | Double-click | Reset to the knob's default |
+| Right-click → **Set Value…** | Type the value the way the knob shows it: `800 Hz`, `1.5 kHz`, `2 s`, `-6`, `Off`, `30 L`. A bare number is in the unit the knob shows; past the knob's range it goes to the end. Knobs with a few positions (Type, Mode, note values) give a list instead |
+| Right-click → **Reset to Default** | The same as a double-click |
 
 ### Parameters
 

@@ -423,6 +423,21 @@ if(NAM_BUILD_TESTS)
     target_link_libraries(MidiMapperTest PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
     add_test(NAME MidiMapperTest COMMAND MidiMapperTest)
 
+    # Set Value…'s reading of a typed readout back to a knob's value.
+    add_executable(KnobWidgetTest
+        tests/KnobWidgetTest.cpp
+        src/ui/KnobWidget.cpp
+        src/ui/KnobWidget.h
+        src/ui/ToggleSwitch.cpp
+        src/ui/ToggleSwitch.h
+        src/ui/Theme.cpp
+        src/ui/ThemeFile.cpp
+    )
+    target_include_directories(KnobWidgetTest PRIVATE src/ui src/dsp)
+    target_compile_options(KnobWidgetTest PRIVATE ${NAM_WARNING_FLAGS})
+    target_link_libraries(KnobWidgetTest PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+    add_test(NAME KnobWidgetTest COMMAND KnobWidgetTest)
+
     # The IR WAV reader against hand-built good and damaged files (review 01/10/11).
     add_executable(WavReaderTest tests/WavReaderTest.cpp src/dsp/WavReader.cpp)
     target_include_directories(WavReaderTest PRIVATE src/dsp)
