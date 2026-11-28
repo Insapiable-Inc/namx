@@ -108,6 +108,8 @@ public:
     // use) and never below TEXT_COLUMN_WIDTH (the longest at 9 pt, "Semitones", and a little
     // air: six knobs on a row then fit a 1920-wide window with the library open).
     static constexpr int TEXT_COLUMN_WIDTH = 68;
+    // The compact dial: 37 px keeps all seventeen rows on a 1080p screen (2026-11-28).
+    static constexpr int COMPACT_DIAL_SIZE = 37;
     bool is_compact() const {
         return form == Form::COMPACT;
     }

@@ -94,9 +94,10 @@ static constexpr int NAME_COLUMN_WIDTH = 120; // the card names
 static constexpr int ENABLE_SLOT_WIDTH = 74; // toggle + "On"/"Off" caption
 static constexpr int STEREO_SLOT_WIDTH = 96; // toggle + "Stereo" (or another caption)
 static constexpr int SYNC_SLOT_WIDTH = 112; // toggle + "Sync" (or another caption)
-// Every row is exactly as tall as a knob row (40 px dial + card margins + border),
-// so knob-less rows and the tuner match the rest.
-static constexpr int ROW_CARD_HEIGHT = 48;
+// Every row is exactly as tall as a knob row (37 px dial + card margins + border),
+// so knob-less rows and the tuner match the rest. 45 px: all seventeen rows fit a
+// 1080p screen with the ▾ rows closed (2026-11-28).
+static constexpr int ROW_CARD_HEIGHT = 45;
 static constexpr int ROW_MARGIN = 3; // above and below the main row's contents
 static constexpr int DETAIL_ROW_HEIGHT = 54; // the ▾ row of advanced knobs
 static constexpr const char* ENABLE_ON = "On";
