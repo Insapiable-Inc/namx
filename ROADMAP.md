@@ -161,6 +161,15 @@ with its Drive), Reverb (RV-6), Compressor (CS-3, user 2026-11-27: "fine").
   Rotary speeds and Level, Wah Decay): 1 % of the travel until they become plain curves
   in real units (after the release). For all: small wheel events add up to a notch, and
   Shift = a tenth of the step.
+- [ ] **Dragging a knob diagonally** (user, 2026-11-28, with the scroll steps): as in many
+      DAWs, up or right raises a knob, down or left lowers it. Today the drag is vertical
+      only (`VerticalDial::mouseMoveEvent` in `KnobWidget.cpp`: 200 px of vertical travel
+      = the whole range; sideways movement does nothing). Easy in Qt — the drag is our own
+      code, not QDial's: take (start_y − y) + (x − start_x), i.e. the movement along the
+      up-right diagonal. To decide with it: the pixels for a full turn (200 now), whether a
+      stepped knob moves a position per N px, and the same Shift = fine as the wheel. Also
+      worth a look: the drag stops when the pointer reaches the screen's edge (DAWs hide
+      the pointer and keep counting; Qt can't lock the pointer on Wayland, so maybe not).
 - [ ] `BUGS.md` 01–03, 05–07, 10–12 (functional, not data loss): decide which go in.
 - [ ] The CPU numbers in `BUILD.md` (High CPU usage) re-run with the new effects.
 - [x] **Set Value… on every knob** (user, 2026-11-26, high priority; done 2026-11-26 on
