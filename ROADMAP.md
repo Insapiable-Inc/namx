@@ -105,10 +105,19 @@ with its Drive), Reverb (RV-6), Compressor (CS-3, user 2026-11-27: "fine").
       without publishing).
 - [ ] **How it reaches `main`:** one squashed commit like the snapshot, or `pedals/all` with
       its history rewritten first. Not decided.
-- [ ] **The starter presets:** remade on the Boss models 2026-11-27 (branch
-      `presets/boss-starters`): every key written (version 10), nine of them — Vibe Phaser
-      became Swirl Phaser (PH-3), Rotary Blues is new (RT-2 + Overdrive). Each checked to
-      load and apply every value. Waiting for the user to listen.
+- [ ] **The starter presets: open question, undecided** (user, 2026-11-28). The eight in
+      `main` were made for the effects removed on 2026-11-03. A remake on the Boss models
+      (branch `presets/boss-starters`, 435e6d4, not merged: nine complete version-10 files,
+      Swirl Phaser for Vibe Phaser, a new Rotary Blues) was heard on 2026-11-28 and didn't
+      sound very good. The other doubt is that they name no amp or cab, so each one sounds
+      different on every rig, and a preset made without its amp can't be voiced at all.
+      Options to weigh:
+  - **No starters** in this release: an empty preset list until there's something good.
+  - **Starters tied to an amp and cab:** ship a model and an IR whose licences allow it
+        (or point at free ones), and voice each preset on that rig.
+  - **Effect recipes, not presets:** starting points per effect ("slapback", "jet flange")
+        that touch only that card, so they work over any rig.
+  - Keep the remake and tune it by ear on one known rig.
 - [ ] **Windows:** a run on real hardware (WASAPI and ASIO) once CI gives a zip.
 - [ ] **Paperwork:** the version in `CMakeLists.txt` and the AppStream file,
       `docs/release-notes/`, new README screenshots (the rack has changed), the README's
@@ -116,7 +125,13 @@ with its Drive), Reverb (RV-6), Compressor (CS-3, user 2026-11-27: "fine").
 - [ ] A line that NAM-X is not affiliated with Boss / Roland (README, About), next to the
       one about Neural Amp Modeler: the app names their pedals throughout.
 - [ ] **Scroll steps:** not every knob moves by a consistent amount per wheel notch (user,
-      2026-11-27) — review them all.
+      2026-11-27). Reviewed 2026-11-27, every knob listed: linear knobs move by their own
+      `set_scroll_step` in their unit, curved ones (log or the pedal's curve) by 1 % of the
+      travel, so an end-to-end turn takes from ~26 notches (Chorus Level, 1 dB) to ~2,980
+      (Delay Time, 1 ms); every wheel event counts as a whole notch whatever its size
+      (touchpads and smooth wheels race), and there's no Shift fine step. The user prefers
+      fixed increments in the unit shown over a percentage of the travel (2026-11-28); in
+      discussion.
 - [ ] `BUGS.md` 01–03, 05–07, 10–12 (functional, not data loss): decide which go in.
 - [ ] The CPU numbers in `BUILD.md` (High CPU usage) re-run with the new effects.
 - [x] **Set Value… on every knob** (user, 2026-11-26, high priority; done 2026-11-26 on
