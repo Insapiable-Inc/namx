@@ -81,7 +81,7 @@ The next version ships the Boss pedal models (`pedals/all`, about 510 commits ah
 **In `pedals/all` and approved by ear:** Equalizer (GE-7), Tremolo (TR-2), Delay (DD-8, every
 mode), Chorus (CE-5), Flanger (BF-3), Phaser (PH-3), Wah (AW-3, with the low-Sens onset path
 of 2026-11-21), Noise Gate (NS-2, the control-circuit model of 2026-11-21), Rotary (RT-2,
-with its Drive), Reverb (RV-6). **Not heard yet:** the Compressor (CS-3).
+with its Drive), Reverb (RV-6), Compressor (CS-3, user 2026-11-27: "fine").
 
 **Done 2026-11-21/22:**
 
@@ -105,16 +105,62 @@ with its Drive), Reverb (RV-6). **Not heard yet:** the Compressor (CS-3).
       without publishing).
 - [ ] **How it reaches `main`:** one squashed commit like the snapshot, or `pedals/all` with
       its history rewritten first. Not decided.
-- [ ] **The starter presets:** the eight in `resources/presets/` were made for the effects
-      removed on 2026-11-03 (preset version 2). They load; nobody has listened to them on
-      the Boss models. Listen, and probably remake.
+- [ ] **The starter presets: open question, undecided** (user, 2026-11-28). The eight in
+      `resources/presets/` were made for the effects removed on 2026-11-03. A remake on the
+      Boss models (branch `presets/boss-starters`, not merged: nine complete version-10
+      files, Swirl Phaser for Vibe Phaser, a new Rotary Blues; generator
+      `build-pedals/presetgen/gen.py`, local) was heard on 2026-11-28 and didn't sound very
+      good. The other doubt: they name no amp or cab, so each sounds different on every
+      rig, and a preset made without its amp can't be voiced at all. Options:
+  - **No starters** in this release, until there's something good.
+  - **Starters tied to an amp and cab:** ship a model and an IR whose licences allow it
+        (or point at free ones), and voice each preset on that rig.
+  - **Effect recipes, not presets:** starting points per effect ("slapback", "jet flange")
+        that touch only that card, so they work over any rig.
+  - Keep the remake and tune it by ear on one known rig.
 - [ ] **Windows:** a run on real hardware (WASAPI and ASIO) once CI gives a zip.
 - [ ] **Paperwork:** the version in `CMakeLists.txt` and the AppStream file,
       `docs/release-notes/`, new README screenshots (the rack has changed), the README's
       effect list.
 - [ ] A line that NAM-X is not affiliated with Boss / Roland (README, About), next to the
       one about Neural Amp Modeler: the app names their pedals throughout.
-- [ ] The Compressor heard.
+- [x] **1080p:** with the Rotary as the seventeenth row the rack needed 884 px where a
+      maximized 1920×1080 window leaves ~842, the Cabinet out of sight. Rows 48 → 45 px
+      (compact dial 40 → 37), the Amplifier/Cabinet ‹ › capped at the row's height
+      (`ui/compact-rows`, 2026-11-28, the user: looks good). An open ▾ row brings the
+      scroll bar back (the user: fine). Considered and set aside: rows that scale to the
+      window; adding/removing effects (one of each: a day or two — the chain sanitizer
+      treats a missing ID as removed, an "+ Add effect" row, Remove on the card, preset
+      version 11 since old files' missing IDs mean "add at the default slot"; several
+      copies of one effect is Phase 24, big).
+- [ ] **Scroll steps** (user, 2026-11-27; to do knob by knob, next session — the user
+      prefers fixed increments in the unit shown over a share of the travel). How it works
+      now (`KnobWidget::eventFilter`): a linear knob moves by its `set_scroll_step` in its
+      unit; a knob with a taper (log, or the pedal's curve) or no step moves 1 % of the
+      travel; a stepped knob one position. Every wheel event counts as a whole notch
+      whatever its `angleDelta` (touchpads and smooth wheels race), and there's no Shift
+      fine step (`NumberField` has one). Notches end to end, measured 2026-11-27:
+  - ~2,980: Delay Left/Right Time (1 ms).
+  - 300–400: the Equalizer's bands and Level (0.1 dB over ±15), Input/Output Gain (0.1 dB).
+  - 145: Tremolo Rate (0.1 Hz).
+  - 100: every 0–100 % knob and every tapered one (Chorus/Flanger/Phaser Rate, the Cuts,
+        the Flanger's Manual), Compressor Release (~105, 10 ms).
+  - 80: Overdrive Level, Amplifier Input/Level, Cabinet Level (0.5 dB over ±20).
+  - 26–48: Chorus Level (1 dB, 26), Delay Level (1 dB, 36), Halfway (1 dB, 40), Gate
+        Threshold (1 dB, 42) and Release (10 ms, 44), Compressor Threshold (1 dB, ~35) and
+        Level (0.5 dB, 48).
+  - One position per notch: Type, Mode, note values, Semitones, Rise/Fall.
+
+  Proposal, to be decided per knob: (1) linear knobs keep a fixed step in their unit —
+  0.5 dB on every dB knob, 1 % on % knobs, 10 ms on releases, 0.1 Hz on Tremolo Rate;
+  Delay Time 10 ms with Shift for 1 ms, or a step growing with the value (1 ms under
+  100, 5 under 500, 10 above). (2) Log knobs in Hz or ms (Cuts, Manual, Phaser Rate):
+  a fixed ratio per notch (e.g. a twelfth of an octave: Low Cut 20–500 Hz in ~56
+  notches), since a fixed Hz step is huge at the bottom and nothing at the top. (3) Knobs
+  on a pedal's curve whose readout is computed (Chorus/Flanger Rate, Reverb Level/Time,
+  Rotary speeds and Level, Wah Decay): 1 % of the travel until they become plain curves
+  in real units (after the release). For all: small wheel events add up to a notch, and
+  Shift = a tenth of the step.
 - [ ] `BUGS.md` 01–03, 05–07, 10–12 (functional, not data loss): decide which go in.
 - [ ] The CPU numbers in `BUILD.md` (High CPU usage) re-run with the new effects.
 - [x] **Set Value… on every knob** (user, 2026-11-26, high priority; done 2026-11-26 on
