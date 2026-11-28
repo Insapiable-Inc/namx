@@ -492,6 +492,19 @@ void MainWindow::fit_to_font() {
         k->set_text_column_width(text_column);
         row_height = std::max(row_height, k->sizeHint().height() + 2 * ROW_MARGIN + 2);
     }
+    // The rack's arrows (Amplifier, Cabinet) never taller than a row holds: at a 10 pt font
+    // Save is taller than the 37 px inside a 45 px row (2026-11-28). The preset bar's keep
+    // Save's height.
+    const int row_content = row_height - 2 - 2 * ROW_MARGIN;
+    for (QToolButton* arrow : findChildren<QToolButton*>("heroArrow")) {
+        bool in_row = false;
+        for (QWidget* p = arrow->parentWidget(); p && !in_row; p = p->parentWidget()) {
+            in_row = p->objectName() == "cardRow";
+        }
+        if (in_row && arrow->maximumHeight() > row_content) {
+            arrow->setFixedSize(row_content, row_content);
+        }
+    }
 
     // Main row: grip, name, enable slot, stereo slot, sync slot, … Each column takes
     // its widest content; a hidden sync slot means a widget spans both switch columns.
