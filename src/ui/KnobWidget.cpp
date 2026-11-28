@@ -230,7 +230,7 @@ KnobWidget::KnobWidget(const QString& new_label, double min_val, double max_val,
         // the dial (or the two text lines, at a large font).
         setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         set_text_column_width(TEXT_COLUMN_WIDTH);
-        dial->setFixedSize(40, 40);
+        dial->setFixedSize(COMPACT_DIAL_SIZE, COMPACT_DIAL_SIZE);
         name_label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         label_value->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
 
@@ -370,7 +370,7 @@ int KnobWidget::text_width_needed() const {
 }
 
 void KnobWidget::set_text_column_width(int width) {
-    setFixedWidth(6 + 40 + 7 + width + 8); // margin, dial, spacing, text, margin
+    setFixedWidth(6 + COMPACT_DIAL_SIZE + 7 + width + 8); // margin, dial, spacing, text, margin
 }
 
 static std::function<void(KnobWidget*, QMenu*)>& menu_hook() {
