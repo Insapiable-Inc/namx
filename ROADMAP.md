@@ -81,7 +81,7 @@ The next version ships the Boss pedal models (`pedals/all`, about 510 commits ah
 **In `pedals/all` and approved by ear:** Equalizer (GE-7), Tremolo (TR-2), Delay (DD-8, every
 mode), Chorus (CE-5), Flanger (BF-3), Phaser (PH-3), Wah (AW-3, with the low-Sens onset path
 of 2026-11-21), Noise Gate (NS-2, the control-circuit model of 2026-11-21), Rotary (RT-2,
-with its Drive), Reverb (RV-6). **Not heard yet:** the Compressor (CS-3).
+with its Drive), Reverb (RV-6), Compressor (CS-3, user 2026-11-27: "fine").
 
 **Done 2026-11-21/22:**
 
@@ -105,16 +105,18 @@ with its Drive), Reverb (RV-6). **Not heard yet:** the Compressor (CS-3).
       without publishing).
 - [ ] **How it reaches `main`:** one squashed commit like the snapshot, or `pedals/all` with
       its history rewritten first. Not decided.
-- [ ] **The starter presets:** the eight in `resources/presets/` were made for the effects
-      removed on 2026-11-03 (preset version 2). They load; nobody has listened to them on
-      the Boss models. Listen, and probably remake.
+- [ ] **The starter presets:** remade on the Boss models 2026-11-27 (branch
+      `presets/boss-starters`): every key written (version 10), nine of them — Vibe Phaser
+      became Swirl Phaser (PH-3), Rotary Blues is new (RT-2 + Overdrive). Each checked to
+      load and apply every value. Waiting for the user to listen.
 - [ ] **Windows:** a run on real hardware (WASAPI and ASIO) once CI gives a zip.
 - [ ] **Paperwork:** the version in `CMakeLists.txt` and the AppStream file,
       `docs/release-notes/`, new README screenshots (the rack has changed), the README's
       effect list.
 - [ ] A line that NAM-X is not affiliated with Boss / Roland (README, About), next to the
       one about Neural Amp Modeler: the app names their pedals throughout.
-- [ ] The Compressor heard.
+- [ ] **Scroll steps:** not every knob moves by a consistent amount per wheel notch (user,
+      2026-11-27) — review them all.
 - [ ] `BUGS.md` 01–03, 05–07, 10–12 (functional, not data loss): decide which go in.
 - [ ] The CPU numbers in `BUILD.md` (High CPU usage) re-run with the new effects.
 - [x] **Set Value… on every knob** (user, 2026-11-26, high priority; done 2026-11-26 on

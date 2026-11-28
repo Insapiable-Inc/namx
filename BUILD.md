@@ -367,9 +367,9 @@ metronome, MIDI mappings and devices, the library state, window layout, and the
 quick-slot assignments. These belong to the machine or the session, so loading a preset
 never changes them.
 
-**Starter presets.** On first run eight starter presets are copied to
+**Starter presets.** On first run nine starter presets are copied to
 `<Documents>/NAM-X/Presets/Starter` (Clean Chorus, Tight Rhythm, Lead Delay,
-Ambient Swell, Surf Tremolo, Funk Wah, Jet Flanger, Vibe Phaser). They contain no
+Ambient Swell, Surf Tremolo, Funk Wah, Jet Flanger, Swirl Phaser, Rotary Blues). They contain no
 model or IR, so they apply over whatever amp and cab are loaded. If you delete them
 they stay deleted.
 

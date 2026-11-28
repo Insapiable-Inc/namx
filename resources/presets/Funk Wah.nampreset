@@ -1,59 +1,162 @@
 {
-    "version": 2,
+    "version": 10,
     "effectOrder": [
         "tuner",
+        "transpose",
         "gate",
         "comp",
         "wah",
         "flanger",
         "phaser",
+        "drive",
         "nam",
+        "volume",
         "eq",
         "chorus",
+        "rotary",
         "tremolo",
         "delay",
         "reverb",
         "ir"
     ],
-    "noiseGate": {
-        "enabled": false
+    "irEnabled": true,
+    "namEnabled": true,
+    "chorus": {
+        "ce5High": 20000,
+        "ce5Low": 50,
+        "depth": 58,
+        "enabled": false,
+        "mix": -10.8,
+        "rate": 1,
+        "stereo": false,
+        "sync": false,
+        "syncNote": 2
     },
     "compressor": {
+        "cs3Tone": 55,
         "enabled": true,
-        "threshold": -26,
-        "ratio": 6,
-        "attack": 5,
-        "release": 120,
-        "makeup": 6
+        "makeup": 6,
+        "release": 200,
+        "threshold": -40
+    },
+    "delay": {
+        "enabled": false,
+        "feedback": 40,
+        "mix": -12,
+        "rightSyncNote": 7,
+        "rightTime": 499.98,
+        "stereo": true,
+        "sync": false,
+        "syncNote": 8,
+        "time": 250,
+        "type": 1
+    },
+    "drive": {
+        "drive": 25,
+        "enabled": false,
+        "level": 6,
+        "tone": 55
     },
     "dynamicWah": {
+        "aw3Decay": 40,
         "enabled": true,
+        "mix": 100,
+        "position": 50,
+        "reverse": false,
         "sensitivity": 70,
-        "resonance": 70,
-        "mix": 100
-    },
-    "flanger": {
-        "enabled": false
-    },
-    "phaser": {
-        "enabled": false
+        "type": 1
     },
     "eq": {
         "enabled": true,
-        "low": 0,
-        "mid": 1,
-        "treble": 0
+        "gain1": 0,
+        "gain2": 0,
+        "gain3": 0,
+        "gain4": 1,
+        "gain5": 0,
+        "gain6": 0,
+        "gain7": 0,
+        "highCut": 20000,
+        "level": 0,
+        "lowCut": 20
     },
-    "chorus": {
-        "enabled": false
+    "flanger": {
+        "depth": 34,
+        "enabled": false,
+        "feedback": 0,
+        "mix": 100,
+        "range": 14.67,
+        "rate": 0.3,
+        "stereo": false,
+        "sync": false,
+        "syncNote": 1,
+        "type": 1
     },
-    "tremolo": {
-        "enabled": false
+    "ir": {
+        "levelA": 0
     },
-    "delay": {
-        "enabled": false
+    "nam": {
+        "input": 0,
+        "output": 0
+    },
+    "noiseGate": {
+        "enabled": false,
+        "release": 100,
+        "threshold": -70
+    },
+    "phaser": {
+        "depth": 48,
+        "enabled": false,
+        "feedback": 0,
+        "mix": 100,
+        "rate": 0.4,
+        "stereo": false,
+        "sync": false,
+        "syncNote": 4,
+        "type": 1
     },
     "reverb": {
-        "enabled": false
+        "damping": 50,
+        "enabled": false,
+        "mix": 30,
+        "roomSize": 50,
+        "type": 5
+    },
+    "rotary": {
+        "balance": 50,
+        "drive": 0,
+        "enabled": false,
+        "fast": false,
+        "fastSpeed": 50,
+        "level": 50,
+        "riseFall": 0,
+        "slowSpeed": 50,
+        "stereo": false,
+        "type": 1
+    },
+    "transpose": {
+        "continuous": false,
+        "enabled": false,
+        "mix": 100,
+        "reverse": false,
+        "semitones": 0
+    },
+    "tremolo": {
+        "depth": 44,
+        "enabled": false,
+        "rate": 5,
+        "stereo": false,
+        "sync": false,
+        "syncNote": 10,
+        "wave": 45
+    },
+    "tuner": {
+        "enabled": false,
+        "mute": true
+    },
+    "volume": {
+        "enabled": false,
+        "mid": -12,
+        "position": 100,
+        "reverse": false
     }
 }
