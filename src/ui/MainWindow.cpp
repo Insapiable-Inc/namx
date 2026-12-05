@@ -1442,13 +1442,13 @@ void MainWindow::setup_ui() {
         knob_fl_rate->set_value_formatter([](double hz) {
             return QString("%1 Hz").arg(hz, 0, 'f', hz < 1.0 ? 2 : 1);
         });
-        knob_fl_depth->set_scroll_step(1.0);
-        knob_fl_feedback->set_scroll_step(1.0);
+        knob_fl_depth->set_step(1.0); // 1 % by wheel and drag (the user, 2026-12-05)
+        knob_fl_feedback->set_step(1.0);
         knob_fl_wet = late_knob("flanger", "mix", new KnobWidget("Wet", 0.0, 100.0, 100.0, "%"),
                                 [this](double v) {
                                     engine->get_flanger().set_wet_pct(static_cast<float>(v));
                                 });
-        knob_fl_wet->set_scroll_step(1.0);
+        knob_fl_wet->set_step(1.0);
 
         knob_fl_type = late_knob(
             "flanger", "type",
