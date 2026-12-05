@@ -52,6 +52,9 @@ public:
         update();
     }
 
+    // Rounds a dragged dial value to the knob's grid (KnobWidget::set_step); empty = none.
+    std::function<int(int)> snap_drag;
+
 protected:
     void mousePressEvent(QMouseEvent* e) override {
         if (e->button() == Qt::LeftButton) {
@@ -67,8 +70,8 @@ protected:
         if (e->buttons() & Qt::LeftButton) {
             int dy = drag_start_y - e->pos().y(); // up → positive
             int range = maximum() - minimum();
-            int new_val = drag_start_val + (dy * range) / 200;
-            setValue(qBound(minimum(), new_val, maximum()));
+            int new_val = qBound(minimum(), drag_start_val + (dy * range) / 200, maximum());
+            setValue(snap_drag ? snap_drag(new_val) : new_val);
             e->accept();
         } else {
             QDial::mouseMoveEvent(e);
@@ -255,9 +258,20 @@ KnobWidget::KnobWidget(const QString& new_label, double min_val, double max_val,
     connect(dial, &QDial::valueChanged, this, &KnobWidget::on_dial_changed);
 }
 
-void KnobWidget::set_snap(double step) {
-    snap = step;
-    const int positions = step > 0.0 ? static_cast<int>(std::lround((max - min) / step)) + 1 : 0;
+void KnobWidget::set_step(double new_step) {
+    step = new_step;
+    if (step <= 0.0) {
+        dial->snap_drag = nullptr;
+        return;
+    }
+    dial->snap_drag = [this](int d) {
+        return value_to_dial(std::clamp(std::round(dial_to_value(d) / step) * step, min, max));
+    };
+}
+
+void KnobWidget::set_snap(double new_snap) {
+    snap = new_snap;
+    const int positions = snap > 0.0 ? static_cast<int>(std::lround((max - min) / snap)) + 1 : 0;
     dial->set_positions(positions >= 2 && positions <= MAX_DRAWN_POSITIONS ? positions : 0);
     update_label();
 }
@@ -720,6 +734,16 @@ bool KnobWidget::eventFilter(QObject* obj, QEvent* event) {
         }
         if (snap > 0.0) {
             set_value(value() + (delta > 0 ? snap : -snap)); // one step per notch
+            return true;
+        }
+        if (step > 0.0) {
+            // To the next multiple of the step: from an off-grid value, the grid point on that
+            // side first.
+            const double steps = value() / step;
+            const double eps = 0.01; // the dial's rounding, well under a step
+            const double target =
+                delta > 0 ? std::floor(steps + eps) + 1.0 : std::ceil(steps - eps) - 1.0;
+            set_value(std::clamp(target * step, min, max));
             return true;
         }
         int dial_step;

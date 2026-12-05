@@ -2,7 +2,7 @@
 // the knob's value — plain knobs (the number in the knob's unit, another scale of it, a wrong
 // unit, past the range), formatted ones (Hz / kHz with "Off" at an end, a pan's sides, a
 // readout falling as the value rises, a bare number in the unit shown) and a stepped knob's
-// positions. Fixed inputs only.
+// positions — and set_step's grid for the wheel and the drag. Fixed inputs only.
 
 #include "KnobWidget.h"
 
@@ -11,6 +11,9 @@
 #include <optional>
 
 #include <QApplication>
+#include <QDial>
+#include <QMouseEvent>
+#include <QWheelEvent>
 
 namespace namx
 {
@@ -122,6 +125,45 @@ int run(int argc, char** argv) {
         check(!k.value_for_text("Wide"), "an unknown name is refused");
         KnobWidget plain("Gain", -60.0, 12.0, 0.0, "dB");
         check(plain.position_texts().isEmpty(), "a continuous knob lists none");
+    }
+
+    // set_step: the wheel and the drag land on the knob's grid (Transpose's Mix, 1 %).
+    {
+        KnobWidget mix("Mix", 0.0, 100.0, 100.0, "%");
+        mix.set_step(1.0);
+        auto* dial = mix.findChild<QDial*>();
+        auto wheel = [dial](int delta) {
+            QWheelEvent e(QPointF(5, 5), QPointF(5, 5), QPoint(), QPoint(0, delta), Qt::NoButton,
+                          Qt::NoModifier, Qt::NoScrollPhase, false);
+            QApplication::sendEvent(dial, &e);
+        };
+        mix.set_value(37.3);
+        wheel(120);
+        check(near(mix.value(), 38.0, 0.01), "a notch up from 37.3 reaches 38");
+        wheel(120);
+        check(near(mix.value(), 39.0, 0.01), "the next notch 39");
+        mix.set_value(37.3);
+        wheel(-120);
+        check(near(mix.value(), 37.0, 0.01), "a notch down from 37.3 reaches 37");
+        mix.set_value(0.0);
+        wheel(-120);
+        check(near(mix.value(), 0.0, 0.01), "no notch past the end");
+
+        mix.set_value(50.0);
+        auto mouse = [dial](QEvent::Type type, int y, Qt::MouseButtons buttons) {
+            QMouseEvent e(type, QPointF(5, y), QPointF(5, y), Qt::LeftButton, buttons,
+                          Qt::NoModifier);
+            QApplication::sendEvent(dial, &e);
+        };
+        mouse(QEvent::MouseButtonPress, 100, Qt::LeftButton);
+        mouse(QEvent::MouseMove, 99, Qt::LeftButton); // 1 px = 0.5 % of the travel
+        check(near(mix.value(), 50.0, 0.01) || near(mix.value(), 51.0, 0.01),
+              "a 1 px drag stays on the grid");
+        mouse(QEvent::MouseMove, 93, Qt::LeftButton); // 7 px = 3.5 %
+        const double v = mix.value();
+        check(std::abs(v - std::round(v)) < 0.01 && v >= 53.0 && v <= 54.0,
+              "a 7 px drag lands on a whole percent");
+        mouse(QEvent::MouseButtonRelease, 93, Qt::NoButton);
     }
 
     std::printf(failures == 0 ? "\nAll passed\n" : "\n%d FAILED\n", failures);

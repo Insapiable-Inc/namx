@@ -1156,7 +1156,7 @@ void MainWindow::setup_ui() {
             "transpose", "mix", new KnobWidget("Mix", 0.0, 100.0, 100.0, "%"), [this](double v) {
                 engine->get_transpose().set_mix_pct(static_cast<float>(v));
             });
-        mix->set_scroll_step(1.0);
+        mix->set_step(1.0); // 1 % by wheel and drag (the user, 2026-12-05)
         mix->setToolTip("The shifted pitch against your dry signal: 100 % is the shifted pitch "
                         "only, lower adds the original for harmonies and octaves");
         QWidget* col = make_effect_row("Transpose", sw_transpose_enable, {mix, semis});

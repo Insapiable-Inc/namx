@@ -84,7 +84,7 @@ public:
     // Discrete knob: value() and valueChanged snap to multiples of `step`
     // (e.g. 1.0 for a list index); 0 = continuous. A discrete knob with up to
     // MAX_DRAWN_POSITIONS positions also looks stepped: a dot per position on its ring.
-    void set_snap(double step);
+    void set_snap(double new_snap);
     // Custom value label (e.g. note names for a sync knob); replaces the
     // number + unit text. Pass {} to restore the default.
     void set_value_formatter(std::function<QString(double)> f) {
@@ -142,6 +142,11 @@ public:
         scroll_step = step;
     }
 
+    // The knob's step in its unit, for the wheel and the drag alike (the scroll-step review,
+    // 2026-12-05, done knob by knob): both land on whole multiples of it — a notch moves to
+    // the next one, a drag rounds to the nearest. A linear knob only; 0 = no grid.
+    void set_step(double new_step);
+
     // The value a typed readout stands for (Set Value…): "800 Hz", "1.5 kHz", "2 s", "-3",
     // "Off", "30 L", "Plate". Read the way the knob shows its value — the unit as shown, and
     // a bare number takes the unit the knob shows now ("1.5" on a knob at "3.2 kHz" is
@@ -182,6 +187,7 @@ private:
     bool label_is_live = false; // the name in use came from set_live_label
     bool int_display{false};
     double scroll_step{0.0};
+    double step{0.0}; // set_step's grid; 0 = none
     double snap{0.0};
     std::vector<TaperPoint> taper; // empty = linear
     double last_emitted{0.0}; // snapped knobs emit only on a step change
