@@ -1318,12 +1318,12 @@ void MainWindow::setup_ui() {
         using namespace NAMConstants;
         knob_nam_input =
             new KnobWidget("Input", NAM_INPUT_MIN, NAM_INPUT_MAX, NAM_INPUT_DEFAULT, "dB");
-        knob_nam_input->set_scroll_step(0.5);
+        knob_nam_input->set_step(0.2); // finer than the 1 dB rule (the user, 2026-12-05)
         knob_nam_input->setToolTip("Level into the model: more or less breakup, without "
                                    "changing the pedals before it");
         knob_nam_output =
             new KnobWidget("Level", NAM_OUTPUT_MIN, NAM_OUTPUT_MAX, NAM_OUTPUT_DEFAULT, "dB");
-        knob_nam_output->set_scroll_step(0.5);
+        knob_nam_output->set_step(0.2);
         knob_nam_output->setToolTip("Level after the model, on top of the loudness "
                                     "normalization — for models that sit too quiet or loud");
         QWidget* col =
