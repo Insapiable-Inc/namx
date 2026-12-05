@@ -1293,9 +1293,9 @@ void MainWindow::setup_ui() {
             new KnobWidget("Tone", DRIVE_TONE_MIN, DRIVE_TONE_MAX, DRIVE_TONE_DEFAULT, "%");
         knob_drive_level =
             new KnobWidget("Level", DRIVE_LEVEL_MIN, DRIVE_LEVEL_MAX, DRIVE_LEVEL_DEFAULT, "dB");
-        knob_drive->set_scroll_step(1.0);
-        knob_drive_tone->set_scroll_step(1.0);
-        knob_drive_level->set_scroll_step(0.5);
+        knob_drive->set_step(1.0); // wheel and drag (the user, 2026-12-05)
+        knob_drive_tone->set_step(1.0);
+        knob_drive_level->set_step(0.5);
         knob_drive_level->setToolTip("The overdrive's output volume. With Drive low and Level "
                                      "up it's a clean boost that pushes the amp harder");
         knob_drive->setToolTip("How hard the Tube Screamer circuit clips: from a light edge to "
@@ -1512,21 +1512,21 @@ void MainWindow::setup_ui() {
             new KnobWidget("Depth", PHASER_DEPTH_MIN, PHASER_DEPTH_MAX, PHASER_DEPTH_DEFAULT, "%");
         knob_ph_feedback = new KnobWidget("Feedback", PHASER_FEEDBACK_MIN, PHASER_FEEDBACK_MAX,
                                           PHASER_FEEDBACK_DEFAULT, "%");
-        knob_ph_rate->set_scroll_step(0.1);
+        knob_ph_rate->set_travel_step(LOG_KNOB_STEP); // wheel and drag (the user, 2026-12-05)
         knob_ph_rate->set_value_formatter([](double v) {
             if (v <= 0.0) {
                 return QString("Stop");
             }
             return QString::number(v, 'f', v < 1.0 ? 2 : 1) + " Hz";
         });
-        knob_ph_depth->set_scroll_step(1.0);
-        knob_ph_feedback->set_scroll_step(1.0);
+        knob_ph_depth->set_step(1.0);
+        knob_ph_feedback->set_step(1.0);
 
         knob_ph_wet = late_knob("phaser", "mix", new KnobWidget("Wet", 0.0, 100.0, 100.0, "%"),
                                 [this](double v) {
                                     engine->get_phaser().set_wet_pct(static_cast<float>(v));
                                 });
-        knob_ph_wet->set_scroll_step(1.0);
+        knob_ph_wet->set_step(1.0);
         QWidget* col = make_effect_row("Phaser", sw_phaser_enable,
                                        {knob_ph_wet, knob_ph_rate, knob_ph_depth, knob_ph_feedback},
                                        &sw_phaser_stereo);
