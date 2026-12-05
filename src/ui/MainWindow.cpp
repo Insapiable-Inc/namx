@@ -1181,7 +1181,7 @@ void MainWindow::setup_ui() {
                                           GATE_THRESH_DEFAULT, "dB");
         knob_gate_release = new KnobWidget("Release", GATE_RELEASE_MIN, GATE_RELEASE_MAX,
                                            GATE_RELEASE_DEFAULT, "ms");
-        knob_gate_thresh->set_step(0.5); // whole and half dB, wheel and drag (the user, 2026-12-05)
+        knob_gate_thresh->set_step(1.0); // whole dB, wheel and drag (the user, 2026-12-05)
         knob_gate_release->set_travel_step(LOG_KNOB_STEP);
 
         QWidget* col =
@@ -1295,7 +1295,7 @@ void MainWindow::setup_ui() {
             new KnobWidget("Level", DRIVE_LEVEL_MIN, DRIVE_LEVEL_MAX, DRIVE_LEVEL_DEFAULT, "dB");
         knob_drive->set_step(1.0); // wheel and drag (the user, 2026-12-05)
         knob_drive_tone->set_step(1.0);
-        knob_drive_level->set_step(0.5);
+        knob_drive_level->set_step(1.0);
         knob_drive_level->setToolTip("The overdrive's output volume. With Drive low and Level "
                                      "up it's a clean boost that pushes the amp harder");
         knob_drive->setToolTip("How hard the Tube Screamer circuit clips: from a light edge to "
