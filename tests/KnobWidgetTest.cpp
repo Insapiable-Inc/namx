@@ -166,6 +166,31 @@ int run(int argc, char** argv) {
         mouse(QEvent::MouseButtonRelease, 93, Qt::NoButton);
     }
 
+    // set_travel_step: a log knob's grid is a share of the turn (the Gate's Decay, 1 %).
+    {
+        KnobWidget decay("Decay", 24.6, 460.3, 100.0, "ms");
+        decay.set_log_taper(true);
+        decay.set_travel_step(0.01);
+        auto* dial = decay.findChild<QDial*>();
+        auto wheel = [dial](int delta) {
+            QWheelEvent e(QPointF(5, 5), QPointF(5, 5), QPoint(), QPoint(0, delta), Qt::NoButton,
+                          Qt::NoModifier, Qt::NoScrollPhase, false);
+            QApplication::sendEvent(dial, &e);
+        };
+        const double ratio = std::pow(460.3 / 24.6, 0.01); // one notch
+        decay.set_value(24.6 * std::pow(ratio, 30.4)); // off the grid
+        wheel(120);
+        check(near(decay.value(), 24.6 * std::pow(ratio, 31), 0.01),
+              "a notch up reaches the next grid point");
+        wheel(120);
+        check(near(decay.value(), 24.6 * std::pow(ratio, 32), 0.01), "the next notch one more");
+        wheel(-120);
+        wheel(-120);
+        wheel(-120);
+        check(near(decay.value(), 24.6 * std::pow(ratio, 29), 0.01),
+              "notches down, one grid point each");
+    }
+
     std::printf(failures == 0 ? "\nAll passed\n" : "\n%d FAILED\n", failures);
     return failures == 0 ? 0 : 1;
 }

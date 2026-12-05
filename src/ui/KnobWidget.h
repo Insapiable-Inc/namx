@@ -146,6 +146,11 @@ public:
     // 2026-12-05, done knob by knob): both land on whole multiples of it — a notch moves to
     // the next one, a drag rounds to the nearest. A linear knob only; 0 = no grid.
     void set_step(double new_step);
+    // The same grid as a share of the dial's turn (0.01 = 1 %), for a log or curved knob, where
+    // a step in the unit would be coarse at one end and nothing at the other: every notch turns
+    // the dial and changes the sound by the same amount; the readouts aren't round (the user,
+    // 2026-12-05: Set Value… is there for an exact one). 0 = no grid.
+    void set_travel_step(double share);
 
     // The value a typed readout stands for (Set Value…): "800 Hz", "1.5 kHz", "2 s", "-3",
     // "Off", "30 L", "Plate". Read the way the knob shows its value — the unit as shown, and
@@ -188,6 +193,7 @@ private:
     bool int_display{false};
     double scroll_step{0.0};
     double step{0.0}; // set_step's grid; 0 = none
+    int travel_step{0}; // set_travel_step's grid, in dial units; 0 = none
     double snap{0.0};
     std::vector<TaperPoint> taper; // empty = linear
     double last_emitted{0.0}; // snapped knobs emit only on a step change

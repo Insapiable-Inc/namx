@@ -97,6 +97,9 @@ static constexpr int SYNC_SLOT_WIDTH = 112; // toggle + "Sync" (or another capti
 // Every row is exactly as tall as a knob row (37 px dial + card margins + border),
 // so knob-less rows and the tuner match the rest. 45 px: all seventeen rows fit a
 // 1080p screen with the ▾ rows closed (2026-11-28).
+// A log or curved knob's step, as a share of the turn, for the wheel and the drag (the
+// scroll-step review, 2026-12-05; the user: maybe 1 % is too fine — to try).
+static constexpr double LOG_KNOB_STEP = 0.01;
 static constexpr int ROW_CARD_HEIGHT = 45;
 static constexpr int ROW_MARGIN = 3; // above and below the main row's contents
 static constexpr int DETAIL_ROW_HEIGHT = 54; // the ▾ row of advanced knobs
@@ -1179,7 +1182,7 @@ void MainWindow::setup_ui() {
         knob_gate_release = new KnobWidget("Release", GATE_RELEASE_MIN, GATE_RELEASE_MAX,
                                            GATE_RELEASE_DEFAULT, "ms");
         knob_gate_thresh->set_step(0.5); // whole and half dB, wheel and drag (the user, 2026-12-05)
-        knob_gate_release->set_scroll_step(10.0);
+        knob_gate_release->set_travel_step(LOG_KNOB_STEP);
 
         QWidget* col =
             make_effect_row("Noise Gate", sw_gate_enable, {knob_gate_thresh, knob_gate_release});
@@ -1439,6 +1442,7 @@ void MainWindow::setup_ui() {
             rate_curve[i] = {bf3::KNOB_AT[i], bf3::RATE_HZ[i]};
         }
         knob_fl_rate->set_taper(rate_curve);
+        knob_fl_rate->set_travel_step(LOG_KNOB_STEP);
         knob_fl_rate->set_value_formatter([](double hz) {
             return QString("%1 Hz").arg(hz, 0, 'f', hz < 1.0 ? 2 : 1);
         });
@@ -1487,6 +1491,7 @@ void MainWindow::setup_ui() {
                           engine->get_flanger().set_manual_ms(static_cast<float>(v));
                       });
         range->set_log_taper(true);
+        range->set_travel_step(LOG_KNOB_STEP);
         range->set_value_formatter([](double ms) {
             return QString("%1 ms").arg(ms, 0, 'f', ms < 10.0 ? 2 : 1);
         });

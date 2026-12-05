@@ -269,6 +269,19 @@ void KnobWidget::set_step(double new_step) {
     };
 }
 
+void KnobWidget::set_travel_step(double share) {
+    travel_step = share > 0.0 ? std::max(1, static_cast<int>(std::lround(share * STEPS))) : 0;
+    if (travel_step == 0) {
+        dial->snap_drag = nullptr;
+        return;
+    }
+    dial->snap_drag = [this](int d) {
+        return std::clamp(static_cast<int>(std::lround(static_cast<double>(d) / travel_step)) *
+                              travel_step,
+                          0, STEPS);
+    };
+}
+
 void KnobWidget::set_snap(double new_snap) {
     snap = new_snap;
     const int positions = snap > 0.0 ? static_cast<int>(std::lround((max - min) / snap)) + 1 : 0;
@@ -744,6 +757,14 @@ bool KnobWidget::eventFilter(QObject* obj, QEvent* event) {
             const double target =
                 delta > 0 ? std::floor(steps + eps) + 1.0 : std::ceil(steps - eps) - 1.0;
             set_value(std::clamp(target * step, min, max));
+            return true;
+        }
+        if (travel_step > 0) {
+            // The next grid point along the turn, as set_step does in the unit.
+            const int d = dial->value();
+            const int target = delta > 0 ? (d / travel_step + 1) * travel_step
+                                         : ((d + travel_step - 1) / travel_step - 1) * travel_step;
+            dial->setValue(std::clamp(target, 0, STEPS));
             return true;
         }
         int dial_step;
