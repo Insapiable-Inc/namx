@@ -133,34 +133,35 @@ with its Drive), Reverb (RV-6), Compressor (CS-3, user 2026-11-27: "fine").
       treats a missing ID as removed, an "+ Add effect" row, Remove on the card, preset
       version 11 since old files' missing IDs mean "add at the default slot"; several
       copies of one effect is Phase 24, big).
-- [ ] **Scroll steps** (user, 2026-11-27; to do knob by knob, next session — the user
-      prefers fixed increments in the unit shown over a share of the travel). How it works
-      now (`KnobWidget::eventFilter`): a linear knob moves by its `set_scroll_step` in its
-      unit; a knob with a taper (log, or the pedal's curve) or no step moves 1 % of the
-      travel; a stepped knob one position. Every wheel event counts as a whole notch
-      whatever its `angleDelta` (touchpads and smooth wheels race), and there's no Shift
-      fine step (`NumberField` has one). Notches end to end, measured 2026-11-27:
-  - ~2,980: Delay Left/Right Time (1 ms).
-  - 300–400: the Equalizer's bands and Level (0.1 dB over ±15), Input/Output Gain (0.1 dB).
-  - 145: Tremolo Rate (0.1 Hz).
-  - 100: every 0–100 % knob and every tapered one (Chorus/Flanger/Phaser Rate, the Cuts,
-        the Flanger's Manual), Compressor Release (~105, 10 ms).
-  - 80: Overdrive Level, Amplifier Input/Level, Cabinet Level (0.5 dB over ±20).
-  - 26–48: Chorus Level (1 dB, 26), Delay Level (1 dB, 36), Halfway (1 dB, 40), Gate
-        Threshold (1 dB, 42) and Release (10 ms, 44), Compressor Threshold (1 dB, ~35) and
-        Level (0.5 dB, 48).
-  - One position per notch: Type, Mode, note values, Semitones, Rise/Fall.
+- [ ] **Scroll steps** (user, 2026-11-27; reviewed with the user 2026-12-05, branch
+      `ui/knob-steps` off `pedals/all`, not merged yet — `build-pedals` is built from it).
+      The rules decided, the wheel and the drag alike (a drag lands on the same grid as a
+      notch; from an off-grid value a notch goes to the next grid point):
+  - **Linear knobs in % and dB: one unit** (`KnobWidget::set_step`), never half (the user:
+        "unit % and dB"). Done for every one at once (`use_unit_step`, a pass in
+        `MainWindow`'s constructor after the tapers: 38 knobs). The Equalizer's bands went
+        from 0.1 to 1 dB, Input/Output from 0.1, the Cabinet and Compressor levels from 0.5,
+        the click's Pan from 10 %. One exception: the **Amplifier's Input and Level, 0.2 dB**
+        (the user: 1 dB too coarse there).
+  - **Log and curved knobs: a share of the turn**, 1 % (`set_travel_step(LOG_KNOB_STEP)`):
+        every notch the same turn and the same change in sound; the readouts aren't round
+        (Set Value… gives an exact one). The user chose this over steps in Hz/ms that grow
+        with the value ("not a big fan"). Done: the Gate's Decay, the Flanger's Rate and
+        Manual (the user: Manual fine), the Phaser's Rate. 1 % may be too fine: to try.
+  - Kept as they were: Transpose's Semitones (1 st; 0.1 with Fine), the stepped knobs.
 
-  Proposal, to be decided per knob: (1) linear knobs keep a fixed step in their unit —
-  0.5 dB on every dB knob, 1 % on % knobs, 10 ms on releases, 0.1 Hz on Tremolo Rate;
-  Delay Time 10 ms with Shift for 1 ms, or a step growing with the value (1 ms under
-  100, 5 under 500, 10 above). (2) Log knobs in Hz or ms (Cuts, Manual, Phaser Rate):
-  a fixed ratio per notch (e.g. a twelfth of an octave: Low Cut 20–500 Hz in ~56
-  notches), since a fixed Hz step is huge at the bottom and nothing at the top. (3) Knobs
-  on a pedal's curve whose readout is computed (Chorus/Flanger Rate, Reverb Level/Time,
-  Rotary speeds and Level, Wah Decay): 1 % of the travel until they become plain curves
-  in real units (after the release). For all: small wheel events add up to a notch, and
-  Shift = a tenth of the step.
+  Left, unchecked (the user, 2026-12-05: "many knobs are unchecked"):
+  - The log knobs still without the turn grid (the wheel already moves 1 % of the turn,
+        the drag has no grid): Compressor Release, Tremolo Rate, Delay Left/Right Time, the
+        Chorus's Rate, Low Cut and High Cut, the Equalizer's Low and High Cut.
+  - The linear knobs got the rule without being tried one by one: the user to go over them
+        (Wah, Rotary, Reverb, Volume, Tremolo, Delay, Chorus, Compressor, Equalizer, Cabinet,
+        Input/Output, the click).
+  - Rate readouts at the bottom: two decimals, so near 0.06 Hz several notches show the same
+        value while the dial moves. Three significant digits proposed (0.0553, 0.312, 1.45 Hz);
+        the user: keep as is for now.
+  - A Shift fine step and adding small wheel events up to a notch (touchpads) — proposed
+        2026-11-27, not done.
 - [ ] **Dragging a knob diagonally** (user, 2026-11-28, with the scroll steps): as in many
       DAWs, up or right raises a knob, down or left lowers it. Today the drag is vertical
       only (`VerticalDial::mouseMoveEvent` in `KnobWidget.cpp`: 200 px of vertical travel
