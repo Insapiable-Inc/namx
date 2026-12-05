@@ -1178,7 +1178,7 @@ void MainWindow::setup_ui() {
                                           GATE_THRESH_DEFAULT, "dB");
         knob_gate_release = new KnobWidget("Release", GATE_RELEASE_MIN, GATE_RELEASE_MAX,
                                            GATE_RELEASE_DEFAULT, "ms");
-        knob_gate_thresh->set_scroll_step(1.0);
+        knob_gate_thresh->set_step(0.5); // whole and half dB, wheel and drag (the user, 2026-12-05)
         knob_gate_release->set_scroll_step(10.0);
 
         QWidget* col =
