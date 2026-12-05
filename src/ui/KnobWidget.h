@@ -151,6 +151,13 @@ public:
     // the dial and changes the sound by the same amount; the readouts aren't round (the user,
     // 2026-12-05: Set Value… is there for an exact one). 0 = no grid.
     void set_travel_step(double share);
+    // set_step(1) on a linear, continuous knob that has no grid yet: every % and dB knob moves
+    // one unit at a time, wheel and drag (the user, 2026-12-05: "all linear knobs").
+    void use_unit_step() {
+        if (taper.empty() && snap <= 0.0 && step <= 0.0 && travel_step == 0) {
+            set_step(1.0);
+        }
+    }
 
     // The value a typed readout stands for (Set Value…): "800 Hz", "1.5 kHz", "2 s", "-3",
     // "Off", "30 L", "Plate". Read the way the knob shows its value — the unit as shown, and

@@ -349,6 +349,11 @@ MainWindow::MainWindow(QWidget* parent)
             {0.0, PHASER_RATE_MIN}, {0.03, PHASER_RATE_SLOWEST}, {1.0, PHASER_RATE_MAX}};
         knob_ph_rate->set_taper(curve);
     }
+    // Every linear knob without a grid of its own: one % or dB per notch and per drag step
+    // (after the tapers above, which take a knob out of it).
+    for (KnobWidget* k : findChildren<KnobWidget*>()) {
+        k->use_unit_step();
+    }
 
     restore_session_state();
     update_inactive_controls();
