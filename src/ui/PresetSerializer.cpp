@@ -354,6 +354,8 @@ static QJsonObject upgrade_modulation_mix(QJsonObject obj) {
     return obj;
 }
 
+static void upgrade_delay_ratio(QJsonObject& obj);
+
 QJsonObject upgrade(QJsonObject obj) {
     upgrade_reverb_type(obj);
     obj = upgrade_eq(std::move(obj));
@@ -364,9 +366,19 @@ QJsonObject upgrade(QJsonObject obj) {
     obj = upgrade_phaser(std::move(obj));
     obj = upgrade_compressor(std::move(obj));
     obj = upgrade_modulation_mix(std::move(obj));
+    upgrade_delay_ratio(obj);
+    // Its values are this version's now: say so, or a baseline upgraded here still reads as
+    // older and differs from the live state (a `*` on an untouched preset after an update),
+    // and a second upgrade would convert the values again.
+    obj["version"] = VERSION;
+    return obj;
+}
+
+// Before the Right Time knob: the right time as a share of the left (rightRatio).
+static void upgrade_delay_ratio(QJsonObject& obj) {
     QJsonObject delay = obj["delay"].toObject();
     if (!delay.contains("rightRatio")) {
-        return obj;
+        return;
     }
     using namespace NAMConstants;
     const double share = std::clamp(delay["rightRatio"].toDouble(100.0), 25.0, 200.0) / 100.0;
@@ -390,7 +402,6 @@ QJsonObject upgrade(QJsonObject obj) {
         delay["rightSyncNote"] = static_cast<double>(nearest);
     }
     obj["delay"] = delay;
-    return obj;
 }
 
 Applied apply(const QJsonObject& preset, const ParamRegistry& params) {
