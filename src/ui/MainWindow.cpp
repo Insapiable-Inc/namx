@@ -307,6 +307,9 @@ MainWindow::MainWindow(QWidget* parent)
     midi_mapper = new MidiMapper(this); // targets fill in as parameters register
 
     setup_ui();
+    // The knobs' final names (the pedals' own: Decay, Sustain, Attack…) before registering:
+    // MIDI targets keep the name they register with.
+    describe_controls();
     register_parameters();
     setup_midi(midi_menu);
 
@@ -1726,7 +1729,7 @@ void MainWindow::setup_ui() {
         sw_rotary_fast->setToolTip(
             "Fast: the rotors at the Fast speed (the RT-2's LED red) · off: at the Slow speed "
             "(green), changing with the Rise/Fall time. Map it to a footswitch in MIDI → "
-            "Mappings…");
+            "Mappings… (Rotary · Fast / Slow)");
         put_in_sync_column(col, make_caption_switch(sw_rotary_fast, "Fast"));
         Theme::tag_card(col, "rotary");
         fx_cols[&rot] = col;
@@ -2877,7 +2880,8 @@ void MainWindow::knob_param(const QString& group, const QString& key, KnobWidget
                              ? knob->property("fixedName").toString()
                              : knob->get_label();
     midi_mapper->add_knob("param:" + (group.isEmpty() ? key : group + "/" + key), card,
-                          key == "syncNote" ? name + " (note)" : name, knob);
+                          key.endsWith("SyncNote", Qt::CaseInsensitive) ? name + " (note)" : name,
+                          knob);
 }
 
 void MainWindow::toggle_param(const QString& group, const QString& key, ToggleSwitch* sw,
@@ -2886,10 +2890,15 @@ void MainWindow::toggle_param(const QString& group, const QString& key, ToggleSw
     connect(sw, &ToggleSwitch::toggled, this, &MainWindow::schedule_session_save);
     apply(sw->isChecked()); // see knob_param
     params.push_back({group, key, nullptr, sw, 0.0, sw->isChecked(), scope});
-    const QString label = key == "stereo" ? "Stereo"
-                          : key == "sync" ? "Sync"
-                          : key == "mute" ? "Mute"
-                                          : "On / Off";
+    // Each switch by its own name: only a card's enable switch is On / Off (Rotary's Fast
+    // listed as On / Off bypassed the effect when mapped by mistake).
+    const QString label = key == "stereo"       ? "Stereo"
+                          : key == "sync"       ? "Sync"
+                          : key == "mute"       ? "Mute"
+                          : key == "fast"       ? "Fast / Slow"
+                          : key == "continuous" ? "Fine"
+                          : key == "reverse"    ? "Reverse"
+                                                : "On / Off";
     midi_mapper->add_toggle("param:" + (group.isEmpty() ? key : group + "/" + key),
                             target_label_for(sw, group, key), label, sw);
 }
