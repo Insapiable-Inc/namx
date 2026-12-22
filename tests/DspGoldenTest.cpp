@@ -500,6 +500,9 @@ void DspGoldenTest::initTestCase() {
     both("wah-aw3-sharp", [] {
         return make_wah_aw3(DynamicWahProcessor::AW3_SHARP);
     });
+    both("wah-aw3-pedal", [] {
+        return make_wah_aw3(DynamicWahProcessor::AW3_PEDAL);
+    });
     both("flanger-bf3-standard", [] {
         return make_flanger_bf3(FlangerProcessor::BF3_STANDARD, false);
     });
