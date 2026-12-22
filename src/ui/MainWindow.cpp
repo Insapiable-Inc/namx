@@ -777,8 +777,10 @@ void MainWindow::describe_controls() {
                          "0 % is neutral");
     knob_comp_cs3_tone->set_value_formatter(tilt_percent);
 
-    // Wah (AW-3 Up / Down / Sharp)
-    const bool down = std::lround(knob_wah_type->value()) == DynamicWahProcessor::AW3_DOWN;
+    // Wah (AW-3 Up / Down / Sharp / Pedal)
+    const long wah_type = std::lround(knob_wah_type->value());
+    const bool down = wah_type == DynamicWahProcessor::AW3_DOWN;
+    const bool pedal = wah_type == DynamicWahProcessor::AW3_PEDAL;
     new_name |= describe(
         knob_wah_sens, "Sensitivity",
         down ? "The AW-3's Sens (sensitivity): how far your picking pulls the filter down. At 0 % "
@@ -788,19 +790,23 @@ void MainWindow::describe_controls() {
              : "The AW-3's Sens (sensitivity): how far your picking opens the filter. At 0 % it "
                "doesn't move; past the middle even light picking opens it all the way "
                "(to about 2.2 kHz). Low settings stop it partway");
-    new_name |=
-        describe(knob_wah_pos, "Manual",
-                 down ? "The AW-3's Manual: where the filter rests while you're not playing, "
-                        "840 Hz to 4 kHz. Playing pulls it down from here. Map an expression "
-                        "pedal here to move the rest point"
-                      : "The AW-3's Manual: where the filter rests while you're not playing, from "
-                        "a deep 190 Hz to 520 Hz (most of the change comes in the last third of "
-                        "the turn). Playing opens it from here. Map an expression pedal here to "
-                        "move the rest point");
-    knob_wah_pos->set_value_formatter([down](double pct) {
-        return format_hz(
-            aw3::rest_hz(down ? aw3::Mode::DOWN : aw3::Mode::UP, static_cast<float>(pct / 100.0)),
-            0.0);
+    new_name |= describe(
+        knob_wah_pos, "Manual",
+        pedal  ? "The foot: where the filter sits, from heel (190 Hz) to toe (2.2 kHz), "
+                 "evenly in pitch. Your playing doesn't move it. Map an expression pedal "
+                 "here (MIDI → Mappings…); Reverse swaps heel and toe"
+        : down ? "The AW-3's Manual: where the filter rests while you're not playing, "
+                 "840 Hz to 4 kHz. Playing pulls it down from here. Map an expression "
+                 "pedal here to move the rest point"
+               : "The AW-3's Manual: where the filter rests while you're not playing, from "
+                 "a deep 190 Hz to 520 Hz (most of the change comes in the last third of "
+                 "the turn). Playing opens it from here. Map an expression pedal here to "
+                 "move the rest point");
+    knob_wah_pos->set_value_formatter([down, pedal](double pct) {
+        const auto position = static_cast<float>(pct / 100.0);
+        return format_hz(pedal ? aw3::pedal_hz(position)
+                               : aw3::rest_hz(down ? aw3::Mode::DOWN : aw3::Mode::UP, position),
+                         0.0);
     });
     new_name |= describe(knob_wah_mix, "Mix",
                          "Blends your dry signal back in; 100 % is the pedal alone (the real "
@@ -951,6 +957,10 @@ void MainWindow::update_inactive_controls() {
     set_inactive(knob_del_right_time, knob_del_right_time, mono_delay, why_mono);
     KnobWidget* right_note = sync_of(knob_del_right_time).note_knob;
     set_inactive(right_note, right_note, mono_delay, why_mono);
+    const bool wah_pedal = std::lround(knob_wah_type->value()) == DynamicWahProcessor::AW3_PEDAL;
+    const QString why_pedal = "in Pedal the foot (Manual) moves the filter, not your playing";
+    set_inactive(knob_wah_sens, knob_wah_sens, wah_pedal, why_pedal);
+    set_inactive(knob_wah_aw3_decay, knob_wah_aw3_decay, wah_pedal, why_pedal);
 }
 
 void MainWindow::setup_ui() {
@@ -1262,6 +1272,8 @@ void MainWindow::setup_ui() {
                     return QString("Down");
                 case DynamicWahProcessor::AW3_SHARP:
                     return QString("Sharp");
+                case DynamicWahProcessor::AW3_PEDAL:
+                    return QString("Pedal");
                 default:
                     return QString("Up");
             }
@@ -1269,9 +1281,11 @@ void MainWindow::setup_ui() {
         knob_wah_type->setToolTip(
             "A model of a Boss AW-3 Dynamic Wah, measured from the real pedal, in its Up, Down "
             "or Sharp mode. Up: playing harder opens the filter toward 2.2 kHz · Down: it rests "
-            "high and playing pulls it down to ~400 Hz · Sharp: Up with a taller, narrower peak");
+            "high and playing pulls it down to ~400 Hz · Sharp: Up with a taller, narrower peak · "
+            "Pedal: a foot wah, as the AW-3 with an expression pedal — Manual moves the filter, "
+            "your playing doesn't (map an expression pedal to Manual)");
         connect(knob_wah_type, &KnobWidget::value_changed, this,
-                &MainWindow::update_inactive_controls); // Down's knobs read differently
+                &MainWindow::update_inactive_controls); // Down's and Pedal's knobs differ
         // Mix, Decay, Manual, Sensitivity, Type: the user, 2026-11-26
         QWidget* col =
             make_effect_row("Wah", sw_wah_enable,

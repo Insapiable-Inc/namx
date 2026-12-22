@@ -25,6 +25,10 @@
 // The output clips at a fixed asymmetric ceiling (+4.3/+3.9 dB over the guitar's peak).
 // Not modelled: the pedal's 0.56 ms latency, its ~21 kHz wall, an input-side limit above
 // the guitar's peak.
+// Pedal: the AW-3 with an expression pedal in its EXP/CTL jack (owner's manual: a pedal wah,
+// Sens, Manual and Decay out of play) — the playing no longer moves the filter, the foot
+// does. Not captured (the jack was empty in every session): the foot sweeps Up's resonator
+// over the range the pedal itself reaches, FLOOR_HZ to TOP_HZ, evenly in pitch — assumed.
 namespace namx::aw3
 {
 
@@ -121,7 +125,11 @@ enum class Mode
     UP,
     DOWN,
     SHARP,
+    PEDAL,
 };
+
+// Pedal: the foot's smoothing (a MIDI pedal's 128 steps would step the filter audibly).
+constexpr float PEDAL_SMOOTH_S = 0.015f;
 
 template <std::size_t N>
 inline float table(const float (&xs)[N], const float (&ys)[N], float x) {
@@ -157,6 +165,11 @@ inline float rest_hz(Mode mode, float manual) {
     return lo * std::pow(hi / lo, t);
 }
 
+// Pedal: the filter's frequency for a foot position (0 = heel, 1 = toe), Hz.
+inline float pedal_hz(float position) {
+    return FLOOR_HZ * std::pow(TOP_HZ / FLOOR_HZ, std::clamp(position, 0.0f, 1.0f));
+}
+
 // The return's time constant for a Decay position (0 = 7:00, 1 = 5:00), seconds.
 inline float decay_seconds(float decay_knob) {
     return table(DECAY_KNOB, DECAY_S, std::clamp(decay_knob, 0.0f, 1.0f));
@@ -175,6 +188,8 @@ struct Settings
     float attack = 0.0f; // follower steps per 1 ms tick
     float fast_release = 0.0f;
     float decay = 0.0f;
+    float pedal = 0.0f; // Pedal: the foot's frequency, Hz
+    float pedal_smooth = 0.0f; // steps per 1 ms tick
 
     void set(Mode new_mode, float manual, float sens, float decay_knob) {
         mode = new_mode;
@@ -198,10 +213,15 @@ struct Settings
         attack = 1.0f - std::exp(-0.001f / ATTACK_S);
         fast_release = 1.0f - std::exp(-0.001f / FAST_RELEASE_S);
         decay = 1.0f - std::exp(-0.001f / decay_seconds(decay_knob));
+        pedal = pedal_hz(manual);
+        pedal_smooth = 1.0f - std::exp(-0.001f / PEDAL_SMOOTH_S);
     }
 
     // envelope: the level the followers give; onset: what the onset path adds, control units.
     float frequency(float envelope, float onset = 0.0f) const {
+        if (mode == Mode::PEDAL) {
+            return pedal;
+        }
         float control = sens_gain * envelope;
         if (onset > 0.0f) {
             control = std::min(control + onset, sens_gain * level_cap);
@@ -228,6 +248,7 @@ struct Channel
     float onset_level = 0.0f;
     float onset_slow = 0.0f;
     bool primed = false;
+    float pedal_log = 0.0f; // Pedal: the smoothed frequency, ln Hz
     // Filter coefficients (current, per-sample step): g, k, BP weight, LP weight, HP weight.
     float coef[5]{};
     float step[5]{};
@@ -263,6 +284,7 @@ public:
         const float inv_ref = 1.0f / ref;
         if (!c.primed) {
             targets(s, s.frequency(c.control()), c.coef);
+            c.pedal_log = std::log(s.pedal);
             c.primed = true;
         }
         for (size_t i = 0; i < nframes; ++i) {
@@ -319,8 +341,13 @@ private:
             onset = s.onset_gain * std::max(c.onset_level - c.onset_slow, 0.0f);
         }
         c.onset_sum_squares = 0.0f;
+        float hz = s.frequency(c.control(), onset);
+        if (s.mode == Mode::PEDAL) {
+            c.pedal_log += (std::log(hz) - c.pedal_log) * s.pedal_smooth;
+            hz = std::exp(c.pedal_log);
+        }
         float target[5];
-        targets(s, s.frequency(c.control(), onset), target);
+        targets(s, hz, target);
         const float per_sample = 1.0f / static_cast<float>(samples_per_tick);
         for (int j = 0; j < 5; ++j) {
             c.step[j] = (target[j] - c.coef[j]) * per_sample;

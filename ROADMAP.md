@@ -189,8 +189,8 @@ with its Drive), Reverb (RV-6), Compressor (CS-3, user 2026-11-27: "fine").
         `tests/KnobWidgetTest` covers the reading.
 
 **After the release** (asked about, set aside): the knobs that still hold a pedal knob's
-travel (Wah, Rotary, Reverb) as plain curves in real units; a Level on the Tremolo; a foot-wah switch for a MIDI expression
-pedal; a new kind of control for the Equalizer's bands (vertical sliders?, user
+travel (Wah, Rotary, Reverb) as plain curves in real units; a Level on the Tremolo; a foot-wah for a MIDI expression
+pedal (done 2026-12-22 as the Wah's Pedal type, branch `dsp/wah-pedal`, to hear); a new kind of control for the Equalizer's bands (vertical sliders?, user
 2026-11-25: the card is two knob rows for now, the Freq knobs commented out). Tried and
 dropped: a clip LED per effect (branch `ui/clip-led`, 2026-11-22).
 
