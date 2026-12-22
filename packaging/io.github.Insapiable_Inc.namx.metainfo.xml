@@ -66,6 +66,11 @@
     <display_length compare="ge">1280</display_length>
   </requires>
   <releases>
+    <release version="0.1.0" date="2026-12-22">
+      <description>
+        <p>Pedal models: every effect with a Boss counterpart is now a model fitted to captures of the real pedal (NS-2, CS-3, AW-3, BF-3, PH-3, GE-7, CE-5, RT-2, TR-2, DD-8, RV-6), its knobs in real units. The Wah has a Pedal type for a MIDI expression pedal; MIDI sweeps follow each knob's curve; Set Value… on every knob; a JACK sample-rate change is followed.</p>
+      </description>
+    </release>
     <release version="0.0.2" date="2026-10-29">
       <description>
         <p>ASIO on Windows: NAM-X can now use your audio interface's own ASIO driver, beside WASAPI (Settings, Audio, Driver), for the lowest latency.</p>

@@ -45,7 +45,9 @@ bool JackBackend::start(const string& client_name, Callback* cb) {
     jack_set_buffer_size_callback(client, jack_buffer_size_callback, this);
     jack_on_shutdown(client, jack_shutdown_callback, this);
     jack_set_xrun_callback(client, jack_xrun_callback, this);
+    jack_set_sample_rate_callback(client, jack_sample_rate_callback, this);
     xruns.store(0);
+    restart_requested.store(false);
 
     port_in = jack_port_register(client, "input", JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput, 0);
     port_out_l =
@@ -214,6 +216,18 @@ int JackBackend::jack_process_callback(jack_nframes_t nframes, void* arg) {
 
 int JackBackend::jack_buffer_size_callback(jack_nframes_t nframes, void* arg) {
     return static_cast<JackBackend*>(arg)->on_buffer_size(nframes);
+}
+
+int JackBackend::jack_sample_rate_callback(jack_nframes_t nframes, void* arg) {
+    // Notification thread. The effects are reconfigured by a restart from the GUI thread
+    // (BUGS.md 10): changing them here would race the audio thread and the GUI's own model
+    // and IR loads. JACK also calls this once on registering: only a different rate counts.
+    auto* self = static_cast<JackBackend*>(arg);
+    if (static_cast<double>(nframes) != self->sample_rate) {
+        qCInfo(lc_audio, "[JackBackend] JACK rate changed to %u Hz: restarting", nframes);
+        self->restart_requested.store(true);
+    }
+    return 0;
 }
 
 void JackBackend::jack_shutdown_callback(void* arg) {

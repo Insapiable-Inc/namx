@@ -73,6 +73,145 @@ Decisions:
 
 ---
 
+## Next release: where it stands (2026-11-22)
+
+The next version ships the Boss pedal models (`pedals/all`, about 510 commits ahead of
+`main`, which is still v0.0.2). The version number is not decided (0.1.0 was proposed).
+
+**In `pedals/all` and approved by ear:** Equalizer (GE-7), Tremolo (TR-2), Delay (DD-8, every
+mode), Chorus (CE-5), Flanger (BF-3), Phaser (PH-3), Wah (AW-3, with the low-Sens onset path
+of 2026-11-21), Noise Gate (NS-2, the control-circuit model of 2026-11-21), Rotary (RT-2,
+with its Drive), Reverb (RV-6), Compressor (CS-3, user 2026-11-27: "fine").
+
+**Done 2026-11-21/22:**
+
+- [x] The rack's knobs: no clock-angle readouts, one order on every card (Level, Mix or Wet
+      first; Type or Mode last), Wet on the Flanger and Phaser, Feedback for Res, the
+      Chorus on one row, the Equalizer's bands named by their frequency. Preset version 10.
+- [x] `BUGS.md` 04, 08, 09 (the three P1s): a non-number at the input no longer leaves the
+      amp silent, a failed move to the trash asks before deleting, saving under a name
+      typed without its suffix asks before replacing.
+- [x] The Phaser's Rate: a log dial with Stop, up to the pedal's 21.5 Hz.
+- [x] The checkout's path and the audio interface's serial number taken out of the tree
+      (14 files from the 2026-10-30 research sessions).
+
+**Left before the tag:**
+
+- [ ] **A CI build.** `pedals/all`'s history must not be pushed as it is: older commits still
+      hold the path and the serial. A one-commit snapshot of its tree on top of the public
+      `main` is ready locally (`ci/pedals-all-snapshot`). Push that
+      (`git push github ci/pedals-all-snapshot`), then run the Linux, Windows and Release
+      workflows on it by hand (a manual Release run builds the AppImage and the Windows zip
+      without publishing).
+- [ ] **How it reaches `main`:** one squashed commit like the snapshot, or `pedals/all` with
+      its history rewritten first. Not decided.
+- [ ] **The starter presets: open question, undecided** (user, 2026-11-28). The eight in
+      `resources/presets/` were made for the effects removed on 2026-11-03. A remake on the
+      Boss models (branch `presets/boss-starters`, not merged: nine complete version-10
+      files, Swirl Phaser for Vibe Phaser, a new Rotary Blues; generator
+      `build-pedals/presetgen/gen.py`, local) was heard on 2026-11-28 and didn't sound very
+      good. The other doubt: they name no amp or cab, so each sounds different on every
+      rig, and a preset made without its amp can't be voiced at all. Options:
+  - **No starters** in this release, until there's something good.
+  - **Starters tied to an amp and cab:** ship a model and an IR whose licences allow it
+        (or point at free ones), and voice each preset on that rig.
+  - **Effect recipes, not presets:** starting points per effect ("slapback", "jet flange")
+        that touch only that card, so they work over any rig.
+  - Keep the remake and tune it by ear on one known rig.
+- [ ] **Windows:** a run on real hardware (WASAPI and ASIO) once CI gives a zip.
+- [ ] **Paperwork:** the version in `CMakeLists.txt` and the AppStream file,
+      `docs/release-notes/`, new README screenshots (the rack has changed), the README's
+      effect list.
+- [ ] A line that NAM-X is not affiliated with Boss / Roland (README, About), next to the
+      one about Neural Amp Modeler: the app names their pedals throughout.
+- [x] **1080p:** with the Rotary as the seventeenth row the rack needed 884 px where a
+      maximized 1920×1080 window leaves ~842, the Cabinet out of sight. Rows 48 → 45 px
+      (compact dial 40 → 37), the Amplifier/Cabinet ‹ › capped at the row's height
+      (`ui/compact-rows`, 2026-11-28, the user: looks good). An open ▾ row brings the
+      scroll bar back (the user: fine). Considered and set aside: rows that scale to the
+      window; adding/removing effects (one of each: a day or two — the chain sanitizer
+      treats a missing ID as removed, an "+ Add effect" row, Remove on the card, preset
+      version 11 since old files' missing IDs mean "add at the default slot"; several
+      copies of one effect is Phase 24, big).
+- [ ] **Scroll steps** (user, 2026-11-27; reviewed with the user 2026-12-05, branch
+      `ui/knob-steps` off `pedals/all`, not merged yet — `build-pedals` is built from it).
+      The rules decided, the wheel and the drag alike (a drag lands on the same grid as a
+      notch; from an off-grid value a notch goes to the next grid point):
+  - **Linear knobs in % and dB: one unit** (`KnobWidget::set_step`), never half (the user:
+        "unit % and dB"). Done for every one at once (`use_unit_step`, a pass in
+        `MainWindow`'s constructor after the tapers: 38 knobs). The Equalizer's bands went
+        from 0.1 to 1 dB, Input/Output from 0.1, the Cabinet and Compressor levels from 0.5,
+        the click's Pan from 10 %. One exception: the **Amplifier's Input and Level, 0.2 dB**
+        (the user: 1 dB too coarse there).
+  - **Log and curved knobs: a share of the turn**, 1 % (`set_travel_step(LOG_KNOB_STEP)`):
+        every notch the same turn and the same change in sound; the readouts aren't round
+        (Set Value… gives an exact one). The user chose this over steps in Hz/ms that grow
+        with the value ("not a big fan"). Done: the Gate's Decay, the Flanger's Rate and
+        Manual (the user: Manual fine), the Phaser's Rate. 1 % may be too fine: to try.
+  - Kept as they were: Transpose's Semitones (1 st; 0.1 with Fine), the stepped knobs.
+
+  Left, unchecked (the user, 2026-12-05: "many knobs are unchecked"):
+  - The log knobs still without the turn grid (the wheel already moves 1 % of the turn,
+        the drag has no grid): Compressor Release, Tremolo Rate, Delay Left/Right Time, the
+        Chorus's Rate, Low Cut and High Cut, the Equalizer's Low and High Cut.
+  - The linear knobs got the rule without being tried one by one: the user to go over them
+        (Wah, Rotary, Reverb, Volume, Tremolo, Delay, Chorus, Compressor, Equalizer, Cabinet,
+        Input/Output, the click).
+  - Rate readouts at the bottom: two decimals, so near 0.06 Hz several notches show the same
+        value while the dial moves. Three significant digits proposed (0.0553, 0.312, 1.45 Hz);
+        the user: keep as is for now.
+  - Small wheel events added up to a notch (touchpads, high-resolution wheels): done
+        2026-12-22, with the arrow and Page keys on the same grid and the drag reaching a
+        range end off the grid. A Shift fine step — proposed 2026-11-27, not done.
+- [ ] **Dragging a knob diagonally** (user, 2026-11-28, with the scroll steps): as in many
+      DAWs, up or right raises a knob, down or left lowers it. Today the drag is vertical
+      only (`VerticalDial::mouseMoveEvent` in `KnobWidget.cpp`: 200 px of vertical travel
+      = the whole range; sideways movement does nothing). Easy in Qt — the drag is our own
+      code, not QDial's: take (start_y − y) + (x − start_x), i.e. the movement along the
+      up-right diagonal. To decide with it: the pixels for a full turn (200 now), whether a
+      stepped knob moves a position per N px, and the same Shift = fine as the wheel. Also
+      worth a look: the drag stops when the pointer reaches the screen's edge (DAWs hide
+      the pointer and keep counting; Qt can't lock the pointer on Wayland, so maybe not).
+- [ ] `BUGS.md` 01–03, 05–07, 10–12 (functional, not data loss): decide which go in.
+- [ ] The CPU numbers in `BUILD.md` (High CPU usage) re-run with the new effects.
+- [x] **Set Value… on every knob** (user, 2026-11-26, high priority; done 2026-11-26 on
+      `ui/set-value`, merged into `pedals/all`): the knob's right-click menu starts with Set
+      Value… (then Reset to Default, MIDI Learn). Decided while the user slept:
+  - **The unit typed is the unit shown** — no inverse per formatter: the dial's readouts are
+        sampled and the typed one found between two of them, the middle of the positions that
+        show it (`KnobWidget::value_for_text`). Checked on every knob of the rack, 11 values
+        each: what a knob shows, typed back, shows the same (836 checks).
+  - A bare number takes the unit shown now ("1.5" at "3.2 kHz" is 1.5 kHz); kHz ↔ Hz and
+        s ↔ ms convert; a decimal comma and the typographic minus are read; words match
+        ("Off", "Stop", "Center", "30 L").
+  - **Stepped knobs** with up to 64 positions (Type, Mode, note values, Semitones): a list.
+  - **Out of range:** the nearest end, silently. A text it can't read keeps the dialog open
+        with a red line and an example.
+  - A dialog (the knob's name, the field, "From … to …", OK / Cancel), not an inline editor.
+        `tests/KnobWidgetTest` covers the reading.
+
+**After the release** (asked about, set aside): the knobs that still hold a pedal knob's
+travel (Wah, Rotary, Reverb) as plain curves in real units; a Level on the Tremolo; a foot-wah for a MIDI expression
+pedal (done 2026-12-22 as the Wah's Pedal type; the user: good); a new kind of control for the Equalizer's bands (vertical sliders?, user
+2026-11-25: the card is two knob rows for now, the Freq knobs commented out). Tried and
+dropped: a clip LED per effect (branch `ui/clip-led`, 2026-11-22).
+
+**Backlog — translation, Spanish first** (user, 2026-11-26): the app in other languages,
+Spanish the first. Where it stands: every user-facing string is a plain English literal
+(no `tr()` anywhere in `src/ui/`), so this is a pass over the whole UI before any
+translating. The usual Qt route: wrap the strings in `tr()`, extract with `lupdate` into
+`.ts` files, translate (Qt Linguist), ship `.qm` files in `resources/`, load a
+`QTranslator` in `main.cpp` (the system's language by default, a choice in Settings).
+To keep in mind:
+- Data never translated: preset/settings keys, effect IDs, `.nammidi` target IDs (MIDI
+  maps by key already, not by the shown name).
+- The pedals' own names stay (GE-7, DD-8, "Sens" in a tooltip quoting the panel); units
+  and their formatting (`1.5 kHz` vs `1,5 kHz`) follow the locale or not — decide.
+- Longer words: Spanish runs ~20–30 % longer, and the knob column width is measured from
+  the real text (`fit_to_font`), so six knobs per row has to be checked again.
+- The tooltips are long and many; the manual (`BUILD.md`) and the AppStream file too, if
+  they are in scope.
+
 ## Phase 0 — Repo hygiene
 
 Cheap, do first so everything after lands cleanly.
@@ -1490,11 +1629,40 @@ carries the final name.
   ports feeding L and R from the start would let two guitars (or a stereo source) run
   independently through the unlinked Gate/Compressor and the per-side amp.
 
+- **Clip LEDs per effect** (user, 2026-10-31): a small LED in each card's title row that
+  lights when that effect clips, so a by-design clip is visible. Asked after the pedal
+  models: the BF-3 flanger and CS-3 compressor clip in some settings because the real
+  pedals do (BF-3's output clip, CS-3's ceiling; also DD-8's wet clip, the AW-3's output
+  ceiling, the Drive), and with no per-effect clip visibility the user would rather not
+  have those clips at all. Design:
+  - **What counts:** effects with a modelled clip stage report when it engages (a
+    per-block flag or the amount over, in dB); every effect could also report its output
+    peak over 0 dBFS (float headroom isn't clipping until the limiter or the converter,
+    but it is where a later stage will clip).
+  - **Cost:** an `abs`/`max` per sample, or a compare in the clip stage that already
+    exists, plus one relaxed atomic per effect per block — the GR meters' pattern
+    (`take_gain_reduction_db()`), read by the 60 fps meter timer. Well under 1 % of the
+    block budget; measure with `namx-bench` before and after.
+  - **Display:** off / green under the ceiling / red with a hold (like the meters' peak
+    hold), the amount in the tooltip; colours from `Theme`, LED painting from `LedPaint.h`.
+    UI work → its own `ui/` branch.
+  - **Follow-up decision:** once clips are visible, whether the pedal types keep them as
+    measured or get a switch to drop them (don't change an approved sound without asking).
 - **Card badges** (user, 2026-10-03, nice to have): a small text tag after an effect's
   title — "Beta", "Experimental", "Deprecated", … — with a tooltip saying why (e.g.
   Transpose: the faint beat on long held chords). One optional flag on
   `make_effect_row`, colors from `Theme`. The whole app being pre-1.0 already says
   "experimental", so this is for individual features once that's no longer true.
+- **A Level knob on the cards without one** (user, 2026-11-15, nice to have): the Phaser
+  is easy to clip with and has no gain of its own — the model has no clip, so what clips
+  is whatever comes after it: the Stage modes sum dry and wet at full level (up to +6 dB
+  between the notches), Feedback at 75 % adds up to about 12 dB at its resonances,
+  Rise / Fall is up to 5.6 dB louder with Depth down. The pedal does the same and its
+  9 V rails catch it. Not the only card with the problem: every pedal model without an
+  output level (Phaser, Flanger, Wah, Tremolo, …) gets a Level in dB after the effect,
+  0 by default — the sound at 0 unchanged, so no preset version bump; like the
+  Equalizer's Level. Chosen over an automatic make-up, modelling the pedal's ceiling,
+  or capping Feedback. Range to settle per card (about −18 to +6).
 - *(Superseded 2026-10-03: Transpose runs on the filter-bank shifter — Phase 22.)* **Transpose latency** (measured 2026-10-01): pitch is accurate (median within ±0.3 cents
   over 110–330 Hz, −12…+12 st; brief ±10–15 cent wobble at crossfades when shifting up),
   but a shift costs ~30 ms of latency (50 ms window; 3 ms at 0 st) — noticeable for

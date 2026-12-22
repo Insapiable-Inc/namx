@@ -22,7 +22,8 @@ namespace namx
 class TunerProcessor : public EffectBase
 {
 public:
-    static constexpr size_t BUF_SIZE = 4096;
+    // Holds the detector's window plus its longest lag at up to 192 kHz.
+    static constexpr size_t BUF_SIZE = 16384;
 
     TunerProcessor();
     ~TunerProcessor() override;
