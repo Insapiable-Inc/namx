@@ -1,0 +1,58 @@
+# The website (namx.pichulero.cl): site/index.html plus the README's screenshots and the
+# app icon, deployed to GitHub Pages. The custom domain is set in the repository's Pages
+# settings (Source: GitHub Actions), so no CNAME file is needed here.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'docs/screenshots/**'
+      - 'resources/icons/namx.svg'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            site
+            docs/screenshots
+            resources/icons
+      - name: Assemble the site
+        run: |
+          mkdir -p _site/images
+          cp site/index.html _site/
+          cp docs/screenshots/main.png docs/screenshots/linux-kde-light.png \
+             docs/screenshots/linux-dark-midi-mappings.png \
+             docs/screenshots/linux-dark-preset-loader.png _site/images/
+          cp resources/icons/namx.svg _site/images/icon.svg
+          # Every image the page names must be there.
+          grep -o 'src="images/[^"]*"' _site/index.html | sed 's/src="//; s/"$//' | sort -u |
+            while read -r f; do test -f "_site/$f" || { echo "missing $f"; exit 1; }; done
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

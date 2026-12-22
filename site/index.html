@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NAM-X: a standalone Neural Amp Modeler app</title>
+<meta name="description" content="NAM-X: a Linux-first, standalone, native Qt app for Neural Amp Modeler, with a stereo effects chain modelled on real pedals, a tuner, a metronome and MIDI.">
+<link rel="icon" href="images/icon.svg" type="image/svg+xml">
+<style>
+body { max-width: 46em; margin: 2em auto; padding: 0 1em; line-height: 1.55; font-family: sans-serif; color: #222; background: #fff; }
+h1, h2 { line-height: 1.2; }
+h1 img { height: 1em; vertical-align: -0.12em; margin-right: 0.25em; }
+img.shot { max-width: 100%; height: auto; border: 1px solid #ccc; }
+figure { margin: 1.5em 0; }
+figcaption { font-size: 0.9em; color: #555; }
+code { background: #f2f2f2; padding: 0 0.2em; }
+pre { background: #f2f2f2; padding: 0.6em; overflow-x: auto; }
+footer { margin-top: 3em; font-size: 0.85em; color: #555; }
+@media (prefers-color-scheme: dark) {
+  body { color: #ddd; background: #1b1e20; }
+  a { color: #7cb7ff; }
+  a:visited { color: #c49cff; }
+  img.shot { border-color: #444; }
+  figcaption, footer { color: #aaa; }
+  code, pre { background: #2a2e32; }
+}
+</style>
+</head>
+<body>
+
+<h1><img src="images/icon.svg" alt="">NAM-X</h1>
+
+<p>A Linux-first, standalone, native Qt 6 app for
+<a href="https://github.com/sdatkinson/neural-amp-modeler">Neural Amp Modeler</a>, with a
+stereo effects chain modelled on real pedals, a tuner, a metronome, MIDI and other goodies.</p>
+
+<ul>
+<li>No DAW required</li>
+<li>No plugin host required</li>
+<li>No payment, no activation, no subscription</li>
+<li>No telemetry</li>
+<li>No bullshit</li>
+<li>...and no warranty :)</li>
+</ul>
+
+<p><strong><a href="https://github.com/Insapiable-Inc/namx/releases/latest">Download</a></strong>
+· <a href="https://github.com/Insapiable-Inc/namx">Source on GitHub</a>
+· <a href="https://github.com/Insapiable-Inc/namx/issues">Report a bug</a></p>
+
+<figure>
+<img class="shot" src="images/main.png" alt="NAM-X main window: the effects rack in the Dark theme on KDE Plasma" width="2027" height="1224">
+<figcaption>The rack, in the Dark theme on KDE Plasma.</figcaption>
+</figure>
+
+<h2>Why it exists</h2>
+
+<p>I built NAM-X to replace two things: the physical pedals on my floor, and a commercial
+amp-sim plugin I had been running under Wine. The plugin worked, but every update decided
+it was on a new machine and burned another activation, until there were none left. I wanted
+the thing I actually use when I pick up the guitar:</p>
+
+<ul>
+<li><strong>Real time, plug and play, on Linux.</strong></li>
+<li><strong>Not a plugin window.</strong> Plugin GUIs tend to be skeuomorphic and ugly. NAM-X
+is a flat, native desktop app that follows your desktop's style. The tuner and the meters
+are the exceptions, because they look cool.</li>
+<li><strong>Linux first, not Linux only.</strong> Developed on Linux; builds and runs on
+Windows too.</li>
+<li><strong>Built on NAM.</strong> The amp is Steven Atkinson's
+<a href="https://github.com/sdatkinson/NeuralAmpModelerCore">NeuralAmpModelerCore</a>, the
+same inference the official plugin uses. The models come from the community.</li>
+</ul>
+
+<h2>What's in it</h2>
+
+<ul>
+<li><strong>Effects modelled on real pedals.</strong> Each one was fitted to captures of the
+pedal itself, played through with a guitar and test signals and measured: noise gate,
+compressor, wah (with a pedal mode for an expression pedal), flanger, phaser, graphic EQ,
+chorus, rotary speaker, tremolo, delay and reverb, plus a Tube Screamer-style drive, a
+volume pedal and a transpose.</li>
+<li><strong>Knobs in real units:</strong> dB, Hz, ms. Right-click any knob to type a value.</li>
+<li><strong>Drag to reorder</strong> the chain; stereo from the effects loop on.</li>
+<li><strong>A cabinet</strong> for your impulse responses.</li>
+<li><strong>Presets</strong> with quick slots and A/B comparison.</li>
+<li><strong>Tuner, metronome and tempo sync.</strong></li>
+<li><strong>MIDI:</strong> map notes, CCs and program changes to any knob, switch or preset
+slot, or use MIDI learn.</li>
+<li><strong>A library</strong> for your models, IRs and presets, with search and favorites.</li>
+<li><strong>JACK and PipeWire</strong> on Linux; <strong>WASAPI and ASIO</strong> on Windows.</li>
+</ul>
+
+<figure>
+<img class="shot" src="images/linux-kde-light.png" alt="NAM-X's rack in the Light theme on KDE Plasma" loading="lazy" width="2027" height="1224">
+<figcaption>Light theme on KDE Plasma: NAM-X follows the system's theme, or a Dark, Light
+or custom one.</figcaption>
+</figure>
+
+<figure>
+<img class="shot" src="images/linux-dark-midi-mappings.png" alt="NAM-X's MIDI Mappings window" loading="lazy" width="1110" height="718">
+<figcaption>MIDI: input devices, and mappings from notes, CCs and program changes to knobs,
+switches and preset slots.</figcaption>
+</figure>
+
+<figure>
+<img class="shot" src="images/linux-dark-preset-loader.png" alt="NAM-X's Library settings with a folder being added" loading="lazy" width="1278" height="1172">
+<figcaption>Library folders: models, IRs and presets come from folders you pick, scanned and
+followed for changes.</figcaption>
+</figure>
+
+<h2>Get it</h2>
+
+<p><strong>Linux:</strong> download the AppImage from the
+<a href="https://github.com/Insapiable-Inc/namx/releases/latest">latest release</a>, then:</p>
+<pre>chmod +x NAM-X-*-x86_64.AppImage
+./NAM-X-*-x86_64.AppImage</pre>
+<p>It uses your system's JACK or PipeWire and needs a distribution from 2024 or newer
+(Ubuntu 24.04, Debian 13, Fedora 40 and up). On the first start it offers to add itself to
+your applications menu.</p>
+
+<p><strong>Windows:</strong> the installer or the portable zip from the
+<a href="https://github.com/Insapiable-Inc/namx/releases/latest">latest release</a>. Neither
+is signed yet, so SmartScreen warns about an unknown publisher.</p>
+
+<p><strong>From source:</strong> see
+<a href="https://github.com/Insapiable-Inc/namx/blob/main/BUILD.md">BUILD.md</a>.</p>
+
+<p>The prebuilt binaries need an x86-64 CPU with AVX2 and FMA (Intel 2013+, AMD 2015+).</p>
+
+<footer>
+<p>NAM-X is free software under the
+<a href="https://github.com/Insapiable-Inc/namx/blob/main/LICENSE">GPL-3.0-or-later</a>.
+It is not affiliated with or endorsed by the Neural Amp Modeler project, Boss or Roland
+Corporation; pedal names are used only to say which pedal an effect models.</p>
+</footer>
+
+</body>
+</html>
