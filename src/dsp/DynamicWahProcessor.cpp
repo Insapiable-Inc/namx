@@ -33,6 +33,7 @@ void DynamicWahProcessor::render(float* l, float* r, size_t nframes) {
     type_edge(type.load());
     const aw3::Mode mode = last_type == AW3_DOWN    ? aw3::Mode::DOWN
                            : last_type == AW3_SHARP ? aw3::Mode::SHARP
+                           : last_type == AW3_PEDAL ? aw3::Mode::PEDAL
                                                     : aw3::Mode::UP;
     aw3::Settings settings;
     settings.set(mode, position_pct.load() / 100.0f, sensitivity_pct.load() / 100.0f,

@@ -23,9 +23,10 @@ public:
         AW3_UP = 1,
         AW3_DOWN = 2,
         AW3_SHARP = 3,
+        AW3_PEDAL = 4, // the AW-3 with an expression pedal: Position (Manual) is the foot
     };
     static constexpr int FIRST_TYPE = AW3_UP;
-    static constexpr int LAST_TYPE = AW3_SHARP;
+    static constexpr int LAST_TYPE = AW3_PEDAL;
 
     void set_type(int new_type) {
         type.store(std::clamp(new_type, FIRST_TYPE, LAST_TYPE));
