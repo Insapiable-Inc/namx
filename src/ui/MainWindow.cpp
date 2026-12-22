@@ -2672,6 +2672,7 @@ void MainWindow::update_exclusive_notice() {
 }
 
 void MainWindow::restart_audio_with_current_devices() {
+    save_connections(); // the routing as it is now, while the stream still runs
     const QString in_id = audio_bar->input_device_id();
     const QString out_id = audio_bar->output_device_id();
 
@@ -3689,9 +3690,6 @@ void MainWindow::register_parameters() {
 }
 
 void MainWindow::update_meters() {
-    if (engine->take_restart_request()) { // the driver's buffer or rate changed (ASIO)
-        restart_audio_with_current_devices();
-    }
     meter_in->set_peak(engine->take_input_peak());
     meter_out->set_peaks(engine->take_output_peak(0), engine->take_output_peak(1));
     gr_gate->set_reduction(engine->get_gate().take_gain_reduction_db());
@@ -3752,14 +3750,33 @@ static QString format_rate(double hz) {
 }
 
 void MainWindow::update_status() {
+    // The driver's buffer or rate changed (ASIO) or the server's rate (JACK). Here, not in
+    // update_meters: this timer runs while the window is minimized (BUGS.md 01, 10).
+    if (engine->take_restart_request()) {
+        restart_audio_with_current_devices();
+    }
     audio_bar->update_metrics(); // PipeWire can change the quantum while running
     if (audio_ok && !engine->is_running()) {
         audio_ok = false;
         audio_bar->set_error("Disconnected");
     }
+    // Keep the saved routing current while running, so a Reconnect after the server went
+    // away restores what was patched, not what was there at the last exit. Once a second,
+    // and written only when it changed.
+    if (audio_ok && engine->supports_port_routing() && ++connections_tick >= 20) {
+        connections_tick = 0;
+        const AudioEngine::PortConnections c = engine->current_connections();
+        if (c.input_sources != saved_connections.input_sources ||
+            c.output_l_dests != saved_connections.output_l_dests ||
+            c.output_r_dests != saved_connections.output_r_dests) {
+            save_connections();
+            saved_connections = c;
+        }
+    }
 
     if (const int blocks = engine->take_non_finite_blocks(); blocks > 0) {
         non_finite_total += blocks;
+        non_finite_clock.start();
         set_notice("nonFinite",
                    QString("Invalid audio (NaN/inf) scrubbed %1 time(s): effects were reset")
                        .arg(non_finite_total),
@@ -3771,6 +3788,12 @@ void MainWindow::update_status() {
     // A model whose own state went non-finite stays silent whatever comes in, and nothing
     // on the audio thread can clear it: build it again from its file (BUGS.md 04). Once per
     // episode: a model that is non-finite from the start would be reloaded for ever.
+    // Ten quiet seconds clear it: one bad block shouldn't leave a red notice all session.
+    if (non_finite_clock.isValid() && non_finite_clock.elapsed() > 10000) {
+        non_finite_clock.invalidate();
+        non_finite_total = 0;
+        set_notice("nonFinite", {});
+    }
     const bool suspect = engine->take_model_suspect();
     if (suspect && !model_was_suspect) {
         engine->reload_model();
