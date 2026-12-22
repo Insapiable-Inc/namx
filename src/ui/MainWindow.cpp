@@ -310,6 +310,9 @@ MainWindow::MainWindow(QWidget* parent)
     midi_mapper = new MidiMapper(this); // targets fill in as parameters register
 
     setup_ui();
+    // The knobs' final names (the pedals' own: Decay, Sustain, Attack…) before registering:
+    // MIDI targets keep the name they register with.
+    describe_controls();
     register_parameters();
     setup_midi(midi_menu);
 
@@ -1736,7 +1739,7 @@ void MainWindow::setup_ui() {
         sw_rotary_fast->setToolTip(
             "Fast: the rotors at the Fast speed (the RT-2's LED red) · off: at the Slow speed "
             "(green), changing with the Rise/Fall time. Map it to a footswitch in MIDI → "
-            "Mappings…");
+            "Mappings… (Rotary · Fast / Slow)");
         put_in_sync_column(col, make_caption_switch(sw_rotary_fast, "Fast"));
         Theme::tag_card(col, "rotary");
         fx_cols[&rot] = col;
@@ -2635,12 +2638,25 @@ void MainWindow::setup_audio() {
     if (!saved_in.isEmpty() || !saved_out.isEmpty()) {
         started = engine->start_with_devices(saved_in.toStdString(), saved_out.toStdString());
     }
+    bool fell_back = false;
     if (!started) {
         started = engine->start("NAM-X");
+        fell_back = started && (!saved_in.isEmpty() || !saved_out.isEmpty());
     }
 
     audio_ok = started;
+    audio_bar->load_device_ids();
+    set_notice("devices",
+               fell_back ? QString("The saved audio devices didn't open: using the default ones")
+                         : QString(),
+               fell_back ? QString("The interface may be unplugged or busy. Pick the devices "
+                                   "again from In: and Out: below, or restart NAM-X once it's "
+                                   "back.")
+                         : QString());
     if (started) {
+        if (fell_back) {
+            audio_bar->show_default_devices(); // what the engine opened, not the saved ones
+        }
         audio_bar->refresh();
         if (engine->supports_port_routing()) {
             restore_connections();
@@ -2666,11 +2682,13 @@ void MainWindow::update_exclusive_notice() {
 }
 
 void MainWindow::restart_audio_with_current_devices() {
+    save_connections(); // the routing as it is now, while the stream still runs
     const QString in_id = audio_bar->input_device_id();
     const QString out_id = audio_bar->output_device_id();
 
     audio_ok = engine->start_with_devices(in_id.toStdString(), out_id.toStdString());
     if (audio_ok) {
+        set_notice("devices", {}); // the devices asked for opened
         audio_bar->refresh();
         if (engine->supports_port_routing()) {
             restore_connections();
@@ -2887,7 +2905,8 @@ void MainWindow::knob_param(const QString& group, const QString& key, KnobWidget
                              ? knob->property("fixedName").toString()
                              : knob->get_label();
     midi_mapper->add_knob("param:" + (group.isEmpty() ? key : group + "/" + key), card,
-                          key == "syncNote" ? name + " (note)" : name, knob);
+                          key.endsWith("SyncNote", Qt::CaseInsensitive) ? name + " (note)" : name,
+                          knob);
 }
 
 void MainWindow::toggle_param(const QString& group, const QString& key, ToggleSwitch* sw,
@@ -2896,10 +2915,15 @@ void MainWindow::toggle_param(const QString& group, const QString& key, ToggleSw
     connect(sw, &ToggleSwitch::toggled, this, &MainWindow::schedule_session_save);
     apply(sw->isChecked()); // see knob_param
     params.push_back({group, key, nullptr, sw, 0.0, sw->isChecked(), scope});
-    const QString label = key == "stereo" ? "Stereo"
-                          : key == "sync" ? "Sync"
-                          : key == "mute" ? "Mute"
-                                          : "On / Off";
+    // Each switch by its own name: only a card's enable switch is On / Off (Rotary's Fast
+    // listed as On / Off bypassed the effect when mapped by mistake).
+    const QString label = key == "stereo"       ? "Stereo"
+                          : key == "sync"       ? "Sync"
+                          : key == "mute"       ? "Mute"
+                          : key == "fast"       ? "Fast / Slow"
+                          : key == "continuous" ? "Fine"
+                          : key == "reverse"    ? "Reverse"
+                                                : "On / Off";
     midi_mapper->add_toggle("param:" + (group.isEmpty() ? key : group + "/" + key),
                             target_label_for(sw, group, key), label, sw);
 }
@@ -3676,9 +3700,6 @@ void MainWindow::register_parameters() {
 }
 
 void MainWindow::update_meters() {
-    if (engine->take_restart_request()) { // the driver's buffer or rate changed (ASIO)
-        restart_audio_with_current_devices();
-    }
     meter_in->set_peak(engine->take_input_peak());
     meter_out->set_peaks(engine->take_output_peak(0), engine->take_output_peak(1));
     gr_gate->set_reduction(engine->get_gate().take_gain_reduction_db());
@@ -3739,14 +3760,33 @@ static QString format_rate(double hz) {
 }
 
 void MainWindow::update_status() {
+    // The driver's buffer or rate changed (ASIO) or the server's rate (JACK). Here, not in
+    // update_meters: this timer runs while the window is minimized (BUGS.md 01, 10).
+    if (engine->take_restart_request()) {
+        restart_audio_with_current_devices();
+    }
     audio_bar->update_metrics(); // PipeWire can change the quantum while running
     if (audio_ok && !engine->is_running()) {
         audio_ok = false;
         audio_bar->set_error("Disconnected");
     }
+    // Keep the saved routing current while running, so a Reconnect after the server went
+    // away restores what was patched, not what was there at the last exit. Once a second,
+    // and written only when it changed.
+    if (audio_ok && engine->supports_port_routing() && ++connections_tick >= 20) {
+        connections_tick = 0;
+        const AudioEngine::PortConnections c = engine->current_connections();
+        if (c.input_sources != saved_connections.input_sources ||
+            c.output_l_dests != saved_connections.output_l_dests ||
+            c.output_r_dests != saved_connections.output_r_dests) {
+            save_connections();
+            saved_connections = c;
+        }
+    }
 
     if (const int blocks = engine->take_non_finite_blocks(); blocks > 0) {
         non_finite_total += blocks;
+        non_finite_clock.start();
         set_notice("nonFinite",
                    QString("Invalid audio (NaN/inf) scrubbed %1 time(s): effects were reset")
                        .arg(non_finite_total),
@@ -3758,6 +3798,12 @@ void MainWindow::update_status() {
     // A model whose own state went non-finite stays silent whatever comes in, and nothing
     // on the audio thread can clear it: build it again from its file (BUGS.md 04). Once per
     // episode: a model that is non-finite from the start would be reloaded for ever.
+    // Ten quiet seconds clear it: one bad block shouldn't leave a red notice all session.
+    if (non_finite_clock.isValid() && non_finite_clock.elapsed() > 10000) {
+        non_finite_clock.invalidate();
+        non_finite_total = 0;
+        set_notice("nonFinite", {});
+    }
     const bool suspect = engine->take_model_suspect();
     if (suspect && !model_was_suspect) {
         engine->reload_model();
@@ -4068,7 +4114,7 @@ void MainWindow::on_save_preset() {
         return;
     }
     if (write_preset_file(preset_path)) {
-        set_current_preset(preset_path);
+        set_current_preset(preset_path, AbSnapshots::KEEP);
     }
 }
 
@@ -4089,7 +4135,7 @@ void MainWindow::on_save_preset_as() {
     QSettings().setValue("files/lastPreset", path);
     library->note_used(path);
     library->set_loaded_path(LibraryEntry::Kind::PRESET, path);
-    set_current_preset(path);
+    set_current_preset(path, AbSnapshots::KEEP);
 }
 
 void MainWindow::on_export_preset() {
@@ -4180,12 +4226,14 @@ void MainWindow::on_locate_preset() {
     QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
 }
 
-void MainWindow::set_current_preset(const QString& path) {
+void MainWindow::set_current_preset(const QString& path, AbSnapshots snapshots) {
     preset_path = path;
     preset_baseline = current_preset_json();
-    ab[0] = ab[1] = QJsonObject();
-    ab_active = 0;
-    preset_bar->set_ab_state(0);
+    if (snapshots == AbSnapshots::CLEAR) {
+        ab[0] = ab[1] = QJsonObject();
+        ab_active = 0;
+        preset_bar->set_ab_state(0);
+    }
     update_preset_state();
     schedule_session_save();
 }

@@ -153,6 +153,10 @@ private:
     float wander(const Block& b);
 
     Line lines[2];
+    // The stereo-out path runs one loop (lines[0]); lines[1]'s samples stand still meanwhile,
+    // so stereo input after it would replay their old repeats: process_block_dual copies the
+    // left line in first.
+    bool right_line_stale = false;
 
     // Read delays actually used (samples), gliding toward the targets so a Time change
     // bends the repeats like tape instead of jumping the read position (a click, review

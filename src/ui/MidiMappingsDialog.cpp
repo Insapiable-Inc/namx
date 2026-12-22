@@ -287,11 +287,11 @@ void MidiMappingsDialog::commit_row(int row) {
     // Min/Max are shown in the old target's unit: read them before a target change.
     const MidiTarget* shown = mapper.target(m.target);
     if (shown && shown->knob) {
-        const double lo = shown->knob->minimum();
-        const double span = shown->knob->maximum() - lo;
+        // Shares of the knob's turn (MidiMapper sweeps along its taper).
+        const KnobWidget* knob = shown->knob;
         auto share = [&](int column) {
             const double v = static_cast<QDoubleSpinBox*>(table->cellWidget(row, column))->value();
-            return span > 0.0 ? std::clamp((v - lo) / span, 0.0, 1.0) : 0.0;
+            return knob->maximum() > knob->minimum() ? knob->travel_of(v) : 0.0;
         };
         m.min = share(COL_MIN);
         m.max = share(COL_MAX);
@@ -378,7 +378,7 @@ void MidiMappingsDialog::add_range_cell(int row, int column, double share,
     if (!k->get_unit().isEmpty()) {
         sp->setSuffix(" " + k->get_unit());
     }
-    sp->setValue(lo + share * span);
+    sp->setValue(k->value_at_travel(share));
     sp->setToolTip(QString("%1 at the %2 of the controller's travel; Min above Max reverses "
                            "the sweep")
                        .arg(k->get_label(), column == COL_MIN ? "start" : "end"));

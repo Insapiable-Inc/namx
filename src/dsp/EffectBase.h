@@ -108,7 +108,13 @@ public:
 
         if (stereo_mode.load() && supports_stereo_out()) {
             // Mono in + stereo mode → true stereo output (effects with this path
-            // keep both channels' state running; see each sync_right_channel).
+            // keep both channels' state running; see each sync_right_channel). After
+            // mono blocks only the left state advanced: line the right up first, as for
+            // stereo input (BUGS.md 05 — Stereo turned back on resumed an old right tail).
+            if (!right_fed) {
+                sync_right_channel();
+                right_fed = true;
+            }
             process_block_stereo_out(l, r, n);
             return true;
         }
