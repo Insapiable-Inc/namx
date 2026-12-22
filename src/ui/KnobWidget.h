@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <functional>
 #include <optional>
 #include <span>
@@ -137,6 +139,15 @@ public:
     void set_taper(std::span<const TaperPoint> points);
 
     // Set the scroll-wheel increment in value units (e.g. 0.1 for 0.1 dB).
+    // The value at a share of the turn (0 = fully left, 1 = fully right) and back, along the
+    // knob's taper: what a MIDI controller sweeps, so a log knob gets its whole dial.
+    double value_at_travel(double share) const {
+        return dial_to_value(static_cast<int>(std::lround(std::clamp(share, 0.0, 1.0) * STEPS)));
+    }
+    double travel_of(double v) const {
+        return static_cast<double>(value_to_dial(std::clamp(v, min, max))) / STEPS;
+    }
+
     // Pass 0 to use the default (1% of range).
     void set_scroll_step(double step) {
         scroll_step = step;
