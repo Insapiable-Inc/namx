@@ -160,8 +160,9 @@ with its Drive), Reverb (RV-6), Compressor (CS-3, user 2026-11-27: "fine").
   - Rate readouts at the bottom: two decimals, so near 0.06 Hz several notches show the same
         value while the dial moves. Three significant digits proposed (0.0553, 0.312, 1.45 Hz);
         the user: keep as is for now.
-  - A Shift fine step and adding small wheel events up to a notch (touchpads) — proposed
-        2026-11-27, not done.
+  - Small wheel events added up to a notch (touchpads, high-resolution wheels): done
+        2026-12-22, with the arrow and Page keys on the same grid and the drag reaching a
+        range end off the grid. A Shift fine step — proposed 2026-11-27, not done.
 - [ ] **Dragging a knob diagonally** (user, 2026-11-28, with the scroll steps): as in many
       DAWs, up or right raises a knob, down or left lowers it. Today the drag is vertical
       only (`VerticalDial::mouseMoveEvent` in `KnobWidget.cpp`: 200 px of vertical travel

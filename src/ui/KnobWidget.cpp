@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 #include <QComboBox>
 #include <QContextMenuEvent>
@@ -11,6 +12,7 @@
 #include <QEvent>
 #include <QFontMetrics>
 #include <QFormLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
@@ -265,6 +267,11 @@ void KnobWidget::set_step(double new_step) {
         return;
     }
     dial->snap_drag = [this](int d) {
+        // The ends are reachable even off the grid (Chorus Level's +2.4, the Gate's −74.11),
+        // as by the wheel: rounded, the drag stopped a step inside.
+        if (d <= 0 || d >= STEPS) {
+            return std::clamp(d, 0, STEPS);
+        }
         return value_to_dial(std::clamp(std::round(dial_to_value(d) / step) * step, min, max));
     };
 }
@@ -734,48 +741,73 @@ void KnobWidget::edit_value() {
     }
 }
 
+void KnobWidget::step_by(int direction) {
+    const bool up = direction > 0;
+    if (snap > 0.0) {
+        set_value(value() + (up ? snap : -snap)); // one position per notch
+        return;
+    }
+    if (step > 0.0) {
+        // To the next multiple of the step: from an off-grid value, the grid point on that
+        // side first.
+        const double steps = value() / step;
+        const double eps = 0.01; // the dial's rounding, well under a step
+        const double target = up ? std::floor(steps + eps) + 1.0 : std::ceil(steps - eps) - 1.0;
+        set_value(std::clamp(target * step, min, max));
+        return;
+    }
+    if (travel_step > 0) {
+        // The next grid point along the turn, as set_step does in the unit.
+        const int d = dial->value();
+        const int target = up ? (d / travel_step + 1) * travel_step
+                              : ((d + travel_step - 1) / travel_step - 1) * travel_step;
+        dial->setValue(std::clamp(target, 0, STEPS));
+        return;
+    }
+    int dial_step;
+    if (scroll_step > 0.0 && taper.empty()) {
+        dial_step = qMax(1, static_cast<int>(scroll_step / (max - min) * STEPS + 0.5));
+    } else {
+        dial_step = STEPS / 100;
+    }
+    dial->setValue(qBound(0, dial->value() + (up ? dial_step : -dial_step), STEPS));
+}
+
 bool KnobWidget::eventFilter(QObject* obj, QEvent* event) {
     if (obj == dial && event->type() == QEvent::MouseButtonDblClick) {
         reset_to_default();
         return true;
     }
     if (obj == dial && event->type() == QEvent::Wheel) {
-        auto* we = static_cast<QWheelEvent*>(event);
-        int delta = we->angleDelta().y();
-        if (delta == 0) {
-            return true;
+        // A notch is 120: high-resolution wheels and touchpads send it in small pieces, and a
+        // step per event moved a knob 8 steps a notch on such a mouse. Add them up.
+        const int delta = static_cast<QWheelEvent*>(event)->angleDelta().y();
+        if ((delta > 0) != (wheel_remainder > 0)) {
+            wheel_remainder = 0; // a turn the other way starts afresh
         }
-        if (snap > 0.0) {
-            set_value(value() + (delta > 0 ? snap : -snap)); // one step per notch
-            return true;
+        wheel_remainder += delta;
+        while (std::abs(wheel_remainder) >= WHEEL_NOTCH) {
+            const int direction = wheel_remainder > 0 ? 1 : -1;
+            step_by(direction);
+            wheel_remainder -= direction * WHEEL_NOTCH;
         }
-        if (step > 0.0) {
-            // To the next multiple of the step: from an off-grid value, the grid point on that
-            // side first.
-            const double steps = value() / step;
-            const double eps = 0.01; // the dial's rounding, well under a step
-            const double target =
-                delta > 0 ? std::floor(steps + eps) + 1.0 : std::ceil(steps - eps) - 1.0;
-            set_value(std::clamp(target * step, min, max));
-            return true;
-        }
-        if (travel_step > 0) {
-            // The next grid point along the turn, as set_step does in the unit.
-            const int d = dial->value();
-            const int target = delta > 0 ? (d / travel_step + 1) * travel_step
-                                         : ((d + travel_step - 1) / travel_step - 1) * travel_step;
-            dial->setValue(std::clamp(target, 0, STEPS));
-            return true;
-        }
-        int dial_step;
-        if (scroll_step > 0.0 && taper.empty()) {
-            dial_step = qMax(1, static_cast<int>(scroll_step / (max - min) * STEPS + 0.5));
-        } else {
-            dial_step = STEPS / 100;
-        }
-        int new_val = dial->value() + (delta > 0 ? dial_step : -dial_step);
-        dial->setValue(qBound(0, new_val, STEPS));
         return true;
+    }
+    if (obj == dial && event->type() == QEvent::KeyPress) {
+        // The arrows and Page keys move on the same grid as the wheel (QDial's own steps are
+        // dial units: 0.001 % a press, off the grid). Home/End stay QDial's: the ends.
+        const int key = static_cast<QKeyEvent*>(event)->key();
+        const int notches = key == Qt::Key_Up || key == Qt::Key_Right    ? 1
+                            : key == Qt::Key_Down || key == Qt::Key_Left ? -1
+                            : key == Qt::Key_PageUp                      ? 10
+                            : key == Qt::Key_PageDown                    ? -10
+                                                                         : 0;
+        if (notches != 0) {
+            for (int i = 0; i < std::abs(notches); ++i) {
+                step_by(notches > 0 ? 1 : -1);
+            }
+            return true;
+        }
     }
     return QWidget::eventFilter(obj, event);
 }

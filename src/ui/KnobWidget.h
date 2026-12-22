@@ -201,6 +201,10 @@ private:
     double scroll_step{0.0};
     double step{0.0}; // set_step's grid; 0 = none
     int travel_step{0}; // set_travel_step's grid, in dial units; 0 = none
+    int wheel_remainder{0}; // wheel movement short of a notch (high-resolution wheels)
+    static constexpr int WHEEL_NOTCH = 120; // Qt's angleDelta for one notch
+    // One notch of the wheel (or an arrow key): a position, a step or a share of the turn.
+    void step_by(int direction);
     double snap{0.0};
     std::vector<TaperPoint> taper; // empty = linear
     double last_emitted{0.0}; // snapped knobs emit only on a step change

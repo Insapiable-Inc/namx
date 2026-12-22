@@ -12,6 +12,7 @@
 
 #include <QApplication>
 #include <QDial>
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QWheelEvent>
 
@@ -164,6 +165,45 @@ int run(int argc, char** argv) {
         check(std::abs(v - std::round(v)) < 0.01 && v >= 53.0 && v <= 54.0,
               "a 7 px drag lands on a whole percent");
         mouse(QEvent::MouseButtonRelease, 93, Qt::NoButton);
+
+        // A high-resolution wheel sends a notch as eight events of 15: one step, not eight.
+        mix.set_value(50.0);
+        for (int i = 0; i < 8; ++i) {
+            wheel(15);
+        }
+        check(near(mix.value(), 51.0, 0.01), "eight 15s are one notch");
+        wheel(60);
+        check(near(mix.value(), 51.0, 0.01), "half a notch waits");
+        wheel(60);
+        check(near(mix.value(), 52.0, 0.01), "the other half steps");
+
+        // The arrow keys move on the same grid (QDial's own step was 0.001 %).
+        mix.set_value(37.3);
+        QKeyEvent up(QEvent::KeyPress, Qt::Key_Up, Qt::NoModifier);
+        QApplication::sendEvent(dial, &up);
+        check(near(mix.value(), 38.0, 0.01), "the Up arrow: the next grid point");
+        QKeyEvent page_down(QEvent::KeyPress, Qt::Key_PageDown, Qt::NoModifier);
+        QApplication::sendEvent(dial, &page_down);
+        check(near(mix.value(), 28.0, 0.01), "Page Down: ten steps");
+    }
+
+    // A range end off the grid (Chorus Level, −24 to +2.4 dB, 1 dB steps): the drag reaches
+    // it, as the wheel does.
+    {
+        KnobWidget level("Level", -24.0, 2.4, -10.8, "dB");
+        level.set_step(1.0);
+        auto* dial = level.findChild<QDial*>();
+        auto mouse = [dial](QEvent::Type type, int y, Qt::MouseButtons buttons) {
+            QMouseEvent e(type, QPointF(5, y), QPointF(5, y), Qt::LeftButton, buttons,
+                          Qt::NoModifier);
+            QApplication::sendEvent(dial, &e);
+        };
+        mouse(QEvent::MouseButtonPress, 300, Qt::LeftButton);
+        mouse(QEvent::MouseMove, 0, Qt::LeftButton); // well past the top
+        check(near(level.value(), 2.4, 0.01), "dragged to the top: +2.4, not +2");
+        mouse(QEvent::MouseMove, 900, Qt::LeftButton); // well past the bottom
+        check(near(level.value(), -24.0, 0.01), "dragged to the bottom: −24");
+        mouse(QEvent::MouseButtonRelease, 900, Qt::NoButton);
     }
 
     // set_travel_step: a log knob's grid is a share of the turn (the Gate's Decay, 1 %).
