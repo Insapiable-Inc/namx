@@ -30,6 +30,7 @@ void DelayProcessor::sync_right_channel() {
     if (!lines[0].samples.empty()) {
         lines[1].samples.copy_from(lines[0].samples);
     }
+    right_line_stale = false;
     lines[1].loop_chain = lines[0].loop_chain;
     lines[1].out_chain = lines[0].out_chain;
     lines[1].post_chain = lines[0].post_chain;
@@ -41,6 +42,7 @@ void DelayProcessor::sync_right_channel() {
 }
 
 void DelayProcessor::reset() {
+    right_line_stale = false;
     for (auto& l : lines) {
         l.samples.clear();
         l.loop_chain.reset();
@@ -201,6 +203,10 @@ void DelayProcessor::process_block_dual(float* l, float* r, size_t nframes) {
     if (lines[0].samples.empty()) {
         return;
     }
+    if (right_line_stale) {
+        lines[1].samples.copy_from(lines[0].samples);
+        right_line_stale = false;
+    }
     type_edge(type.load());
     const Block b = block_settings();
     for (size_t i = 0; i < nframes; ++i) {
@@ -227,6 +233,7 @@ void DelayProcessor::process_block_stereo_out(float* l, float* r, size_t nframes
     const Block b = block_settings();
     Line& loop = lines[0]; // the one line; lines[1] only lends the right tap its filters
     Line& right = lines[1];
+    right_line_stale = true;
     const bool right_last = b.del_r >= b.del_l;
     for (size_t i = 0; i < nframes; ++i) {
         const float x = l[i];

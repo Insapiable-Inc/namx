@@ -762,8 +762,14 @@ void DspGoldenTest::mono_to_stereo_edge() {
          [] {
              return make_chorus_ce5(false);
          }},
+        {"transpose", make_transpose_up}, // BUGS.md 06
+        {"delay",
+         [] {
+             return make_delay_dd8(DelayProcessor::DD8_STANDARD, false);
+         }},
     };
     constexpr size_t FRAMES = 128;
+    constexpr size_t STEREO_BLOCKS = 30; // a right channel of its own first: a tail to go stale
     constexpr size_t MONO_BLOCKS = 60; // 160 ms: tails and envelopes well under way
     vector<float> left(FRAMES), right(FRAMES);
     for (const auto& [name, make] : makers) {
@@ -772,6 +778,13 @@ void DspGoldenTest::mono_to_stereo_edge() {
         fx->set_enabled(true);
         fx->set_stereo_mode(false);
         size_t frame = 0;
+        for (size_t b = 0; b < STEREO_BLOCKS; ++b, frame += FRAMES) {
+            for (size_t i = 0; i < FRAMES; ++i) {
+                left[i] = input_left(frame + i);
+                right[i] = 3.0f * input_right(frame + i);
+            }
+            fx->process(left.data(), right.data(), FRAMES, true);
+        }
         for (size_t b = 0; b < MONO_BLOCKS; ++b, frame += FRAMES) {
             for (size_t i = 0; i < FRAMES; ++i) {
                 left[i] = input_left(frame + i);
@@ -791,6 +804,41 @@ void DspGoldenTest::mono_to_stereo_edge() {
                                 .arg(name.c_str())
                                 .arg(static_cast<double>(worst))));
     }
+
+    // Stereo turned back on (mono in, stereo out) after mono blocks: the right side starts
+    // from the left's state, not an old tail (BUGS.md 05). The Delay with equal times repeats
+    // the same on both sides, so L and R must match.
+    auto fx = make_delay_dd8(DelayProcessor::DD8_STANDARD, false);
+    fx->set_right_time(180.0f);
+    fx->set_sample_rate(SAMPLE_RATE);
+    fx->set_enabled(true);
+    size_t frame = 0;
+    for (size_t b = 0; b < STEREO_BLOCKS; ++b, frame += FRAMES) {
+        for (size_t i = 0; i < FRAMES; ++i) {
+            left[i] = input_left(frame + i);
+            right[i] = 3.0f * input_right(frame + i);
+        }
+        fx->process(left.data(), right.data(), FRAMES, true);
+    }
+    for (size_t b = 0; b < MONO_BLOCKS; ++b, frame += FRAMES) {
+        for (size_t i = 0; i < FRAMES; ++i) {
+            left[i] = input_left(frame + i);
+        }
+        fx->process(left.data(), right.data(), FRAMES, false);
+    }
+    fx->set_stereo_mode(true);
+    float worst = 0.0f;
+    for (size_t b = 0; b < 10; ++b, frame += FRAMES) {
+        for (size_t i = 0; i < FRAMES; ++i) {
+            left[i] = right[i] = input_left(frame + i); // mono input: the same on both
+        }
+        fx->process(left.data(), right.data(), FRAMES, false);
+        for (size_t i = 0; i < FRAMES; ++i) {
+            worst = std::max(worst, std::abs(left[i] - right[i]));
+        }
+    }
+    QVERIFY2(worst < 1e-5f, qPrintable(QString("delay: Stereo back on, L and R differ by %1")
+                                           .arg(static_cast<double>(worst))));
 }
 
 } // namespace namx

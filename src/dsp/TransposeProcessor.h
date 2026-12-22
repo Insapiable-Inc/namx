@@ -51,6 +51,12 @@ protected:
         shift[1] = shift[0]; // the same design for the right channel
         latency_samples.store(shift[0].latency_samples(), std::memory_order_relaxed);
     }
+    // After mono blocks the right bank holds an old tail (BUGS.md 06): it takes the left's
+    // state. The banks share one design, so the copy reuses the right's storage (no
+    // allocation).
+    void sync_right_channel() override {
+        shift[1] = shift[0];
+    }
     void process_block_mono(float* buf, size_t n) override {
         process_channel(buf, n, 0);
     }
