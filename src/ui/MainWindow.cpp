@@ -4081,7 +4081,7 @@ void MainWindow::on_save_preset() {
         return;
     }
     if (write_preset_file(preset_path)) {
-        set_current_preset(preset_path);
+        set_current_preset(preset_path, AbSnapshots::KEEP);
     }
 }
 
@@ -4102,7 +4102,7 @@ void MainWindow::on_save_preset_as() {
     QSettings().setValue("files/lastPreset", path);
     library->note_used(path);
     library->set_loaded_path(LibraryEntry::Kind::PRESET, path);
-    set_current_preset(path);
+    set_current_preset(path, AbSnapshots::KEEP);
 }
 
 void MainWindow::on_export_preset() {
@@ -4193,12 +4193,14 @@ void MainWindow::on_locate_preset() {
     QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
 }
 
-void MainWindow::set_current_preset(const QString& path) {
+void MainWindow::set_current_preset(const QString& path, AbSnapshots snapshots) {
     preset_path = path;
     preset_baseline = current_preset_json();
-    ab[0] = ab[1] = QJsonObject();
-    ab_active = 0;
-    preset_bar->set_ab_state(0);
+    if (snapshots == AbSnapshots::CLEAR) {
+        ab[0] = ab[1] = QJsonObject();
+        ab_active = 0;
+        preset_bar->set_ab_state(0);
+    }
     update_preset_state();
     schedule_session_save();
 }

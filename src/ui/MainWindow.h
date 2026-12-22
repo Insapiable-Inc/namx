@@ -245,7 +245,14 @@ private:
     bool write_preset_file(const QString& path);
     // Makes `path` the current preset with the live state as its baseline
     // (empty = untitled); resets A/B.
-    void set_current_preset(const QString& path);
+    // A load or a delete starts a new A/B comparison; a save keeps it (the side being
+    // compared is what got written).
+    enum class AbSnapshots
+    {
+        CLEAR,
+        KEEP,
+    };
+    void set_current_preset(const QString& path, AbSnapshots snapshots = AbSnapshots::CLEAR);
     // Recomputes the `*`: live state vs the baseline. Coalesced via a timer.
     void update_preset_state();
     void step_preset(int step);
