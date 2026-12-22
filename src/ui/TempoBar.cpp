@@ -375,7 +375,18 @@ void TempoBar::set_meter(int beats, int unit, bool reset_accents) {
 }
 
 void TempoBar::update_labels() {
-    QSettings s;
+    QSettings settings;
+    // What was just chosen may still wait in pending_settings (persist() writes a second
+    // later): read it there first, or the buttons show the old choice.
+    struct
+    {
+        const QSettings& stored;
+        const QHash<QString, QVariant>& pending;
+        QVariant value(const QString& key, const QVariant& fallback) const {
+            const auto it = pending.constFind(key);
+            return it != pending.cend() ? *it : stored.value(key, fallback);
+        }
+    } s{settings, pending_settings};
     meter_btn->setText(QString("%1/%2").arg(metro.get_beats()).arg(metro.get_unit()));
     const int sub = std::clamp(s.value("metronome/subdivision", 1).toInt(), 1, 4);
     subdiv_btn->setText(SUBDIV_SHORT[sub - 1]);
