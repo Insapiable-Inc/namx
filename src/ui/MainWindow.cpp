@@ -2628,12 +2628,25 @@ void MainWindow::setup_audio() {
     if (!saved_in.isEmpty() || !saved_out.isEmpty()) {
         started = engine->start_with_devices(saved_in.toStdString(), saved_out.toStdString());
     }
+    bool fell_back = false;
     if (!started) {
         started = engine->start("NAM-X");
+        fell_back = started && (!saved_in.isEmpty() || !saved_out.isEmpty());
     }
 
     audio_ok = started;
+    audio_bar->load_device_ids();
+    set_notice("devices",
+               fell_back ? QString("The saved audio devices didn't open: using the default ones")
+                         : QString(),
+               fell_back ? QString("The interface may be unplugged or busy. Pick the devices "
+                                   "again from In: and Out: below, or restart NAM-X once it's "
+                                   "back.")
+                         : QString());
     if (started) {
+        if (fell_back) {
+            audio_bar->show_default_devices(); // what the engine opened, not the saved ones
+        }
         audio_bar->refresh();
         if (engine->supports_port_routing()) {
             restore_connections();
@@ -2664,6 +2677,7 @@ void MainWindow::restart_audio_with_current_devices() {
 
     audio_ok = engine->start_with_devices(in_id.toStdString(), out_id.toStdString());
     if (audio_ok) {
+        set_notice("devices", {}); // the devices asked for opened
         audio_bar->refresh();
         if (engine->supports_port_routing()) {
             restore_connections();

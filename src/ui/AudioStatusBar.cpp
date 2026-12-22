@@ -111,8 +111,6 @@ void AudioStatusBar::load_device_ids() {
 }
 
 void AudioStatusBar::refresh() {
-    load_device_ids();
-
     connected = engine.is_running();
     error_text.clear();
     const QString status = QString::fromStdString(engine.backend_status());
@@ -306,6 +304,11 @@ void AudioStatusBar::pick_device(bool input) {
     }
 
     set_device(input, picked->data().toString());
+}
+
+void AudioStatusBar::show_default_devices() {
+    input_id = output_id = "default";
+    set_device_labels();
 }
 
 void AudioStatusBar::set_device(bool input, const QString& id) {
