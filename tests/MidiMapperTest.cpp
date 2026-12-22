@@ -211,16 +211,30 @@ int run(int argc, char** argv) {
             if (m.target == "param:eq/lowCut") {
                 m.mode = MidiMapping::TOGGLE;
                 m.min = 0.0;
-                m.max = 0.25; // 515 Hz, between two dial steps on the log taper
+                m.max = 0.25; // a quarter of the turn: 63.2 Hz on the log taper, off its steps
             }
         }
         mapper.set_mappings(list);
         mapper.handle(cc(0, 81, 127));
         mapper.handle(cc(0, 81, 0));
-        CHECK(std::abs(cut.value() - 515.0) < 0.5, "toggle press: knob at Max");
+        CHECK(std::abs(cut.value() - 20.0 * std::pow(100.0, 0.25)) < 0.5,
+              "toggle press: knob at Max");
         mapper.handle(cc(0, 81, 127));
         mapper.handle(cc(0, 81, 0));
         CHECK(std::abs(cut.value() - 20.0) < 0.5, "second press: back at Min");
+
+        // Absolute on a log knob sweeps its turn, not its value range: the controller's
+        // middle is the dial's middle (200 Hz on 20–2000), not 1010 Hz.
+        for (auto& m : list) {
+            if (m.target == "param:eq/lowCut") {
+                m.mode = MidiMapping::ABSOLUTE;
+                m.max = 1.0;
+            }
+        }
+        mapper.set_mappings(list);
+        mapper.handle(cc(0, 81, 64));
+        CHECK(std::abs(cut.value() - 20.0 * std::pow(100.0, 64.0 / 127.0)) < 1.0,
+              "absolute: the controller's middle is the log dial's middle");
 
         // The card's Reverse switch swaps heel and toe on top of the mapping range.
         ToggleSwitch volume_reverse;

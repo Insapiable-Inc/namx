@@ -236,6 +236,9 @@ void PresetBar::populate_preset_menu(QMenu* menu) {
     // One preset is loaded: the entries are a one-of-many group (radio items), across the
     // folder submenus. Rebuilt with the menu.
     qDeleteAll(menu->findChildren<QActionGroup*>(Qt::FindDirectChildrenOnly));
+    // clear() leaves the folder submenus alive (their menu actions belong to them): one more
+    // set on every open. Their own submenus are their children and go with them.
+    qDeleteAll(menu->findChildren<QMenu*>(Qt::FindDirectChildrenOnly));
     auto* group = new QActionGroup(menu);
 
     QList<const LibraryEntry*> presets;

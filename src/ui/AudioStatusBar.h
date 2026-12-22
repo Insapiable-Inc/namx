@@ -24,8 +24,12 @@ class AudioStatusBar : public QWidget
 public:
     explicit AudioStatusBar(AudioEngine& new_engine, QWidget* parent = nullptr);
 
-    // Re-read backend state + device lists. Call after audio (re)starts.
+    // Re-read backend state + device lists. Call after audio (re)starts. The device IDs shown
+    // are the ones held here (what the engine was started with), not re-read from QSettings.
     void refresh();
+    // The saved devices didn't open and the engine fell back to the defaults: show those,
+    // without touching the saved choice (the interface may be back next launch).
+    void show_default_devices();
     // Show the not-connected state; the backend item becomes click-to-retry.
     void set_error(const QString& text);
     // Keep rate/buffer/latency current (cheap; called from the meter timer —

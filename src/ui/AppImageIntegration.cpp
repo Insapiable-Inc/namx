@@ -62,7 +62,8 @@ expected<void, QString> write_file(const QString& path, const QByteArray& data) 
 
 // Desktop Entry spec quoting for an Exec argument: inside double quotes, the double
 // quote, backtick, dollar and backslash take a backslash, and the value's own escaping
-// doubles every backslash again.
+// doubles every backslash again. A literal % is %% (a lone one starts a field code: an
+// AppImage in ~/Apps/100%/ wouldn't launch).
 QString quoted_exec_arg(const QString& path) {
     QString quoted;
     for (const QChar c : path) {
@@ -72,6 +73,7 @@ QString quoted_exec_arg(const QString& path) {
         quoted += c;
     }
     quoted.replace("\\", "\\\\");
+    quoted.replace("%", "%%");
     return '"' + quoted + '"';
 }
 

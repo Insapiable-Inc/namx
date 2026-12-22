@@ -382,23 +382,30 @@ void MidiMapper::apply(MidiMapping& mp, int index, const MidiMessage& m) {
 
     if (t->knob) {
         KnobWidget* k = t->knob;
-        double lo = k->minimum() + mp.min * (k->maximum() - k->minimum());
-        double hi = k->minimum() + mp.max * (k->maximum() - k->minimum());
+        // Shares of the knob's turn, not of its value range: a log or curved knob (a Rate, a
+        // cut) gets its whole dial across the controller's travel, as a hand on the knob does.
+        double lo_travel = mp.min;
+        double hi_travel = mp.max;
         if (t->reverse && t->reverse->isChecked()) {
-            std::swap(lo, hi); // heel ↔ toe
+            std::swap(lo_travel, hi_travel); // heel ↔ toe
         }
+        const double lo = k->value_at_travel(lo_travel);
+        const double hi = k->value_at_travel(hi_travel);
         switch (mp.mode) {
             case MidiMapping::ABSOLUTE:
-                k->set_value(lo + (hi - lo) * value / 127.0);
+                k->set_value(
+                    k->value_at_travel(lo_travel + (hi_travel - lo_travel) * value / 127.0));
                 break;
             case MidiMapping::RELATIVE: {
                 if (m.type != MidiMessage::CONTROL_CHANGE) {
                     break;
                 }
                 const int delta = m.value < 64 ? m.value : m.value - 128; // two's complement
-                const double step = (hi - lo) / 127.0;
-                k->set_value(
-                    std::clamp(k->value() + delta * step, std::min(lo, hi), std::max(lo, hi)));
+                const double step = (hi_travel - lo_travel) / 127.0;
+                const double travel =
+                    std::clamp(k->travel_of(k->value()) + delta * step,
+                               std::min(lo_travel, hi_travel), std::max(lo_travel, hi_travel));
+                k->set_value(k->value_at_travel(travel));
                 break;
             }
             case MidiMapping::TOGGLE:

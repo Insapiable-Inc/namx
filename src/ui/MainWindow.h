@@ -5,6 +5,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJsonObject>
 #include <QMainWindow>
@@ -245,7 +246,14 @@ private:
     bool write_preset_file(const QString& path);
     // Makes `path` the current preset with the live state as its baseline
     // (empty = untitled); resets A/B.
-    void set_current_preset(const QString& path);
+    // A load or a delete starts a new A/B comparison; a save keeps it (the side being
+    // compared is what got written).
+    enum class AbSnapshots
+    {
+        CLEAR,
+        KEEP,
+    };
+    void set_current_preset(const QString& path, AbSnapshots snapshots = AbSnapshots::CLEAR);
     // Recomputes the `*`: live state vs the baseline. Coalesced via a timer.
     void update_preset_state();
     void step_preset(int step);
@@ -452,7 +460,10 @@ private:
         QString key, text, tip;
     };
     vector<Notice> notices;
-    int non_finite_total = 0; // blocks scrubbed since launch (status-bar notice)
+    int non_finite_total = 0; // blocks scrubbed since the notice went up
+    QElapsedTimer non_finite_clock; // since the last scrubbed block; invalid = no notice
+    int connections_tick = 0; // status polls since the routing was last compared
+    AudioEngine::PortConnections saved_connections; // the routing last saved
     bool model_was_suspect = false; // the last status poll saw a non-number from the chain
     QMenu* midi_menu = nullptr;
     QTimer* midi_blink = nullptr;

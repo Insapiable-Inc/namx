@@ -48,6 +48,12 @@ public:
     }
     int io_latency_frames() const override;
 
+    // The server's rate changed (PipeWire follows the first app at another rate): the GUI
+    // restarts the stream so every effect, the model's resampler and the readout take it.
+    bool take_restart_request() override {
+        return restart_requested.exchange(false);
+    }
+
     vector<DeviceInfo> enumerate_input_devices() const override;
     vector<DeviceInfo> enumerate_output_devices() const override;
 
@@ -56,6 +62,7 @@ private:
     static int jack_buffer_size_callback(jack_nframes_t nframes, void* arg);
     static void jack_shutdown_callback(void* arg);
     static int jack_xrun_callback(void* arg);
+    static int jack_sample_rate_callback(jack_nframes_t nframes, void* arg);
 
     int process_audio(jack_nframes_t nframes);
     // Drops every connection of one of our ports.
@@ -73,6 +80,8 @@ private:
     double sample_rate = 44100.0;
     // Written on JACK's notification thread, read by the GUI's status timer.
     atomic<int> buffer_size{0};
+    // Set on JACK's notification thread when the rate differs from sample_rate.
+    atomic<bool> restart_requested{false};
 };
 
 } // namespace namx
